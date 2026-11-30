@@ -1,6 +1,7 @@
 import { DesignCanvas, type DesignEditing } from "./canvas/DesignCanvas";
 import { RunControls } from "./controls/RunControls";
 import { useDesignStore } from "./design/design-store";
+import { Inspector } from "./design/Inspector";
 import { Palette, Problems } from "./design/Palette";
 import { useCheckedDesign } from "./design/simulation-design";
 import { useSimulation } from "./simulation/use-simulation";
@@ -16,11 +17,14 @@ const editing: DesignEditing = {
   moveNode: (id, position) => useDesignStore.getState().moveNode(id, position),
   connect: (from, to) => useDesignStore.getState().connect(from, to),
   remove: (nodeIds, edgeKeys) => useDesignStore.getState().remove(nodeIds, edgeKeys),
+  select: (nodeId) => useDesignStore.getState().select(nodeId),
 };
 
 export function App() {
   const design = useDesignStore((state) => state.design);
   const addNode = useDesignStore((state) => state.addNode);
+  const updateNode = useDesignStore((state) => state.updateNode);
+  const selected = useDesignStore((state) => state.design.nodes.find((node) => node.id === state.selectedId));
   // The simulation runs the design while it is valid, and restarts only when something it
   // simulates changes; moving a node does not restart it.
   const { runnable, problems } = useCheckedDesign(design);
@@ -81,6 +85,11 @@ export function App() {
         <div style={{ flex: 1 }}>
           <DesignCanvas design={design} live={simulation.live} editing={editing} />
         </div>
+        {selected && (
+          <aside style={{ width: 260, padding: 12, borderLeft: "1px solid #e5e7eb", overflowY: "auto" }}>
+            <Inspector key={selected.id} node={selected} onChange={updateNode} />
+          </aside>
+        )}
       </div>
     </main>
   );

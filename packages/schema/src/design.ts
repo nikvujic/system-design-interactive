@@ -13,21 +13,91 @@ const NodeId = z
 
 const Position = z.object({ x: z.number(), y: z.number() });
 
+/**
+ * Field descriptions for forms and help text, attached with `.meta()` and carried into
+ * `nodeJsonSchema`. `title` is the label, `description` explains the field in plain words, `unit`
+ * is shown next to the value, and `initial` gives starting values when switching between variants.
+ */
+// A type alias rather than an interface: Zod's `.meta()` accepts any extra keys, which only type
+// aliases satisfy.
+export type FieldMeta = {
+  title?: string;
+  description?: string;
+  unit?: string;
+  initial?: Record<string, number>;
+};
+const field = (meta: FieldMeta) => meta;
+
 /** How long one request takes on a server. Durations are in milliseconds. */
-export const ServiceTimeSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("constant"), ms: z.number().positive() }),
-  z.object({ kind: z.literal("exponential"), meanMs: z.number().positive() }),
-  z
-    .object({
-      kind: z.literal("lognormal"),
-      medianMs: z.number().positive(),
-      p99Ms: z.number().positive(),
-    })
-    .refine((t) => t.p99Ms >= t.medianMs, {
-      message: "p99Ms must be at least medianMs",
-      path: ["p99Ms"],
+export const ServiceTimeSchema = z
+  .discriminatedUnion("kind", [
+    z
+      .object({
+        kind: z.literal("constant"),
+        ms: z
+          .number()
+          .positive()
+          .meta(field({ title: "Time", unit: "ms" })),
+      })
+      .meta(
+        field({
+          title: "Fixed",
+          description: "Every request takes exactly the same time.",
+          initial: { ms: 2 },
+        }),
+      ),
+    z
+      .object({
+        kind: z.literal("exponential"),
+        meanMs: z
+          .number()
+          .positive()
+          .meta(field({ title: "Average", unit: "ms" })),
+      })
+      .meta(
+        field({
+          title: "Random (exponential)",
+          description: "Mostly short, sometimes much longer. The classic textbook model.",
+          initial: { meanMs: 2 },
+        }),
+      ),
+    z
+      .object({
+        kind: z.literal("lognormal"),
+        medianMs: z
+          .number()
+          .positive()
+          .meta(field({ title: "Typical (median)", unit: "ms" })),
+        p99Ms: z
+          .number()
+          .positive()
+          .meta(
+            field({
+              title: "Slowest 1% (p99)",
+              unit: "ms",
+              description: "99% of requests are faster than this.",
+            }),
+          ),
+      })
+      .refine((t) => t.p99Ms >= t.medianMs, {
+        message: "p99 must be at least the typical (median) time",
+        path: ["p99Ms"],
+      })
+      .meta(
+        field({
+          title: "Typical with a slow tail",
+          description:
+            "Most requests take about the typical time; a few are much slower, as in real services.",
+          initial: { medianMs: 2, p99Ms: 8 },
+        }),
+      ),
+  ])
+  .meta(
+    field({
+      title: "Processing time",
+      description: "How long one request takes on a core, not counting waiting.",
     }),
-]);
+  );
 
 const NodeBase = { id: NodeId, position: Position.optional() };
 
@@ -35,21 +105,54 @@ export const ClientsNodeSchema = z.object({
   ...NodeBase,
   type: z.literal("clients"),
   /** Average request rate, with random (Poisson) arrivals. */
-  requestsPerSecond: z.number().positive().max(1_000_000),
+  requestsPerSecond: z
+    .number()
+    .positive()
+    .max(1_000_000)
+    .meta(
+      field({
+        title: "Requests per second",
+        unit: "req/s",
+        description:
+          "Average requests sent by all users together. They arrive at random moments, not evenly.",
+      }),
+    ),
 });
 
 export const LoadBalancerNodeSchema = z.object({
   ...NodeBase,
   type: z.literal("load_balancer"),
-  algorithm: z.literal("round_robin").default("round_robin"),
+  algorithm: z
+    .literal("round_robin")
+    .default("round_robin")
+    .meta(
+      field({ title: "Algorithm", description: "Round robin: each target gets the next request in turn." }),
+    ),
 });
 
 export const ServerNodeSchema = z.object({
   ...NodeBase,
   type: z.literal("server"),
-  cores: z.number().int().min(1).max(256),
+  cores: z
+    .number()
+    .int()
+    .min(1)
+    .max(256)
+    .meta(field({ title: "Cores", description: "Requests processed at the same time, one per core." })),
   /** Requests that can wait for a free core; beyond this, new requests are rejected. */
-  queueCapacity: z.number().int().min(0).max(1_000_000),
+  queueCapacity: z
+    .number()
+    .int()
+    .min(0)
+    .max(1_000_000)
+    .meta(
+      field({
+        title: "Queue size",
+        unit: "requests",
+        description:
+          "Requests that can wait for a free core. When the queue is full, new requests are rejected.",
+      }),
+    ),
   serviceTime: ServiceTimeSchema,
 });
 
@@ -206,4 +309,27 @@ function formatPath(path: readonly PropertyKey[]): string {
   return path
     .map((part, i) => (typeof part === "number" ? `[${part}]` : `${i === 0 ? "" : "."}${String(part)}`))
     .join("");
+}
+
+/** The JSON Schema of one node type's fields, with their `FieldMeta`, for generating forms. */
+export function nodeJsonSchema(type: Node["type"]): JsonSchema {
+  const schema = {
+    clients: ClientsNodeSchema,
+    load_balancer: LoadBalancerNodeSchema,
+    server: ServerNodeSchema,
+  }[type];
+  return z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as JsonSchema;
+}
+
+/** The parts of JSON Schema that `nodeJsonSchema` produces and forms read. */
+export interface JsonSchema extends FieldMeta {
+  type?: string;
+  const?: string | number;
+  default?: unknown;
+  minimum?: number;
+  maximum?: number;
+  exclusiveMinimum?: number;
+  properties?: Record<string, JsonSchema>;
+  required?: string[];
+  oneOf?: JsonSchema[];
 }

@@ -66,12 +66,17 @@ export interface DesignState {
   moveNode(id: string, position: { x: number; y: number }): void;
   /** Adds a node with starting settings, right of the current design. Returns its id. */
   addNode(kind: NodeKind): string;
+  /** Replaces a node's settings (same id and type), keeping its position. */
+  updateNode(node: Node): void;
   /** Connects two nodes, unless they are connected already. */
   connect(from: string, to: string): void;
   /** Removes nodes (with their connections) and connections, by node id and `from->to` key. */
   remove(nodeIds: readonly string[], edgeKeys: readonly string[]): void;
   /** Replaces the whole design, for example when loading one. */
   setDesign(design: Design): void;
+  /** The node shown in the inspector, if one is selected. */
+  selectedId: string | undefined;
+  select(nodeId: string | undefined): void;
 }
 
 /** The design being edited, shared by the canvas, the palette, the controls and (later) saving. */
@@ -108,6 +113,16 @@ export const useDesignStore = create<DesignState>()((set, get) => ({
     return id;
   },
 
+  updateNode: (updated) =>
+    set(({ design }) => ({
+      design: {
+        ...design,
+        nodes: design.nodes.map((node) =>
+          node.id === updated.id ? { ...updated, position: node.position } : node,
+        ),
+      },
+    })),
+
   connect: (from, to) =>
     set(({ design }) =>
       design.edges.some((edge) => edge.from === from && edge.to === to)
@@ -131,4 +146,7 @@ export const useDesignStore = create<DesignState>()((set, get) => ({
     }),
 
   setDesign: (design) => set({ design }),
+
+  selectedId: undefined,
+  select: (nodeId) => set({ selectedId: nodeId }),
 }));

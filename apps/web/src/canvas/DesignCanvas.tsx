@@ -22,6 +22,8 @@ export interface DesignEditing {
   moveNode(id: string, position: { x: number; y: number }): void;
   connect(from: string, to: string): void;
   remove(nodeIds: readonly string[], edgeKeys: readonly string[]): void;
+  /** The single selected node, or `undefined` when none or several are selected. */
+  select(nodeId: string | undefined): void;
 }
 
 /**
@@ -85,6 +87,9 @@ export const DesignCanvas = memo(function DesignCanvas({
             removedNodes.map((node) => node.id),
             removedEdges.map((edge) => edge.id),
           )
+        }
+        onSelectionChange={({ nodes: selected }) =>
+          editing.select(selected.length === 1 ? selected[0]?.id : undefined)
         }
         deleteKeyCode={["Delete", "Backspace"]}
         fitView

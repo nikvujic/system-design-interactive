@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDesign } from "./design";
+import { nodeJsonSchema, parseDesign } from "./design";
 
 const server = (id: string) => ({
   id,
@@ -63,7 +63,9 @@ describe("parseDesign", () => {
   it("rejects a lognormal service time whose p99 is below its median", () => {
     const design = validDesign();
     design.nodes[2] = { ...server("api-1"), serviceTime: { kind: "lognormal", medianMs: 8, p99Ms: 2 } };
-    expect(errorsOf(design)).toEqual(["nodes[2].serviceTime.p99Ms: p99Ms must be at least medianMs"]);
+    expect(errorsOf(design)).toEqual([
+      "nodes[2].serviceTime.p99Ms: p99 must be at least the typical (median) time",
+    ]);
   });
 
   describe("graph rules", () => {
@@ -111,5 +113,31 @@ describe("parseDesign", () => {
       design.edges.push({ from: "lb", to: "ghost" }, { from: "api-1", to: "users" });
       expect(errorsOf(design).length).toBeGreaterThanOrEqual(3);
     });
+  });
+});
+
+describe("nodeJsonSchema", () => {
+  it("describes a node type's fields with their limits and labels", () => {
+    const server = nodeJsonSchema("server");
+    expect(server.properties?.cores).toMatchObject({
+      type: "integer",
+      minimum: 1,
+      maximum: 256,
+      title: "Cores",
+    });
+    expect(server.properties?.queueCapacity?.unit).toBe("requests");
+    const variants = server.properties?.serviceTime?.oneOf ?? [];
+    expect(variants.map((v) => v.properties?.kind?.const)).toEqual(["constant", "exponential", "lognormal"]);
+    expect(variants[2]?.initial).toEqual({ medianMs: 2, p99Ms: 8 });
+  });
+
+  it("gives every editable field a label", () => {
+    for (const type of ["clients", "load_balancer", "server"] as const) {
+      const properties = nodeJsonSchema(type).properties ?? {};
+      for (const [name, property] of Object.entries(properties)) {
+        if (["id", "type", "position"].includes(name)) continue;
+        expect(property.title, `${type}.${name}`).toBeDefined();
+      }
+    }
   });
 });

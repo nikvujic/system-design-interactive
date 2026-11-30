@@ -82,7 +82,7 @@ Why this split:
 | App state | **Zustand** (+ Immer) | Simple, fast, works with React Flow's own store patterns |
 | Undo/redo | Command pattern on the design store (or `zundo`) | Expected in any professional editor |
 | Server state | **TanStack Query** | Caching, retries |
-| Forms | **React Hook Form + zod** (schemas from `@sdi/schema`) | One schema validates on client, server and engine |
+| Forms | **Generated from the zod schemas** in `@sdi/schema`: each field carries a title, description, unit and limits (`.meta()`), exported as JSON Schema (`nodeJsonSchema`) that the inspector renders; no form library | One schema describes, validates and labels each field, so a new component's settings need no form code. Inspector edits apply one field at a time on blur or Enter, which a form library would not simplify. |
 | Charts | **uPlot** | Built for high-frequency streaming time series and tiny. Recharts struggles with live data. |
 | Styling | **Tailwind CSS + Radix UI primitives** (shadcn/ui) | Accessible, professional look, fast to build |
 | Worker comms | Plain `postMessage` with a typed message list (`apps/web/src/simulation/protocol.ts`); transferable `ArrayBuffer`s if a high-volume stream (such as request traces) is added | Few message types, and the worker pushes updates on its own timer rather than answering calls, so an RPC library such as Comlink adds little. Every message between the threads is visible in one file. |
