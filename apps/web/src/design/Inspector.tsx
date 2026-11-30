@@ -16,15 +16,18 @@ const TYPE_TITLE: Record<Node["type"], string> = {
  */
 export function Inspector({ node, onChange }: { node: Node; onChange: (node: Node) => void }) {
   const schema = useMemo(() => nodeJsonSchema(node.type), [node.type]);
-  const [errors, setErrors] = useState<Map<string, string>>(new Map());
+  // Errors belong to the node version they were found on; once the node changes (an accepted
+  // edit, or undo) they no longer apply.
+  const [rejected, setRejected] = useState<{ node: Node; errors: Map<string, string> }>();
+  const errors = rejected?.node === node ? rejected.errors : new Map<string, string>();
 
   const commit = (path: string[], value: unknown) => {
     const result = editNode(node, path, value);
     if (result.ok) {
-      setErrors(new Map());
+      setRejected(undefined);
       onChange(result.node);
     } else {
-      setErrors(result.errors);
+      setRejected({ node, errors: result.errors });
     }
   };
 

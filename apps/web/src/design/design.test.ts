@@ -1,13 +1,16 @@
 import { parseDesign } from "@sdi/schema";
 import { beforeEach, describe, expect, it } from "vitest";
 import { twoServers } from "../examples";
-import { canConnect, nextNodeId, useDesignStore } from "./design-store";
+import { canConnect, HISTORY_LIMIT, nextNodeId, useDesignStore } from "./design-store";
 import { describeProblems, simulationKey } from "./simulation-design";
 
 const store = () => useDesignStore.getState();
 const isValid = () => parseDesign(store().design).ok;
 
-beforeEach(() => store().setDesign(twoServers));
+beforeEach(() => {
+  store().setDesign(twoServers);
+  useDesignStore.setState({ past: [], future: [], selectedId: undefined });
+});
 
 describe("design store", () => {
   it("saves a moved node's position, rounded, and keeps the design valid", () => {
@@ -50,6 +53,67 @@ describe("design store", () => {
   it("does not add the same connection twice", () => {
     store().connect("lb", "api-1");
     expect(store().design.edges.filter((e) => e.from === "lb" && e.to === "api-1")).toHaveLength(1);
+  });
+});
+
+describe("undo and redo", () => {
+  const ids = () => store().design.nodes.map((n) => n.id);
+
+  it("undoes and redoes edits in order", () => {
+    store().addNode("server");
+    store().connect("lb", "server-1");
+    store().undo();
+    expect(store().design.edges).not.toContainEqual({ from: "lb", to: "server-1" });
+    expect(ids()).toContain("server-1");
+    store().undo();
+    expect(store().design).toBe(twoServers);
+    store().redo();
+    store().redo();
+    expect(store().design.edges).toContainEqual({ from: "lb", to: "server-1" });
+  });
+
+  it("forgets what was undone when a new edit is made", () => {
+    store().addNode("server");
+    store().undo();
+    store().addNode("load_balancer");
+    expect(store().future).toEqual([]);
+    store().redo();
+    expect(ids()).not.toContain("server-1");
+  });
+
+  it("records nothing for edits that change nothing", () => {
+    store().connect("lb", "api-1");
+    store().remove(["no-such-node"], []);
+    store().moveNode("lb", { x: 10, y: 20 });
+    store().moveNode("lb", { x: 10.2, y: 19.8 });
+    expect(store().past).toHaveLength(1);
+  });
+
+  it("undoes loading a whole design", () => {
+    store().setDesign({ schemaVersion: 1, nodes: [], edges: [] });
+    store().undo();
+    expect(store().design).toBe(twoServers);
+  });
+
+  it("keeps the selection only while the selected node exists", () => {
+    store().addNode("server");
+    store().select("server-1");
+    store().undo();
+    expect(store().selectedId).toBeUndefined();
+    store().select("api-1");
+    store().redo();
+    expect(store().selectedId).toBe("api-1");
+  });
+
+  it("keeps at most HISTORY_LIMIT designs", () => {
+    for (let i = 0; i <= HISTORY_LIMIT; i++) store().moveNode("lb", { x: i, y: 0 });
+    expect(store().past).toHaveLength(HISTORY_LIMIT);
+  });
+
+  it("does nothing when there is nothing to undo or redo", () => {
+    store().undo();
+    store().redo();
+    expect(store().design).toBe(twoServers);
   });
 });
 

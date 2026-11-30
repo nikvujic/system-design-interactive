@@ -73,12 +73,21 @@ export interface DesignState {
   connect(from: string, to: string): void;
   /** Removes nodes (with their connections) and connections, by node id and `from->to` key. */
   remove(nodeIds: readonly string[], edgeKeys: readonly string[]): void;
-  /** Replaces the whole design, for example when loading one. */
+  /** Replaces the whole design, for example when loading one. Can be undone like any edit. */
   setDesign(design: Design): void;
+  /** Earlier designs, oldest first; `undo` goes back to the last one. */
+  past: Design[];
+  /** Designs undone, the next one to redo last. Cleared by any new edit. */
+  future: Design[];
+  undo(): void;
+  redo(): void;
   /** The node shown in the inspector, if one is selected. */
   selectedId: string | undefined;
   select(nodeId: string | undefined): void;
 }
+
+/** How many edits can be undone. Older ones are dropped. */
+export const HISTORY_LIMIT = 100;
 
 /** Browser storage key of the autosaved design. */
 export const STORAGE_KEY = "sdi.design";
@@ -87,87 +96,125 @@ export const STORAGE_KEY = "sdi.design";
  * The design being edited, shared by the canvas, the palette, the inspector and the controls.
  * It is saved in the browser's local storage on every change and restored on the next visit; a
  * saved design that no longer passes the draft check is ignored and the example loads instead.
+ *
+ * Undo and redo keep whole designs rather than a list of edits to reverse. Designs are small and
+ * every edit already makes a new design object (unchanged nodes are shared, not copied), so keeping
+ * the previous one is cheap, and no edit needs its own "reverse" code. The history is not saved.
  */
 export const useDesignStore = create<DesignState>()(
   persist(
-    (set, get) => ({
-      design: twoServers,
+    (set, get) => {
+      /**
+       * Makes `next` the design and records the current one for undo. An edit that changes nothing
+       * returns the same design object, which records nothing.
+       */
+      const commit = (next: Design) => {
+        const { design, past } = get();
+        if (next === design) return;
+        set({ design: next, past: [...past, design].slice(-HISTORY_LIMIT), future: [] });
+      };
+      /** Shows a design from the history, dropping the selection if its node is not in it. */
+      const restore = (design: Design, past: Design[], future: Design[]) => {
+        const { selectedId } = get();
+        const keep = design.nodes.some((node) => node.id === selectedId);
+        set({ design, past, future, selectedId: keep ? selectedId : undefined });
+      };
 
-      moveNode: (id, position) =>
-        set(({ design }) => ({
-          design: {
+      return {
+        design: twoServers,
+        past: [],
+        future: [],
+
+        moveNode: (id, position) => {
+          const { design } = get();
+          const rounded = { x: Math.round(position.x), y: Math.round(position.y) };
+          const node = design.nodes.find((n) => n.id === id);
+          if (!node || (node.position?.x === rounded.x && node.position?.y === rounded.y)) return;
+          commit({
             ...design,
-            nodes: design.nodes.map((node) =>
-              node.id === id
-                ? { ...node, position: { x: Math.round(position.x), y: Math.round(position.y) } }
-                : node,
-            ),
-          },
-        })),
+            nodes: design.nodes.map((n) => (n.id === id ? { ...n, position: rounded } : n)),
+          });
+        },
 
-      addNode: (kind) => {
-        const { design } = get();
-        const id = nextNodeId(design, kind);
-        // Save the current layout first, so existing nodes stay where they are shown.
-        const positions = layoutDesign(design);
-        const nodes = design.nodes.map((node) => ({
-          ...node,
-          position: positions.get(node.id) ?? { x: 0, y: 0 },
-        }));
-        const x = Math.max(0, ...nodes.map((node) => node.position.x)) + COLUMN_WIDTH;
-        let y = 0;
-        while (
-          nodes.some((node) => Math.abs(node.position.x - x) < 50 && Math.abs(node.position.y - y) < 50)
-        ) {
-          y += ROW_HEIGHT;
-        }
-        set({ design: { ...design, nodes: [...nodes, { ...NEW_NODE[kind](id), position: { x, y } }] } });
-        return id;
-      },
+        addNode: (kind) => {
+          const { design } = get();
+          const id = nextNodeId(design, kind);
+          // Save the current layout first, so existing nodes stay where they are shown.
+          const positions = layoutDesign(design);
+          const nodes = design.nodes.map((node) => ({
+            ...node,
+            position: positions.get(node.id) ?? { x: 0, y: 0 },
+          }));
+          const x = Math.max(0, ...nodes.map((node) => node.position.x)) + COLUMN_WIDTH;
+          let y = 0;
+          while (
+            nodes.some((node) => Math.abs(node.position.x - x) < 50 && Math.abs(node.position.y - y) < 50)
+          ) {
+            y += ROW_HEIGHT;
+          }
+          commit({ ...design, nodes: [...nodes, { ...NEW_NODE[kind](id), position: { x, y } }] });
+          return id;
+        },
 
-      updateNode: (updated) =>
-        set(({ design }) => ({
-          design: {
+        updateNode: (updated) => {
+          const { design } = get();
+          commit({
             ...design,
             nodes: design.nodes.map((node) =>
               node.id === updated.id ? { ...updated, position: node.position } : node,
             ),
-          },
-        })),
+          });
+        },
 
-      connect: (from, to) =>
-        set(({ design }) =>
-          design.edges.some((edge) => edge.from === from && edge.to === to)
-            ? { design }
-            : { design: { ...design, edges: [...design.edges, { from, to }] } },
-        ),
+        connect: (from, to) => {
+          const { design } = get();
+          if (design.edges.some((edge) => edge.from === from && edge.to === to)) return;
+          commit({ ...design, edges: [...design.edges, { from, to }] });
+        },
 
-      remove: (nodeIds, edgeKeys) =>
-        set(({ design }) => {
+        remove: (nodeIds, edgeKeys) => {
+          const { design } = get();
           const nodes = new Set(nodeIds);
           const edges = new Set(edgeKeys);
-          return {
-            design: {
-              ...design,
-              nodes: design.nodes.filter((node) => !nodes.has(node.id)),
-              edges: design.edges.filter(
-                (edge) =>
-                  !nodes.has(edge.from) && !nodes.has(edge.to) && !edges.has(`${edge.from}->${edge.to}`),
-              ),
-            },
+          const next = {
+            ...design,
+            nodes: design.nodes.filter((node) => !nodes.has(node.id)),
+            edges: design.edges.filter(
+              (edge) =>
+                !nodes.has(edge.from) && !nodes.has(edge.to) && !edges.has(`${edge.from}->${edge.to}`),
+            ),
           };
-        }),
+          const removedSomething =
+            next.nodes.length !== design.nodes.length || next.edges.length !== design.edges.length;
+          if (removedSomething) commit(next);
+        },
 
-      setDesign: (design) => set({ design, selectedId: undefined }),
+        setDesign: (design) => {
+          commit(design);
+          set({ selectedId: undefined });
+        },
 
-      selectedId: undefined,
-      select: (nodeId) => set({ selectedId: nodeId }),
-    }),
+        undo: () => {
+          const { design, past, future } = get();
+          const previous = past.at(-1);
+          if (previous) restore(previous, past.slice(0, -1), [...future, design]);
+        },
+
+        redo: () => {
+          const { design, past, future } = get();
+          const next = future.at(-1);
+          if (next) restore(next, [...past, design], future.slice(0, -1));
+        },
+
+        selectedId: undefined,
+        select: (nodeId) => set({ selectedId: nodeId }),
+      };
+    },
     {
       name: STORAGE_KEY,
       version: DESIGN_SCHEMA_VERSION,
       storage: createJSONStorage(() => localStorage),
-      // Only the design is saved; the selection is not.
+      // Only the design is saved; the selection and the undo history are not.
       partialize: (state) => ({ design: state.design }),
       // Saved data comes from outside the program, so it is checked like an imported file.
       merge: (saved, current) => {

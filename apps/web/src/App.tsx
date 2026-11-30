@@ -2,6 +2,7 @@ import { DesignCanvas, type DesignEditing } from "./canvas/DesignCanvas";
 import { RunControls } from "./controls/RunControls";
 import { useDesignStore } from "./design/design-store";
 import { FileActions } from "./design/FileActions";
+import { HistoryButtons, useHistoryShortcuts } from "./design/History";
 import { Inspector } from "./design/Inspector";
 import { Palette, Problems } from "./design/Palette";
 import { useCheckedDesign } from "./design/simulation-design";
@@ -22,6 +23,7 @@ const editing: DesignEditing = {
 };
 
 export function App() {
+  useHistoryShortcuts();
   const design = useDesignStore((state) => state.design);
   const addNode = useDesignStore((state) => state.addNode);
   const updateNode = useDesignStore((state) => state.updateNode);
@@ -81,6 +83,7 @@ export function App() {
             overflowY: "auto",
           }}
         >
+          <HistoryButtons />
           <Palette onAdd={addNode} />
           <Problems problems={problems} />
           <FileActions design={design} onLoad={setDesign} />
