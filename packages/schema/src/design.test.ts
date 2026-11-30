@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nodeJsonSchema, parseDesign } from "./design";
+import { nodeJsonSchema, parseDesign, parseDraftDesign } from "./design";
 
 const server = (id: string) => ({
   id,
@@ -139,5 +139,39 @@ describe("nodeJsonSchema", () => {
         expect(property.title, `${type}.${name}`).toBeDefined();
       }
     }
+  });
+});
+
+describe("parseDraftDesign", () => {
+  it("accepts a design that is valid field by field but cannot run yet", () => {
+    expect(parseDraftDesign({ schemaVersion: 1, nodes: [], edges: [] }).ok).toBe(true);
+    const halfBuilt = {
+      schemaVersion: 1,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: 100 },
+        { id: "lb", type: "load_balancer" },
+      ],
+      edges: [{ from: "users", to: "lb" }],
+    };
+    expect(parseDraftDesign(halfBuilt).ok).toBe(true);
+    expect(parseDesign(halfBuilt).ok).toBe(false);
+  });
+
+  it("refuses bad fields, duplicate ids and connections to missing nodes", () => {
+    const result = parseDraftDesign({
+      schemaVersion: 1,
+      nodes: [
+        { id: "a", type: "load_balancer" },
+        { id: "a", type: "load_balancer" },
+      ],
+      edges: [{ from: "a", to: "ghost" }],
+    });
+    expect(result).toEqual({
+      ok: false,
+      errors: ['nodes[1].id: Duplicate node id "a"', 'edges[0].to: Unknown node "ghost"'],
+    });
+    expect(parseDraftDesign({ schemaVersion: 1, nodes: [{ id: "x", type: "server" }], edges: [] }).ok).toBe(
+      false,
+    );
   });
 });

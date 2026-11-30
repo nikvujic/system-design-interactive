@@ -165,6 +165,43 @@ export const NodeSchema = z.discriminatedUnion("type", [
 export const EdgeSchema = z.object({ from: NodeId, to: NodeId });
 
 /**
+ * A design that is still being edited: every field is valid, node ids are unique and every
+ * connection joins two existing nodes, but it may not run yet (for example a load balancer with
+ * nothing to send to, or no nodes at all). Used for autosave and import; `DesignSchema` decides
+ * whether it can run.
+ */
+export const DraftDesignSchema = z
+  .object({
+    schemaVersion: z.literal(DESIGN_SCHEMA_VERSION),
+    nodes: z.array(NodeSchema),
+    edges: z.array(EdgeSchema),
+  })
+  .superRefine((design, ctx) => {
+    const ids = new Set<string>();
+    design.nodes.forEach((node, index) => {
+      if (ids.has(node.id)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `Duplicate node id "${node.id}"`,
+          path: ["nodes", index, "id"],
+        });
+      }
+      ids.add(node.id);
+    });
+    design.edges.forEach((edge, index) => {
+      for (const end of ["from", "to"] as const) {
+        if (!ids.has(edge[end])) {
+          ctx.addIssue({
+            code: "custom",
+            message: `Unknown node "${edge[end]}"`,
+            path: ["edges", index, end],
+          });
+        }
+      }
+    });
+  });
+
+/**
  * A saved design: components and the connections between them.
  *
  * Besides each field's own rules, the design as a whole must make sense as a graph (checked in
@@ -290,7 +327,20 @@ export type Design = z.infer<typeof DesignSchema>;
 export type ParseResult = { ok: true; design: Design } | { ok: false; errors: string[] };
 
 /**
- * Validates untrusted input (a loaded file, an import, a pasted link) as a design.
+ * Validates untrusted input as a design that may still be incomplete (see `DraftDesignSchema`):
+ * a saved draft or an imported file. Errors have the same form as `parseDesign`'s.
+ */
+export function parseDraftDesign(input: unknown): ParseResult {
+  const result = DraftDesignSchema.safeParse(input);
+  if (result.success) return { ok: true, design: result.data };
+  return {
+    ok: false,
+    errors: result.error.issues.map((issue) => `${formatPath(issue.path)}: ${issue.message}`),
+  };
+}
+
+/**
+ * Validates untrusted input (a loaded file, an import, a pasted link) as a design that can run.
  * Errors are readable one-liners with the location, e.g. `nodes[2].cores: Too small: ...`.
  * Every field-level problem is reported at once. Graph rules (connections, loops) are checked only
  * once every field is valid, so a design with both kinds of problems reports them in two rounds.

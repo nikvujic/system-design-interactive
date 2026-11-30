@@ -140,24 +140,36 @@ progress(user_id, problem_id, best_submission_id, solved_at)
 
 ## 4.5 The Design document (shared contract)
 
+A design is a JSON document defined by the zod schemas in `@sdi/schema`. The current format:
+
 ```ts
 interface Design {
   schemaVersion: 1;
-  nodes: Array<{
-    id: string;
-    type: ComponentType;           // "server" | "load_balancer" | ...
-    position: { x: number; y: number };
-    placement?: { region: string; az?: string };
-    config: ComponentConfig;       // discriminated union validated by zod per type
-  }>;
-  edges: Array<{ id: string; source: string; target: string; config?: LinkConfig }>;
-  workload: Workload;
-  groups?: Array<{ id: string; kind: "region" | "az"; ... }>;
+  nodes: Array<
+    // Settings are fields on the node, validated per type (a discriminated union on `type`).
+    | { id: string; type: "clients"; requestsPerSecond: number; position?: { x: number; y: number } }
+    | { id: string; type: "load_balancer"; algorithm: "round_robin"; position?: { x: number; y: number } }
+    | { id: string; type: "server"; cores: number; queueCapacity: number; serviceTime: ServiceTime; position?: { x: number; y: number } }
+  >;
+  edges: Array<{ from: string; to: string }>;
 }
 ```
 
-The engine compiles a `Design` into an internal runtime topology (`compile(design) → SimModel`) with
-validation errors surfaced in the editor ("Server has no handler for op `read_feed`").
+Planned additions as the catalog grows: placement (region and zone), per-connection settings (latency,
+bandwidth), a workload or scenario, and groups.
+
+There are two levels of checking:
+
+- **Draft** (`parseDraftDesign`): every field is valid, node ids are unique and every connection joins
+  existing nodes. A design being edited may be a draft that cannot run yet; autosave and import accept drafts.
+- **Runnable** (`parseDesign`): additionally, the design makes sense as a graph (clients send to exactly one
+  node, load balancers have targets, servers are endpoints for now, no loops). The editor lists these problems
+  in plain words; the simulation and the command-line runner only accept runnable designs.
+
+**Saving.** The Sandbox saves the design in the browser's local storage on every change and restores it on
+the next visit. Restored data is checked like an import; data that fails the draft check is ignored. Designs can
+be exported and imported as JSON files in the same format, which `pnpm sim run` also reads. The saved data
+carries the schema version, so a future format change can migrate it.
 
 ---
 

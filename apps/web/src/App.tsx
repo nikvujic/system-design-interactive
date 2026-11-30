@@ -1,6 +1,7 @@
 import { DesignCanvas, type DesignEditing } from "./canvas/DesignCanvas";
 import { RunControls } from "./controls/RunControls";
 import { useDesignStore } from "./design/design-store";
+import { FileActions } from "./design/FileActions";
 import { Inspector } from "./design/Inspector";
 import { Palette, Problems } from "./design/Palette";
 import { useCheckedDesign } from "./design/simulation-design";
@@ -24,6 +25,7 @@ export function App() {
   const design = useDesignStore((state) => state.design);
   const addNode = useDesignStore((state) => state.addNode);
   const updateNode = useDesignStore((state) => state.updateNode);
+  const setDesign = useDesignStore((state) => state.setDesign);
   const selected = useDesignStore((state) => state.design.nodes.find((node) => node.id === state.selectedId));
   // The simulation runs the design while it is valid, and restarts only when something it
   // simulates changes; moving a node does not restart it.
@@ -81,6 +83,7 @@ export function App() {
         >
           <Palette onAdd={addNode} />
           <Problems problems={problems} />
+          <FileActions design={design} onLoad={setDesign} />
         </aside>
         <div style={{ flex: 1 }}>
           <DesignCanvas design={design} live={simulation.live} editing={editing} />
