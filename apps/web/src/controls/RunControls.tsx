@@ -49,7 +49,7 @@ export function RunControls({ design, simulation }: { design: Design; simulation
       </label>
       {clients.map((node) => (
         <TrafficSlider
-          key={`${node.id}-${simulation.runNumber}`}
+          key={node.id}
           node={node}
           onChange={(rate) => simulation.setRequestsPerSecond(node.id, rate)}
         />

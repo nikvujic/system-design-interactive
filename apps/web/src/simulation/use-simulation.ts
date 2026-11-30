@@ -8,13 +8,13 @@ export interface SimulationState {
   metrics: LiveMetrics | undefined;
   playing: boolean;
   error: string | undefined;
-  /** Counts restarts, so controls that keep their own state can reset with the run. */
+  /** Counts runs (restarts and design changes), so controls with their own state can reset with them. */
   runNumber: number;
   /** The latest metrics for the canvas, which subscribes per node and connection. */
   live: LiveStore;
   play(): void;
   pause(): void;
-  /** Starts the design again from time 0, paused, with its original traffic. */
+  /** Starts the design again from time 0, paused, at normal speed with its original traffic. */
   restart(): void;
   setSpeed(speed: number): void;
   setRequestsPerSecond(nodeId: string, requestsPerSecond: number): void;
@@ -22,9 +22,10 @@ export interface SimulationState {
 
 /**
  * Runs `design` in a Web Worker and returns its latest metrics, which update about once a
- * second while playing. The worker starts when the component mounts and stops when it unmounts.
+ * second while playing. A new design starts a new run, paused. With no design (one that cannot
+ * run), there is no worker and no metrics.
  */
-export function useSimulation(design: Design, seed = 1): SimulationState {
+export function useSimulation(design: Design | undefined, seed = 1): SimulationState {
   const worker = useRef<Worker | undefined>(undefined);
   const [metrics, setMetrics] = useState<LiveMetrics>();
   const [playing, setPlaying] = useState(false);
@@ -34,6 +35,12 @@ export function useSimulation(design: Design, seed = 1): SimulationState {
   const [live] = useState(() => new LiveStore());
 
   useEffect(() => {
+    live.set(undefined, false);
+    setMetrics(undefined);
+    setPlaying(false);
+    setError(undefined);
+    setRunNumber((n) => n + 1);
+    if (!design) return;
     const instance = new Worker(new URL("./simulation.worker.ts", import.meta.url), { type: "module" });
     instance.onmessage = (event: MessageEvent<FromWorker>) => {
       const message = event.data;
@@ -45,7 +52,6 @@ export function useSimulation(design: Design, seed = 1): SimulationState {
         setError(message.message);
       }
     };
-    live.set(undefined, false);
     const load: ToWorker = { type: "load", design, seed };
     instance.postMessage(load);
     worker.current = instance;
@@ -67,7 +73,7 @@ export function useSimulation(design: Design, seed = 1): SimulationState {
     restart: () => {
       setError(undefined);
       setRunNumber((n) => n + 1);
-      send({ type: "load", design, seed });
+      if (design) send({ type: "load", design, seed });
     },
     setSpeed: (speed) => send({ type: "setSpeed", speed }),
     setRequestsPerSecond: (nodeId, requestsPerSecond) =>

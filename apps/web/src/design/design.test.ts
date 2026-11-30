@@ -1,17 +1,95 @@
 import { parseDesign } from "@sdi/schema";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { twoServers } from "../examples";
-import { useDesignStore } from "./design-store";
-import { simulationKey } from "./simulation-design";
+import { canConnect, nextNodeId, useDesignStore } from "./design-store";
+import { describeProblems, simulationKey } from "./simulation-design";
+
+const store = () => useDesignStore.getState();
+const isValid = () => parseDesign(store().design).ok;
+
+beforeEach(() => store().setDesign(twoServers));
 
 describe("design store", () => {
   it("saves a moved node's position, rounded, and keeps the design valid", () => {
-    useDesignStore.getState().setDesign(twoServers);
-    useDesignStore.getState().moveNode("lb", { x: 10.4, y: -20.6 });
-    const { design } = useDesignStore.getState();
-    expect(design.nodes.find((n) => n.id === "lb")?.position).toEqual({ x: 10, y: -21 });
-    expect(design.nodes.find((n) => n.id === "api-1")?.position).toBeUndefined();
-    expect(parseDesign(design).ok).toBe(true);
+    store().moveNode("lb", { x: 10.4, y: -20.6 });
+    expect(store().design.nodes.find((n) => n.id === "lb")?.position).toEqual({ x: 10, y: -21 });
+    expect(store().design.nodes.find((n) => n.id === "api-1")?.position).toBeUndefined();
+    expect(isValid()).toBe(true);
+  });
+
+  it("adds a server and connects it to the load balancer", () => {
+    const id = store().addNode("server");
+    expect(id).toBe("server-1");
+    store().connect("lb", id);
+    expect(isValid()).toBe(true);
+    expect(store().design.edges).toContainEqual({ from: "lb", to: "server-1" });
+  });
+
+  it("places new nodes without overlapping and keeps existing nodes where they are shown", () => {
+    const first = store().addNode("server");
+    const second = store().addNode("server");
+    const positions = store().design.nodes.map((n) => n.position);
+    expect(positions.every((p) => p !== undefined)).toBe(true);
+    const a = store().design.nodes.find((n) => n.id === first)!.position!;
+    const b = store().design.nodes.find((n) => n.id === second)!.position!;
+    expect(a).not.toEqual(b);
+  });
+
+  it("removes nodes with their connections, and single connections", () => {
+    store().remove(["api-2"], []);
+    expect(store().design.nodes.map((n) => n.id)).toEqual(["users", "lb", "api-1"]);
+    expect(store().design.edges).toEqual([
+      { from: "users", to: "lb" },
+      { from: "lb", to: "api-1" },
+    ]);
+    store().remove([], ["lb->api-1"]);
+    // The load balancer now sends nowhere, so the design cannot run.
+    expect(isValid()).toBe(false);
+  });
+
+  it("does not add the same connection twice", () => {
+    store().connect("lb", "api-1");
+    expect(store().design.edges.filter((e) => e.from === "lb" && e.to === "api-1")).toHaveLength(1);
+  });
+});
+
+describe("canConnect", () => {
+  it("allows connections that can be part of a valid design", () => {
+    store().addNode("load_balancer");
+    expect(canConnect(store().design, "lb", "lb-1")).toBe(true);
+    expect(canConnect(store().design, "lb-1", "api-1")).toBe(true);
+  });
+
+  it("refuses connections that can never be valid", () => {
+    const design = store().design;
+    expect(canConnect(design, "lb", "lb")).toBe(false);
+    expect(canConnect(design, "lb", "users")).toBe(false);
+    expect(canConnect(design, "api-1", "api-2")).toBe(false);
+    expect(canConnect(design, "lb", "api-1")).toBe(false);
+  });
+
+  it("refuses a connection that would close a loop", () => {
+    store().addNode("load_balancer");
+    store().connect("lb", "lb-1");
+    expect(canConnect(store().design, "lb-1", "lb")).toBe(false);
+  });
+});
+
+describe("nextNodeId", () => {
+  it("picks the first free number", () => {
+    expect(nextNodeId(twoServers, "load_balancer")).toBe("lb-1");
+    expect(nextNodeId(twoServers, "clients")).toBe("clients-1");
+  });
+});
+
+describe("describeProblems", () => {
+  it("names nodes instead of list positions", () => {
+    store().remove([], ["lb->api-1", "lb->api-2"]);
+    const parsed = parseDesign(store().design);
+    if (parsed.ok) throw new Error("expected problems");
+    expect(describeProblems(store().design, parsed.errors)).toEqual([
+      'lb: Load balancer "lb" must connect to at least one node',
+    ]);
   });
 });
 

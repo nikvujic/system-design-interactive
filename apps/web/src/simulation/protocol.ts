@@ -8,7 +8,7 @@ import type { Design } from "@sdi/schema";
 
 /** Page -> worker. */
 export type ToWorker =
-  /** Start a new run of a validated design. Replaces any current run; starts paused. */
+  /** Start a new run of a validated design. Replaces any current run; starts paused at normal speed. */
   | { type: "load"; design: Design; seed: number }
   | { type: "play" }
   | { type: "pause" }

@@ -36,11 +36,11 @@ function Box(props: {
         fontSize: 12,
       }}
     >
-      {props.inputs && <Handle type="target" position={Position.Left} isConnectable={false} />}
+      {props.inputs && <Handle type="target" position={Position.Left} />}
       <div style={{ fontSize: 10, textTransform: "uppercase", color: "#6b7280" }}>{props.kind}</div>
       <div style={{ fontWeight: 600, fontSize: 14 }}>{props.title}</div>
       {props.children && <div style={{ marginTop: 4, color: "#374151" }}>{props.children}</div>}
-      {props.outputs && <Handle type="source" position={Position.Right} isConnectable={false} />}
+      {props.outputs && <Handle type="source" position={Position.Right} />}
     </div>
   );
 }

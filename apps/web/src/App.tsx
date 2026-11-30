@@ -1,18 +1,30 @@
-import { DesignCanvas } from "./canvas/DesignCanvas";
+import { DesignCanvas, type DesignEditing } from "./canvas/DesignCanvas";
 import { RunControls } from "./controls/RunControls";
 import { useDesignStore } from "./design/design-store";
-import { useSimulationDesign } from "./design/simulation-design";
+import { Palette, Problems } from "./design/Palette";
+import { useCheckedDesign } from "./design/simulation-design";
 import { useSimulation } from "./simulation/use-simulation";
 
 const ms = (value: number) => `${value.toFixed(1)} ms`;
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
 
+/**
+ * Canvas edits go straight to the design store. Defined once, outside the component, so the canvas
+ * always receives the same object and does not re-render because of it.
+ */
+const editing: DesignEditing = {
+  moveNode: (id, position) => useDesignStore.getState().moveNode(id, position),
+  connect: (from, to) => useDesignStore.getState().connect(from, to),
+  remove: (nodeIds, edgeKeys) => useDesignStore.getState().remove(nodeIds, edgeKeys),
+};
+
 export function App() {
   const design = useDesignStore((state) => state.design);
-  const moveNode = useDesignStore((state) => state.moveNode);
-  // Only changes that matter to the simulation restart it; moving a node does not.
-  const simulated = useSimulationDesign(design);
-  const simulation = useSimulation(simulated);
+  const addNode = useDesignStore((state) => state.addNode);
+  // The simulation runs the design while it is valid, and restarts only when something it
+  // simulates changes; moving a node does not restart it.
+  const { runnable, problems } = useCheckedDesign(design);
+  const simulation = useSimulation(runnable);
   const { metrics, error } = simulation;
 
   return (
@@ -36,7 +48,7 @@ export function App() {
         }}
       >
         <strong>System Design Interactive</strong>
-        <RunControls design={simulated} simulation={simulation} />
+        {runnable && <RunControls key={simulation.runNumber} design={runnable} simulation={simulation} />}
         {metrics && (
           <>
             <span>t = {metrics.timeSeconds.toFixed(1)} s</span>
@@ -51,8 +63,24 @@ export function App() {
         )}
         {error && <span role="alert">Simulation error: {error}</span>}
       </header>
-      <div style={{ flex: 1 }}>
-        <DesignCanvas design={design} live={simulation.live} onMoveNode={moveNode} />
+      <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
+        <aside
+          style={{
+            width: 220,
+            padding: 12,
+            borderRight: "1px solid #e5e7eb",
+            display: "flex",
+            flexDirection: "column",
+            gap: 16,
+            overflowY: "auto",
+          }}
+        >
+          <Palette onAdd={addNode} />
+          <Problems problems={problems} />
+        </aside>
+        <div style={{ flex: 1 }}>
+          <DesignCanvas design={design} live={simulation.live} editing={editing} />
+        </div>
       </div>
     </main>
   );

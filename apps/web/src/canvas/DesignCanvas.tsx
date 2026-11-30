@@ -1,17 +1,34 @@
 import type { Design } from "@sdi/schema";
-import { Background, Controls, type EdgeTypes, type OnNodesChange, ReactFlow } from "@xyflow/react";
+import {
+  Background,
+  Controls,
+  type EdgeTypes,
+  type IsValidConnection,
+  type OnEdgesChange,
+  type OnNodesChange,
+  ReactFlow,
+} from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { memo, useEffect, useMemo, useState } from "react";
+import { canConnect } from "../design/design-store";
 import { type LiveStore, LiveStoreContext } from "./live-store";
 import { nodeTypes } from "./nodes";
 import { TrafficEdge } from "./TrafficEdge";
-import { type CanvasNode, toFlow } from "./to-flow";
+import { type CanvasEdge, type CanvasNode, toFlow } from "./to-flow";
 
 const edgeTypes = { traffic: TrafficEdge } satisfies EdgeTypes;
 
+export interface DesignEditing {
+  moveNode(id: string, position: { x: number; y: number }): void;
+  connect(from: string, to: string): void;
+  remove(nodeIds: readonly string[], edgeKeys: readonly string[]): void;
+}
+
 /**
  * Draws a design as boxes and connections, with live numbers on each node and moving dashes for the
- * traffic on each connection. Nodes can be dragged; where one is dropped is reported with `onMoveNode`.
+ * traffic on each connection. Nodes can be dragged, connected by dragging from a node's right handle
+ * to another node's left handle, and removed by selecting them and pressing Delete or Backspace.
+ * Every change is reported to `editing`, which updates the design.
  *
  * Its props change only when the design changes. Live updates reach the nodes and connections through
  * the live store, so a metrics update re-renders them alone, not the canvas.
@@ -19,37 +36,57 @@ const edgeTypes = { traffic: TrafficEdge } satisfies EdgeTypes;
 export const DesignCanvas = memo(function DesignCanvas({
   design,
   live,
-  onMoveNode,
+  editing,
 }: {
   design: Design;
   live: LiveStore;
-  onMoveNode: (id: string, position: { x: number; y: number }) => void;
+  editing: DesignEditing;
 }) {
   const flow = useMemo(() => toFlow(design), [design]);
-  // React Flow's own copy of the nodes: it moves them while dragging and records their measured
-  // size. The design is only updated when a drag ends.
+  // React Flow's own copies: it moves nodes while dragging, records their measured size and tracks
+  // what is selected. The design is only updated when an edit is finished.
   const [nodes, setNodes] = useState<CanvasNode[]>(flow.nodes);
+  const [edges, setEdges] = useState<CanvasEdge[]>(flow.edges);
   useEffect(() => {
-    // The design changed: take its nodes, keeping each node's measured size so nothing flickers
-    // while React Flow measures again.
+    // The design changed: take its nodes and connections, keeping measured sizes (so nothing
+    // flickers while React Flow measures again) and the selection.
     setNodes((previous) =>
-      flow.nodes.map((node) => ({ ...node, measured: previous.find((p) => p.id === node.id)?.measured })),
+      flow.nodes.map((node) => {
+        const before = previous.find((p) => p.id === node.id);
+        return { ...node, measured: before?.measured, selected: before?.selected };
+      }),
+    );
+    setEdges((previous) =>
+      flow.edges.map((edge) => ({ ...edge, selected: previous.find((p) => p.id === edge.id)?.selected })),
     );
   }, [flow]);
+
   const onNodesChange: OnNodesChange<CanvasNode> = (changes) =>
     setNodes((current) => changes.applyTo(current));
+  const onEdgesChange: OnEdgesChange<CanvasEdge> = (changes) =>
+    setEdges((current) => changes.applyTo(current));
+  const isValidConnection: IsValidConnection<CanvasEdge> = (connection) =>
+    canConnect(design, connection.source, connection.target);
 
   return (
     <LiveStoreContext value={live}>
       <ReactFlow
         nodes={nodes}
-        edges={flow.edges}
+        edges={edges}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
-        onNodeDragStop={(_event, node) => onMoveNode(node.id, node.position)}
-        nodesConnectable={false}
-        elementsSelectable={false}
+        onEdgesChange={onEdgesChange}
+        onNodeDragStop={(_event, node) => editing.moveNode(node.id, node.position)}
+        isValidConnection={isValidConnection}
+        onConnect={(connection) => editing.connect(connection.source, connection.target)}
+        onDelete={({ nodes: removedNodes, edges: removedEdges }) =>
+          editing.remove(
+            removedNodes.map((node) => node.id),
+            removedEdges.map((edge) => edge.id),
+          )
+        }
+        deleteKeyCode={["Delete", "Backspace"]}
         fitView
       >
         <Background />

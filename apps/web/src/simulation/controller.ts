@@ -41,6 +41,7 @@ export class SimController {
         case "load":
           this.run = new LiveRun(message.design, { seed: message.seed });
           this.playing = false;
+          this.speed = 1;
           break;
         case "play":
           this.requireRun();
