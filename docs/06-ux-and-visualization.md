@@ -69,6 +69,12 @@ Provide a color-blind-safe palette.
   - Utilization per node (small multiples)
   - Queue depth per node
   - Cost rate
+
+  The Sandbox currently shows three of these: latency (p50 and p99), completed against rejected requests
+  per second, and utilization per server. Each point is the metrics window's average (the last few seconds
+  of simulated time), and the charts keep about the last ten minutes of samples. Lines use a fixed color
+  order, and the legend names every line with its value under the cursor, so no line is identified by
+  color alone.
 - **Click a node → its own dashboard** (like a Grafana panel for that service).
 - **Traces tab:** list of sampled requests (slowest first, failed first). Click → waterfall view showing
   time spent per hop (queueing vs compute vs network). This answers *"where did the 900 ms go?"*

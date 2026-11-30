@@ -1,4 +1,5 @@
 import { DesignCanvas, type DesignEditing } from "./canvas/DesignCanvas";
+import { Charts } from "./charts/Charts";
 import { RunControls } from "./controls/RunControls";
 import { useDesignStore } from "./design/design-store";
 import { FileActions } from "./design/FileActions";
@@ -88,8 +89,11 @@ export function App() {
           <Problems problems={problems} />
           <FileActions design={design} onLoad={setDesign} />
         </aside>
-        <div style={{ flex: 1 }}>
-          <DesignCanvas design={design} live={simulation.live} editing={editing} />
+        <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+          <div style={{ flex: 1, minHeight: 0 }}>
+            <DesignCanvas design={design} live={simulation.live} editing={editing} />
+          </div>
+          {runnable && <Charts history={simulation.history} />}
         </div>
         {selected && (
           <aside style={{ width: 260, padding: 12, borderLeft: "1px solid #e5e7eb", overflowY: "auto" }}>

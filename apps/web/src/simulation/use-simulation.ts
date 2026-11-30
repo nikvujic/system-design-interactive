@@ -2,6 +2,7 @@ import type { LiveMetrics } from "@sdi/engine";
 import type { Design } from "@sdi/schema";
 import { useEffect, useRef, useState } from "react";
 import { LiveStore } from "../canvas/live-store";
+import { MetricsHistory } from "../charts/metrics-history";
 import type { FromWorker, ToWorker } from "./protocol";
 
 export interface SimulationState {
@@ -12,6 +13,8 @@ export interface SimulationState {
   runNumber: number;
   /** The latest metrics for the canvas, which subscribes per node and connection. */
   live: LiveStore;
+  /** The current run's metrics over time, for the charts. */
+  history: MetricsHistory;
   play(): void;
   pause(): void;
   /** Starts the design again from time 0, paused, at normal speed with its original traffic. */
@@ -33,9 +36,11 @@ export function useSimulation(design: Design | undefined, seed = 1): SimulationS
   const [runNumber, setRunNumber] = useState(0);
   // One store for the hook's whole life; useState's initializer runs only on the first render.
   const [live] = useState(() => new LiveStore());
+  const [history] = useState(() => new MetricsHistory());
 
   useEffect(() => {
     live.set(undefined, false);
+    history.clear();
     setMetrics(undefined);
     setPlaying(false);
     setError(undefined);
@@ -48,6 +53,7 @@ export function useSimulation(design: Design | undefined, seed = 1): SimulationS
         setMetrics(message.metrics);
         setPlaying(message.playing);
         live.set(message.metrics, message.playing);
+        history.add(message.metrics);
       } else {
         setError(message.message);
       }
@@ -59,7 +65,7 @@ export function useSimulation(design: Design | undefined, seed = 1): SimulationS
       instance.terminate();
       worker.current = undefined;
     };
-  }, [design, seed, live]);
+  }, [design, seed, live, history]);
 
   const send = (message: ToWorker) => worker.current?.postMessage(message);
   return {
@@ -68,11 +74,13 @@ export function useSimulation(design: Design | undefined, seed = 1): SimulationS
     error,
     runNumber,
     live,
+    history,
     play: () => send({ type: "play" }),
     pause: () => send({ type: "pause" }),
     restart: () => {
       setError(undefined);
       setRunNumber((n) => n + 1);
+      history.clear();
       if (design) send({ type: "load", design, seed });
     },
     setSpeed: (speed) => send({ type: "setSpeed", speed }),

@@ -101,6 +101,8 @@ Why this split:
   runs smoothly although data arrives once a second.
 - Nodes and edges are built once from the design and stay the same during a run; React Flow does not rebuild
   or re-measure them for metrics updates.
+- Charts work the same way: each metrics update adds a sample to a history kept outside React state, and
+  each chart subscribes to it and redraws its own canvas with uPlot.
 - React does **not** re-render per frame. Node and edge labels subscribe to their part of a live metrics store that updates once a second.
   Only the canvas redraws every frame. Re-rendering the React tree at 60 Hz is a common performance
   mistake in this kind of app.
