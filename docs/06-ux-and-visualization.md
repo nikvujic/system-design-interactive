@@ -36,8 +36,10 @@ Left panel collapses to a story/problem tab in Problem mode.
 | Cache | Hit/miss split: hits return early (green short loop), misses continue to DB |
 | Live badge | Small per-node text: `1.2k/s · p99 45ms` (updated once a second, not every frame) |
 
-**Layout:** nodes keep the position saved in the design. Nodes without one (for example in a hand-written or
-imported file) are placed automatically, in columns by distance from the traffic source, left to right.
+**Layout:** nodes keep the position saved in the design. Nodes without a saved position (for example in a
+hand-written or imported file) are placed automatically, in columns by distance from the traffic source, left to
+right. Dragging a node saves its new position. Positions do not affect the simulation, so moving nodes never
+restarts a run.
 
 **Accessibility:** color is never the only signal. Errors also use shape (× marks), and status uses icons.
 Provide a color-blind-safe palette.

@@ -1,13 +1,18 @@
 import { DesignCanvas } from "./canvas/DesignCanvas";
 import { RunControls } from "./controls/RunControls";
-import { twoServers } from "./examples";
+import { useDesignStore } from "./design/design-store";
+import { useSimulationDesign } from "./design/simulation-design";
 import { useSimulation } from "./simulation/use-simulation";
 
 const ms = (value: number) => `${value.toFixed(1)} ms`;
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
 
 export function App() {
-  const simulation = useSimulation(twoServers);
+  const design = useDesignStore((state) => state.design);
+  const moveNode = useDesignStore((state) => state.moveNode);
+  // Only changes that matter to the simulation restart it; moving a node does not.
+  const simulated = useSimulationDesign(design);
+  const simulation = useSimulation(simulated);
   const { metrics, error } = simulation;
 
   return (
@@ -31,7 +36,7 @@ export function App() {
         }}
       >
         <strong>System Design Interactive</strong>
-        <RunControls design={twoServers} simulation={simulation} />
+        <RunControls design={simulated} simulation={simulation} />
         {metrics && (
           <>
             <span>t = {metrics.timeSeconds.toFixed(1)} s</span>
@@ -47,7 +52,7 @@ export function App() {
         {error && <span role="alert">Simulation error: {error}</span>}
       </header>
       <div style={{ flex: 1 }}>
-        <DesignCanvas design={twoServers} live={simulation.live} />
+        <DesignCanvas design={design} live={simulation.live} onMoveNode={moveNode} />
       </div>
     </main>
   );
