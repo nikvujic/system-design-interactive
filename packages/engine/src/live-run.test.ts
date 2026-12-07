@@ -156,3 +156,45 @@ describe("LiveRun", () => {
     expect(toApi1!.rejectedPerSecond + toApi2!.rejectedPerSecond).toBeCloseTo(toLb!.rejectedPerSecond, 0);
   });
 });
+
+describe("LiveRun with a database", () => {
+  /** Two servers with plenty of capacity sharing a database that finishes 1,000 queries a second. */
+  const sharedDatabase = design({
+    ...twoServers,
+    nodes: [
+      ...twoServers.nodes,
+      { id: "db", type: "database", cores: 1, maxConnections: 20, queryTime: { kind: "constant", ms: 1 } },
+    ],
+    edges: [...twoServers.edges, { from: "api-1", to: "db" }, { from: "api-2", to: "db" }],
+  });
+
+  it("limits the whole design to what the database can handle", () => {
+    const run = new LiveRun(sharedDatabase, { seed: 1 });
+    run.advance(seconds(20));
+    const metrics = run.metrics();
+    expect(metrics.throughputPerSecond).toBeGreaterThan(980);
+    expect(metrics.throughputPerSecond).toBeLessThan(1_020);
+    expect(metrics.errorRate).toBeGreaterThan(0.45);
+    expect(metrics.errorRate).toBeLessThan(0.55);
+
+    // The servers are not the bottleneck: they turn nothing away, but half their requests fail.
+    const [api1, api2, db] = ["api-1", "api-2", "db"].map((id) => node(run, id));
+    expect(db!.utilization).toBeGreaterThan(0.99);
+    for (const api of [api1!, api2!]) {
+      expect(api.utilization).toBeLessThan(0.7);
+      expect(api.rejectedPerSecond).toBe(0);
+      expect(api.failedPerSecond).toBeGreaterThan(400);
+    }
+    // Every query in the database is a request waiting in one of the servers.
+    expect(api1!.waitingOnCalls! + api2!.waitingOnCalls!).toBe(db!.inService! + db!.queueLength!);
+    expect(api1!.failedPerSecond! + api2!.failedPerSecond!).toBeCloseTo(db!.rejectedPerSecond!, 6);
+  });
+
+  it("shows the failures on the connections that lead to the database", () => {
+    const run = new LiveRun(sharedDatabase, { seed: 1 });
+    run.advance(seconds(10));
+    const edges = run.metrics().edges;
+    expect(edges).toHaveLength(5);
+    for (const edge of edges) expect(edge.rejectedPerSecond / edge.requestsPerSecond).toBeCloseTo(0.5, 1);
+  });
+});

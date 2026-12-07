@@ -3,8 +3,10 @@
  * where the exact answer is known (docs/02-simulation-engine.md §2.10). These checks validate
  * specific cases; they do not prove the engine correct for every topology or workload.
  */
+import { parseDesign } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
 import { createStream } from "./random";
+import { runDesign } from "./run-design";
 import { Server } from "./server";
 import { Simulation } from "./simulation";
 import { startPoissonSource } from "./source";
@@ -113,4 +115,56 @@ describe("Little's Law: requests inside = arrival rate x time inside", () => {
       expect(Math.abs(stats.averageInFlight - predictedInFlight) / predictedInFlight).toBeLessThan(0.01);
     });
   }
+});
+
+describe("Server calling a database: two M/M/c queues in a row", () => {
+  // With Poisson arrivals and exponential service, requests leave the first queue as a Poisson
+  // stream too (Burke's theorem), so the second behaves like a queue of its own and the mean
+  // latencies add up.
+  const lambda = 1_500;
+  const meanTime = (cores: number, mu: number) =>
+    erlangC(cores, lambda / mu) / (cores * mu - lambda) + 1 / mu;
+  const serverTime = meanTime(4, 500);
+  const databaseTime = meanTime(2, 1_000);
+
+  const parsed = parseDesign({
+    schemaVersion: 1,
+    nodes: [
+      { id: "users", type: "clients", requestsPerSecond: lambda },
+      {
+        id: "api",
+        type: "server",
+        cores: 4,
+        queueCapacity: 1_000_000,
+        serviceTime: { kind: "exponential", meanMs: 2 },
+      },
+      {
+        id: "db",
+        type: "database",
+        cores: 2,
+        maxConnections: 1_000_000,
+        queryTime: { kind: "exponential", meanMs: 1 },
+      },
+    ],
+    edges: [
+      { from: "users", to: "api" },
+      { from: "api", to: "db" },
+    ],
+  });
+  if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
+  const result = runDesign(parsed.design, { durationSeconds: 300, seed: 31 });
+  const node = (id: string) => result.nodes.find((n) => n.id === id)!;
+
+  it("matches the predicted mean latency", () => {
+    const expectedMs = (serverTime + databaseTime) * 1_000;
+    expect(Math.abs(result.latency!.meanMs - expectedMs) / expectedMs).toBeLessThan(0.03);
+  });
+
+  it("keeps the predicted number of requests in each node (Little's Law)", () => {
+    // A request stays inside the server while the database works on its query.
+    const inServer = lambda * (serverTime + databaseTime);
+    const inDatabase = lambda * databaseTime;
+    expect(Math.abs(node("api").averageInFlight! - inServer) / inServer).toBeLessThan(0.03);
+    expect(Math.abs(node("db").averageInFlight! - inDatabase) / inDatabase).toBeLessThan(0.03);
+  });
 });

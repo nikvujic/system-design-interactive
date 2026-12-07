@@ -1,4 +1,4 @@
-import { DESIGN_SCHEMA_VERSION, type Design, type Node, parseDraftDesign } from "@sdi/schema";
+import { canSendTo, DESIGN_SCHEMA_VERSION, type Design, type Node, parseDraftDesign } from "@sdi/schema";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { COLUMN_WIDTH, layoutDesign, ROW_HEIGHT } from "../canvas/layout";
@@ -20,9 +20,21 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     queueCapacity: 100,
     serviceTime: { kind: "lognormal", medianMs: 2, p99Ms: 8 },
   }),
+  database: (id) => ({
+    id,
+    type: "database",
+    cores: 4,
+    maxConnections: 200,
+    queryTime: { kind: "lognormal", medianMs: 0.5, p99Ms: 2.5 },
+  }),
 };
 
-const ID_PREFIX: Record<NodeKind, string> = { clients: "clients", load_balancer: "lb", server: "server" };
+const ID_PREFIX: Record<NodeKind, string> = {
+  clients: "clients",
+  load_balancer: "lb",
+  server: "server",
+  database: "db",
+};
 
 /** The first free id like `server-3` for a new node of this kind. */
 export function nextNodeId(design: Design, kind: NodeKind): string {
@@ -34,15 +46,17 @@ export function nextNodeId(design: Design, kind: NodeKind): string {
 }
 
 /**
- * Whether a new connection from `from` to `to` could ever be part of a valid design: not to itself,
- * not into clients, not out of a server, not a second connection between the same nodes, and not
- * one that closes a loop. Other rules (such as clients needing exactly one connection) are reported
+ * Whether a new connection from `from` to `to` could ever be part of a valid design: between node
+ * types that can call each other (`canSendTo`), not to itself, not a second connection between the
+ * same nodes, and not one that closes a loop. Other rules (such as clients needing exactly one connection) are reported
  * by `parseDesign` instead, since the design may be half-built while editing.
  */
 export function canConnect(design: Design, from: string, to: string): boolean {
   if (from === to) return false;
   const kind = (id: string) => design.nodes.find((node) => node.id === id)?.type;
-  if (kind(to) === undefined || kind(to) === "clients" || kind(from) === "server") return false;
+  const fromKind = kind(from);
+  const toKind = kind(to);
+  if (!fromKind || !toKind || !canSendTo(fromKind, toKind)) return false;
   if (design.edges.some((edge) => edge.from === from && edge.to === to)) return false;
   // A loop would form if `from` can already be reached from `to`.
   const seen = new Set<string>();

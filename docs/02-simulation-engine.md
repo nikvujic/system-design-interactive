@@ -168,6 +168,10 @@ editor offers **pattern presets** ("Cache-aside", "Write-through", "Read from re
 that generate the handler. Advanced users can open the handler editor. That keeps problem 1 simple and
 problem 40 expressive.
 
+**Implemented so far:** one fixed handler. A server processes the request on a core, then, if it is connected
+to a database, sends one query and waits for the answer before it responds. Handlers with several steps and
+presets are not implemented yet.
+
 ---
 
 ## 2.5 Resource model for a server
@@ -185,6 +189,12 @@ Real servers are limited by several things at once. Each one teaches a different
 Concurrency model is a config option, because it's a real-world distinction worth teaching:
 - **Thread-per-request** (Java/Spring classic): slots = thread pool size, e.g. 200.
 - **Event loop / async** (Node, Go): slots very high, CPU is the bottleneck.
+
+**Implemented so far:** CPU cores with a bounded queue in front of them. A request waiting for the database
+holds no core, and there is no limit on concurrency slots yet, so servers behave like the async model: a slow
+database raises latency but does not exhaust the server. A database uses the same model, with queries as
+requests. Its connection limit counts queries running or waiting, and a query beyond it is refused, which
+fails the request. Idle pooled connections are not modeled.
 
 ### Service-time distributions
 
@@ -307,6 +317,7 @@ tests check specific behaviors and do not prove correctness for every topology o
 | M/M/c (Erlang C) | Probability of waiting, mean wait | within 2% |
 | Little's Law on every node | L = λ·W (in-flight = arrival rate × time in system) | within 1% |
 | M/M/1/K (bounded queue) | Blocking probability | within 2% |
+| Server calling a database (two M/M/c queues in a row) | Mean latencies add up (Burke's theorem); Little's Law on both nodes | within 3% |
 | Cache with Zipf + LRU | Che's approximation | within 3% |
 | Load balancer round-robin, N equal servers | Equivalent to N independent M/M/1 at λ/N | within 2% |
 
@@ -326,7 +337,8 @@ The engine emits three streams, at different fidelities:
 
 1. **Metrics (aggregated, always on)**
    - Per node and per edge, in rolling sim-time windows: throughput, errors by type, utilization, queue depth, in-flight, memory.
-     Implemented so far: per server (throughput, rejections, utilization, queue length, requests in service) and
+     Implemented so far: per server and database (throughput, rejections, utilization, queue length, requests in
+     service), per server also requests waiting on the database and failed by it, and
      per edge (requests per second, and rejected requests per second among those that travelled it).
      Results are collected in 250 ms buckets of simulated time, and a window (up to the last 10 s) combines the
      most recent buckets. A long-running interactive simulation therefore shows what is happening *now*;

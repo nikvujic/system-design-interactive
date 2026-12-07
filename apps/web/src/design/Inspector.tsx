@@ -6,6 +6,7 @@ const TYPE_TITLE: Record<Node["type"], string> = {
   clients: "Clients",
   load_balancer: "Load balancer",
   server: "Server",
+  database: "Database",
 };
 
 /**

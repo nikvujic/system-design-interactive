@@ -14,6 +14,7 @@ import { ms } from "./time";
 
 /** The running pieces of a design, by node id. */
 export interface BuiltDesign {
+  /** Servers and databases: everything that processes requests on cores. */
   servers: Map<string, Server>;
   sources: Map<string, PoissonSource>;
 }
@@ -67,12 +68,20 @@ export function buildDesign(
   for (const node of design.nodes) {
     switch (node.type) {
       case "server": {
+        const databaseEdge = edgesFrom(node.id)[0];
         const server = new Server(
           sim,
           {
             cores: node.cores,
             queueCapacity: node.queueCapacity,
             serviceTime: toServiceTime(node.serviceTime),
+            call:
+              databaseEdge === undefined
+                ? undefined
+                : (request, reply) => {
+                    request.reply = reply;
+                    deliver(databaseEdge, request);
+                  },
           },
           createStream(seed, node.id),
           (request, outcome) => {
@@ -82,6 +91,22 @@ export function buildDesign(
         );
         servers.set(node.id, server);
         receivers.set(node.id, (request) => server.receive(request));
+        break;
+      }
+      case "database": {
+        const database = new Server(
+          sim,
+          {
+            cores: node.cores,
+            queueCapacity: node.maxConnections - node.cores,
+            serviceTime: toServiceTime(node.queryTime),
+          },
+          createStream(seed, node.id),
+          // The answer goes back to the server that asked, which then answers the client.
+          (request, outcome) => request.reply!(outcome),
+        );
+        servers.set(node.id, database);
+        receivers.set(node.id, (request) => database.receive(request));
         break;
       }
       case "load_balancer": {

@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "nodes": [
+    { "id": "users", "type": "clients", "requestsPerSecond": 4000 },
+    { "id": "lb", "type": "load_balancer" },
+    {
+      "id": "api-1",
+      "type": "server",
+      "cores": 4,
+      "queueCapacity": 100,
+      "serviceTime": { "kind": "lognormal", "medianMs": 2, "p99Ms": 8 }
+    },
+    {
+      "id": "api-2",
+      "type": "server",
+      "cores": 4,
+      "queueCapacity": 100,
+      "serviceTime": { "kind": "lognormal", "medianMs": 2, "p99Ms": 8 }
+    },
+    {
+      "id": "api-3",
+      "type": "server",
+      "cores": 4,
+      "queueCapacity": 100,
+      "serviceTime": { "kind": "lognormal", "medianMs": 2, "p99Ms": 8 }
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "cores": 2,
+      "maxConnections": 100,
+      "queryTime": { "kind": "lognormal", "medianMs": 0.5, "p99Ms": 2.5 }
+    }
+  ],
+  "edges": [
+    { "from": "users", "to": "lb" },
+    { "from": "lb", "to": "api-1" },
+    { "from": "lb", "to": "api-2" },
+    { "from": "lb", "to": "api-3" },
+    { "from": "api-1", "to": "db" },
+    { "from": "api-2", "to": "db" },
+    { "from": "api-3", "to": "db" }
+  ]
+}

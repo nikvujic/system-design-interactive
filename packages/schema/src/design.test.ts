@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nodeJsonSchema, parseDesign, parseDraftDesign } from "./design";
+import { canSendTo, nodeJsonSchema, parseDesign, parseDraftDesign } from "./design";
 
 const server = (id: string) => ({
   id,
@@ -7,6 +7,14 @@ const server = (id: string) => ({
   cores: 4,
   queueCapacity: 100,
   serviceTime: { kind: "lognormal", medianMs: 2, p99Ms: 8 },
+});
+
+const database = (id: string) => ({
+  id,
+  type: "database",
+  cores: 4,
+  maxConnections: 200,
+  queryTime: { kind: "lognormal", medianMs: 0.5, p99Ms: 2.5 },
 });
 
 /** Users -> load balancer -> two servers: the example from the docs. */
@@ -68,6 +76,14 @@ describe("parseDesign", () => {
     ]);
   });
 
+  it("rejects a database with fewer connections than cores", () => {
+    const design = validDesign();
+    design.nodes.push({ ...database("db"), maxConnections: 2 } as never);
+    expect(errorsOf(design)).toEqual([
+      "nodes[4].maxConnections: Max connections must be at least the number of cores",
+    ]);
+  });
+
   describe("graph rules", () => {
     it("rejects connections to nodes that don't exist", () => {
       const design = validDesign();
@@ -93,10 +109,37 @@ describe("parseDesign", () => {
       expect(errorsOf(design)).toContain('nodes[1]: Load balancer "lb" must connect to at least one node');
     });
 
-    it("rejects servers connecting onward, which the engine can't run yet", () => {
+    it("accepts servers sharing a database", () => {
       const design = validDesign();
-      design.edges.push({ from: "api-1", to: "api-2" });
-      expect(errorsOf(design)).toContain('nodes[2]: Server "api-1" cannot connect onward yet');
+      design.nodes.push(database("db") as never);
+      design.edges.push({ from: "api-1", to: "db" }, { from: "api-2", to: "db" });
+      expect(parseDesign(design).ok).toBe(true);
+    });
+
+    it("rejects connections between types that cannot call each other", () => {
+      const design = validDesign();
+      design.nodes.push(database("db") as never);
+      design.edges.push(
+        { from: "api-1", to: "api-2" },
+        { from: "lb", to: "db" },
+        { from: "db", to: "api-1" },
+      );
+      expect(errorsOf(design)).toEqual(
+        expect.arrayContaining([
+          'edges[3]: Server "api-1" cannot connect to server "api-2"',
+          'edges[4]: Load balancer "lb" cannot connect to database "db"',
+          'edges[5]: Database "db" cannot connect to server "api-1"',
+        ]),
+      );
+      expect(canSendTo("server", "database")).toBe(true);
+      expect(canSendTo("clients", "database")).toBe(false);
+    });
+
+    it("rejects a server connected to two databases", () => {
+      const design = validDesign();
+      design.nodes.push(database("db-1") as never, database("db-2") as never);
+      design.edges.push({ from: "api-1", to: "db-1" }, { from: "api-1", to: "db-2" });
+      expect(errorsOf(design)).toEqual(['nodes[2]: Server "api-1" can connect to only one database for now']);
     });
 
     it("rejects connections that form a loop", () => {
@@ -131,8 +174,15 @@ describe("nodeJsonSchema", () => {
     expect(variants[2]?.initial).toEqual({ medianMs: 2, p99Ms: 8 });
   });
 
+  it("labels a database's query time as its own field, with the same variants", () => {
+    const queryTime = nodeJsonSchema("database").properties?.queryTime;
+    expect(queryTime?.title).toBe("Query time");
+    expect(queryTime?.oneOf).toHaveLength(3);
+    expect(nodeJsonSchema("server").properties?.serviceTime?.title).toBe("Processing time");
+  });
+
   it("gives every editable field a label", () => {
-    for (const type of ["clients", "load_balancer", "server"] as const) {
+    for (const type of ["clients", "load_balancer", "server", "database"] as const) {
       const properties = nodeJsonSchema(type).properties ?? {};
       for (const [name, property] of Object.entries(properties)) {
         if (["id", "type", "position"].includes(name)) continue;

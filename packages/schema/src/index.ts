@@ -1,6 +1,9 @@
 export {
   type ClientsNode,
   ClientsNodeSchema,
+  canSendTo,
+  type DatabaseNode,
+  DatabaseNodeSchema,
   DESIGN_SCHEMA_VERSION,
   type Design,
   DesignSchema,

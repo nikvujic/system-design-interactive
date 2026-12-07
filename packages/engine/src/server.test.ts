@@ -48,6 +48,36 @@ describe("Server", () => {
     expect(outcomes.filter((o) => o === "rejected")).toHaveLength(1);
     expect(outcomes.filter((o) => o === "ok")).toHaveLength(2);
   });
+
+  it("frees its core while waiting for a call, and answers when the call does", () => {
+    const sim = new Simulation();
+    const finished: [id: number, outcome: Outcome, at: number][] = [];
+    const server = new Server(
+      sim,
+      {
+        cores: 1,
+        queueCapacity: 10,
+        serviceTime: constant5ms,
+        // The called node takes 20 ms, and refuses request 1.
+        call: (request, reply) => sim.schedule(ms(20), () => reply(request.id === 1 ? "rejected" : "ok")),
+      },
+      createStream(1, "server"),
+      (request, outcome) => finished.push([request.id, outcome, sim.now]),
+    );
+    for (let id = 0; id < 2; id++) server.receive({ id, createdAt: 0 });
+
+    sim.run(ms(12));
+    expect([server.inService, server.waitingOnCalls]).toEqual([0, 2]);
+    sim.run(ms(100));
+    // Request 1 started at 5 ms, when request 0 left the core, not at 25 ms, when it was answered.
+    expect(finished).toEqual([
+      [0, "ok", ms(25)],
+      [1, "rejected", ms(30)],
+    ]);
+    expect(server.stats).toMatchObject({ completed: 1, failed: 1, rejected: 0 });
+    // 25 ms + 30 ms spent inside, over 100 ms.
+    expect(server.stats.averageInFlight).toBeCloseTo(0.55);
+  });
 });
 
 /** Poisson traffic into one server with exponential service times; returns latencies. */

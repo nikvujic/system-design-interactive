@@ -156,11 +156,67 @@ export const ServerNodeSchema = z.object({
   serviceTime: ServiceTimeSchema,
 });
 
+export const DatabaseNodeSchema = z
+  .object({
+    ...NodeBase,
+    type: z.literal("database"),
+    cores: z
+      .number()
+      .int()
+      .min(1)
+      .max(256)
+      .meta(field({ title: "Cores", description: "Queries processed at the same time, one per core." })),
+    /** Queries inside the database at once, running or waiting; beyond this, new ones are refused. */
+    maxConnections: z
+      .number()
+      .int()
+      .min(1)
+      .max(1_000_000)
+      .meta(
+        field({
+          title: "Max connections",
+          description:
+            "Queries that can be in the database at once, running or waiting for a core. Beyond this, new queries are refused and their requests fail.",
+        }),
+      ),
+    queryTime: ServiceTimeSchema.meta(
+      field({
+        title: "Query time",
+        description: "How long one query takes on a core, not counting waiting.",
+      }),
+    ),
+  })
+  .refine((database) => database.maxConnections >= database.cores, {
+    message: "Max connections must be at least the number of cores",
+    path: ["maxConnections"],
+  });
+
 export const NodeSchema = z.discriminatedUnion("type", [
   ClientsNodeSchema,
   LoadBalancerNodeSchema,
   ServerNodeSchema,
+  DatabaseNodeSchema,
 ]);
+
+/** Which node types each node type can send requests to. */
+const SENDS_TO: Record<Node["type"], readonly Node["type"][]> = {
+  clients: ["load_balancer", "server"],
+  load_balancer: ["load_balancer", "server"],
+  server: ["database"],
+  database: [],
+};
+
+/** Whether a connection between these node types is allowed. Used by validation and the editor. */
+export function canSendTo(from: Node["type"], to: Node["type"]): boolean {
+  return SENDS_TO[from].includes(to);
+}
+
+const TYPE_NAME: Record<Node["type"], string> = {
+  clients: "clients",
+  load_balancer: "load balancer",
+  server: "server",
+  database: "database",
+};
 
 export const EdgeSchema = z.object({ from: NodeId, to: NodeId });
 
@@ -206,7 +262,8 @@ export const DraftDesignSchema = z
  *
  * Besides each field's own rules, the design as a whole must make sense as a graph (checked in
  * `superRefine` below). The rules reflect what the engine can run today: clients send to exactly
- * one node, load balancers spread traffic over one or more nodes, and servers are endpoints.
+ * one node, load balancers spread traffic over one or more nodes, servers may call one database,
+ * and databases are endpoints.
  */
 export const DesignSchema = z
   .object({
@@ -247,6 +304,13 @@ export const DesignSchema = z
           message: "Clients only send traffic; nothing can connect to them",
           path,
         });
+      } else if (from && to && from !== to && !canSendTo(from.type, to.type)) {
+        const name = `${TYPE_NAME[from.type]} "${from.id}"`;
+        ctx.addIssue({
+          code: "custom",
+          message: `${name[0]!.toUpperCase()}${name.slice(1)} cannot connect to ${TYPE_NAME[to.type]} "${to.id}"`,
+          path,
+        });
       }
       outgoing.set(edge.from, (outgoing.get(edge.from) ?? 0) + 1);
     });
@@ -271,8 +335,12 @@ export const DesignSchema = z
           path,
         });
       }
-      if (node.type === "server" && count > 0) {
-        ctx.addIssue({ code: "custom", message: `Server "${node.id}" cannot connect onward yet`, path });
+      if (node.type === "server" && count > 1) {
+        ctx.addIssue({
+          code: "custom",
+          message: `Server "${node.id}" can connect to only one database for now`,
+          path,
+        });
       }
     });
 
@@ -320,6 +388,7 @@ export type ServiceTimeSpec = z.infer<typeof ServiceTimeSchema>;
 export type ClientsNode = z.infer<typeof ClientsNodeSchema>;
 export type LoadBalancerNode = z.infer<typeof LoadBalancerNodeSchema>;
 export type ServerNode = z.infer<typeof ServerNodeSchema>;
+export type DatabaseNode = z.infer<typeof DatabaseNodeSchema>;
 export type Node = z.infer<typeof NodeSchema>;
 export type Edge = z.infer<typeof EdgeSchema>;
 export type Design = z.infer<typeof DesignSchema>;
@@ -367,6 +436,7 @@ export function nodeJsonSchema(type: Node["type"]): JsonSchema {
     clients: ClientsNodeSchema,
     load_balancer: LoadBalancerNodeSchema,
     server: ServerNodeSchema,
+    database: DatabaseNodeSchema,
   }[type];
   return z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as JsonSchema;
 }

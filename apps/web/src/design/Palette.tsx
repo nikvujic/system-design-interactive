@@ -4,6 +4,7 @@ const KINDS: { kind: NodeKind; label: string; hint: string }[] = [
   { kind: "clients", label: "Clients", hint: "Users sending requests" },
   { kind: "load_balancer", label: "Load balancer", hint: "Spreads requests over servers" },
   { kind: "server", label: "Server", hint: "Processes requests on its cores" },
+  { kind: "database", label: "Database", hint: "Answers queries from servers" },
 ];
 
 /** Buttons that add a component to the design. */

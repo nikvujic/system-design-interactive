@@ -12,6 +12,8 @@ export interface SimRequest {
   particleId?: number;
   /** Live runs only: indexes of the connections the request travelled, in order. */
   route?: number[];
+  /** Set while a server waits for another node to answer: how that node hands back its outcome. */
+  reply?: (outcome: Outcome) => void;
 }
 
 export type Outcome = "ok" | "rejected";
@@ -23,6 +25,12 @@ export interface ServerConfig {
   queueCapacity: number;
   /** Draws how long one request takes to process. */
   serviceTime: ServiceTime;
+  /**
+   * Sends the request on to another node (such as a database) after processing, and calls `reply`
+   * with the outcome. The request stays inside the server until then, but does not hold a core.
+   * Without it, a request is answered as soon as it is processed.
+   */
+  call?: (request: SimRequest, reply: (outcome: Outcome) => void) => void;
 }
 
 /** First-in, first-out queue. Avoids `Array.shift()`, which copies the whole array each time. */
@@ -52,13 +60,15 @@ class Fifo<T> {
 
 /** Counters a server keeps about everything it has done so far. */
 export interface ServerStats {
-  /** Requests that finished processing. */
+  /** Requests answered successfully. */
   completed: number;
   /** Requests turned away because the queue was full. */
   rejected: number;
+  /** Requests that were processed here but failed because the node called afterwards refused them. */
+  failed: number;
   /** Requests that found every core busy and had to wait. */
   waited: number;
-  /** Average number of requests inside the server (waiting or in service) since time 0. */
+  /** Average number of requests inside the server (waiting, in service or calling) since time 0. */
   averageInFlight: number;
   /** Average share of cores that were busy since time 0, from 0 to 1. */
   utilization: number;
@@ -73,13 +83,17 @@ export interface ServerStats {
 /**
  * A server with a fixed number of cores and a bounded waiting queue.
  * Arriving requests start on a free core, otherwise wait, otherwise are rejected.
+ * Databases use the same model, with queries as requests.
  */
 export class Server {
   private busyCores = 0;
   private readonly waiting = new Fifo<SimRequest>();
+  /** Requests processed here that wait for another node's answer. */
+  private calling = 0;
 
   private completed = 0;
   private rejected = 0;
+  private failed = 0;
   private waited = 0;
   // Time-weighted totals: "requests inside x how long they were inside", summed over time.
   private inFlightArea = 0;
@@ -107,14 +121,20 @@ export class Server {
     return this.waiting.length;
   }
 
+  /** Requests currently waiting for another node's answer, without holding a core. */
+  get waitingOnCalls(): number {
+    return this.calling;
+  }
+
   get stats(): ServerStats {
     const now = this.sim.now;
     const elapsed = now - this.lastChange;
-    const inFlightArea = this.inFlightArea + (this.busyCores + this.waiting.length) * elapsed;
+    const inFlightArea = this.inFlightArea + this.inFlight * elapsed;
     const busyCoreArea = this.busyCoreArea + this.busyCores * elapsed;
     return {
       completed: this.completed,
       rejected: this.rejected,
+      failed: this.failed,
       waited: this.waited,
       averageInFlight: now === 0 ? 0 : inFlightArea / now,
       utilization: now === 0 ? 0 : busyCoreArea / now / this.config.cores,
@@ -144,17 +164,35 @@ export class Server {
   private finish(request: SimRequest): void {
     this.accumulate();
     this.busyCores--;
-    this.completed++;
-    this.onDone(request, "ok");
+    if (this.config.call) {
+      this.calling++;
+      this.config.call(request, (outcome) => this.answer(request, outcome));
+    } else {
+      this.completed++;
+      this.onDone(request, "ok");
+    }
     const next = this.waiting.shift();
     if (next !== undefined) this.start(next);
+  }
+
+  /** The called node answered: the request leaves the server with that outcome. */
+  private answer(request: SimRequest, outcome: Outcome): void {
+    this.accumulate();
+    this.calling--;
+    if (outcome === "ok") this.completed++;
+    else this.failed++;
+    this.onDone(request, outcome);
+  }
+
+  private get inFlight(): number {
+    return this.busyCores + this.waiting.length + this.calling;
   }
 
   /** Adds the time since the last change to the time-weighted totals. Call before any change. */
   private accumulate(): void {
     const now = this.sim.now;
     const elapsed = now - this.lastChange;
-    this.inFlightArea += (this.busyCores + this.waiting.length) * elapsed;
+    this.inFlightArea += this.inFlight * elapsed;
     this.busyCoreArea += this.busyCores * elapsed;
     this.lastChange = now;
   }

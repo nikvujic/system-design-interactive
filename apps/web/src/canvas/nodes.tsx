@@ -1,3 +1,4 @@
+import type { LiveNodeMetrics } from "@sdi/engine";
 import { Handle, type NodeProps, type NodeTypes, Position } from "@xyflow/react";
 import type { ReactNode } from "react";
 import { useNodeMetrics } from "./live-store";
@@ -5,7 +6,7 @@ import type { CanvasNode } from "./to-flow";
 
 type Props = NodeProps<CanvasNode>;
 
-/** How loaded a server is. Shown as a border color and always also as text, never color alone. */
+/** How loaded a server or database is. Shown as a border color and always also as text, never color alone. */
 export function heat(utilization: number | undefined): "idle" | "ok" | "busy" | "saturated" {
   if (utilization === undefined) return "idle";
   if (utilization >= 0.9) return "saturated";
@@ -65,28 +66,63 @@ function LoadBalancerNode({ data }: Props) {
   );
 }
 
-function ServerNode({ data }: Props) {
-  const m = useNodeMetrics(data.node.id);
-  if (data.node.type !== "server") return null;
-  const level = heat(m?.utilization);
+/** The live numbers servers and databases share, with room for more lines below. */
+function Load({ metrics: m, children }: { metrics: LiveNodeMetrics | undefined; children: ReactNode }) {
+  if (m?.utilization === undefined) return "not running";
   return (
-    <Box title={data.node.id} kind={`Server · ${data.node.cores} cores`} border={HEAT_COLOR[level]} inputs>
-      {m?.utilization === undefined ? (
-        "not running"
-      ) : (
-        <>
+    <>
+      <div>
+        {Math.round(m.utilization * 100)}% busy{heat(m.utilization) === "saturated" ? " (saturated)" : ""}
+      </div>
+      <div>
+        {perSecond(m.completedPerSecond ?? 0)} served
+        {(m.rejectedPerSecond ?? 0) > 0 && <> · {perSecond(m.rejectedPerSecond ?? 0)} rejected</>}
+      </div>
+      {children}
+    </>
+  );
+}
+
+const cores = (count: number) => `${count} ${count === 1 ? "core" : "cores"}`;
+
+function ServerNode({ data, id }: Props) {
+  const m = useNodeMetrics(id);
+  const { node } = data;
+  if (node.type !== "server") return null;
+  return (
+    <Box
+      title={id}
+      kind={`Server · ${cores(node.cores)}`}
+      border={HEAT_COLOR[heat(m?.utilization)]}
+      inputs
+      outputs
+    >
+      <Load metrics={m}>
+        <div>
+          queue {m?.queueLength ?? 0} / {node.queueCapacity}
+        </div>
+        {data.callsDatabase && (
           <div>
-            {Math.round(m.utilization * 100)}% busy{level === "saturated" ? " (saturated)" : ""}
+            {m?.waitingOnCalls ?? 0} waiting on database
+            {(m?.failedPerSecond ?? 0) > 0 && <> · {perSecond(m?.failedPerSecond ?? 0)} failed</>}
           </div>
-          <div>
-            {perSecond(m.completedPerSecond ?? 0)} served
-            {(m.rejectedPerSecond ?? 0) > 0 && <> · {perSecond(m.rejectedPerSecond ?? 0)} rejected</>}
-          </div>
-          <div>
-            queue {m.queueLength ?? 0} / {data.node.queueCapacity}
-          </div>
-        </>
-      )}
+        )}
+      </Load>
+    </Box>
+  );
+}
+
+function DatabaseNode({ data, id }: Props) {
+  const m = useNodeMetrics(id);
+  const { node } = data;
+  if (node.type !== "database") return null;
+  return (
+    <Box title={id} kind={`Database · ${cores(node.cores)}`} border={HEAT_COLOR[heat(m?.utilization)]} inputs>
+      <Load metrics={m}>
+        <div>
+          connections {(m?.inService ?? 0) + (m?.queueLength ?? 0)} / {node.maxConnections}
+        </div>
+      </Load>
     </Box>
   );
 }
@@ -96,4 +132,5 @@ export const nodeTypes = {
   clients: ClientsNode,
   load_balancer: LoadBalancerNode,
   server: ServerNode,
+  database: DatabaseNode,
 } satisfies NodeTypes;

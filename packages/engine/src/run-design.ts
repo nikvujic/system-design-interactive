@@ -28,7 +28,7 @@ export interface LatencySummary {
 export interface NodeResult {
   id: string;
   type: Node["type"];
-  /** Servers only: requests processed and rejected, utilization and average requests inside. */
+  /** Servers and databases: requests answered and turned away, utilization and average requests inside. */
   completed?: number;
   rejected?: number;
   utilization?: number;

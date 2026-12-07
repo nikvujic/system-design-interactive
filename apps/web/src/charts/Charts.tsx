@@ -6,7 +6,8 @@ const perSecond = (value: number) => `${value < 10 ? value.toFixed(1) : value.to
 const percent = (value: number) => `${(value * 100).toFixed(0)}%`;
 
 /**
- * The run over time: latency, throughput against rejected requests, and how busy each server is.
+ * The run over time: latency, throughput against rejected requests, and how busy each
+ * server and database is.
  * Each point is the average over the last few seconds of simulated time.
  */
 export function Charts({ history }: { history: MetricsHistory }) {
@@ -40,7 +41,7 @@ export function Charts({ history }: { history: MetricsHistory }) {
         ]}
       />
       <TimeChart
-        title="Server utilization"
+        title="Utilization"
         history={history}
         formatValue={percent}
         maxY={1}

@@ -124,6 +124,18 @@ describe("canConnect", () => {
     expect(canConnect(store().design, "lb-1", "api-1")).toBe(true);
   });
 
+  it("lets servers, and only servers, connect to a database", () => {
+    const db = store().addNode("database");
+    expect(db).toBe("db-1");
+    expect(canConnect(store().design, "api-1", db)).toBe(true);
+    expect(canConnect(store().design, "lb", db)).toBe(false);
+    expect(canConnect(store().design, "users", db)).toBe(false);
+    expect(canConnect(store().design, db, "api-1")).toBe(false);
+    store().connect("api-1", db);
+    store().connect("api-2", db);
+    expect(isValid()).toBe(true);
+  });
+
   it("refuses connections that can never be valid", () => {
     const design = store().design;
     expect(canConnect(design, "lb", "lb")).toBe(false);

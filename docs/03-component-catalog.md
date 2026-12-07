@@ -127,6 +127,10 @@ Hit ratio is **emergent**: it comes from size + key distribution + TTL. See engi
 | Failover | manual | auto: ~30 s promotion with data-loss window |
 | Sharding | off | hash / range by key: **hot shards** emerge from Zipf keys |
 
+**Implemented so far:** cores (default 4), max connections (default 200) and one query time for all queries
+(default median 0.5 ms, p99 2.5 ms, about 6,000 queries/s on 4 cores). These are initial estimates. Reads and
+writes are not distinguished yet, and memory, replicas, failover and sharding are not modeled.
+
 ### NoSQL / Key-Value Store (DynamoDB/Cassandra-like)
 Partitioned by key, horizontally scalable, per-partition throughput limits (hot partitions!),
 tunable consistency (read your quorum: latency vs staleness).

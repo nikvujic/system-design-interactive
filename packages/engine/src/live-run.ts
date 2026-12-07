@@ -20,14 +20,18 @@ export interface LiveNodeMetrics {
   type: Node["type"];
   /** Clients only: the traffic they currently send, in requests per second. */
   requestsPerSecond?: number;
-  /** Servers only, over the window: requests processed and rejected per second. */
+  /** Servers and databases, over the window: requests answered and turned away per second. */
   completedPerSecond?: number;
   rejectedPerSecond?: number;
-  /** Servers only, over the window: average share of busy cores, from 0 to 1. */
+  /** Servers only, over the window: requests per second that failed because the database refused them. */
+  failedPerSecond?: number;
+  /** Servers and databases, over the window: average share of busy cores, from 0 to 1. */
   utilization?: number;
-  /** Servers only, right now: requests on a core and requests waiting for one. */
+  /** Servers and databases, right now: requests on a core and requests waiting for one. */
   inService?: number;
   queueLength?: number;
+  /** Servers only, right now: requests waiting for the database's answer. */
+  waitingOnCalls?: number;
 }
 
 /** Traffic on one connection over the window. */
@@ -61,10 +65,11 @@ export interface LiveMetrics {
   eventsProcessed: number;
 }
 
-/** Running totals of one server, read at the start of a bucket. */
+/** Running totals of one server or database, read at the start of a bucket. */
 interface ServerReading {
   completed: number;
   rejected: number;
+  failed: number;
   busyCoreMicros: number;
 }
 
@@ -74,7 +79,7 @@ interface Bucket {
   completed: number;
   rejected: number;
   latencies: Histogram;
-  /** Server totals when the bucket started, by node id. */
+  /** Server and database totals when the bucket started, by node id. */
   servers: Map<string, ServerReading>;
   /** Per connection (index in `design.edges`): requests that travelled it, and of those, rejections. */
   edgeRequests: number[];
@@ -206,7 +211,7 @@ export class LiveRun {
           };
         }
         const server = this.servers.get(node.id);
-        if (node.type !== "server" || !server) return { id: node.id, type: node.type };
+        if (node.type === "load_balancer" || !server) return { id: node.id, type: node.type };
         const stats = server.stats;
         const start = first.servers.get(node.id)!;
         return {
@@ -220,6 +225,10 @@ export class LiveRun {
               : (stats.busyCoreMicros - start.busyCoreMicros) / (now - first.start) / node.cores,
           inService: server.inService,
           queueLength: server.queueLength,
+          ...(node.type === "server" && {
+            failedPerSecond: perSecond(stats.failed - start.failed),
+            waitingOnCalls: server.waitingOnCalls,
+          }),
         };
       }),
       edges: this.design.edges.map((edge, i) => ({
@@ -250,8 +259,8 @@ export class LiveRun {
   private startBucket(): void {
     const servers = new Map<string, ServerReading>();
     for (const [id, server] of this.servers) {
-      const { completed, rejected, busyCoreMicros } = server.stats;
-      servers.set(id, { completed, rejected, busyCoreMicros });
+      const { completed, rejected, failed, busyCoreMicros } = server.stats;
+      servers.set(id, { completed, rejected, failed, busyCoreMicros });
     }
     this.buckets.push({
       start: this.sim.now,
