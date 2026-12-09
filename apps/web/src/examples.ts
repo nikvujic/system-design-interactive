@@ -1,11 +1,31 @@
 import { type Design, parseDesign } from "@sdi/schema";
+import databaseBottleneck from "../../../examples/database-bottleneck.json";
+import databaseWithCache from "../../../examples/database-with-cache.json";
+import oneServerOverloaded from "../../../examples/one-server-overloaded.json";
+import readReplicas from "../../../examples/read-replicas.json";
 import twoServersJson from "../../../examples/two-servers.json";
 
-function load(name: string, json: unknown): Design {
+function load(file: string, json: unknown): Design {
   const parsed = parseDesign(json);
-  if (!parsed.ok) throw new Error(`examples/${name} is invalid:\n${parsed.errors.join("\n")}`);
+  if (!parsed.ok) throw new Error(`examples/${file} is invalid:\n${parsed.errors.join("\n")}`);
   return parsed.design;
 }
 
-/** The example designs bundled with the app, validated when the app loads. */
-export const twoServers = load("two-servers.json", twoServersJson);
+export interface Example {
+  /** File name in the repository's `examples/` folder. */
+  file: string;
+  title: string;
+  design: Design;
+}
+
+/** The example designs bundled with the app, simplest first, validated when the app loads. */
+export const EXAMPLES: readonly Example[] = [
+  { file: "two-servers.json", title: "Two servers behind a load balancer", json: twoServersJson },
+  { file: "one-server-overloaded.json", title: "One overloaded server", json: oneServerOverloaded },
+  { file: "database-bottleneck.json", title: "Servers sharing a busy database", json: databaseBottleneck },
+  { file: "database-with-cache.json", title: "Database with a cache", json: databaseWithCache },
+  { file: "read-replicas.json", title: "Database with read replicas", json: readReplicas },
+].map(({ file, title, json }) => ({ file, title, design: load(file, json) }));
+
+/** The design the Sandbox starts with on a first visit. */
+export const twoServers = EXAMPLES[0]!.design;

@@ -16,7 +16,17 @@ const TYPE_TITLE: Record<Node["type"], string> = {
  * here. A value is applied when the input loses focus or Enter is pressed, and only if the node
  * schema accepts it; otherwise the reason is shown under the field.
  */
-export function Inspector({ node, onChange }: { node: Node; onChange: (node: Node) => void }) {
+export function Inspector({
+  node,
+  onChange,
+  onDelete,
+  onClose,
+}: {
+  node: Node;
+  onChange: (node: Node) => void;
+  onDelete: () => void;
+  onClose: () => void;
+}) {
   const schema = useMemo(() => nodeJsonSchema(node.type), [node.type]);
   // Errors belong to the node version they were found on; once the node changes (an accepted
   // edit, or undo) they no longer apply.
@@ -98,16 +108,24 @@ export function Inspector({ node, onChange }: { node: Node; onChange: (node: Nod
       aria-label="Inspector"
       style={{ display: "flex", flexDirection: "column", gap: 12, fontSize: 13 }}
     >
-      <div>
-        <div style={{ fontSize: 11, textTransform: "uppercase", color: "#6b7280" }}>
-          {TYPE_TITLE[node.type]}
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontSize: 11, textTransform: "uppercase", color: "#6b7280" }}>
+            {TYPE_TITLE[node.type]}
+          </div>
+          <strong style={{ fontSize: 15 }}>{node.id}</strong>
         </div>
-        <strong style={{ fontSize: 15 }}>{node.id}</strong>
+        <button type="button" onClick={onClose} aria-label="Close" title="Close">
+          ×
+        </button>
       </div>
       {editableFields(schema).map(([name, field]) =>
         renderField([name], field, (node as Record<string, unknown>)[name]),
       )}
       {errors.get("") && <p style={{ color: "#991b1b", margin: 0 }}>{errors.get("")}</p>}
+      <button type="button" onClick={onDelete} title="Remove this component and its connections (Delete)">
+        Delete {TYPE_TITLE[node.type].toLowerCase()}
+      </button>
     </section>
   );
 }

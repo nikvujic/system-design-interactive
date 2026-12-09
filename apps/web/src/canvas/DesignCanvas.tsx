@@ -37,10 +37,13 @@ export interface DesignEditing {
  */
 export const DesignCanvas = memo(function DesignCanvas({
   design,
+  selectedId,
   live,
   editing,
 }: {
   design: Design;
+  /** The node shown in the inspector. When it is closed from outside, the canvas deselects the node too. */
+  selectedId: string | undefined;
   live: LiveStore;
   editing: DesignEditing;
 }) {
@@ -62,6 +65,18 @@ export const DesignCanvas = memo(function DesignCanvas({
       flow.edges.map((edge) => ({ ...edge, selected: previous.find((p) => p.id === edge.id)?.selected })),
     );
   }, [flow]);
+
+  useEffect(() => {
+    // The inspector was closed: deselect the node, or it would stay highlighted, clicking it would not
+    // open the inspector again, and Delete would remove it. Several selected nodes also show no
+    // inspector, so they are left alone.
+    if (selectedId !== undefined) return;
+    setNodes((current) =>
+      current.filter((node) => node.selected).length === 1
+        ? current.map((node) => (node.selected ? { ...node, selected: false } : node))
+        : current,
+    );
+  }, [selectedId]);
 
   const onNodesChange: OnNodesChange<CanvasNode> = (changes) =>
     setNodes((current) => changes.applyTo(current));

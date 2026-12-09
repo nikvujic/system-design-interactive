@@ -91,13 +91,24 @@ export function App() {
         </aside>
         <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
           <div style={{ flex: 1, minHeight: 0 }}>
-            <DesignCanvas design={design} live={simulation.live} editing={editing} />
+            <DesignCanvas
+              design={design}
+              selectedId={selected?.id}
+              live={simulation.live}
+              editing={editing}
+            />
           </div>
           {runnable && <Charts history={simulation.history} />}
         </div>
         {selected && (
           <aside style={{ width: 260, padding: 12, borderLeft: "1px solid #e5e7eb", overflowY: "auto" }}>
-            <Inspector key={selected.id} node={selected} onChange={updateNode} />
+            <Inspector
+              key={selected.id}
+              node={selected}
+              onChange={updateNode}
+              onDelete={() => editing.remove([selected.id], [])}
+              onClose={() => editing.select(undefined)}
+            />
           </aside>
         )}
       </div>

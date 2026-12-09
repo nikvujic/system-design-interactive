@@ -371,7 +371,8 @@ export const DraftDesignSchema = z
 export const DesignSchema = z
   .object({
     schemaVersion: z.literal(DESIGN_SCHEMA_VERSION),
-    nodes: z.array(NodeSchema).min(1),
+    // No `.min(1)`: the rule that a design needs a clients node already explains an empty design.
+    nodes: z.array(NodeSchema),
     edges: z.array(EdgeSchema),
   })
   .superRefine((design, ctx) => {

@@ -17,11 +17,16 @@ export function simulationKey(design: Design): string {
  * `nodes[3]: ...` becomes `server-2: ...`.
  */
 export function describeProblems(design: Design, errors: readonly string[]): string[] {
+  if (design.nodes.length === 0)
+    return ["The design is empty. Add Clients, then a Server, and connect them."];
   return errors.map((error) =>
-    error.replace(/^nodes\[(\d+)\](\.\w+)?: /, (match, index: string) => {
-      const node = design.nodes[Number(index)];
-      return node ? `${node.id}: ` : match;
-    }),
+    error
+      .replace(/^nodes\[(\d+)\](\.\w+)?: /, (match, index: string) => {
+        const node = design.nodes[Number(index)];
+        return node ? `${node.id}: ` : match;
+      })
+      // Problems with the design as a whole need no location.
+      .replace(/^(nodes|edges): /, ""),
   );
 }
 

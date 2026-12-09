@@ -193,6 +193,22 @@ describe("nextNodeId", () => {
 });
 
 describe("describeProblems", () => {
+  it("gives a starting hint for an empty design", () => {
+    const empty = { schemaVersion: 2 as const, nodes: [], edges: [] };
+    const parsed = parseDesign(empty);
+    if (parsed.ok) throw new Error("expected problems");
+    expect(parsed.errors).toEqual(["nodes: A design needs at least one clients node"]);
+    expect(describeProblems(empty, parsed.errors)).toEqual([
+      "The design is empty. Add Clients, then a Server, and connect them.",
+    ]);
+  });
+
+  it("drops the location of problems with the whole design", () => {
+    expect(describeProblems(twoServers, ["edges: Connections form a loop (a -> b -> a)"])).toEqual([
+      "Connections form a loop (a -> b -> a)",
+    ]);
+  });
+
   it("names nodes instead of list positions", () => {
     store().remove([], ["lb->api-1", "lb->api-2"]);
     const parsed = parseDesign(store().design);

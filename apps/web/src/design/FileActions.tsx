@@ -1,10 +1,14 @@
 import type { Design } from "@sdi/schema";
+import { DESIGN_SCHEMA_VERSION } from "@sdi/schema";
 import { useRef, useState } from "react";
-import { twoServers } from "../examples";
+import { EXAMPLES } from "../examples";
 import { downloadDesign, readDesignFile } from "./files";
 
+/** An empty canvas. */
+const EMPTY_DESIGN: Design = { schemaVersion: DESIGN_SCHEMA_VERSION, nodes: [], edges: [] };
+
 /**
- * Export the design as a JSON file, import one, or start over from the example. The design is also
+ * Start a new design, load an example, or export the design as a JSON file and import one. The design is also
  * saved automatically in the browser; files are for keeping or sharing designs, and can be run with
  * `pnpm sim run`.
  */
@@ -25,6 +29,39 @@ export function FileActions({ design, onLoad }: { design: Design; onLoad: (desig
   return (
     <section aria-label="Design file" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <strong style={{ fontSize: 12, textTransform: "uppercase", color: "#6b7280" }}>Design</strong>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button
+          type="button"
+          style={{ flex: 1 }}
+          onClick={() => {
+            setErrors([]);
+            onLoad(EMPTY_DESIGN);
+          }}
+        >
+          New
+        </button>
+        <select
+          aria-label="Load example"
+          style={{ flex: 2, minWidth: 0 }}
+          value=""
+          onChange={(event) => {
+            const example = EXAMPLES.find((e) => e.file === event.target.value);
+            if (example) {
+              setErrors([]);
+              onLoad(example.design);
+            }
+          }}
+        >
+          <option value="" disabled>
+            Load example…
+          </option>
+          {EXAMPLES.map((example) => (
+            <option key={example.file} value={example.file}>
+              {example.title}
+            </option>
+          ))}
+        </select>
+      </div>
       <button type="button" onClick={() => downloadDesign(design)}>
         Export JSON
       </button>
@@ -43,18 +80,9 @@ export function FileActions({ design, onLoad }: { design: Design; onLoad: (desig
           event.target.value = "";
         }}
       />
-      <button
-        type="button"
-        onClick={() => {
-          if (window.confirm("Replace the current design with the example? Export it first to keep it.")) {
-            setErrors([]);
-            onLoad(twoServers);
-          }
-        }}
-      >
-        Load example
-      </button>
-      <p style={{ fontSize: 12, color: "#6b7280", margin: 0 }}>Saved in this browser automatically.</p>
+      <p style={{ fontSize: 12, color: "#6b7280", margin: 0 }}>
+        Saved in this browser automatically. New and loading an example can be undone.
+      </p>
       {errors.length > 0 && (
         <ul role="alert" style={{ fontSize: 12, color: "#991b1b", margin: 0, paddingLeft: 16 }}>
           {errors.map((error) => (
