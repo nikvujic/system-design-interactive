@@ -4,7 +4,23 @@ A LeetCode-style platform for **system design**. Instead of writing code, users 
 (load balancers, servers, caches, databases, queues, CDNs...), configure them, and run a **realistic traffic
 simulation** to see whether the design meets its targets: latency, error rate, availability, and cost.
 
-> Status: early development (Phase 0: simulation engine spike).
+> Status: early development. Phase 0 (simulation engine) is complete. Phase 1, the Sandbox, is in progress: a
+> browser editor with clients, load balancers, servers, databases (with read replicas) and caches, running a live
+> simulation. See the [Roadmap](docs/07-roadmap.md).
+
+## Getting started
+
+Requires Node.js 24 and pnpm (enabled with `corepack enable`).
+
+```bash
+pnpm install
+pnpm dev                                   # the Sandbox in the browser
+pnpm sim run examples/two-servers.json     # simulate a design file in the terminal
+pnpm test                                  # all tests, including the engine validation suite
+```
+
+The [examples](examples/README.md) folder has designs that show common situations, such as a database
+bottleneck and the effect of a cache. They can be run with `pnpm sim run` or imported in the Sandbox.
 
 ## Planning documents
 
@@ -17,7 +33,7 @@ Read them in this order:
 | 3 | [Component catalog](docs/03-component-catalog.md) | Every block, its configuration, its behavior, realistic default numbers |
 | 4 | [Technical architecture](docs/04-technical-architecture.md) | React/Node stack, monorepo layout, rendering, data flow |
 | 5 | [Problems & grading](docs/05-problems-and-grading.md) | Problem format, how solutions are judged, content strategy |
-| 6 | [UX & visualization](docs/06-ux-and-visualization.md) | Editor, request "dots", dashboards, the learning loop |
+| 6 | [UX & visualization](docs/06-ux-and-visualization.md) | Editor, traffic on connections, dashboards, the learning loop |
 | 7 | [Roadmap](docs/07-roadmap.md) | Phased delivery plan with exit criteria |
 | 8 | [Open design questions](docs/08-decisions-needed.md) | Decisions to resolve as implementation proceeds |
 | 9 | [Glossary](docs/09-glossary.md) | System design concepts explained, as a reference while reading |

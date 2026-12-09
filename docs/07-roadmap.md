@@ -29,7 +29,9 @@ time in < 2 s wall time.
 
 - React app, React Flow canvas, palette, inspector forms generated from zod schemas.
 - Components: Clients, Load Balancer, Server, Database, Cache (wave 1).
-- Handler presets (direct call, cache-aside, read-replica routing).
+- Handler presets (direct call, cache-aside, read-replica routing). Implemented as behavior that follows from
+  the connections (engine §2.4); an explicit choice between patterns is needed once there is more than one
+  pattern for the same connections, such as write-through next to cache-aside.
 - Engine in a Web Worker; play/pause/speed controls. The simulation runs until stopped.
 - Live traffic control: change the request rate during a run and watch the system react.
 - Traffic shown on connections: animated edges with per-connection labels.
