@@ -3,6 +3,7 @@ import { LruCache } from "./lru-cache";
 import type { ParticleSampler } from "./particles";
 import { zipfPicker } from "./popularity";
 import { createStream } from "./random";
+import { Replication } from "./replication";
 import { type Outcome, Server, type ServerConfig, type SimRequest } from "./server";
 import {
   constantServiceTime,
@@ -20,6 +21,8 @@ export interface BuiltDesign {
   servers: Map<string, Server>;
   /** What each cache holds. */
   caches: Map<string, LruCache>;
+  /** The read replicas of each database that has them. */
+  replications: Map<string, Replication>;
   sources: Map<string, PoissonSource>;
 }
 
@@ -118,6 +121,10 @@ export function buildDesign(
     };
   };
   const sources = new Map<string, PoissonSource>();
+  const replications = new Map<string, Replication>();
+  // Requests need a data item when a cache looks it up or replicas track which items are out of date.
+  const needsItems =
+    caches.size > 0 || design.nodes.some((node) => node.type === "database" && node.readReplicas > 0);
 
   for (const node of design.nodes) {
     switch (node.type) {
@@ -143,19 +150,38 @@ export function buildDesign(
       case "database": {
         const read = toServiceTime(node.readTime);
         const write = toServiceTime(node.writeTime);
-        const database = new Server(
-          sim,
-          {
-            cores: node.cores,
-            queueCapacity: node.maxConnections - node.cores,
-            serviceTime: (rng, request) => (request.write ? write(rng) : read(rng)),
-          },
-          createStream(seed, node.id),
+        const config: ServerConfig = {
+          cores: node.cores,
+          queueCapacity: node.maxConnections - node.cores,
+          serviceTime: (rng, request) => (request.write ? write(rng) : read(rng)),
+        };
+        const replication = node.readReplicas > 0 ? new Replication(sim, itemCount) : undefined;
+        const database = new Server(sim, config, createStream(seed, node.id), (request, outcome) => {
+          if (outcome === "ok" && request.write) replication?.commit(request.item!);
           // The answer goes back to the server that asked, which then answers the client.
-          (request, outcome) => request.reply!(outcome),
-        );
+          request.reply!(outcome);
+        });
         servers.set(node.id, database);
-        receivers.set(node.id, (request) => database.receive(request));
+        if (replication) {
+          for (let i = 0; i < node.readReplicas; i++) {
+            // "#" cannot appear in a node id, so a replica's stream never coincides with a node's.
+            const replica = new Server(
+              sim,
+              config,
+              createStream(seed, `${node.id}#replica-${i + 1}`),
+              (request, outcome) => {
+                if (outcome === "ok" && replication.finished(i, request)) return;
+                request.reply!(outcome);
+              },
+            );
+            replication.addReplica(replica);
+          }
+          replications.set(node.id, replication);
+        }
+        // With replicas, the primary takes the writes and the replicas share the reads.
+        receivers.set(node.id, (request) =>
+          replication && !request.write ? replication.read(request) : database.receive(request),
+        );
         break;
       }
       case "cache": {
@@ -188,7 +214,7 @@ export function buildDesign(
         const edgeIndex = edgesFrom(node.id)[0]!;
         // Items come from their own random stream ("#" cannot appear in a node id), so adding a
         // cache does not change when requests arrive.
-        const pickItem = caches.size > 0 ? zipfPicker(node.dataItems, node.popularitySkew) : undefined;
+        const pickItem = needsItems ? zipfPicker(node.dataItems, node.popularitySkew) : undefined;
         const items = createStream(seed, `${node.id}#items`);
         // Writes only make a difference with a database. Without writes nothing is drawn, so designs
         // without them give the same results as before writes existed.
@@ -211,5 +237,5 @@ export function buildDesign(
       }
     }
   }
-  return { servers, caches, sources };
+  return { servers, caches, replications, sources };
 }

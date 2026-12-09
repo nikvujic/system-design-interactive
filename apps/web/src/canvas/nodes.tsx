@@ -83,6 +83,13 @@ function Load({ metrics: m, children }: { metrics: LiveNodeMetrics | undefined; 
   );
 }
 
+/** Replication lag: below 1 ms in fractions, up to a second in milliseconds, then in seconds. */
+export function lag(ms: number): string {
+  if (ms < 1) return `${ms.toFixed(2)} ms`;
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  return `${(ms / 1000).toFixed(1)} s`;
+}
+
 const cores = (count: number) => `${count} ${count === 1 ? "core" : "cores"}`;
 
 function ServerNode({ data, id }: Props) {
@@ -116,12 +123,31 @@ function DatabaseNode({ data, id }: Props) {
   const m = useNodeMetrics(id);
   const { node } = data;
   if (node.type !== "database") return null;
+  const replicas = node.readReplicas;
+  // The border shows the busiest part: the primary or the replicas.
+  const busiest = Math.max(m?.utilization ?? 0, m?.replicaUtilization ?? 0);
   return (
-    <Box title={id} kind={`Database · ${cores(node.cores)}`} border={HEAT_COLOR[heat(m?.utilization)]} inputs>
+    <Box
+      title={id}
+      kind={`Database · ${cores(node.cores)}${replicas > 0 ? ` · ${replicas} read replica${replicas === 1 ? "" : "s"}` : ""}`}
+      border={HEAT_COLOR[heat(m?.utilization === undefined ? undefined : busiest)]}
+      inputs
+    >
       <Load metrics={m}>
         <div>
           connections {(m?.inService ?? 0) + (m?.queueLength ?? 0)} / {node.maxConnections}
+          {replicas > 0 && " (primary)"}
         </div>
+        {m?.replicaUtilization !== undefined && (
+          <>
+            <div>
+              replicas {Math.round(m.replicaUtilization * 100)}% busy · lag {lag(m.replicationLagMs ?? 0)}
+            </div>
+            <div>
+              stale reads {m.staleReadShare === undefined ? "-" : `${(m.staleReadShare * 100).toFixed(1)}%`}
+            </div>
+          </>
+        )}
       </Load>
     </Box>
   );

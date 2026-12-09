@@ -130,7 +130,7 @@ export const ClientsNodeSchema = z.object({
         title: "Data items",
         unit: "items",
         description:
-          "How many different things users ask for, such as products or posts. Only matters with a cache.",
+          "How many different things users ask for, such as products or posts. Only matters with a cache or read replicas.",
       }),
     ),
   /** Zipf exponent of item popularity. */
@@ -143,7 +143,7 @@ export const ClientsNodeSchema = z.object({
       field({
         title: "Popularity skew",
         description:
-          "0: every item is equally popular. Around 1: a few items get most of the requests, as is common on real sites. Only matters with a cache.",
+          "0: every item is equally popular. Around 1: a few items get most of the requests, as is common on real sites. Only matters with a cache or read replicas.",
       }),
     ),
   /** Share of requests that change data; the rest read it. */
@@ -218,6 +218,20 @@ export const DatabaseNodeSchema = z
           title: "Max connections",
           description:
             "Queries that can be in the database at once, running or waiting for a core. Beyond this, new queries are refused and their requests fail.",
+        }),
+      ),
+    /** Copies that answer reads, kept up to date by asynchronous replication. */
+    readReplicas: z
+      .number()
+      .int()
+      .min(0)
+      .max(5)
+      .default(0)
+      .meta(
+        field({
+          title: "Read replicas",
+          description:
+            "Copies of the database, each with the same cores and connections, that answer the reads. Writes still go to the main database (the primary), which then copies every change to each replica. Until a replica has applied a change, it returns the old data.",
         }),
       ),
     readTime: ServiceTimeSchema.meta(

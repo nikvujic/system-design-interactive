@@ -152,7 +152,7 @@ interface Design {
     | { id: string; type: "clients"; requestsPerSecond: number; dataItems: number; popularitySkew: number; writeShare: number; position?: { x: number; y: number } }
     | { id: string; type: "load_balancer"; algorithm: "round_robin"; position?: { x: number; y: number } }
     | { id: string; type: "server"; cores: number; queueCapacity: number; serviceTime: ServiceTime; position?: { x: number; y: number } }
-    | { id: string; type: "database"; cores: number; maxConnections: number; readTime: ServiceTime; writeTime: ServiceTime; position?: { x: number; y: number } }
+    | { id: string; type: "database"; cores: number; maxConnections: number; readReplicas: number; readTime: ServiceTime; writeTime: ServiceTime; position?: { x: number; y: number } }
     | { id: string; type: "cache"; capacityItems: number; maxConnections: number; lookupTime: ServiceTime; position?: { x: number; y: number } }
   >;
   edges: Array<{ from: string; to: string }>;

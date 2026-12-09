@@ -216,3 +216,57 @@ describe("LRU cache with Zipf popularity: Che's approximation", () => {
     });
   }
 });
+
+describe("Read replicas: where the work goes", () => {
+  // The primary does every write; each replica does every write too (replication) plus its share
+  // of the reads. Expected busy share = work per second / cores.
+  const requests = 2_000;
+  const writeShare = 0.2;
+  const replicas = 2;
+  const parsed = parseDesign({
+    schemaVersion: 2,
+    nodes: [
+      {
+        id: "users",
+        type: "clients",
+        requestsPerSecond: requests,
+        dataItems: 1_000,
+        popularitySkew: 1,
+        writeShare,
+      },
+      {
+        id: "api",
+        type: "server",
+        cores: 64,
+        queueCapacity: 1_000_000,
+        serviceTime: { kind: "exponential", meanMs: 1 },
+      },
+      {
+        id: "db",
+        type: "database",
+        cores: 4,
+        maxConnections: 1_000_000,
+        readReplicas: replicas,
+        readTime: { kind: "exponential", meanMs: 1 },
+        writeTime: { kind: "exponential", meanMs: 2 },
+      },
+    ],
+    edges: [
+      { from: "users", to: "api" },
+      { from: "api", to: "db" },
+    ],
+  });
+  if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
+  const db = runDesign(parsed.design, { durationSeconds: 200, seed: 51 }).nodes.find((n) => n.id === "db")!;
+  const writeWork = requests * writeShare * 0.002;
+  const readWork = (requests * (1 - writeShare) * 0.001) / replicas;
+
+  it("keeps the primary busy with the writes only", () => {
+    expect(Math.abs(db.utilization! - writeWork / 4) / (writeWork / 4)).toBeLessThan(0.02);
+  });
+
+  it("keeps each replica busy with every write plus its share of the reads", () => {
+    const expected = (writeWork + readWork) / 4;
+    expect(Math.abs(db.replicas!.utilization - expected) / expected).toBeLessThan(0.02);
+  });
+});

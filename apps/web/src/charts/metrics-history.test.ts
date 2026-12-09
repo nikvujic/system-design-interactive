@@ -56,6 +56,17 @@ describe("MetricsHistory", () => {
     ]);
   });
 
+  it("draws a database's replicas as a line of their own", () => {
+    const history = new MetricsHistory();
+    const metrics = sample(1, {});
+    metrics.nodes = [{ id: "db", type: "database", utilization: 0.3, replicaUtilization: 0.6 }];
+    history.add(metrics);
+    expect(history.current().utilization).toEqual([
+      { id: "db", values: [0.3] },
+      { id: "db replicas", values: [0.6] },
+    ]);
+  });
+
   it("drops the oldest samples past the limit", () => {
     const history = new MetricsHistory(3);
     for (let t = 1; t <= 5; t++) history.add(sample(t));

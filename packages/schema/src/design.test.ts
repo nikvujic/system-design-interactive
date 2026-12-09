@@ -202,6 +202,7 @@ describe("nodeJsonSchema", () => {
     const { readTime, writeTime } = nodeJsonSchema("database").properties ?? {};
     expect([readTime?.title, writeTime?.title]).toEqual(["Read time", "Write time"]);
     expect(readTime?.oneOf).toHaveLength(3);
+    expect(nodeJsonSchema("database").properties?.readReplicas).toMatchObject({ minimum: 0, maximum: 5 });
     expect(nodeJsonSchema("server").properties?.serviceTime?.title).toBe("Processing time");
   });
 
@@ -288,6 +289,7 @@ describe("migrateDesign", () => {
       type: "database",
       cores: 4,
       maxConnections: 200,
+      readReplicas: 0,
       readTime: { kind: "constant", ms: 1 },
       writeTime: { kind: "constant", ms: 1 },
     });

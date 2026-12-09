@@ -263,6 +263,16 @@ These are what make the product feel professional rather than a toy. Each one is
 
 The scenario timeline (traffic spikes, node kills, slowdowns) is what triggers these. See §2.9.
 
+**Implemented so far: read replicas.** A database can have read replicas with the same settings as the primary.
+Writes go to the primary; reads are spread over the replicas in turn. Replication is asynchronous: the primary
+answers a write as soon as it has saved it, then sends the change to every replica, which applies it as a write of
+its own. Applying a change is background work: it is never refused and does not use a connection, but it waits in the
+replica's queue and uses its cores. The replication lag is the age of the oldest change some replica has not applied
+yet. A read on a replica is stale if a newer version of its item has been saved on the primary; staleness is tracked
+per item with version numbers. Two simplifications: real replicas usually apply changes in a separate process that
+does not wait behind queued reads, so the lag of a busy replica is overstated here; and a replica applies a change at
+the same cost as the original write.
+
 ---
 
 ## 2.8 Caching model
@@ -356,7 +366,8 @@ The engine emits three streams, at different fidelities:
    - Per node and per edge, in rolling sim-time windows: throughput, errors by type, utilization, queue depth, in-flight, memory.
      Implemented so far: per server, database and cache (throughput, rejections, utilization, queue length, requests in
      service), per server also requests waiting on the cache or database and failed by them, per
-     cache also the hit rate and stored items, and
+     cache also the hit rate and stored items, per database with read replicas also their utilization, the
+     replication lag and the share of stale reads, and
      per edge (requests per second, and rejected requests per second among those that travelled it).
      Results are collected in 250 ms buckets of simulated time, and a window (up to the last 10 s) combines the
      most recent buckets. A long-running interactive simulation therefore shows what is happening *now*;

@@ -137,8 +137,9 @@ eviction and a single cache node are supported, without TTL. A write removes its
 | Sharding | off | hash / range by key: **hot shards** emerge from Zipf keys |
 
 **Implemented so far:** cores (default 4), max connections (default 200), read time (default median 0.5 ms,
-p99 2.5 ms, about 6,000 reads/s on 4 cores) and write time (default median 2 ms, p99 6 ms). These are initial
-estimates. Memory (and so the buffer hit ratio), replicas, failover and sharding are not modeled.
+p99 2.5 ms, about 6,000 reads/s on 4 cores), write time (default median 2 ms, p99 6 ms) and up to 5 read replicas
+(default 0) with the same settings. These are initial estimates. Memory (and so the buffer hit ratio), failover and
+sharding are not modeled.
 
 ### NoSQL / Key-Value Store (DynamoDB/Cassandra-like)
 Partitioned by key, horizontally scalable, per-partition throughput limits (hot partitions!),

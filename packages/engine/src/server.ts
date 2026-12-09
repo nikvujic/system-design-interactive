@@ -11,6 +11,11 @@ export interface SimRequest {
   item?: number;
   /** Whether it changes data rather than reading it. */
   write?: boolean;
+  /**
+   * Work a node does for itself rather than for a client, such as applying a replicated change.
+   * It is never refused, waits without taking a connection, and is not counted as served.
+   */
+  background?: boolean;
   /** Set when the request was sampled for animation (see `ParticleSampler`). */
   particleId?: number;
   /** Live runs only: indexes of the connections the request travelled, in order. */
@@ -37,7 +42,7 @@ export interface ServerConfig {
 }
 
 /** First-in, first-out queue. Avoids `Array.shift()`, which copies the whole array each time. */
-class Fifo<T> {
+export class Fifo<T> {
   private items: T[] = [];
   private head = 0;
 
@@ -47,6 +52,11 @@ class Fifo<T> {
 
   push(item: T): void {
     this.items.push(item);
+  }
+
+  /** The first item, without removing it. */
+  peek(): T | undefined {
+    return this.head < this.items.length ? this.items[this.head] : undefined;
   }
 
   shift(): T | undefined {
@@ -91,6 +101,8 @@ export interface ServerStats {
 export class Server {
   private busyCores = 0;
   private readonly waiting = new Fifo<SimRequest>();
+  /** Waiting requests that are background work; they do not count against the queue capacity. */
+  private waitingBackground = 0;
   /** Requests processed here that wait for another node's answer. */
   private calling = 0;
 
@@ -123,9 +135,9 @@ export class Server {
     return this.busyCores;
   }
 
-  /** Requests currently waiting for a core. */
+  /** Requests currently waiting for a core, not counting background work. */
   get queueLength(): number {
-    return this.waiting.length;
+    return this.waiting.length - this.waitingBackground;
   }
 
   /** Requests currently waiting for another node's answer, without holding a core. */
@@ -154,7 +166,10 @@ export class Server {
     this.accumulate();
     if (this.busyCores < this.config.cores) {
       this.start(request);
-    } else if (this.waiting.length < this.config.queueCapacity) {
+    } else if (request.background) {
+      this.waitingBackground++;
+      this.waiting.push(request);
+    } else if (this.queueLength < this.config.queueCapacity) {
       this.waited++;
       this.waiting.push(request);
     } else {
@@ -171,7 +186,9 @@ export class Server {
   private finish(request: SimRequest): void {
     this.accumulate();
     this.busyCores--;
-    if (this.config.call) {
+    if (request.background) {
+      this.onDone(request, "ok");
+    } else if (this.config.call) {
       this.calling++;
       this.config.call(request, (outcome) => this.answer(request, outcome));
     } else {
@@ -179,7 +196,10 @@ export class Server {
       this.onDone(request, "ok");
     }
     const next = this.waiting.shift();
-    if (next !== undefined) this.start(next);
+    if (next !== undefined) {
+      if (next.background) this.waitingBackground--;
+      this.start(next);
+    }
   }
 
   /** The called node answered: the request leaves the server with that outcome. */

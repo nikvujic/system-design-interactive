@@ -15,6 +15,7 @@ export { LruCache } from "./lru-cache";
 export { MAX_BUFFERED_PARTICLES, type Particle, ParticleSampler } from "./particles";
 export { type ItemPicker, zipfPicker, zipfShares } from "./popularity";
 export { createStream, RandomStream } from "./random";
+export { type ReplicaTotals, Replication } from "./replication";
 export {
   type LatencySummary,
   type NodeResult,

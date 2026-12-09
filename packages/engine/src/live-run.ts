@@ -4,11 +4,12 @@ import { Histogram } from "./histogram";
 import type { LruCache } from "./lru-cache";
 import { type Particle, ParticleSampler } from "./particles";
 import { createStream } from "./random";
-import { hitRate, type LatencySummary, summarizeLatency } from "./run-design";
+import type { ReplicaTotals, Replication } from "./replication";
+import { hitRate, type LatencySummary, share, summarizeLatency } from "./run-design";
 import type { Server, SimRequest } from "./server";
 import { Simulation } from "./simulation";
 import type { PoissonSource } from "./source";
-import { MICROS_PER_SECOND, type Micros, ms, seconds } from "./time";
+import { MICROS_PER_MS, MICROS_PER_SECOND, type Micros, ms, seconds } from "./time";
 
 /** Results are collected in buckets of this much simulated time. */
 export const LIVE_BUCKET: Micros = ms(250);
@@ -33,6 +34,14 @@ export interface LiveNodeMetrics {
   queueLength?: number;
   /** Servers only, right now: requests waiting for the cache's or database's answer. */
   waitingOnCalls?: number;
+  /**
+   * Databases with read replicas only. Over the window: the replicas' average share of busy cores,
+   * and the share of their reads that returned data older than the primary's (`undefined` without
+   * reads). Right now: how far behind the replicas are, in milliseconds.
+   */
+  replicaUtilization?: number;
+  staleReadShare?: number;
+  replicationLagMs?: number;
   /** Caches only, over the window: share of lookups that found their item, or `undefined` without lookups. */
   hitRate?: number;
   /** Caches only, right now: items stored. */
@@ -79,6 +88,8 @@ interface ServerReading {
   /** Caches only; 0 for the others. */
   hits: number;
   misses: number;
+  /** Databases with read replicas only. */
+  replicas?: ReplicaTotals;
 }
 
 /** Client-side results of one slice of simulated time. */
@@ -104,6 +115,7 @@ export class LiveRun {
   private readonly sim = new Simulation();
   private readonly servers: Map<string, Server>;
   private readonly caches: Map<string, LruCache>;
+  private readonly replications: Map<string, Replication>;
   private readonly sources: Map<string, PoissonSource>;
   private readonly buckets: Bucket[] = [];
   private readonly particles: ParticleSampler;
@@ -130,6 +142,7 @@ export class LiveRun {
     );
     this.servers = built.servers;
     this.caches = built.caches;
+    this.replications = built.replications;
     this.sources = built.sources;
     this.startBucket();
     const tick = (sim: Simulation) => {
@@ -225,11 +238,21 @@ export class LiveRun {
         const stats = server.stats;
         const cache = this.caches.get(node.id);
         const start = first.servers.get(node.id)!;
+        const replication = this.replications.get(node.id);
+        const replicas = replication?.totals;
+        const replicasAtStart = start.replicas;
+        // Requests served by the node: the primary's, plus the replicas' reads.
+        const completed =
+          stats.completed -
+          start.completed +
+          (replicas ? replicas.completed - replicasAtStart!.completed : 0);
+        const rejected =
+          stats.rejected - start.rejected + (replicas ? replicas.rejected - replicasAtStart!.rejected : 0);
         return {
           id: node.id,
           type: node.type,
-          completedPerSecond: perSecond(stats.completed - start.completed),
-          rejectedPerSecond: perSecond(stats.rejected - start.rejected),
+          completedPerSecond: perSecond(completed),
+          rejectedPerSecond: perSecond(rejected),
           utilization:
             covered === 0
               ? 0
@@ -240,6 +263,20 @@ export class LiveRun {
             failedPerSecond: perSecond(stats.failed - start.failed),
             waitingOnCalls: server.waitingOnCalls,
           }),
+          ...(replication &&
+            replicas && {
+              replicaUtilization:
+                covered === 0
+                  ? 0
+                  : (replicas.busyCoreMicros - replicasAtStart!.busyCoreMicros) /
+                    (now - first.start) /
+                    (server.cores * replication.replicaCount),
+              staleReadShare: share(
+                replicas.staleReads - replicasAtStart!.staleReads,
+                replicas.reads - replicasAtStart!.reads,
+              ),
+              replicationLagMs: replication.lag / MICROS_PER_MS,
+            }),
           ...(cache && {
             hitRate: hitRate(cache.hits - start.hits, cache.misses - start.misses),
             storedItems: cache.size,
@@ -278,7 +315,8 @@ export class LiveRun {
       const cache = this.caches.get(id);
       const hits = cache?.hits ?? 0;
       const misses = cache?.misses ?? 0;
-      servers.set(id, { completed, rejected, failed, busyCoreMicros, hits, misses });
+      const replicas = this.replications.get(id)?.totals;
+      servers.set(id, { completed, rejected, failed, busyCoreMicros, hits, misses, replicas });
     }
     this.buckets.push({
       start: this.sim.now,

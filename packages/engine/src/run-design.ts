@@ -35,6 +35,12 @@ export interface NodeResult {
   averageInFlight?: number;
   /** Caches only: share of lookups that found their item, from 0 to 1. */
   hitRate?: number;
+  /**
+   * Databases with read replicas only: the replicas together (reads answered, reads refused, average
+   * share of busy cores), and the share of their reads that returned out-of-date data.
+   */
+  replicas?: { count: number; completed: number; rejected: number; utilization: number };
+  staleReadShare?: number;
 }
 
 export interface RunResult {
@@ -79,7 +85,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     }
   };
 
-  const { servers, caches } = buildDesign(sim, design, options.seed, record);
+  const { servers, caches, replications } = buildDesign(sim, design, options.seed, record);
 
   sim.run(seconds(options.durationSeconds));
 
@@ -97,6 +103,8 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
       if (!server) return { id: node.id, type: node.type };
       const stats = server.stats;
       const cache = caches.get(node.id);
+      const replication = replications.get(node.id);
+      const replicas = replication?.totals;
       return {
         id: node.id,
         type: node.type,
@@ -105,6 +113,16 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
         utilization: stats.utilization,
         averageInFlight: stats.averageInFlight,
         ...(cache && { hitRate: hitRate(cache.hits, cache.misses) }),
+        ...(replication &&
+          replicas && {
+            replicas: {
+              count: replication.replicaCount,
+              completed: replicas.completed,
+              rejected: replicas.rejected,
+              utilization: replicas.busyCoreMicros / sim.now / (server.cores * replication.replicaCount),
+            },
+            staleReadShare: share(replicas.staleReads, replicas.reads),
+          }),
       };
     }),
     eventsProcessed: sim.eventsProcessed,
@@ -113,7 +131,12 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
 
 /** Share of lookups that were hits, or `undefined` without lookups. */
 export function hitRate(hits: number, misses: number): number | undefined {
-  return hits + misses === 0 ? undefined : hits / (hits + misses);
+  return share(hits, hits + misses);
+}
+
+/** `part / whole`, or `undefined` when `whole` is 0. */
+export function share(part: number, whole: number): number | undefined {
+  return whole === 0 ? undefined : part / whole;
 }
 
 /** Client-side latency percentiles in milliseconds, or `undefined` if nothing was recorded. */

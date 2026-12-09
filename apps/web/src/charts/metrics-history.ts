@@ -50,15 +50,20 @@ export class MetricsHistory {
     c.rejectedPerSecond.push(
       metrics.windowSeconds > 0 ? metrics.requests.rejected / metrics.windowSeconds : 0,
     );
-    for (const node of metrics.nodes) {
-      if (node.utilization === undefined) continue;
-      let series = c.utilization.find((s) => s.id === node.id);
+    const addUtilization = (id: string, value: number) => {
+      let series = c.utilization.find((s) => s.id === id);
       if (!series) {
         // A server seen for the first time has no values for the earlier samples.
-        series = { id: node.id, values: new Array<number | null>(c.time.length - 1).fill(null) };
+        series = { id, values: new Array<number | null>(c.time.length - 1).fill(null) };
         c.utilization.push(series);
       }
-      series.values.push(node.utilization);
+      series.values.push(value);
+    };
+    for (const node of metrics.nodes) {
+      if (node.utilization !== undefined) addUtilization(node.id, node.utilization);
+      // A database's read replicas get a line of their own.
+      if (node.replicaUtilization !== undefined)
+        addUtilization(`${node.id} replicas`, node.replicaUtilization);
     }
     // A server missing from this sample gets a gap, so every column stays the same length.
     for (const series of c.utilization) {

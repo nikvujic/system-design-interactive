@@ -346,3 +346,71 @@ describe("LiveRun with writes", () => {
     expect(hitRate).toBeLessThan(node(readsOnly, "cache").hitRate! - 0.05);
   });
 });
+
+describe("LiveRun with read replicas", () => {
+  const withReplicas = (readReplicas: number, cores: number) =>
+    design({
+      schemaVersion: 2,
+      nodes: [
+        {
+          id: "users",
+          type: "clients",
+          requestsPerSecond: 2000,
+          dataItems: 1_000,
+          popularitySkew: 1,
+          writeShare: 0.3,
+        },
+        { ...server("api"), cores: 64, queueCapacity: 10_000 },
+        {
+          id: "db",
+          type: "database",
+          cores,
+          maxConnections: 1_000,
+          readReplicas,
+          readTime: { kind: "constant", ms: 1 },
+          writeTime: { kind: "constant", ms: 2 },
+        },
+      ],
+      edges: [
+        { from: "users", to: "api" },
+        { from: "api", to: "db" },
+      ],
+    });
+
+  it("keeps replicas close behind when they have room", () => {
+    // Each replica: 600 writes x 2 ms + 700 reads x 1 ms = 1.9 s of work per second, on 4 cores.
+    const run = new LiveRun(withReplicas(2, 4), { seed: 1 });
+    run.advance(seconds(20));
+    const db = node(run, "db");
+    expect(run.metrics().errorRate).toBe(0);
+    expect(db.utilization).toBeCloseTo(0.3, 1); // 600 writes x 2 ms on 4 cores
+    expect(db.replicaUtilization).toBeCloseTo(0.475, 1);
+    expect(db.replicationLagMs).toBeLessThan(20);
+    expect(db.staleReadShare).toBeLessThan(0.05);
+    expect(db.completedPerSecond).toBeCloseTo(2000, -2);
+  });
+
+  it("falls far behind, with many stale reads, when reads overload the replica", () => {
+    // One replica: 600 writes x 2 ms + 1,400 reads x 1 ms = 2.6 s of work per second, on 2 cores.
+    // The primary copes (60% busy), so writes succeed. Replicated changes wait in the replica's
+    // queue behind the reads, so the lag is about as long as that queue takes to clear.
+    const run = new LiveRun(withReplicas(1, 2), { seed: 1 });
+    run.advance(seconds(20));
+    const db = node(run, "db");
+    expect(db.utilization).toBeCloseTo(0.6, 1);
+    expect(db.replicaUtilization).toBeGreaterThan(0.99);
+    expect(db.replicationLagMs).toBeGreaterThan(300);
+    expect(db.staleReadShare).toBeGreaterThan(0.3);
+    // The replica refuses reads it has no room for; replicated changes are never refused, and as
+    // they cost the replica what they cost the primary, they always fit.
+    expect(db.rejectedPerSecond).toBeGreaterThan(100);
+  });
+
+  it("gives the same results however simulated time is sliced", () => {
+    const oneStep = new LiveRun(withReplicas(2, 4), { seed: 7 });
+    oneStep.advance(seconds(6));
+    const manySteps = new LiveRun(withReplicas(2, 4), { seed: 7 });
+    for (let i = 0; i < 60; i++) manySteps.advance(ms(100));
+    expect(manySteps.metrics()).toEqual(oneStep.metrics());
+  });
+});

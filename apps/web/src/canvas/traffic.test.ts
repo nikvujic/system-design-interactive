@@ -31,3 +31,10 @@ describe("LiveStore", () => {
     expect(store.node("api-1")).toBeUndefined();
   });
 });
+
+describe("lag", () => {
+  it("picks a readable unit", async () => {
+    const { lag } = await import("./nodes");
+    expect([lag(0), lag(0.456), lag(12.4), lag(2500)]).toEqual(["0.00 ms", "0.46 ms", "12 ms", "2.5 s"]);
+  });
+});

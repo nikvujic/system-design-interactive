@@ -49,6 +49,32 @@ describe("Server", () => {
     expect(outcomes.filter((o) => o === "ok")).toHaveLength(2);
   });
 
+  it("never refuses background work, nor counts it as served or against the queue", () => {
+    const sim = new Simulation();
+    const done: [id: number, outcome: Outcome][] = [];
+    const server = new Server(
+      sim,
+      { cores: 1, queueCapacity: 1, serviceTime: constant5ms },
+      createStream(1, "server"),
+      (request, outcome) => done.push([request.id, outcome]),
+    );
+    for (let id = 0; id < 3; id++) server.receive({ id, createdAt: 0, background: true });
+    server.receive({ id: 3, createdAt: 0 }); // waits: background work does not fill the queue
+    server.receive({ id: 4, createdAt: 0 }); // refused: the queue holds one request
+    expect(server.queueLength).toBe(1);
+    sim.run(seconds(1));
+    expect(done).toEqual([
+      [4, "rejected"],
+      [0, "ok"],
+      [1, "ok"],
+      [2, "ok"],
+      [3, "ok"],
+    ]);
+    expect(server.stats).toMatchObject({ completed: 1, rejected: 1 });
+    // Four requests were processed, 5 ms each; the refused one took no time.
+    expect(server.stats.busyCoreMicros).toBe(ms(20));
+  });
+
   it("frees its core while waiting for a call, and answers when the call does", () => {
     const sim = new Simulation();
     const finished: [id: number, outcome: Outcome, at: number][] = [];

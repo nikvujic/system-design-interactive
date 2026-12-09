@@ -38,15 +38,31 @@ export function formatResult({ file, design, run, seed, wallMs }: Report): strin
 
   // Only caches have a hit rate, so designs without one do not get the column.
   const hasCache = run.nodes.some((node) => node.type === "cache");
+  const percent = (value: number | undefined) => (value === undefined ? "-" : `${Math.round(value * 100)}%`);
   const rows = [
     ["Node", "Type", "Busy", "Completed", "Rejected", ...(hasCache ? ["Hit rate"] : [])],
-    ...run.nodes.map((node) => [
-      node.id,
-      node.type,
-      node.utilization === undefined ? "-" : `${Math.round(node.utilization * 100)}%`,
-      node.completed === undefined ? "-" : integer(node.completed),
-      node.rejected === undefined ? "-" : integer(node.rejected),
-      ...(hasCache ? [node.hitRate === undefined ? "-" : `${Math.round(node.hitRate * 100)}%`] : []),
+    ...run.nodes.flatMap((node) => [
+      [
+        node.id,
+        node.type,
+        percent(node.utilization),
+        node.completed === undefined ? "-" : integer(node.completed),
+        node.rejected === undefined ? "-" : integer(node.rejected),
+        ...(hasCache ? [percent(node.hitRate)] : []),
+      ],
+      // A database's read replicas get a row of their own, right below it.
+      ...(node.replicas
+        ? [
+            [
+              `${node.id} replicas`,
+              `${node.replicas.count} read replica${node.replicas.count === 1 ? "" : "s"}`,
+              percent(node.replicas.utilization),
+              integer(node.replicas.completed),
+              integer(node.replicas.rejected),
+              ...(hasCache ? ["-"] : []),
+            ],
+          ]
+        : []),
     ]),
   ];
   const widths = rows[0]!.map((_, col) => Math.max(...rows.map((row) => row[col]!.length)));
@@ -57,6 +73,15 @@ export function formatResult({ file, design, run, seed, wallMs }: Report): strin
         .join("  ")
         .trimEnd(),
     );
+  }
+  const stale = run.nodes.filter((node) => node.staleReadShare !== undefined);
+  if (stale.length > 0) {
+    lines.push("");
+    for (const node of stale) {
+      lines.push(
+        `Stale reads ${node.id}: ${decimal(node.staleReadShare! * 100, 2)}% of replica reads returned out-of-date data`,
+      );
+    }
   }
   return lines.join("\n");
 }
