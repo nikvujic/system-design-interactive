@@ -149,10 +149,11 @@ interface Design {
   schemaVersion: 1;
   nodes: Array<
     // Settings are fields on the node, validated per type (a discriminated union on `type`).
-    | { id: string; type: "clients"; requestsPerSecond: number; position?: { x: number; y: number } }
+    | { id: string; type: "clients"; requestsPerSecond: number; dataItems: number; popularitySkew: number; position?: { x: number; y: number } }
     | { id: string; type: "load_balancer"; algorithm: "round_robin"; position?: { x: number; y: number } }
     | { id: string; type: "server"; cores: number; queueCapacity: number; serviceTime: ServiceTime; position?: { x: number; y: number } }
     | { id: string; type: "database"; cores: number; maxConnections: number; queryTime: ServiceTime; position?: { x: number; y: number } }
+    | { id: string; type: "cache"; capacityItems: number; maxConnections: number; lookupTime: ServiceTime; position?: { x: number; y: number } }
   >;
   edges: Array<{ from: string; to: string }>;
 }
@@ -166,7 +167,8 @@ There are two levels of checking:
 - **Draft** (`parseDraftDesign`): every field is valid, node ids are unique and every connection joins
   existing nodes. A design being edited may be a draft that cannot run yet; autosave and import accept drafts.
 - **Runnable** (`parseDesign`): additionally, the design makes sense as a graph (clients send to exactly one
-  node, load balancers have targets, servers call at most one database for now, no loops). One table in
+  node, load balancers have targets, servers call at most one database for now, with at most one cache to
+  check first, no loops). One table in
   `@sdi/schema` (`canSendTo`) says which types can connect; the editor uses it too. The editor lists these problems
   in plain words; the simulation and the command-line runner only accept runnable designs.
 

@@ -1,9 +1,10 @@
 import type { Design, Node } from "@sdi/schema";
 import { buildDesign } from "./build-design";
 import { Histogram } from "./histogram";
+import type { LruCache } from "./lru-cache";
 import { type Particle, ParticleSampler } from "./particles";
 import { createStream } from "./random";
-import { type LatencySummary, summarizeLatency } from "./run-design";
+import { hitRate, type LatencySummary, summarizeLatency } from "./run-design";
 import type { Server, SimRequest } from "./server";
 import { Simulation } from "./simulation";
 import type { PoissonSource } from "./source";
@@ -20,18 +21,22 @@ export interface LiveNodeMetrics {
   type: Node["type"];
   /** Clients only: the traffic they currently send, in requests per second. */
   requestsPerSecond?: number;
-  /** Servers and databases, over the window: requests answered and turned away per second. */
+  /** Servers, databases and caches, over the window: requests answered and turned away per second. */
   completedPerSecond?: number;
   rejectedPerSecond?: number;
-  /** Servers only, over the window: requests per second that failed because the database refused them. */
+  /** Servers only, over the window: requests per second that failed because the cache or database refused them. */
   failedPerSecond?: number;
-  /** Servers and databases, over the window: average share of busy cores, from 0 to 1. */
+  /** Servers, databases and caches, over the window: average share of busy cores, from 0 to 1. */
   utilization?: number;
-  /** Servers and databases, right now: requests on a core and requests waiting for one. */
+  /** Servers, databases and caches, right now: requests on a core and requests waiting for one. */
   inService?: number;
   queueLength?: number;
-  /** Servers only, right now: requests waiting for the database's answer. */
+  /** Servers only, right now: requests waiting for the cache's or database's answer. */
   waitingOnCalls?: number;
+  /** Caches only, over the window: share of lookups that found their item, or `undefined` without lookups. */
+  hitRate?: number;
+  /** Caches only, right now: items stored. */
+  storedItems?: number;
 }
 
 /** Traffic on one connection over the window. */
@@ -65,12 +70,15 @@ export interface LiveMetrics {
   eventsProcessed: number;
 }
 
-/** Running totals of one server or database, read at the start of a bucket. */
+/** Running totals of one server, database or cache, read at the start of a bucket. */
 interface ServerReading {
   completed: number;
   rejected: number;
   failed: number;
   busyCoreMicros: number;
+  /** Caches only; 0 for the others. */
+  hits: number;
+  misses: number;
 }
 
 /** Client-side results of one slice of simulated time. */
@@ -79,7 +87,7 @@ interface Bucket {
   completed: number;
   rejected: number;
   latencies: Histogram;
-  /** Server and database totals when the bucket started, by node id. */
+  /** Server, database and cache totals when the bucket started, by node id. */
   servers: Map<string, ServerReading>;
   /** Per connection (index in `design.edges`): requests that travelled it, and of those, rejections. */
   edgeRequests: number[];
@@ -95,6 +103,7 @@ interface Bucket {
 export class LiveRun {
   private readonly sim = new Simulation();
   private readonly servers: Map<string, Server>;
+  private readonly caches: Map<string, LruCache>;
   private readonly sources: Map<string, PoissonSource>;
   private readonly buckets: Bucket[] = [];
   private readonly particles: ParticleSampler;
@@ -120,6 +129,7 @@ export class LiveRun {
       },
     );
     this.servers = built.servers;
+    this.caches = built.caches;
     this.sources = built.sources;
     this.startBucket();
     const tick = (sim: Simulation) => {
@@ -213,6 +223,7 @@ export class LiveRun {
         const server = this.servers.get(node.id);
         if (node.type === "load_balancer" || !server) return { id: node.id, type: node.type };
         const stats = server.stats;
+        const cache = this.caches.get(node.id);
         const start = first.servers.get(node.id)!;
         return {
           id: node.id,
@@ -222,12 +233,16 @@ export class LiveRun {
           utilization:
             covered === 0
               ? 0
-              : (stats.busyCoreMicros - start.busyCoreMicros) / (now - first.start) / node.cores,
+              : (stats.busyCoreMicros - start.busyCoreMicros) / (now - first.start) / server.cores,
           inService: server.inService,
           queueLength: server.queueLength,
           ...(node.type === "server" && {
             failedPerSecond: perSecond(stats.failed - start.failed),
             waitingOnCalls: server.waitingOnCalls,
+          }),
+          ...(cache && {
+            hitRate: hitRate(cache.hits - start.hits, cache.misses - start.misses),
+            storedItems: cache.size,
           }),
         };
       }),
@@ -260,7 +275,10 @@ export class LiveRun {
     const servers = new Map<string, ServerReading>();
     for (const [id, server] of this.servers) {
       const { completed, rejected, failed, busyCoreMicros } = server.stats;
-      servers.set(id, { completed, rejected, failed, busyCoreMicros });
+      const cache = this.caches.get(id);
+      const hits = cache?.hits ?? 0;
+      const misses = cache?.misses ?? 0;
+      servers.set(id, { completed, rejected, failed, busyCoreMicros, hits, misses });
     }
     this.buckets.push({
       start: this.sim.now,

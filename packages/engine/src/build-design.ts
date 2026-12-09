@@ -1,7 +1,9 @@
-import type { Design, ServiceTimeSpec } from "@sdi/schema";
+import type { Design, Node, ServiceTimeSpec } from "@sdi/schema";
+import { LruCache } from "./lru-cache";
 import type { ParticleSampler } from "./particles";
+import { zipfPicker } from "./popularity";
 import { createStream } from "./random";
-import { type Outcome, Server, type SimRequest } from "./server";
+import { type Outcome, Server, type ServerConfig, type SimRequest } from "./server";
 import {
   constantServiceTime,
   exponentialServiceTime,
@@ -14,8 +16,10 @@ import { ms } from "./time";
 
 /** The running pieces of a design, by node id. */
 export interface BuiltDesign {
-  /** Servers and databases: everything that processes requests on cores. */
+  /** Servers, databases and caches: everything that processes requests on cores. */
   servers: Map<string, Server>;
+  /** What each cache holds. */
+  caches: Map<string, LruCache>;
   sources: Map<string, PoissonSource>;
 }
 
@@ -63,25 +67,59 @@ export function buildDesign(
     receivers.get(edge.to)!(request);
   };
   const servers = new Map<string, Server>();
+  // Caches are filled in before the other nodes, so servers can refer to them.
+  const caches = new Map<string, LruCache>();
+  const itemCount = Math.max(
+    0,
+    ...design.nodes.map((node) => (node.type === "clients" ? node.dataItems : 0)),
+  );
+  for (const node of design.nodes) {
+    if (node.type === "cache") caches.set(node.id, new LruCache(node.capacityItems, itemCount));
+  }
+  /** The connection from `id` to a node of this type, if it has one. */
+  const edgeTo = (id: string, type: Node["type"]) =>
+    edgesFrom(id).find((index) => design.nodes.find((n) => n.id === design.edges[index]!.to)?.type === type);
+  /** Sends a request along a connection; `reply` gets the outcome from the node at the other end. */
+  const ask = (edgeIndex: number, request: SimRequest, reply: (outcome: Outcome) => void) => {
+    request.reply = reply;
+    deliver(edgeIndex, request);
+  };
+  /**
+   * What a server does after processing a request. With a database, it sends one query. With a
+   * cache too, it follows the cache-aside pattern: look the item up in the cache, and only if it is
+   * missing, query the database and store the item for next time. Storing is not simulated as work:
+   * a real server does it without making the client wait.
+   */
+  const callFrom = (id: string): ServerConfig["call"] => {
+    const databaseEdge = edgeTo(id, "database");
+    const cacheEdge = edgeTo(id, "cache");
+    if (databaseEdge === undefined) return undefined;
+    if (cacheEdge === undefined) return (request, reply) => ask(databaseEdge, request, reply);
+    const cache = caches.get(design.edges[cacheEdge]!.to)!;
+    return (request, reply) =>
+      ask(cacheEdge, request, (lookup) => {
+        if (lookup !== "ok" || cache.lookup(request.item!)) {
+          reply(lookup);
+          return;
+        }
+        ask(databaseEdge, request, (query) => {
+          if (query === "ok") cache.store(request.item!);
+          reply(query);
+        });
+      });
+  };
   const sources = new Map<string, PoissonSource>();
 
   for (const node of design.nodes) {
     switch (node.type) {
       case "server": {
-        const databaseEdge = edgesFrom(node.id)[0];
         const server = new Server(
           sim,
           {
             cores: node.cores,
             queueCapacity: node.queueCapacity,
             serviceTime: toServiceTime(node.serviceTime),
-            call:
-              databaseEdge === undefined
-                ? undefined
-                : (request, reply) => {
-                    request.reply = reply;
-                    deliver(databaseEdge, request);
-                  },
+            call: callFrom(node.id),
           },
           createStream(seed, node.id),
           (request, outcome) => {
@@ -109,6 +147,22 @@ export function buildDesign(
         receivers.set(node.id, (request) => database.receive(request));
         break;
       }
+      case "cache": {
+        const lookups = new Server(
+          sim,
+          {
+            // One lookup at a time, like common single-threaded caches.
+            cores: 1,
+            queueCapacity: node.maxConnections - 1,
+            serviceTime: toServiceTime(node.lookupTime),
+          },
+          createStream(seed, node.id),
+          (request, outcome) => request.reply!(outcome),
+        );
+        servers.set(node.id, lookups);
+        receivers.set(node.id, (request) => lookups.receive(request));
+        break;
+      }
       case "load_balancer": {
         const outgoing = edgesFrom(node.id);
         let next = 0;
@@ -121,11 +175,16 @@ export function buildDesign(
       }
       case "clients": {
         const edgeIndex = edgesFrom(node.id)[0]!;
+        // Items come from their own random stream ("#" cannot appear in a node id), so adding a
+        // cache does not change when requests arrive.
+        const pickItem = caches.size > 0 ? zipfPicker(node.dataItems, node.popularitySkew) : undefined;
+        const items = createStream(seed, `${node.id}#items`);
         const source = startPoissonSource(
           sim,
           createStream(seed, node.id),
           node.requestsPerSecond,
           (request) => {
+            if (pickItem) request.item = pickItem(items);
             particles?.sample(request, source.ratePerSecond);
             deliver(edgeIndex, request);
           },
@@ -135,5 +194,5 @@ export function buildDesign(
       }
     }
   }
-  return { servers, sources };
+  return { servers, caches, sources };
 }

@@ -1,4 +1,6 @@
 export {
+  type CacheNode,
+  CacheNodeSchema,
   type ClientsNode,
   ClientsNodeSchema,
   canSendTo,

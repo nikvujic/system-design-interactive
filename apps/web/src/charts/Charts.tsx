@@ -7,7 +7,7 @@ const percent = (value: number) => `${(value * 100).toFixed(0)}%`;
 
 /**
  * The run over time: latency, throughput against rejected requests, and how busy each
- * server and database is.
+ * server, database and cache is.
  * Each point is the average over the last few seconds of simulated time.
  */
 export function Charts({ history }: { history: MetricsHistory }) {

@@ -11,7 +11,13 @@ export type NodeKind = Node["type"];
  * not sourced values; the user adjusts them per design.
  */
 const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } = {
-  clients: (id) => ({ id, type: "clients", requestsPerSecond: 1000 }),
+  clients: (id) => ({
+    id,
+    type: "clients",
+    requestsPerSecond: 1000,
+    dataItems: 100_000,
+    popularitySkew: 1,
+  }),
   load_balancer: (id) => ({ id, type: "load_balancer", algorithm: "round_robin" }),
   server: (id) => ({
     id,
@@ -27,6 +33,13 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     maxConnections: 200,
     queryTime: { kind: "lognormal", medianMs: 0.5, p99Ms: 2.5 },
   }),
+  cache: (id) => ({
+    id,
+    type: "cache",
+    capacityItems: 10_000,
+    maxConnections: 10_000,
+    lookupTime: { kind: "constant", ms: 0.01 },
+  }),
 };
 
 const ID_PREFIX: Record<NodeKind, string> = {
@@ -34,6 +47,7 @@ const ID_PREFIX: Record<NodeKind, string> = {
   load_balancer: "lb",
   server: "server",
   database: "db",
+  cache: "cache",
 };
 
 /** The first free id like `server-3` for a new node of this kind. */

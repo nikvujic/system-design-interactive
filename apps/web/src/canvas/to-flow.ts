@@ -5,8 +5,8 @@ import { layoutDesign } from "./layout";
 /** What each canvas node receives: its part of the design. Live numbers come from the live store. */
 export type CanvasNodeData = {
   node: DesignNode;
-  /** Servers only: whether it is connected to a database, so its box shows what waits on it. */
-  callsDatabase?: boolean;
+  /** Servers only: whether it calls a cache or database, so its box shows what waits for them. */
+  fetchesData?: boolean;
 };
 
 export type CanvasNode = Node<CanvasNodeData, DesignNode["type"]>;
@@ -32,7 +32,7 @@ export function toFlow(design: Design): { nodes: CanvasNode[]; edges: CanvasEdge
       position: positions.get(node.id) ?? { x: 0, y: 0 },
       data:
         node.type === "server"
-          ? { node, callsDatabase: design.edges.some((edge) => edge.from === node.id) }
+          ? { node, fetchesData: design.edges.some((edge) => edge.from === node.id) }
           : { node },
     }),
   );

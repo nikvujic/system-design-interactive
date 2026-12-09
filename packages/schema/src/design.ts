@@ -117,6 +117,34 @@ export const ClientsNodeSchema = z.object({
           "Average requests sent by all users together. They arrive at random moments, not evenly.",
       }),
     ),
+  /** How many different data items requests ask for. Decides, with the skew, how well a cache works. */
+  dataItems: z
+    .number()
+    .int()
+    .min(1)
+    .max(1_000_000)
+    .default(100_000)
+    .meta(
+      field({
+        title: "Data items",
+        unit: "items",
+        description:
+          "How many different things users ask for, such as products or posts. Only matters with a cache.",
+      }),
+    ),
+  /** Zipf exponent of item popularity. */
+  popularitySkew: z
+    .number()
+    .min(0)
+    .max(3)
+    .default(1)
+    .meta(
+      field({
+        title: "Popularity skew",
+        description:
+          "0: every item is equally popular. Around 1: a few items get most of the requests, as is common on real sites. Only matters with a cache.",
+      }),
+    ),
 });
 
 export const LoadBalancerNodeSchema = z.object({
@@ -191,19 +219,59 @@ export const DatabaseNodeSchema = z
     path: ["maxConnections"],
   });
 
+export const CacheNodeSchema = z.object({
+  ...NodeBase,
+  type: z.literal("cache"),
+  /** Items the cache can hold; when full, the least recently used one is dropped. */
+  capacityItems: z
+    .number()
+    .int()
+    .min(1)
+    .max(1_000_000)
+    .meta(
+      field({
+        title: "Size",
+        unit: "items",
+        description:
+          "Data items it can hold. When it is full, the item that was not used for the longest time is dropped.",
+      }),
+    ),
+  /** Lookups inside the cache at once, running or waiting; beyond this, new ones are refused. */
+  maxConnections: z
+    .number()
+    .int()
+    .min(1)
+    .max(1_000_000)
+    .meta(
+      field({
+        title: "Max connections",
+        description:
+          "Lookups that can be in the cache at once. They run one at a time; the others wait. Beyond this, new lookups are refused and their requests fail.",
+      }),
+    ),
+  lookupTime: ServiceTimeSchema.meta(
+    field({
+      title: "Lookup time",
+      description: "How long one lookup takes, not counting waiting.",
+    }),
+  ),
+});
+
 export const NodeSchema = z.discriminatedUnion("type", [
   ClientsNodeSchema,
   LoadBalancerNodeSchema,
   ServerNodeSchema,
   DatabaseNodeSchema,
+  CacheNodeSchema,
 ]);
 
 /** Which node types each node type can send requests to. */
 const SENDS_TO: Record<Node["type"], readonly Node["type"][]> = {
   clients: ["load_balancer", "server"],
   load_balancer: ["load_balancer", "server"],
-  server: ["database"],
+  server: ["cache", "database"],
   database: [],
+  cache: [],
 };
 
 /** Whether a connection between these node types is allowed. Used by validation and the editor. */
@@ -216,6 +284,7 @@ const TYPE_NAME: Record<Node["type"], string> = {
   load_balancer: "load balancer",
   server: "server",
   database: "database",
+  cache: "cache",
 };
 
 export const EdgeSchema = z.object({ from: NodeId, to: NodeId });
@@ -262,8 +331,8 @@ export const DraftDesignSchema = z
  *
  * Besides each field's own rules, the design as a whole must make sense as a graph (checked in
  * `superRefine` below). The rules reflect what the engine can run today: clients send to exactly
- * one node, load balancers spread traffic over one or more nodes, servers may call one database,
- * and databases are endpoints.
+ * one node, load balancers spread traffic over one or more nodes, servers may call one database
+ * (with one cache to check first), and databases and caches are endpoints.
  */
 export const DesignSchema = z
   .object({
@@ -285,6 +354,8 @@ export const DesignSchema = z
     });
 
     const outgoing = new Map<string, number>();
+    const callsTo = (id: string, type: Node["type"]) =>
+      design.edges.filter((edge) => edge.from === id && byId.get(edge.to)?.type === type).length;
     const seenEdges = new Set<string>();
     design.edges.forEach((edge, index) => {
       const path = ["edges", index];
@@ -335,12 +406,28 @@ export const DesignSchema = z
           path,
         });
       }
-      if (node.type === "server" && count > 1) {
-        ctx.addIssue({
-          code: "custom",
-          message: `Server "${node.id}" can connect to only one database for now`,
-          path,
-        });
+      if (node.type === "server") {
+        const databases = callsTo(node.id, "database");
+        const caches = callsTo(node.id, "cache");
+        for (const [type, calls] of [
+          ["database", databases],
+          ["cache", caches],
+        ] as const) {
+          if (calls > 1) {
+            ctx.addIssue({
+              code: "custom",
+              message: `Server "${node.id}" can connect to only one ${type} for now`,
+              path,
+            });
+          }
+        }
+        if (caches > 0 && databases === 0) {
+          ctx.addIssue({
+            code: "custom",
+            message: `Server "${node.id}" uses a cache but no database; connect it to the database that has the data the cache is missing`,
+            path,
+          });
+        }
       }
     });
 
@@ -389,6 +476,7 @@ export type ClientsNode = z.infer<typeof ClientsNodeSchema>;
 export type LoadBalancerNode = z.infer<typeof LoadBalancerNodeSchema>;
 export type ServerNode = z.infer<typeof ServerNodeSchema>;
 export type DatabaseNode = z.infer<typeof DatabaseNodeSchema>;
+export type CacheNode = z.infer<typeof CacheNodeSchema>;
 export type Node = z.infer<typeof NodeSchema>;
 export type Edge = z.infer<typeof EdgeSchema>;
 export type Design = z.infer<typeof DesignSchema>;
@@ -437,6 +525,7 @@ export function nodeJsonSchema(type: Node["type"]): JsonSchema {
     load_balancer: LoadBalancerNodeSchema,
     server: ServerNodeSchema,
     database: DatabaseNodeSchema,
+    cache: CacheNodeSchema,
   }[type];
   return z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as JsonSchema;
 }

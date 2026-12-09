@@ -198,3 +198,67 @@ describe("LiveRun with a database", () => {
     for (const edge of edges) expect(edge.rejectedPerSecond / edge.requestsPerSecond).toBeCloseTo(0.5, 1);
   });
 });
+
+describe("LiveRun with a cache", () => {
+  const withCache = (cache: { capacityItems?: number; lookupMs?: number; maxConnections?: number } = {}) =>
+    design({
+      schemaVersion: 1,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: 2000, dataItems: 10_000, popularitySkew: 1 },
+        server("api"),
+        {
+          id: "cache",
+          type: "cache",
+          capacityItems: cache.capacityItems ?? 1_000,
+          maxConnections: cache.maxConnections ?? 10_000,
+          lookupTime: { kind: "constant", ms: cache.lookupMs ?? 0.01 },
+        },
+        { id: "db", type: "database", cores: 4, maxConnections: 200, queryTime: { kind: "constant", ms: 1 } },
+      ].map((n) => (n.id === "api" ? { ...n, cores: 16 } : n)),
+      edges: [
+        { from: "users", to: "api" },
+        { from: "api", to: "cache" },
+        { from: "api", to: "db" },
+      ],
+    });
+
+  it("queries the database only for items missing from the cache", () => {
+    const run = new LiveRun(withCache(), { seed: 1 });
+    run.advance(seconds(20));
+    const [toApi, toCache, toDb] = run.metrics().edges;
+    const { hitRate, storedItems } = node(run, "cache");
+    expect(storedItems).toBe(1_000);
+    expect(hitRate).toBeGreaterThan(0.6);
+    expect(hitRate).toBeLessThan(0.8);
+    // Every request is looked up, and the misses go on to the database.
+    expect(toCache!.requestsPerSecond / toApi!.requestsPerSecond).toBeCloseTo(1, 1);
+    expect(toDb!.requestsPerSecond / toCache!.requestsPerSecond).toBeCloseTo(1 - hitRate!, 2);
+    expect(run.metrics().errorRate).toBe(0);
+  });
+
+  it("starts empty and gets better as it fills", () => {
+    const run = new LiveRun(withCache({ capacityItems: 10_000 }), { seed: 1 });
+    expect(node(run, "cache").hitRate).toBeUndefined();
+    run.advance(ms(500));
+    const cold = node(run, "cache").hitRate!;
+    run.advance(seconds(30));
+    expect(node(run, "cache").hitRate! - cold).toBeGreaterThan(0.2);
+  });
+
+  it("fails requests the cache refuses, without asking the database", () => {
+    // The cache finishes 1,000 lookups a second and receives 2,000.
+    const run = new LiveRun(withCache({ lookupMs: 1, maxConnections: 10 }), { seed: 1 });
+    run.advance(seconds(10));
+    expect(run.metrics().errorRate).toBeCloseTo(0.5, 1);
+    expect(node(run, "api").failedPerSecond).toBeCloseTo(node(run, "cache").rejectedPerSecond!, 6);
+    expect(node(run, "db").completedPerSecond).toBeLessThan(500);
+  });
+
+  it("gives the same results however simulated time is sliced", () => {
+    const oneStep = new LiveRun(withCache(), { seed: 7 });
+    oneStep.advance(seconds(6));
+    const manySteps = new LiveRun(withCache(), { seed: 7 });
+    for (let i = 0; i < 60; i++) manySteps.advance(ms(100));
+    expect(manySteps.metrics()).toEqual(oneStep.metrics());
+  });
+});

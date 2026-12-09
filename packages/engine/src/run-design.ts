@@ -28,11 +28,13 @@ export interface LatencySummary {
 export interface NodeResult {
   id: string;
   type: Node["type"];
-  /** Servers and databases: requests answered and turned away, utilization and average requests inside. */
+  /** Servers, databases and caches: requests answered and turned away, utilization and average requests inside. */
   completed?: number;
   rejected?: number;
   utilization?: number;
   averageInFlight?: number;
+  /** Caches only: share of lookups that found their item, from 0 to 1. */
+  hitRate?: number;
 }
 
 export interface RunResult {
@@ -77,7 +79,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     }
   };
 
-  const { servers } = buildDesign(sim, design, options.seed, record);
+  const { servers, caches } = buildDesign(sim, design, options.seed, record);
 
   sim.run(seconds(options.durationSeconds));
 
@@ -94,6 +96,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
       const server = servers.get(node.id);
       if (!server) return { id: node.id, type: node.type };
       const stats = server.stats;
+      const cache = caches.get(node.id);
       return {
         id: node.id,
         type: node.type,
@@ -101,10 +104,16 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
         rejected: stats.rejected,
         utilization: stats.utilization,
         averageInFlight: stats.averageInFlight,
+        ...(cache && { hitRate: hitRate(cache.hits, cache.misses) }),
       };
     }),
     eventsProcessed: sim.eventsProcessed,
   };
+}
+
+/** Share of lookups that were hits, or `undefined` without lookups. */
+export function hitRate(hits: number, misses: number): number | undefined {
+  return hits + misses === 0 ? undefined : hits / (hits + misses);
 }
 
 /** Client-side latency percentiles in milliseconds, or `undefined` if nothing was recorded. */

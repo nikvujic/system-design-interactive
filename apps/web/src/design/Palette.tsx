@@ -5,6 +5,7 @@ const KINDS: { kind: NodeKind; label: string; hint: string }[] = [
   { kind: "load_balancer", label: "Load balancer", hint: "Spreads requests over servers" },
   { kind: "server", label: "Server", hint: "Processes requests on its cores" },
   { kind: "database", label: "Database", hint: "Answers queries from servers" },
+  { kind: "cache", label: "Cache", hint: "Keeps popular data so servers query the database less" },
 ];
 
 /** Buttons that add a component to the design. */

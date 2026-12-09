@@ -17,6 +17,14 @@ const database = (id: string) => ({
   queryTime: { kind: "lognormal", medianMs: 0.5, p99Ms: 2.5 },
 });
 
+const cache = (id: string) => ({
+  id,
+  type: "cache",
+  capacityItems: 10_000,
+  maxConnections: 10_000,
+  lookupTime: { kind: "constant", ms: 0.01 },
+});
+
 /** Users -> load balancer -> two servers: the example from the docs. */
 function validDesign() {
   return {
@@ -48,6 +56,9 @@ describe("parseDesign", () => {
     if (!result.ok) return;
     const lb = result.design.nodes.find((n) => n.id === "lb");
     expect(lb).toEqual({ id: "lb", type: "load_balancer", algorithm: "round_robin" });
+    // Designs saved before requests asked for data items get the default items.
+    const users = result.design.nodes.find((n) => n.id === "users");
+    expect(users).toMatchObject({ dataItems: 100_000, popularitySkew: 1 });
   });
 
   it("points at the exact field when a value has the wrong type", () => {
@@ -142,6 +153,17 @@ describe("parseDesign", () => {
       expect(errorsOf(design)).toEqual(['nodes[2]: Server "api-1" can connect to only one database for now']);
     });
 
+    it("accepts a server with a cache and a database, but not with a cache alone", () => {
+      const design = validDesign();
+      design.nodes.push(database("db") as never, cache("cache") as never);
+      design.edges.push({ from: "api-1", to: "cache" });
+      const problems = errorsOf(design);
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toMatch(/^nodes\[2\]: Server "api-1" uses a cache but no database/);
+      design.edges.push({ from: "api-1", to: "db" });
+      expect(parseDesign(design).ok).toBe(true);
+    });
+
     it("rejects connections that form a loop", () => {
       const design = validDesign();
       design.nodes.push({ id: "lb-2", type: "load_balancer" });
@@ -182,7 +204,7 @@ describe("nodeJsonSchema", () => {
   });
 
   it("gives every editable field a label", () => {
-    for (const type of ["clients", "load_balancer", "server", "database"] as const) {
+    for (const type of ["clients", "load_balancer", "server", "database", "cache"] as const) {
       const properties = nodeJsonSchema(type).properties ?? {};
       for (const [name, property] of Object.entries(properties)) {
         if (["id", "type", "position"].includes(name)) continue;

@@ -136,6 +136,18 @@ describe("canConnect", () => {
     expect(isValid()).toBe(true);
   });
 
+  it("lets only servers use a cache, next to a database", () => {
+    const cache = store().addNode("cache");
+    const db = store().addNode("database");
+    expect(canConnect(store().design, "api-1", cache)).toBe(true);
+    expect(canConnect(store().design, "lb", cache)).toBe(false);
+    expect(canConnect(store().design, cache, db)).toBe(false);
+    store().connect("api-1", cache);
+    expect(isValid()).toBe(false);
+    store().connect("api-1", db);
+    expect(isValid()).toBe(true);
+  });
+
   it("refuses connections that can never be valid", () => {
     const design = store().design;
     expect(canConnect(design, "lb", "lb")).toBe(false);

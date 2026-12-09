@@ -36,14 +36,17 @@ export function formatResult({ file, design, run, seed, wallMs }: Report): strin
   );
   lines.push("");
 
+  // Only caches have a hit rate, so designs without one do not get the column.
+  const hasCache = run.nodes.some((node) => node.type === "cache");
   const rows = [
-    ["Node", "Type", "Busy", "Completed", "Rejected"],
+    ["Node", "Type", "Busy", "Completed", "Rejected", ...(hasCache ? ["Hit rate"] : [])],
     ...run.nodes.map((node) => [
       node.id,
       node.type,
       node.utilization === undefined ? "-" : `${Math.round(node.utilization * 100)}%`,
       node.completed === undefined ? "-" : integer(node.completed),
       node.rejected === undefined ? "-" : integer(node.rejected),
+      ...(hasCache ? [node.hitRate === undefined ? "-" : `${Math.round(node.hitRate * 100)}%`] : []),
     ]),
   ];
   const widths = rows[0]!.map((_, col) => Math.max(...rows.map((row) => row[col]!.length)));

@@ -5,6 +5,8 @@
  */
 import { parseDesign } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
+import { LruCache } from "./lru-cache";
+import { zipfPicker, zipfShares } from "./popularity";
 import { createStream } from "./random";
 import { runDesign } from "./run-design";
 import { Server } from "./server";
@@ -167,4 +169,49 @@ describe("Server calling a database: two M/M/c queues in a row", () => {
     expect(Math.abs(node("api").averageInFlight! - inServer) / inServer).toBeLessThan(0.03);
     expect(Math.abs(node("db").averageInFlight! - inDatabase) / inDatabase).toBeLessThan(0.03);
   });
+});
+
+/**
+ * Che's approximation of an LRU cache's hit rate. An item stays cached if it is requested again
+ * within a "characteristic time" T (measured in requests), the same for all items; T is the value
+ * for which the expected number of cached items equals the cache's size.
+ */
+function cheHitRate(shares: Float64Array, capacity: number): number {
+  const expectedItems = (t: number) => shares.reduce((sum, p) => sum + 1 - Math.exp(-p * t), 0);
+  let low = 0;
+  let high = 1;
+  while (expectedItems(high) < capacity) high *= 2;
+  for (let i = 0; i < 60; i++) {
+    const middle = (low + high) / 2;
+    if (expectedItems(middle) < capacity) low = middle;
+    else high = middle;
+  }
+  return shares.reduce((sum, p) => sum + p * (1 - Math.exp(-p * high)), 0);
+}
+
+describe("LRU cache with Zipf popularity: Che's approximation", () => {
+  const items = 10_000;
+  for (const { skew, capacity } of [
+    { skew: 0, capacity: 1_000 },
+    { skew: 0.8, capacity: 1_000 },
+    { skew: 1, capacity: 100 },
+    { skew: 1, capacity: 1_000 },
+  ]) {
+    it(`matches the hit rate with skew ${skew} and room for ${capacity} of ${items} items`, () => {
+      const cache = new LruCache(capacity, items);
+      const pick = zipfPicker(items, skew);
+      const rng = createStream(41, "items");
+      const request = () => {
+        const item = pick(rng);
+        if (!cache.lookup(item)) cache.store(item);
+      };
+      for (let i = 0; i < 100_000; i++) request(); // fill the cache first
+      const before = { hits: cache.hits, misses: cache.misses };
+      for (let i = 0; i < 1_000_000; i++) request();
+      const hits = cache.hits - before.hits;
+      const measured = hits / (hits + cache.misses - before.misses);
+      const expected = cheHitRate(zipfShares(items, skew), capacity);
+      expect(Math.abs(measured - expected) / expected).toBeLessThan(0.03);
+    });
+  }
 });

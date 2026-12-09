@@ -8,6 +8,8 @@ export interface SimRequest {
   id: number;
   /** When the client sent it. Latency is measured from here. */
   createdAt: Micros;
+  /** The data item it asks for, from 0 (the most popular). Set only in designs with a cache. */
+  item?: number;
   /** Set when the request was sampled for animation (see `ParticleSampler`). */
   particleId?: number;
   /** Live runs only: indexes of the connections the request travelled, in order. */
@@ -83,7 +85,7 @@ export interface ServerStats {
 /**
  * A server with a fixed number of cores and a bounded waiting queue.
  * Arriving requests start on a free core, otherwise wait, otherwise are rejected.
- * Databases use the same model, with queries as requests.
+ * Databases and caches use the same model, with queries and lookups as requests.
  */
 export class Server {
   private busyCores = 0;
@@ -109,6 +111,10 @@ export class Server {
     if (!Number.isInteger(config.cores) || config.cores < 1) {
       throw new RangeError(`cores must be a positive integer, got ${config.cores}`);
     }
+  }
+
+  get cores(): number {
+    return this.config.cores;
   }
 
   /** Requests currently being processed. */

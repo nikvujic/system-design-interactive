@@ -11,7 +11,7 @@ export interface HistoryColumns {
   /** Requests completed and rejected per second, as seen by the clients. */
   completedPerSecond: Column;
   rejectedPerSecond: Column;
-  /** Share of busy cores per server or database, from 0 to 1, in the order they first appeared. */
+  /** Share of busy cores per server, database or cache, from 0 to 1, in the order they first appeared. */
   utilization: { id: string; values: Column }[];
 }
 

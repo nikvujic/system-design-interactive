@@ -1,0 +1,98 @@
+const NONE = -1;
+
+/**
+ * Which data items a cache holds. When it is full, storing a new item drops the one that was used
+ * least recently (LRU). Items are numbers from 0 to `itemCount - 1`.
+ *
+ * The items form a linked list from most to least recently used, kept in two arrays indexed by item,
+ * so every operation takes the same short time however large the cache is.
+ */
+export class LruCache {
+  private readonly newer: Int32Array;
+  private readonly older: Int32Array;
+  private readonly stored: Uint8Array;
+  private newest = NONE;
+  private oldest = NONE;
+  private count = 0;
+  private hitCount = 0;
+  private missCount = 0;
+
+  constructor(
+    private readonly capacity: number,
+    itemCount: number,
+  ) {
+    if (!Number.isInteger(capacity) || capacity < 1) {
+      throw new RangeError(`capacity must be a positive integer, got ${capacity}`);
+    }
+    this.newer = new Int32Array(itemCount).fill(NONE);
+    this.older = new Int32Array(itemCount).fill(NONE);
+    this.stored = new Uint8Array(itemCount);
+  }
+
+  /** Items stored now. */
+  get size(): number {
+    return this.count;
+  }
+
+  /** Lookups so far that found their item. */
+  get hits(): number {
+    return this.hitCount;
+  }
+
+  /** Lookups so far that did not. */
+  get misses(): number {
+    return this.missCount;
+  }
+
+  /** Whether the item is stored. Counts as a use of it. */
+  lookup(item: number): boolean {
+    if (this.stored[item] !== 1) {
+      this.missCount++;
+      return false;
+    }
+    this.hitCount++;
+    this.moveToFront(item);
+    return true;
+  }
+
+  /** Stores an item as the most recently used, dropping the least recently used one if full. */
+  store(item: number): void {
+    // Two requests can miss the same item at the same time; the second finds it stored already.
+    if (this.stored[item] === 1) {
+      this.moveToFront(item);
+      return;
+    }
+    if (this.count === this.capacity) {
+      const dropped = this.oldest;
+      this.unlink(dropped);
+      this.stored[dropped] = 0;
+      this.count--;
+    }
+    this.stored[item] = 1;
+    this.count++;
+    this.linkFirst(item);
+  }
+
+  private moveToFront(item: number): void {
+    if (item === this.newest) return;
+    this.unlink(item);
+    this.linkFirst(item);
+  }
+
+  private linkFirst(item: number): void {
+    this.newer[item] = NONE;
+    this.older[item] = this.newest;
+    if (this.newest === NONE) this.oldest = item;
+    else this.newer[this.newest] = item;
+    this.newest = item;
+  }
+
+  private unlink(item: number): void {
+    const newer = this.newer[item]!;
+    const older = this.older[item]!;
+    if (newer === NONE) this.newest = older;
+    else this.older[newer] = older;
+    if (older === NONE) this.oldest = newer;
+    else this.newer[older] = newer;
+  }
+}

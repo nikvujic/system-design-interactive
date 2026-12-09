@@ -6,7 +6,7 @@ import type { CanvasNode } from "./to-flow";
 
 type Props = NodeProps<CanvasNode>;
 
-/** How loaded a server or database is. Shown as a border color and always also as text, never color alone. */
+/** How loaded a server, database or cache is. Shown as a border color and always also as text, never color alone. */
 export function heat(utilization: number | undefined): "idle" | "ok" | "busy" | "saturated" {
   if (utilization === undefined) return "idle";
   if (utilization >= 0.9) return "saturated";
@@ -66,7 +66,7 @@ function LoadBalancerNode({ data }: Props) {
   );
 }
 
-/** The live numbers servers and databases share, with room for more lines below. */
+/** The live numbers servers, databases and caches share, with room for more lines below. */
 function Load({ metrics: m, children }: { metrics: LiveNodeMetrics | undefined; children: ReactNode }) {
   if (m?.utilization === undefined) return "not running";
   return (
@@ -101,9 +101,9 @@ function ServerNode({ data, id }: Props) {
         <div>
           queue {m?.queueLength ?? 0} / {node.queueCapacity}
         </div>
-        {data.callsDatabase && (
+        {data.fetchesData && (
           <div>
-            {m?.waitingOnCalls ?? 0} waiting on database
+            {m?.waitingOnCalls ?? 0} waiting for data
             {(m?.failedPerSecond ?? 0) > 0 && <> · {perSecond(m?.failedPerSecond ?? 0)} failed</>}
           </div>
         )}
@@ -127,10 +127,28 @@ function DatabaseNode({ data, id }: Props) {
   );
 }
 
+function CacheNode({ data, id }: Props) {
+  const m = useNodeMetrics(id);
+  const { node } = data;
+  if (node.type !== "cache") return null;
+  const count = (items: number) => items.toLocaleString("en-US");
+  return (
+    <Box title={id} kind="Cache" border={HEAT_COLOR[heat(m?.utilization)]} inputs>
+      <Load metrics={m}>
+        <div>hit rate {m?.hitRate === undefined ? "-" : `${Math.round(m.hitRate * 100)}%`}</div>
+        <div>
+          items {count(m?.storedItems ?? 0)} / {count(node.capacityItems)}
+        </div>
+      </Load>
+    </Box>
+  );
+}
+
 /** One component per design node type. React Flow picks the component by the node's `type`. */
 export const nodeTypes = {
   clients: ClientsNode,
   load_balancer: LoadBalancerNode,
   server: ServerNode,
   database: DatabaseNode,
+  cache: CacheNode,
 } satisfies NodeTypes;

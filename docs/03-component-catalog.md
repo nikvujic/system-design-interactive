@@ -39,6 +39,9 @@ Sandbox allows a "Custom" tier for experiments.
 | Timeout | 10 s | Client-side |
 | Retry policy | none | Configurable: count, backoff, jitter |
 
+**Implemented so far:** Poisson traffic at a set rate, the number of different data items requested (default
+100,000) and their popularity skew (default 1). These defaults are initial estimates.
+
 Output metric that matters most: **client-observed latency and success rate**. This is "what the user feels".
 
 ---
@@ -114,6 +117,11 @@ Like a server, but pulls from a queue at its own pace. Configured with concurren
 | Mode | single / replicated / clustered (sharded) |
 
 Hit ratio is **emergent**: it comes from size + key distribution + TTL. See engine §2.8.
+
+**Implemented so far:** size in items (default 10,000), max connections (default 10,000) and lookup time (default
+0.01 ms, one lookup at a time, about 100,000 lookups/s). These are initial estimates. The network part of the
+latency is missing until connections have latency (engine §2.6), so hits are faster than in a real system. Only LRU
+eviction and a single cache node are supported, without TTL.
 
 ### Relational Database (Postgres/MySQL-like)
 | Config | Default (Medium) | Notes |

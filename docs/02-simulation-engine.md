@@ -168,9 +168,14 @@ editor offers **pattern presets** ("Cache-aside", "Write-through", "Read from re
 that generate the handler. Advanced users can open the handler editor. That keeps problem 1 simple and
 problem 40 expressive.
 
-**Implemented so far:** one fixed handler. A server processes the request on a core, then, if it is connected
-to a database, sends one query and waits for the answer before it responds. Handlers with several steps and
-presets are not implemented yet.
+**Implemented so far:** the handler follows from a server's connections. The server processes the request on a
+core and then:
+- without a database, responds;
+- with a database, sends one query and waits for the answer before it responds;
+- with a cache and a database, follows cache-aside: it looks the item up in the cache, and on a miss queries the
+  database and stores the item. Storing costs no simulated time. A lookup the cache refuses fails the request.
+
+Configurable handlers and a choice of presets are not implemented yet.
 
 ---
 
@@ -190,7 +195,7 @@ Concurrency model is a config option, because it's a real-world distinction wort
 - **Thread-per-request** (Java/Spring classic): slots = thread pool size, e.g. 200.
 - **Event loop / async** (Node, Go): slots very high, CPU is the bottleneck.
 
-**Implemented so far:** CPU cores with a bounded queue in front of them. A request waiting for the database
+**Implemented so far:** CPU cores with a bounded queue in front of them. A request waiting for a cache or database
 holds no core, and there is no limit on concurrency slots yet, so servers behave like the async model: a slow
 database raises latency but does not exhaust the server. A database uses the same model, with queries as
 requests. Its connection limit counts queries running or waiting, and a query beyond it is refused, which
@@ -271,6 +276,11 @@ and the cost difference is X. Is that worth it?
 
 Also model: TTL expiry, cold start (empty cache after restart → **thundering herd** onto the DB), and write invalidation.
 
+**Implemented so far:** exact LRU for up to one million data items. Clients set how many different items are
+requested and how skewed their popularity is (a Zipf distribution); all clients share the same items. Cache size
+is a number of items rather than gigabytes, because items have no size yet. The cache starts empty in every run,
+so the cold start is visible. TTL, writes and invalidation are not modeled, so cached data is never out of date.
+
 ---
 
 ## 2.9 Workload & scenario
@@ -337,8 +347,9 @@ The engine emits three streams, at different fidelities:
 
 1. **Metrics (aggregated, always on)**
    - Per node and per edge, in rolling sim-time windows: throughput, errors by type, utilization, queue depth, in-flight, memory.
-     Implemented so far: per server and database (throughput, rejections, utilization, queue length, requests in
-     service), per server also requests waiting on the database and failed by it, and
+     Implemented so far: per server, database and cache (throughput, rejections, utilization, queue length, requests in
+     service), per server also requests waiting on the cache or database and failed by them, per
+     cache also the hit rate and stored items, and
      per edge (requests per second, and rejected requests per second among those that travelled it).
      Results are collected in 250 ms buckets of simulated time, and a window (up to the last 10 s) combines the
      most recent buckets. A long-running interactive simulation therefore shows what is happening *now*;

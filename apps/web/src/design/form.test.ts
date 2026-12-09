@@ -18,7 +18,11 @@ describe("form helpers", () => {
       "queueCapacity",
       "serviceTime",
     ]);
-    expect(editableFields(nodeJsonSchema("clients")).map(([name]) => name)).toEqual(["requestsPerSecond"]);
+    expect(editableFields(nodeJsonSchema("clients")).map(([name]) => name)).toEqual([
+      "requestsPerSecond",
+      "dataItems",
+      "popularitySkew",
+    ]);
   });
 
   it("finds the variant that matches a value", () => {
