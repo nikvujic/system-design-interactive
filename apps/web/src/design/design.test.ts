@@ -1,7 +1,7 @@
 import { parseDesign } from "@sdi/schema";
 import { beforeEach, describe, expect, it } from "vitest";
 import { twoServers } from "../examples";
-import { canConnect, HISTORY_LIMIT, nextNodeId, useDesignStore } from "./design-store";
+import { canConnect, HISTORY_LIMIT, nextNodeId, restoreDesign, useDesignStore } from "./design-store";
 import { describeProblems, simulationKey } from "./simulation-design";
 
 const store = () => useDesignStore.getState();
@@ -90,7 +90,7 @@ describe("undo and redo", () => {
   });
 
   it("undoes loading a whole design", () => {
-    store().setDesign({ schemaVersion: 1, nodes: [], edges: [] });
+    store().setDesign({ schemaVersion: 2, nodes: [], edges: [] });
     store().undo();
     expect(store().design).toBe(twoServers);
   });
@@ -114,6 +114,28 @@ describe("undo and redo", () => {
     store().undo();
     store().redo();
     expect(store().design).toBe(twoServers);
+  });
+});
+
+describe("restoreDesign", () => {
+  it("restores a saved design, upgrading an older format", () => {
+    const { schemaVersion: _, ...rest } = twoServers;
+    const version1 = {
+      ...rest,
+      schemaVersion: 1,
+      nodes: twoServers.nodes.map((n) => {
+        if (n.type !== "clients") return n;
+        const { writeShare: _w, ...old } = n;
+        return old;
+      }),
+    };
+    expect(restoreDesign({ design: version1 })).toMatchObject({ schemaVersion: 2 });
+    expect(restoreDesign({ design: twoServers })).toEqual(twoServers);
+  });
+
+  it("ignores saved data that is not a design", () => {
+    expect(restoreDesign(undefined)).toBeUndefined();
+    expect(restoreDesign({ design: { schemaVersion: 2, nodes: "broken" } })).toBeUndefined();
   });
 });
 

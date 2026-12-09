@@ -22,9 +22,9 @@ const server = (id: string) => ({
  * about 60% busy; the pair can handle roughly 3,300 requests per second.
  */
 const twoServers = design({
-  schemaVersion: 1,
+  schemaVersion: 2,
   nodes: [
-    { id: "users", type: "clients", requestsPerSecond: 2000 },
+    { id: "users", type: "clients", requestsPerSecond: 2000, writeShare: 0 },
     { id: "lb", type: "load_balancer" },
     server("api-1"),
     server("api-2"),
@@ -163,7 +163,14 @@ describe("LiveRun with a database", () => {
     ...twoServers,
     nodes: [
       ...twoServers.nodes,
-      { id: "db", type: "database", cores: 1, maxConnections: 20, queryTime: { kind: "constant", ms: 1 } },
+      {
+        id: "db",
+        type: "database",
+        cores: 1,
+        maxConnections: 20,
+        readTime: { kind: "constant", ms: 1 },
+        writeTime: { kind: "constant", ms: 1 },
+      },
     ],
     edges: [...twoServers.edges, { from: "api-1", to: "db" }, { from: "api-2", to: "db" }],
   });
@@ -202,9 +209,16 @@ describe("LiveRun with a database", () => {
 describe("LiveRun with a cache", () => {
   const withCache = (cache: { capacityItems?: number; lookupMs?: number; maxConnections?: number } = {}) =>
     design({
-      schemaVersion: 1,
+      schemaVersion: 2,
       nodes: [
-        { id: "users", type: "clients", requestsPerSecond: 2000, dataItems: 10_000, popularitySkew: 1 },
+        {
+          id: "users",
+          type: "clients",
+          requestsPerSecond: 2000,
+          writeShare: 0,
+          dataItems: 10_000,
+          popularitySkew: 1,
+        },
         server("api"),
         {
           id: "cache",
@@ -213,7 +227,14 @@ describe("LiveRun with a cache", () => {
           maxConnections: cache.maxConnections ?? 10_000,
           lookupTime: { kind: "constant", ms: cache.lookupMs ?? 0.01 },
         },
-        { id: "db", type: "database", cores: 4, maxConnections: 200, queryTime: { kind: "constant", ms: 1 } },
+        {
+          id: "db",
+          type: "database",
+          cores: 4,
+          maxConnections: 200,
+          readTime: { kind: "constant", ms: 1 },
+          writeTime: { kind: "constant", ms: 1 },
+        },
       ].map((n) => (n.id === "api" ? { ...n, cores: 16 } : n)),
       edges: [
         { from: "users", to: "api" },
@@ -260,5 +281,68 @@ describe("LiveRun with a cache", () => {
     const manySteps = new LiveRun(withCache(), { seed: 7 });
     for (let i = 0; i < 60; i++) manySteps.advance(ms(100));
     expect(manySteps.metrics()).toEqual(oneStep.metrics());
+  });
+});
+
+describe("LiveRun with writes", () => {
+  const withWrites = (writeShare: number, cache: boolean) =>
+    design({
+      schemaVersion: 2,
+      nodes: [
+        {
+          id: "users",
+          type: "clients",
+          requestsPerSecond: 2000,
+          dataItems: 10_000,
+          popularitySkew: 1,
+          writeShare,
+        },
+        { ...server("api"), cores: 16 },
+        {
+          id: "cache",
+          type: "cache",
+          capacityItems: 1_000,
+          maxConnections: 10_000,
+          lookupTime: { kind: "constant", ms: 0.01 },
+        },
+        {
+          id: "db",
+          type: "database",
+          cores: 4,
+          maxConnections: 200,
+          readTime: { kind: "constant", ms: 0.5 },
+          writeTime: { kind: "constant", ms: 2 },
+        },
+      ],
+      edges: [
+        { from: "users", to: "api" },
+        ...(cache ? [{ from: "api", to: "cache" }] : []),
+        { from: "api", to: "db" },
+      ],
+    });
+
+  it("spends the write time on writes", () => {
+    const run = new LiveRun(withWrites(0.25, false), { seed: 1 });
+    run.advance(seconds(20));
+    // 2,000 queries a second: 75% take 0.5 ms and 25% take 2 ms, on 4 cores.
+    const expected = (2000 * (0.75 * 0.5 + 0.25 * 2)) / 1000 / 4;
+    expect(node(run, "db").utilization).toBeCloseTo(expected, 1);
+  });
+
+  it("sends writes past the cache and removes the items they change", () => {
+    const readsOnly = new LiveRun(withWrites(0, true), { seed: 1 });
+    const someWrites = new LiveRun(withWrites(0.2, true), { seed: 1 });
+    readsOnly.advance(seconds(20));
+    someWrites.advance(seconds(20));
+    const [toApi, toCache, toDb] = someWrites.metrics().edges;
+    // Only reads are looked up; writes and read misses go to the database.
+    expect(toCache!.requestsPerSecond / toApi!.requestsPerSecond).toBeCloseTo(0.8, 1);
+    const hitRate = node(someWrites, "cache").hitRate!;
+    expect(toDb!.requestsPerSecond).toBeCloseTo(
+      toApi!.requestsPerSecond - toCache!.requestsPerSecond * hitRate,
+      -1,
+    );
+    // Popular items are also written most, so removing them costs hits.
+    expect(hitRate).toBeLessThan(node(readsOnly, "cache").hitRate! - 0.05);
   });
 });

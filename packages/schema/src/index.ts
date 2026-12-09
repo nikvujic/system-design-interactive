@@ -27,3 +27,4 @@ export {
   ServiceTimeSchema,
   type ServiceTimeSpec,
 } from "./design";
+export { migrateDesign } from "./migrations";

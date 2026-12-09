@@ -20,9 +20,9 @@ const server = (id: string) => ({
 });
 
 const twoServers = design({
-  schemaVersion: 1,
+  schemaVersion: 2,
   nodes: [
-    { id: "users", type: "clients", requestsPerSecond: 2000 },
+    { id: "users", type: "clients", requestsPerSecond: 2000, writeShare: 0 },
     { id: "lb", type: "load_balancer" },
     server("api-1"),
     server("api-2"),

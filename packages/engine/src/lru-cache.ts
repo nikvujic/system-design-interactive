@@ -73,6 +73,14 @@ export class LruCache {
     this.linkFirst(item);
   }
 
+  /** Removes an item, for example because the data it holds has changed. */
+  remove(item: number): void {
+    if (this.stored[item] !== 1) return;
+    this.unlink(item);
+    this.stored[item] = 0;
+    this.count--;
+  }
+
   private moveToFront(item: number): void {
     if (item === this.newest) return;
     this.unlink(item);

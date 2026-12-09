@@ -146,13 +146,13 @@ A design is a JSON document defined by the zod schemas in `@sdi/schema`. The cur
 
 ```ts
 interface Design {
-  schemaVersion: 1;
+  schemaVersion: 2;
   nodes: Array<
     // Settings are fields on the node, validated per type (a discriminated union on `type`).
-    | { id: string; type: "clients"; requestsPerSecond: number; dataItems: number; popularitySkew: number; position?: { x: number; y: number } }
+    | { id: string; type: "clients"; requestsPerSecond: number; dataItems: number; popularitySkew: number; writeShare: number; position?: { x: number; y: number } }
     | { id: string; type: "load_balancer"; algorithm: "round_robin"; position?: { x: number; y: number } }
     | { id: string; type: "server"; cores: number; queueCapacity: number; serviceTime: ServiceTime; position?: { x: number; y: number } }
-    | { id: string; type: "database"; cores: number; maxConnections: number; queryTime: ServiceTime; position?: { x: number; y: number } }
+    | { id: string; type: "database"; cores: number; maxConnections: number; readTime: ServiceTime; writeTime: ServiceTime; position?: { x: number; y: number } }
     | { id: string; type: "cache"; capacityItems: number; maxConnections: number; lookupTime: ServiceTime; position?: { x: number; y: number } }
   >;
   edges: Array<{ from: string; to: string }>;
@@ -174,8 +174,14 @@ There are two levels of checking:
 
 **Saving.** The Sandbox saves the design in the browser's local storage on every change and restores it on
 the next visit. Restored data is checked like an import; data that fails the draft check is ignored. Designs can
-be exported and imported as JSON files in the same format, which `pnpm sim run` also reads. The saved data
-carries the schema version, so a future format change can migrate it.
+be exported and imported as JSON files in the same format, which `pnpm sim run` also reads.
+
+**Format versions.** Every design carries `schemaVersion`. A change that would make existing designs invalid
+raises the version and adds a migration (`packages/schema/src/migrations.ts`) that upgrades the previous
+version. Both checks (`parseDraftDesign`, `parseDesign`) migrate first, so autosaved data, imported files and
+the command-line runner all accept older designs. A migration keeps what a design meant: an upgraded design
+simulates as it did before. Version 2 split a database's query time into read and write times; version 1 designs
+had no writes, so they are upgraded with a write share of 0.
 
 ---
 

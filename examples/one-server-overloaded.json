@@ -1,7 +1,7 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "nodes": [
-    { "id": "users", "type": "clients", "requestsPerSecond": 2000 },
+    { "id": "users", "type": "clients", "requestsPerSecond": 2000, "writeShare": 0.1 },
     {
       "id": "api",
       "type": "server",

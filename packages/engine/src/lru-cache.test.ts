@@ -33,6 +33,17 @@ describe("LruCache", () => {
     expect(cache.lookup(2)).toBe(false);
   });
 
+  it("removes items, keeping the rest in order", () => {
+    const cache = new LruCache(3, 10);
+    for (const item of [1, 2, 3]) cache.store(item);
+    cache.remove(2);
+    cache.remove(7); // not stored: nothing happens
+    expect(cache.size).toBe(2);
+    cache.store(4);
+    cache.store(5); // full again: drops 1, the least recently used
+    expect([1, 2, 3, 4, 5].map((item) => cache.lookup(item))).toEqual([false, false, true, true, true]);
+  });
+
   it("works with room for a single item", () => {
     const cache = new LruCache(1, 10);
     cache.store(1);

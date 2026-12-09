@@ -1,5 +1,4 @@
 import type { RandomStream } from "./random";
-import type { ServiceTime } from "./service-time";
 import type { Simulation } from "./simulation";
 import type { Micros } from "./time";
 
@@ -10,6 +9,8 @@ export interface SimRequest {
   createdAt: Micros;
   /** The data item it asks for, from 0 (the most popular). Set only in designs with a cache. */
   item?: number;
+  /** Whether it changes data rather than reading it. */
+  write?: boolean;
   /** Set when the request was sampled for animation (see `ParticleSampler`). */
   particleId?: number;
   /** Live runs only: indexes of the connections the request travelled, in order. */
@@ -25,8 +26,8 @@ export interface ServerConfig {
   cores: number;
   /** Requests that can wait for a free core. Beyond this, new requests are rejected. */
   queueCapacity: number;
-  /** Draws how long one request takes to process. */
-  serviceTime: ServiceTime;
+  /** Draws how long one request takes to process; it may depend on the request, such as reads and writes. */
+  serviceTime: (rng: RandomStream, request: SimRequest) => Micros;
   /**
    * Sends the request on to another node (such as a database) after processing, and calls `reply`
    * with the outcome. The request stays inside the server until then, but does not hold a core.
@@ -164,7 +165,7 @@ export class Server {
 
   private start(request: SimRequest): void {
     this.busyCores++;
-    this.sim.schedule(this.config.serviceTime(this.rng), () => this.finish(request));
+    this.sim.schedule(this.config.serviceTime(this.rng, request), () => this.finish(request));
   }
 
   private finish(request: SimRequest): void {

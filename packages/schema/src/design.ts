@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { migrateDesign } from "./migrations";
 
 /** Version of the saved design format. Bumped when the format changes, with a migration. */
-export const DESIGN_SCHEMA_VERSION = 1;
+export const DESIGN_SCHEMA_VERSION = 2;
 
 /**
  * Node ids appear in links, error messages and random-stream names, so they are kept simple:
@@ -145,6 +146,18 @@ export const ClientsNodeSchema = z.object({
           "0: every item is equally popular. Around 1: a few items get most of the requests, as is common on real sites. Only matters with a cache.",
       }),
     ),
+  /** Share of requests that change data; the rest read it. */
+  writeShare: z
+    .number()
+    .min(0)
+    .max(1)
+    .meta(
+      field({
+        title: "Write share",
+        description:
+          "Share of requests that change data, from 0 to 1 (0.1 is 10%), such as placing an order. The rest only read. Only matters with a database.",
+      }),
+    ),
 });
 
 export const LoadBalancerNodeSchema = z.object({
@@ -207,10 +220,17 @@ export const DatabaseNodeSchema = z
             "Queries that can be in the database at once, running or waiting for a core. Beyond this, new queries are refused and their requests fail.",
         }),
       ),
-    queryTime: ServiceTimeSchema.meta(
+    readTime: ServiceTimeSchema.meta(
       field({
-        title: "Query time",
-        description: "How long one query takes on a core, not counting waiting.",
+        title: "Read time",
+        description: "How long one query that reads data takes on a core, not counting waiting.",
+      }),
+    ),
+    writeTime: ServiceTimeSchema.meta(
+      field({
+        title: "Write time",
+        description:
+          "How long one query that changes data takes on a core, not counting waiting. Usually longer than a read, because the change must be saved safely to disk.",
       }),
     ),
   })
@@ -485,10 +505,10 @@ export type ParseResult = { ok: true; design: Design } | { ok: false; errors: st
 
 /**
  * Validates untrusted input as a design that may still be incomplete (see `DraftDesignSchema`):
- * a saved draft or an imported file. Errors have the same form as `parseDesign`'s.
+ * a saved draft or an imported file. Designs saved in an older format are upgraded first. Errors have the same form as `parseDesign`'s.
  */
 export function parseDraftDesign(input: unknown): ParseResult {
-  const result = DraftDesignSchema.safeParse(input);
+  const result = DraftDesignSchema.safeParse(migrateDesign(input, DESIGN_SCHEMA_VERSION));
   if (result.success) return { ok: true, design: result.data };
   return {
     ok: false,
@@ -498,12 +518,13 @@ export function parseDraftDesign(input: unknown): ParseResult {
 
 /**
  * Validates untrusted input (a loaded file, an import, a pasted link) as a design that can run.
+ * Designs saved in an older format are upgraded first.
  * Errors are readable one-liners with the location, e.g. `nodes[2].cores: Too small: ...`.
  * Every field-level problem is reported at once. Graph rules (connections, loops) are checked only
  * once every field is valid, so a design with both kinds of problems reports them in two rounds.
  */
 export function parseDesign(input: unknown): ParseResult {
-  const result = DesignSchema.safeParse(input);
+  const result = DesignSchema.safeParse(migrateDesign(input, DESIGN_SCHEMA_VERSION));
   if (result.success) return { ok: true, design: result.data };
   return {
     ok: false,

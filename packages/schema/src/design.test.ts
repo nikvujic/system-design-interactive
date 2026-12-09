@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { canSendTo, nodeJsonSchema, parseDesign, parseDraftDesign } from "./design";
+import { canSendTo, DESIGN_SCHEMA_VERSION, nodeJsonSchema, parseDesign, parseDraftDesign } from "./design";
+import { migrateDesign } from "./migrations";
 
 const server = (id: string) => ({
   id,
@@ -14,7 +15,8 @@ const database = (id: string) => ({
   type: "database",
   cores: 4,
   maxConnections: 200,
-  queryTime: { kind: "lognormal", medianMs: 0.5, p99Ms: 2.5 },
+  readTime: { kind: "lognormal", medianMs: 0.5, p99Ms: 2.5 },
+  writeTime: { kind: "lognormal", medianMs: 0.5, p99Ms: 2.5 },
 });
 
 const cache = (id: string) => ({
@@ -28,9 +30,9 @@ const cache = (id: string) => ({
 /** Users -> load balancer -> two servers: the example from the docs. */
 function validDesign() {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     nodes: [
-      { id: "users", type: "clients", requestsPerSecond: 2000 },
+      { id: "users", type: "clients", requestsPerSecond: 2000, writeShare: 0 },
       { id: "lb", type: "load_balancer" },
       server("api-1"),
       server("api-2"),
@@ -76,7 +78,7 @@ describe("parseDesign", () => {
   });
 
   it("rejects a file from a different schema version", () => {
-    expect(errorsOf({ ...validDesign(), schemaVersion: 2 })[0]).toMatch(/^schemaVersion: /);
+    expect(errorsOf({ ...validDesign(), schemaVersion: 99 })[0]).toMatch(/^schemaVersion: /);
   });
 
   it("rejects a lognormal service time whose p99 is below its median", () => {
@@ -196,10 +198,10 @@ describe("nodeJsonSchema", () => {
     expect(variants[2]?.initial).toEqual({ medianMs: 2, p99Ms: 8 });
   });
 
-  it("labels a database's query time as its own field, with the same variants", () => {
-    const queryTime = nodeJsonSchema("database").properties?.queryTime;
-    expect(queryTime?.title).toBe("Query time");
-    expect(queryTime?.oneOf).toHaveLength(3);
+  it("labels a database's read and write times as their own fields, with the same variants", () => {
+    const { readTime, writeTime } = nodeJsonSchema("database").properties ?? {};
+    expect([readTime?.title, writeTime?.title]).toEqual(["Read time", "Write time"]);
+    expect(readTime?.oneOf).toHaveLength(3);
     expect(nodeJsonSchema("server").properties?.serviceTime?.title).toBe("Processing time");
   });
 
@@ -216,11 +218,11 @@ describe("nodeJsonSchema", () => {
 
 describe("parseDraftDesign", () => {
   it("accepts a design that is valid field by field but cannot run yet", () => {
-    expect(parseDraftDesign({ schemaVersion: 1, nodes: [], edges: [] }).ok).toBe(true);
+    expect(parseDraftDesign({ schemaVersion: 2, nodes: [], edges: [] }).ok).toBe(true);
     const halfBuilt = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       nodes: [
-        { id: "users", type: "clients", requestsPerSecond: 100 },
+        { id: "users", type: "clients", requestsPerSecond: 100, writeShare: 0 },
         { id: "lb", type: "load_balancer" },
       ],
       edges: [{ from: "users", to: "lb" }],
@@ -231,7 +233,7 @@ describe("parseDraftDesign", () => {
 
   it("refuses bad fields, duplicate ids and connections to missing nodes", () => {
     const result = parseDraftDesign({
-      schemaVersion: 1,
+      schemaVersion: 2,
       nodes: [
         { id: "a", type: "load_balancer" },
         { id: "a", type: "load_balancer" },
@@ -242,8 +244,64 @@ describe("parseDraftDesign", () => {
       ok: false,
       errors: ['nodes[1].id: Duplicate node id "a"', 'edges[0].to: Unknown node "ghost"'],
     });
-    expect(parseDraftDesign({ schemaVersion: 1, nodes: [{ id: "x", type: "server" }], edges: [] }).ok).toBe(
+    expect(parseDraftDesign({ schemaVersion: 2, nodes: [{ id: "x", type: "server" }], edges: [] }).ok).toBe(
       false,
     );
+  });
+});
+
+describe("migrateDesign", () => {
+  /** A version 1 design: clients without a write share, a database with one query time. */
+  const version1 = {
+    schemaVersion: 1,
+    nodes: [
+      { id: "users", type: "clients", requestsPerSecond: 100 },
+      {
+        id: "api",
+        type: "server",
+        cores: 4,
+        queueCapacity: 100,
+        serviceTime: { kind: "constant", ms: 2 },
+      },
+      {
+        id: "db",
+        type: "database",
+        cores: 4,
+        maxConnections: 200,
+        queryTime: { kind: "constant", ms: 1 },
+      },
+    ],
+    edges: [
+      { from: "users", to: "api" },
+      { from: "api", to: "db" },
+    ],
+  };
+
+  it("upgrades a version 1 design so it means the same: no writes, queries become reads", () => {
+    const result = parseDesign(version1);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.design.schemaVersion).toBe(2);
+    expect(result.design.nodes[0]).toMatchObject({ writeShare: 0 });
+    expect(result.design.nodes[2]).toEqual({
+      id: "db",
+      type: "database",
+      cores: 4,
+      maxConnections: 200,
+      readTime: { kind: "constant", ms: 1 },
+      writeTime: { kind: "constant", ms: 1 },
+    });
+    // Drafts are upgraded too, for browser data and imported files.
+    expect(parseDraftDesign(version1).ok).toBe(true);
+  });
+
+  it("does not change the input, and leaves current and unknown versions alone", () => {
+    const copy = JSON.parse(JSON.stringify(version1));
+    migrateDesign(version1, DESIGN_SCHEMA_VERSION);
+    expect(version1).toEqual(copy);
+    const current = { schemaVersion: 2, nodes: [] };
+    expect(migrateDesign(current, DESIGN_SCHEMA_VERSION)).toBe(current);
+    expect(migrateDesign({ schemaVersion: 99 }, DESIGN_SCHEMA_VERSION)).toEqual({ schemaVersion: 99 });
+    expect(migrateDesign("not a design", DESIGN_SCHEMA_VERSION)).toBe("not a design");
   });
 });

@@ -17,7 +17,7 @@ describe("design files", () => {
       ok: false,
       errors: [expect.stringMatching(/Not valid JSON/)],
     });
-    expect(readDesignFile(JSON.stringify({ schemaVersion: 2, nodes: [], edges: [] }))).toMatchObject({
+    expect(readDesignFile(JSON.stringify({ schemaVersion: 99, nodes: [], edges: [] }))).toMatchObject({
       ok: false,
       errors: [expect.stringMatching(/^schemaVersion/)],
     });

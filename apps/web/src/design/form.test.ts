@@ -22,6 +22,7 @@ describe("form helpers", () => {
       "requestsPerSecond",
       "dataItems",
       "popularitySkew",
+      "writeShare",
     ]);
   });
 

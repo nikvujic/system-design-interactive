@@ -130,9 +130,9 @@ describe("Server calling a database: two M/M/c queues in a row", () => {
   const databaseTime = meanTime(2, 1_000);
 
   const parsed = parseDesign({
-    schemaVersion: 1,
+    schemaVersion: 2,
     nodes: [
-      { id: "users", type: "clients", requestsPerSecond: lambda },
+      { id: "users", type: "clients", requestsPerSecond: lambda, writeShare: 0 },
       {
         id: "api",
         type: "server",
@@ -145,7 +145,8 @@ describe("Server calling a database: two M/M/c queues in a row", () => {
         type: "database",
         cores: 2,
         maxConnections: 1_000_000,
-        queryTime: { kind: "exponential", meanMs: 1 },
+        readTime: { kind: "exponential", meanMs: 1 },
+        writeTime: { kind: "exponential", meanMs: 1 },
       },
     ],
     edges: [

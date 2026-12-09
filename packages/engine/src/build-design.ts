@@ -86,9 +86,10 @@ export function buildDesign(
   };
   /**
    * What a server does after processing a request. With a database, it sends one query. With a
-   * cache too, it follows the cache-aside pattern: look the item up in the cache, and only if it is
-   * missing, query the database and store the item for next time. Storing is not simulated as work:
-   * a real server does it without making the client wait.
+   * cache too, it follows the cache-aside pattern. A read looks the item up in the cache, and only if
+   * it is missing, queries the database and stores the item for next time. A write goes to the
+   * database and then removes the item from the cache, so later reads fetch the new data. Storing and
+   * removing are not simulated as work: a real server does them without making the client wait.
    */
   const callFrom = (id: string): ServerConfig["call"] => {
     const databaseEdge = edgeTo(id, "database");
@@ -96,7 +97,14 @@ export function buildDesign(
     if (databaseEdge === undefined) return undefined;
     if (cacheEdge === undefined) return (request, reply) => ask(databaseEdge, request, reply);
     const cache = caches.get(design.edges[cacheEdge]!.to)!;
-    return (request, reply) =>
+    return (request, reply) => {
+      if (request.write) {
+        ask(databaseEdge, request, (query) => {
+          if (query === "ok") cache.remove(request.item!);
+          reply(query);
+        });
+        return;
+      }
       ask(cacheEdge, request, (lookup) => {
         if (lookup !== "ok" || cache.lookup(request.item!)) {
           reply(lookup);
@@ -107,6 +115,7 @@ export function buildDesign(
           reply(query);
         });
       });
+    };
   };
   const sources = new Map<string, PoissonSource>();
 
@@ -132,12 +141,14 @@ export function buildDesign(
         break;
       }
       case "database": {
+        const read = toServiceTime(node.readTime);
+        const write = toServiceTime(node.writeTime);
         const database = new Server(
           sim,
           {
             cores: node.cores,
             queueCapacity: node.maxConnections - node.cores,
-            serviceTime: toServiceTime(node.queryTime),
+            serviceTime: (rng, request) => (request.write ? write(rng) : read(rng)),
           },
           createStream(seed, node.id),
           // The answer goes back to the server that asked, which then answers the client.
@@ -179,12 +190,18 @@ export function buildDesign(
         // cache does not change when requests arrive.
         const pickItem = caches.size > 0 ? zipfPicker(node.dataItems, node.popularitySkew) : undefined;
         const items = createStream(seed, `${node.id}#items`);
+        // Writes only make a difference with a database. Without writes nothing is drawn, so designs
+        // without them give the same results as before writes existed.
+        const hasDatabase = design.nodes.some((n) => n.type === "database");
+        const writes =
+          node.writeShare > 0 && hasDatabase ? createStream(seed, `${node.id}#writes`) : undefined;
         const source = startPoissonSource(
           sim,
           createStream(seed, node.id),
           node.requestsPerSecond,
           (request) => {
             if (pickItem) request.item = pickItem(items);
+            if (writes && writes.next() < node.writeShare) request.write = true;
             particles?.sample(request, source.ratePerSecond);
             deliver(edgeIndex, request);
           },

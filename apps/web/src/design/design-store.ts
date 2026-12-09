@@ -17,6 +17,7 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     requestsPerSecond: 1000,
     dataItems: 100_000,
     popularitySkew: 1,
+    writeShare: 0.1,
   }),
   load_balancer: (id) => ({ id, type: "load_balancer", algorithm: "round_robin" }),
   server: (id) => ({
@@ -31,7 +32,8 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     type: "database",
     cores: 4,
     maxConnections: 200,
-    queryTime: { kind: "lognormal", medianMs: 0.5, p99Ms: 2.5 },
+    readTime: { kind: "lognormal", medianMs: 0.5, p99Ms: 2.5 },
+    writeTime: { kind: "lognormal", medianMs: 2, p99Ms: 6 },
   }),
   cache: (id) => ({
     id,
@@ -116,6 +118,16 @@ export interface DesignState {
 
 /** How many edits can be undone. Older ones are dropped. */
 export const HISTORY_LIMIT = 100;
+
+/**
+ * The design in data saved by the store, or `undefined` if there is none or it is not a valid
+ * design. Saved data comes from outside the program, so it is checked, and upgraded from an older
+ * format, like an imported file.
+ */
+export function restoreDesign(saved: unknown): Design | undefined {
+  const parsed = parseDraftDesign((saved as { design?: unknown } | undefined)?.design);
+  return parsed.ok ? parsed.design : undefined;
+}
 
 /** Browser storage key of the autosaved design. */
 export const STORAGE_KEY = "sdi.design";
@@ -244,10 +256,11 @@ export const useDesignStore = create<DesignState>()(
       storage: createJSONStorage(() => localStorage),
       // Only the design is saved; the selection and the undo history are not.
       partialize: (state) => ({ design: state.design }),
-      // Saved data comes from outside the program, so it is checked like an imported file.
+      // Saved data of an older version is passed on as it is: `merge` upgrades it like a file.
+      migrate: (saved) => saved,
       merge: (saved, current) => {
-        const parsed = parseDraftDesign((saved as { design?: unknown } | undefined)?.design);
-        return parsed.ok ? { ...current, design: parsed.design } : current;
+        const design = restoreDesign(saved);
+        return design ? { ...current, design } : current;
       },
     },
   ),

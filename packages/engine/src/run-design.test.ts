@@ -18,9 +18,9 @@ const server = (id: string, cores = 4) => ({
 
 /** Users -> load balancer -> two servers, at 2,000 requests per second. */
 const twoServers = design({
-  schemaVersion: 1,
+  schemaVersion: 2,
   nodes: [
-    { id: "users", type: "clients", requestsPerSecond: 2000 },
+    { id: "users", type: "clients", requestsPerSecond: 2000, writeShare: 0 },
     { id: "lb", type: "load_balancer" },
     server("api-1"),
     server("api-2"),
@@ -71,9 +71,9 @@ describe("runDesign", () => {
   it("rejects about half the traffic when demand is twice the capacity", () => {
     // One core finishing exactly 1,000 req/s, receiving 2,000 req/s, with a short queue.
     const overloaded = design({
-      schemaVersion: 1,
+      schemaVersion: 2,
       nodes: [
-        { id: "users", type: "clients", requestsPerSecond: 2000 },
+        { id: "users", type: "clients", requestsPerSecond: 2000, writeShare: 0 },
         {
           id: "api",
           type: "server",

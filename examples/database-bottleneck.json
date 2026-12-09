@@ -1,7 +1,7 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "nodes": [
-    { "id": "users", "type": "clients", "requestsPerSecond": 4000 },
+    { "id": "users", "type": "clients", "requestsPerSecond": 4000, "writeShare": 0.1 },
     { "id": "lb", "type": "load_balancer" },
     {
       "id": "api-1",
@@ -29,7 +29,8 @@
       "type": "database",
       "cores": 2,
       "maxConnections": 100,
-      "queryTime": { "kind": "lognormal", "medianMs": 0.5, "p99Ms": 2.5 }
+      "readTime": { "kind": "lognormal", "medianMs": 0.5, "p99Ms": 2.5 },
+      "writeTime": { "kind": "lognormal", "medianMs": 2, "p99Ms": 6 }
     }
   ],
   "edges": [

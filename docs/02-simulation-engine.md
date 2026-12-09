@@ -99,6 +99,10 @@ interface SimRequest {
 }
 ```
 
+**Implemented so far:** a request may carry the data item it asks for (when the design has a cache) and whether
+it writes. Clients set the share of writes. Each is drawn from its own random stream per clients node, so
+changing the write share or adding a cache does not change when requests arrive.
+
 ### Operations (request types)
 
 Real traffic is a mix. A workload defines operations with weights:
@@ -172,8 +176,9 @@ problem 40 expressive.
 core and then:
 - without a database, responds;
 - with a database, sends one query and waits for the answer before it responds;
-- with a cache and a database, follows cache-aside: it looks the item up in the cache, and on a miss queries the
-  database and stores the item. Storing costs no simulated time. A lookup the cache refuses fails the request.
+- with a cache and a database, follows cache-aside: a read looks the item up in the cache, and on a miss queries
+  the database and stores the item; a write goes to the database and then removes the item from the cache.
+  Storing and removing cost no simulated time. A lookup the cache refuses fails the request.
 
 Configurable handlers and a choice of presets are not implemented yet.
 
@@ -198,7 +203,7 @@ Concurrency model is a config option, because it's a real-world distinction wort
 **Implemented so far:** CPU cores with a bounded queue in front of them. A request waiting for a cache or database
 holds no core, and there is no limit on concurrency slots yet, so servers behave like the async model: a slow
 database raises latency but does not exhaust the server. A database uses the same model, with queries as
-requests. Its connection limit counts queries running or waiting, and a query beyond it is refused, which
+requests, and separate service times for reads and writes. Its connection limit counts queries running or waiting, and a query beyond it is refused, which
 fails the request. Idle pooled connections are not modeled.
 
 ### Service-time distributions
@@ -279,7 +284,9 @@ Also model: TTL expiry, cold start (empty cache after restart → **thundering h
 **Implemented so far:** exact LRU for up to one million data items. Clients set how many different items are
 requested and how skewed their popularity is (a Zipf distribution); all clients share the same items. Cache size
 is a number of items rather than gigabytes, because items have no size yet. The cache starts empty in every run,
-so the cold start is visible. TTL, writes and invalidation are not modeled, so cached data is never out of date.
+so the cold start is visible. A write removes its item from the cache (invalidation); writes pick items with the
+same popularity as reads, so the most-read items are also changed most often. TTL is not modeled, and a read that
+misses while a write to the same item is in progress can store the old data; stale reads are not measured yet.
 
 ---
 

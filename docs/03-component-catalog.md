@@ -40,7 +40,8 @@ Sandbox allows a "Custom" tier for experiments.
 | Retry policy | none | Configurable: count, backoff, jitter |
 
 **Implemented so far:** Poisson traffic at a set rate, the number of different data items requested (default
-100,000) and their popularity skew (default 1). These defaults are initial estimates.
+100,000), their popularity skew (default 1) and the share of requests that write (default 0.1). These defaults
+are initial estimates.
 
 Output metric that matters most: **client-observed latency and success rate**. This is "what the user feels".
 
@@ -121,7 +122,7 @@ Hit ratio is **emergent**: it comes from size + key distribution + TTL. See engi
 **Implemented so far:** size in items (default 10,000), max connections (default 10,000) and lookup time (default
 0.01 ms, one lookup at a time, about 100,000 lookups/s). These are initial estimates. The network part of the
 latency is missing until connections have latency (engine §2.6), so hits are faster than in a real system. Only LRU
-eviction and a single cache node are supported, without TTL.
+eviction and a single cache node are supported, without TTL. A write removes its item from the cache.
 
 ### Relational Database (Postgres/MySQL-like)
 | Config | Default (Medium) | Notes |
@@ -135,9 +136,9 @@ eviction and a single cache node are supported, without TTL.
 | Failover | manual | auto: ~30 s promotion with data-loss window |
 | Sharding | off | hash / range by key: **hot shards** emerge from Zipf keys |
 
-**Implemented so far:** cores (default 4), max connections (default 200) and one query time for all queries
-(default median 0.5 ms, p99 2.5 ms, about 6,000 queries/s on 4 cores). These are initial estimates. Reads and
-writes are not distinguished yet, and memory, replicas, failover and sharding are not modeled.
+**Implemented so far:** cores (default 4), max connections (default 200), read time (default median 0.5 ms,
+p99 2.5 ms, about 6,000 reads/s on 4 cores) and write time (default median 2 ms, p99 6 ms). These are initial
+estimates. Memory (and so the buffer hit ratio), replicas, failover and sharding are not modeled.
 
 ### NoSQL / Key-Value Store (DynamoDB/Cassandra-like)
 Partitioned by key, horizontally scalable, per-partition throughput limits (hot partitions!),
