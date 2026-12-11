@@ -222,6 +222,17 @@ Cost does not depend on traffic yet: data transfer, storage and per-request pric
 shows the design's total in the header and each component's price, with how it is made up, in the inspector. The
 command-line runner prints the total.
 
+The total therefore covers only the machines. A real bill for the same design is typically several times higher,
+because data sent to users, traffic-based load balancer fees, storage, backups, monitoring and redundant copies
+in other locations all add to it. Data transfer alone can exceed the cost of the servers at high traffic. The
+number is meant for comparing designs ("a cache adds $27, three replicas add $360"), not for predicting a bill.
+
+Planned:
+
+- The interface states this scope next to the total ("machines only; traffic, storage and transfer not
+  included"). This is part of the visual redesign.
+- Request and response sizes become configurable, so data transfer and traffic-based prices can be estimated.
+
 ---
 
 ## 3.10 Component rollout order
