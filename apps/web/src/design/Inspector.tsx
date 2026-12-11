@@ -1,7 +1,7 @@
 import { formatMonthly, nodeCost } from "@sdi/engine";
 import { type JsonSchema, type Node, nodeJsonSchema } from "@sdi/schema";
 import { type ReactNode, useMemo, useState } from "react";
-import { editableFields, editNode, variantOf } from "./form";
+import { editableFields, editNode, optionLabel, variantOf } from "./form";
 
 const TYPE_TITLE: Record<Node["type"], string> = {
   clients: "Clients",
@@ -78,6 +78,24 @@ export function Inspector({
                 renderField([...path, name], sub, (value as Record<string, unknown>)[name]),
               )}
         </fieldset>
+      );
+    }
+    if (field.enum) {
+      return (
+        <label key={key} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          <Label field={field} name={key} />
+          <select
+            value={String(value ?? field.default)}
+            onChange={(event) => commit(path, event.target.value)}
+          >
+            {field.enum.map((option) => (
+              <option key={option} value={option}>
+                {optionLabel(option)}
+              </option>
+            ))}
+          </select>
+          <Help text={field.description} />
+        </label>
       );
     }
     if (field.const !== undefined) {

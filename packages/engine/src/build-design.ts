@@ -139,6 +139,8 @@ export function buildDesign(
           },
           createStream(seed, node.id),
           (request, outcome) => {
+            // Requests from clients always end at a server.
+            if (request.whenFinished) for (const finished of request.whenFinished) finished();
             particles?.done(request, node.id, outcome, sim.now);
             onClientResult(request, outcome);
           },
@@ -203,6 +205,27 @@ export function buildDesign(
       case "load_balancer": {
         const outgoing = edgesFrom(node.id);
         let next = 0;
+        if (node.algorithm === "least_connections") {
+          // Requests sent to each target that have not finished yet. The load balancer only knows
+          // about its own requests, as a real one does.
+          const inProgress = outgoing.map(() => 0);
+          receivers.set(node.id, (request) => {
+            // The target with the fewest; ties go to the first from `next` on, so equal targets take turns.
+            let pick = next;
+            for (let k = 1; k < outgoing.length; k++) {
+              const i = (next + k) % outgoing.length;
+              if (inProgress[i]! < inProgress[pick]!) pick = i;
+            }
+            next = (pick + 1) % outgoing.length;
+            inProgress[pick]!++;
+            request.whenFinished ??= [];
+            request.whenFinished.push(() => {
+              inProgress[pick]!--;
+            });
+            deliver(outgoing[pick]!, request);
+          });
+          break;
+        }
         receivers.set(node.id, (request) => {
           const edgeIndex = outgoing[next]!;
           next = (next + 1) % outgoing.length;

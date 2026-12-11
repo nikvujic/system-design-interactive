@@ -1,6 +1,6 @@
 import { type Node, nodeJsonSchema } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
-import { editableFields, editNode, setAt, variantOf } from "./form";
+import { editableFields, editNode, optionLabel, setAt, variantOf } from "./form";
 
 const server: Node = {
   id: "api-1",
@@ -31,6 +31,11 @@ describe("form helpers", () => {
     expect(variantOf(field, server.type === "server" ? server.serviceTime : undefined)?.title).toBe(
       "Typical with a slow tail",
     );
+  });
+
+  it("offers the load balancer algorithms as choices with readable labels", () => {
+    const field = nodeJsonSchema("load_balancer").properties!.algorithm!;
+    expect(field.enum?.map(optionLabel)).toEqual(["Round robin", "Least connections"]);
   });
 
   it("replaces a nested value without changing the original", () => {

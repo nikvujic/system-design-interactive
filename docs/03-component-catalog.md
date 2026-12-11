@@ -73,6 +73,14 @@ Behavior: hit → served at edge (fast, cheap); miss → forwarded to origin. Te
 Teaching note: least-connections vs round robin matters a lot when backends are **heterogeneous** or
 service time variance is high. That deserves its own problem.
 
+**Implemented so far:** round robin and least connections, with no capacity limit and no added latency.
+Least connections sends each request to the target with the fewest requests in progress from this load
+balancer, counting a request until it finishes anywhere further along, including time a server spends
+waiting for a database. Ties go to targets in turn. Each load balancer only counts its own requests.
+Least connections does not take a target's size into account: with a 2-core and a 6-core server it keeps
+the small one busier than the large one, though far less than round robin does. Weighted variants are not
+modeled.
+
 ### API Gateway
 LB plus **rate limiting** (token bucket per client / global), auth cost (CPU per request), request routing by operation.
 

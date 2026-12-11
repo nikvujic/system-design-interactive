@@ -36,3 +36,9 @@ export function editNode(node: Node, path: readonly string[], value: unknown): E
     errors: new Map(result.error.issues.map((issue) => [issue.path.join("."), issue.message])),
   };
 }
+
+/** A readable label for a choice stored as an identifier: `least_connections` → "Least connections". */
+export function optionLabel(option: string): string {
+  const words = option.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}

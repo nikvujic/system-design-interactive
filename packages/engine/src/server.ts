@@ -22,6 +22,11 @@ export interface SimRequest {
   route?: number[];
   /** Set while a server waits for another node to answer: how that node hands back its outcome. */
   reply?: (outcome: Outcome) => void;
+  /**
+   * Called once the request has its final outcome, answered or rejected. Load balancers that pick
+   * the target with the fewest requests in progress use it to count them.
+   */
+  whenFinished?: (() => void)[];
 }
 
 export type Outcome = "ok" | "rejected";

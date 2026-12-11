@@ -270,3 +270,52 @@ describe("Read replicas: where the work goes", () => {
     expect(Math.abs(db.replicas!.utilization - expected) / expected).toBeLessThan(0.02);
   });
 });
+
+describe("Load balancing two single-core servers: round robin and least connections", () => {
+  // Poisson arrivals at 1,600 req/s, exponential service at 1,000 req/s per server: 80% busy.
+  const lambda = 1_600;
+  const mu = 1_000;
+  const run = (algorithm: string, seed: number) => {
+    const parsed = parseDesign({
+      schemaVersion: 2,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: lambda, writeShare: 0 },
+        { id: "lb", type: "load_balancer", algorithm },
+        ...["api-1", "api-2"].map((id) => ({
+          id,
+          type: "server",
+          cores: 1,
+          queueCapacity: 1_000_000,
+          serviceTime: { kind: "exponential", meanMs: 1 },
+        })),
+      ],
+      edges: [
+        { from: "users", to: "lb" },
+        { from: "lb", to: "api-1" },
+        { from: "lb", to: "api-2" },
+      ],
+    });
+    if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
+    return runDesign(parsed.design, { durationSeconds: 300, warmupSeconds: 5, seed }).latency!.meanMs / 1_000;
+  };
+  const roundRobin = run("round_robin", 61);
+  const leastConnections = run("least_connections", 62);
+
+  it("matches the predicted mean latency with round robin (an E2/M/1 queue per server)", () => {
+    // Every second arrival goes to a server, so the time between its arrivals is the sum of two
+    // exponential gaps (Erlang-2). For such a GI/M/1 queue, the mean time inside is 1 / (mu (1 - s)),
+    // where s solves s = (lambda / (lambda + mu (1 - s)))^2.
+    let s = 0.5;
+    for (let i = 0; i < 200; i++) s = (lambda / (lambda + mu * (1 - s))) ** 2;
+    const expected = 1 / (mu * (1 - s));
+    expect(Math.abs(roundRobin - expected) / expected).toBeLessThan(0.03);
+  });
+
+  it("does better than round robin with least connections, but not better than one shared queue", () => {
+    // No load balancer can beat a single queue that both servers take from (M/M/2), because it
+    // commits each request to a server on arrival.
+    const sharedQueue = erlangC(2, lambda / mu) / (2 * mu - lambda) + 1 / mu;
+    expect(leastConnections).toBeLessThan(roundRobin * 0.9);
+    expect(leastConnections).toBeGreaterThan(sharedQueue);
+  });
+});

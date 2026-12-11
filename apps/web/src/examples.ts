@@ -4,6 +4,7 @@ import databaseWithCache from "../../../examples/database-with-cache.json";
 import oneServerOverloaded from "../../../examples/one-server-overloaded.json";
 import readReplicas from "../../../examples/read-replicas.json";
 import twoServersJson from "../../../examples/two-servers.json";
+import unevenServers from "../../../examples/uneven-servers.json";
 
 function load(file: string, json: unknown): Design {
   const parsed = parseDesign(json);
@@ -22,6 +23,7 @@ export interface Example {
 export const EXAMPLES: readonly Example[] = [
   { file: "two-servers.json", title: "Two servers behind a load balancer", json: twoServersJson },
   { file: "one-server-overloaded.json", title: "One overloaded server", json: oneServerOverloaded },
+  { file: "uneven-servers.json", title: "A small and a large server", json: unevenServers },
   { file: "database-bottleneck.json", title: "Servers sharing a busy database", json: databaseBottleneck },
   { file: "database-with-cache.json", title: "Database with a cache", json: databaseWithCache },
   { file: "read-replicas.json", title: "Database with read replicas", json: readReplicas },

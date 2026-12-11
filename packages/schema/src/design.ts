@@ -164,10 +164,14 @@ export const LoadBalancerNodeSchema = z.object({
   ...NodeBase,
   type: z.literal("load_balancer"),
   algorithm: z
-    .literal("round_robin")
+    .enum(["round_robin", "least_connections"])
     .default("round_robin")
     .meta(
-      field({ title: "Algorithm", description: "Round robin: each target gets the next request in turn." }),
+      field({
+        title: "Algorithm",
+        description:
+          "Round robin: each target gets the next request in turn. Least connections: each request goes to the target with the fewest requests still in progress from this load balancer, so slower or smaller targets get fewer.",
+      }),
     ),
 });
 
@@ -570,6 +574,7 @@ export function nodeJsonSchema(type: Node["type"]): JsonSchema {
 export interface JsonSchema extends FieldMeta {
   type?: string;
   const?: string | number;
+  enum?: string[];
   default?: unknown;
   minimum?: number;
   maximum?: number;

@@ -346,7 +346,8 @@ tests check specific behaviors and do not prove correctness for every topology o
 | M/M/1/K (bounded queue) | Blocking probability | within 2% |
 | Server calling a database (two M/M/c queues in a row) | Mean latencies add up (Burke's theorem); Little's Law on both nodes | within 3% |
 | Cache with Zipf + LRU | Che's approximation | within 3% |
-| Load balancer round-robin, N equal servers | Equivalent to N independent M/M/1 at λ/N | within 2% |
+| Load balancer, round robin, 2 equal single-core servers | Each server is an E2/M/1 queue (every second Poisson arrival), mean time from the GI/M/1 result | within 3% |
+| Load balancer, least connections, same servers | Mean time below round robin, above one shared queue (M/M/2) | bounds only |
 
 Plus:
 - **Determinism tests**: same seed → identical event log hash.

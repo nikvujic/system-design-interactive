@@ -104,3 +104,84 @@ describe("runDesign", () => {
     );
   });
 });
+
+describe("runDesign with least connections", () => {
+  /** Users -> load balancer -> a 2-core and a 6-core server, at 2,000 requests per second. */
+  const uneven = (algorithm: string) =>
+    design({
+      schemaVersion: 2,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: 2000, writeShare: 0 },
+        { id: "lb", type: "load_balancer", algorithm },
+        server("small", 2),
+        server("large", 6),
+      ],
+      edges: [
+        { from: "users", to: "lb" },
+        { from: "lb", to: "small" },
+        { from: "lb", to: "large" },
+      ],
+    });
+  const completed = (run: ReturnType<typeof runDesign>, id: string) =>
+    run.nodes.find((n) => n.id === id)!.completed!;
+
+  it("overloads the smaller server with round robin", () => {
+    // Half the traffic needs about 2.4 cores' worth of work, more than the small server has.
+    const run = runDesign(uneven("round_robin"), { durationSeconds: 30, seed: 1 });
+    expect(run.errorRate).toBeGreaterThan(0.05);
+  });
+
+  it("sends the larger server more requests and serves all traffic", () => {
+    const run = runDesign(uneven("least_connections"), { durationSeconds: 30, seed: 1 });
+    expect(run.errorRate).toBe(0);
+    expect(completed(run, "large")).toBeGreaterThan(completed(run, "small") * 1.3);
+  });
+
+  it("splits traffic about evenly between equal servers", () => {
+    const equal = design({
+      ...twoServers,
+      nodes: twoServers.nodes.map((n) =>
+        n.type === "load_balancer" ? { ...n, algorithm: "least_connections" } : n,
+      ),
+    });
+    const run = runDesign(equal, { durationSeconds: 30, seed: 1 });
+    const ratio = completed(run, "api-1") / completed(run, "api-2");
+    expect(ratio).toBeGreaterThan(0.98);
+    expect(ratio).toBeLessThan(1.02);
+  });
+
+  it("counts requests until they finish, including time spent waiting for a database", () => {
+    // Only api-1 has a slow database behind it, so its requests stay in progress longer.
+    const withDatabase = design({
+      schemaVersion: 2,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: 1000, writeShare: 0 },
+        { id: "lb", type: "load_balancer", algorithm: "least_connections" },
+        server("api-1"),
+        server("api-2"),
+        {
+          id: "db",
+          type: "database",
+          cores: 8,
+          maxConnections: 1000,
+          readTime: { kind: "constant", ms: 20 },
+          writeTime: { kind: "constant", ms: 20 },
+        },
+      ],
+      edges: [
+        { from: "users", to: "lb" },
+        { from: "lb", to: "api-1" },
+        { from: "lb", to: "api-2" },
+        { from: "api-1", to: "db" },
+      ],
+    });
+    const run = runDesign(withDatabase, { durationSeconds: 30, seed: 1 });
+    expect(completed(run, "api-2")).toBeGreaterThan(completed(run, "api-1") * 2);
+  });
+
+  it("is deterministic for a seed", () => {
+    expect(runDesign(uneven("least_connections"), { durationSeconds: 10, seed: 3 })).toEqual(
+      runDesign(uneven("least_connections"), { durationSeconds: 10, seed: 3 }),
+    );
+  });
+});
