@@ -375,7 +375,8 @@ The engine emits three streams, at different fidelities:
    - Latency histograms with **HDR Histogram or DDSketch**, so p50/p95/p99/p999 are accurate and mergeable.
      Never compute percentiles by averaging.
    - End-to-end client-observed latency (this is what SLOs are judged on).
-   - Cost accumulator.
+   - Cost accumulator. Implemented so far: a fixed monthly price per component, computed from the design
+     without simulating (see [Component catalog §3.9](03-component-catalog.md)).
 2. **Particles (sampled, for animation)**: see §2.12.
 3. **Traces (sampled, on demand)**: full hop-by-hop records for ~0.1% of requests, plus *all* failed
    requests up to a cap. Powers the "click a request, see its waterfall" feature, like Jaeger/Zipkin.

@@ -1,6 +1,7 @@
 import { DESIGN_SCHEMA_VERSION } from "@sdi/schema";
 
 export { type BuildObservers, type BuiltDesign, buildDesign } from "./build-design";
+export { type DesignCost, designCost, formatMonthly, type NodeCost, nodeCost, PRICES } from "./cost";
 export { EventQueue } from "./event-queue";
 export { Histogram } from "./histogram";
 export {

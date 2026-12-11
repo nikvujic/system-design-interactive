@@ -1,0 +1,95 @@
+import type { Design, Node } from "@sdi/schema";
+
+/**
+ * Representative monthly prices, in US dollars. These are initial estimates in the range of public
+ * cloud on-demand prices, not any provider's price list; they are meant to make trade-offs visible
+ * (more servers versus bigger ones, a cache versus replicas), not to predict a bill. They live in one
+ * place, with a version, so they can be revised and results can say which prices they used.
+ */
+export const PRICES = {
+  version: "2026-12-initial-estimates",
+  /** A general-purpose virtual machine: roughly $0.04 per core-hour. */
+  serverPerCore: 30,
+  /** A managed database costs about twice a plain machine of the same size; replicas cost the same as the primary. */
+  databasePerCore: 60,
+  /** A managed cache: a small fixed price per node plus its memory. */
+  cacheBase: 25,
+  cachePerGb: 15,
+  /** Items have no size yet, so a cache's memory is estimated at this size per item. */
+  cacheItemKb: 10,
+  /** A managed load balancer, at a flat price. */
+  loadBalancer: 20,
+} as const;
+
+export interface NodeCost {
+  id: string;
+  /** US dollars per month. */
+  monthly: number;
+  /** How the price is made up, in words, e.g. "4 cores × $30". */
+  explanation: string;
+}
+
+export interface DesignCost {
+  /** US dollars per month for the whole design. */
+  monthly: number;
+  nodes: NodeCost[];
+  pricesVersion: string;
+}
+
+const dollars = (value: number) => `$${Number.isInteger(value) ? value : value.toFixed(2)}`;
+
+/** What one component costs per month. Clients are the users, so they cost nothing. */
+export function nodeCost(node: Node): NodeCost {
+  const { id } = node;
+  switch (node.type) {
+    case "clients":
+      return { id, monthly: 0, explanation: "the users; not part of the bill" };
+    case "load_balancer":
+      return { id, monthly: PRICES.loadBalancer, explanation: `flat ${dollars(PRICES.loadBalancer)}` };
+    case "server":
+      return {
+        id,
+        monthly: node.cores * PRICES.serverPerCore,
+        explanation: `${node.cores} cores × ${dollars(PRICES.serverPerCore)}`,
+      };
+    case "database": {
+      const copies = 1 + node.readReplicas;
+      const perCopy = `${node.cores} cores × ${dollars(PRICES.databasePerCore)}`;
+      const replicas = `${node.readReplicas} replica${node.readReplicas === 1 ? "" : "s"}`;
+      return {
+        id,
+        monthly: copies * node.cores * PRICES.databasePerCore,
+        explanation: node.readReplicas > 0 ? `(primary + ${replicas}) × ${perCopy}` : perCopy,
+      };
+    }
+    case "cache": {
+      const gb = (node.capacityItems * PRICES.cacheItemKb) / 1_000_000;
+      const size = gb.toLocaleString("en-US", { maximumFractionDigits: 2 });
+      return {
+        id,
+        monthly: PRICES.cacheBase + gb * PRICES.cachePerGb,
+        explanation: `${dollars(PRICES.cacheBase)} + ${size} GB × ${dollars(PRICES.cachePerGb)} (about ${PRICES.cacheItemKb} KB per item)`,
+      };
+    }
+  }
+}
+
+/** What a design costs per month, in total and per component. */
+export function designCost(design: Pick<Design, "nodes">): DesignCost {
+  const nodes = design.nodes.map(nodeCost);
+  return {
+    monthly: nodes.reduce((sum, node) => sum + node.monthly, 0),
+    nodes,
+    pricesVersion: PRICES.version,
+  };
+}
+
+/** A monthly price for display, such as "$1,250/month" or "$27.50/month". */
+export function formatMonthly(monthly: number): string {
+  const digits = Number.isInteger(monthly) || monthly >= 100 ? 0 : 2;
+  const amount = monthly.toLocaleString("en-US", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+  return `$${amount}/month`;
+}

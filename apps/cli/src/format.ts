@@ -1,4 +1,4 @@
-import type { RunResult } from "@sdi/engine";
+import { designCost, formatMonthly, type RunResult } from "@sdi/engine";
 import type { Design } from "@sdi/schema";
 
 interface Report {
@@ -33,6 +33,9 @@ export function formatResult({ file, design, run, seed, wallMs }: Report): strin
       ? `Latency     p50 ${latency(run.latency.p50Ms)} · p95 ${latency(run.latency.p95Ms)} · ` +
           `p99 ${latency(run.latency.p99Ms)} · max ${latency(run.latency.maxMs)}`
       : "Latency     no requests completed",
+  );
+  lines.push(
+    `Cost        ${formatMonthly(designCost(design).monthly)} at representative prices (initial estimates)`,
   );
   lines.push("");
 

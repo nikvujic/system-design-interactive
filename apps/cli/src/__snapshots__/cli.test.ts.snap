@@ -7,6 +7,7 @@ Run         20 s simulated, first 5 s excluded as warm-up, seed 1, 0 ms wall tim
 Requests    30,267 completed, 0 rejected (error rate 0.00%)
 Throughput  2,017.8 req/s
 Latency     p50 2.1 ms · p95 5.6 ms · p99 8.4 ms · max 23.4 ms
+Cost        $260/month at representative prices (initial estimates)
 
 Node   Type           Busy  Completed  Rejected
 users  clients           -          -         -

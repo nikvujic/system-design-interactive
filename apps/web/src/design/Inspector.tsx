@@ -1,3 +1,4 @@
+import { formatMonthly, nodeCost } from "@sdi/engine";
 import { type JsonSchema, type Node, nodeJsonSchema } from "@sdi/schema";
 import { type ReactNode, useMemo, useState } from "react";
 import { editableFields, editNode, variantOf } from "./form";
@@ -28,6 +29,7 @@ export function Inspector({
   onClose: () => void;
 }) {
   const schema = useMemo(() => nodeJsonSchema(node.type), [node.type]);
+  const cost = nodeCost(node);
   // Errors belong to the node version they were found on; once the node changes (an accepted
   // edit, or undo) they no longer apply.
   const [rejected, setRejected] = useState<{ node: Node; errors: Map<string, string> }>();
@@ -114,6 +116,9 @@ export function Inspector({
             {TYPE_TITLE[node.type]}
           </div>
           <strong style={{ fontSize: 15 }}>{node.id}</strong>
+          <div style={{ fontSize: 12, color: "#6b7280" }} title="Representative prices (initial estimates)">
+            {formatMonthly(cost.monthly)} · {cost.explanation}
+          </div>
         </div>
         <button type="button" onClick={onClose} aria-label="Close" title="Close">
           ×

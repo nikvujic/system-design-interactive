@@ -1,3 +1,4 @@
+import { designCost, formatMonthly } from "@sdi/engine";
 import { DesignCanvas, type DesignEditing } from "./canvas/DesignCanvas";
 import { Charts } from "./charts/Charts";
 import { RunControls } from "./controls/RunControls";
@@ -57,6 +58,9 @@ export function App() {
         }}
       >
         <strong>System Design Interactive</strong>
+        <span title="What the design would cost per month, at representative prices (initial estimates)">
+          {formatMonthly(designCost(design).monthly)}
+        </span>
         {runnable && <RunControls key={simulation.runNumber} design={runnable} simulation={simulation} />}
         {metrics && (
           <>

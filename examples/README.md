@@ -9,6 +9,9 @@ pnpm sim run examples/two-servers.json
 In the examples that use a database, 10% of requests write. A write takes about four times as long as a read in
 the database, and a cache cannot answer it.
 
+`pnpm sim run` also prints each design's monthly cost at representative prices: fixing the database bottleneck
+with a cache adds about $27 a month, with three read replicas about $360.
+
 | File | What it shows |
 |---|---|
 | `two-servers.json` | Users → load balancer → two 4-core servers at 2,000 requests/second. Enough capacity: about 60% busy, no errors. |

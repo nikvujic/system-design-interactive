@@ -207,6 +207,21 @@ monthlyCost = Σ (tierHourlyPrice × replicas × 730)
 Prices are roughly calibrated to public cloud on-demand pricing and stored in one versioned config file.
 Displayed as "$/month at this traffic level". Cost is part of every problem's score.
 
+**Implemented so far:** a monthly price per component, from one versioned price table (`PRICES` in
+`packages/engine/src/cost.ts`). All values are initial estimates, not a provider's prices:
+
+| Component | Price per month |
+|---|---|
+| Server | $30 per core |
+| Database | $60 per core, for the primary and for each read replica |
+| Cache | $25, plus $15 per GB of memory, estimated at 10 KB per item |
+| Load balancer | $20 |
+| Clients | none (they are the users) |
+
+Cost does not depend on traffic yet: data transfer, storage and per-request prices are not modeled. The Sandbox
+shows the design's total in the header and each component's price, with how it is made up, in the inspector. The
+command-line runner prints the total.
+
 ---
 
 ## 3.10 Component rollout order

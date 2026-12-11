@@ -1,0 +1,88 @@
+import type { Node } from "@sdi/schema";
+import { describe, expect, it } from "vitest";
+import { designCost, formatMonthly, nodeCost, PRICES } from "./cost";
+
+const server = (id: string, cores: number): Node => ({
+  id,
+  type: "server",
+  cores,
+  queueCapacity: 100,
+  serviceTime: { kind: "constant", ms: 2 },
+});
+
+const database = (readReplicas: number): Node => ({
+  id: "db",
+  type: "database",
+  cores: 4,
+  maxConnections: 200,
+  readReplicas,
+  readTime: { kind: "constant", ms: 1 },
+  writeTime: { kind: "constant", ms: 2 },
+});
+
+describe("cost", () => {
+  it("prices servers by their cores", () => {
+    expect(nodeCost(server("api", 4))).toEqual({ id: "api", monthly: 120, explanation: "4 cores × $30" });
+  });
+
+  it("makes one big server cost the same as two half-size ones", () => {
+    const big = designCost({ nodes: [server("big", 8)] }).monthly;
+    const two = designCost({ nodes: [server("a", 4), server("b", 4)] }).monthly;
+    expect(big).toBe(two);
+  });
+
+  it("charges each read replica like the primary", () => {
+    expect(nodeCost(database(0)).monthly).toBe(4 * PRICES.databasePerCore);
+    expect(nodeCost(database(2))).toEqual({
+      id: "db",
+      monthly: 3 * 4 * PRICES.databasePerCore,
+      explanation: "(primary + 2 replicas) × 4 cores × $60",
+    });
+  });
+
+  it("prices a cache by its memory, estimated from its size in items", () => {
+    const cache: Node = {
+      id: "cache",
+      type: "cache",
+      capacityItems: 100_000,
+      maxConnections: 10_000,
+      lookupTime: { kind: "constant", ms: 0.01 },
+    };
+    // 100,000 items x 10 KB = 1 GB.
+    expect(nodeCost(cache)).toEqual({
+      id: "cache",
+      monthly: PRICES.cacheBase + PRICES.cachePerGb,
+      explanation: "$25 + 1 GB × $15 (about 10 KB per item)",
+    });
+  });
+
+  it("adds up the whole design, with clients free", () => {
+    const cost = designCost({
+      nodes: [
+        {
+          id: "users",
+          type: "clients",
+          requestsPerSecond: 100,
+          dataItems: 10,
+          popularitySkew: 1,
+          writeShare: 0,
+        },
+        { id: "lb", type: "load_balancer", algorithm: "round_robin" },
+        server("api-1", 4),
+        server("api-2", 4),
+      ],
+    });
+    expect(cost.monthly).toBe(PRICES.loadBalancer + 2 * 4 * PRICES.serverPerCore);
+    expect(cost.nodes[0]!.monthly).toBe(0);
+    expect(cost.pricesVersion).toBe(PRICES.version);
+  });
+
+  it("formats monthly prices for display", () => {
+    expect([formatMonthly(260), formatMonthly(1250), formatMonthly(27.5), formatMonthly(126.6)]).toEqual([
+      "$260/month",
+      "$1,250/month",
+      "$27.50/month",
+      "$127/month",
+    ]);
+  });
+});
