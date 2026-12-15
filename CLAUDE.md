@@ -66,6 +66,23 @@ significant technical decisions as ADRs in `docs/adr/` (context, decision, conse
 - Watch engine performance. Benchmarks run in CI once they exist.
 - Conventional commits.
 
+## Code quality
+
+- Tests check behavior through a module's public interface and keep passing when the implementation is
+  rewritten without changing behavior. Do not test private helpers or mock a module's own internals.
+- Expected values come from an independent source: a worked example, a known analytical result, or the
+  spec. Never recompute them the way the code does.
+- For engine logic and bug fixes, write the failing test first, then the smallest change that passes.
+  Refactor as a separate step once tests pass.
+- Prefer deep modules: a small interface over substantial behavior. Do not add layers, options or
+  abstractions for needs that do not exist yet; a module that would not be missed if deleted should not exist.
+- Pass dependencies in (simulation, random stream, store) instead of creating them inside; return results
+  instead of changing arguments where practical.
+- Names describe what something is or does in the project's terms ([Glossary](docs/09-glossary.md)).
+- Fixing a bug starts with a quick check that reproduces it (a test, a CLI run or a browser script), which
+  then stays as a regression test.
+- Comments explain why, not what, and describe the code, never the discussion that produced it.
+
 ## Commands
 
 Run from the repository root:
