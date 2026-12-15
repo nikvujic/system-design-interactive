@@ -55,18 +55,28 @@ export function App() {
                 live={simulation.live}
                 editing={editing}
               />
-              {problems.length > 0 && (
-                <section role="alert" className="canvas-banner hint">
-                  <strong style={{ color: "var(--warn)", display: "flex", gap: 6, alignItems: "center" }}>
-                    <Icon name="warn" small />
-                    The design can't run yet
-                  </strong>
-                  <ul>
-                    {problems.map((problem) => (
-                      <li key={problem}>{problem}</li>
-                    ))}
-                  </ul>
+              {design.nodes.length === 0 ? (
+                <section className="canvas-empty">
+                  <h2 className="heading">Start a design</h2>
+                  <p className="hint">
+                    Add Clients from the list on the left, then a Server, and drag from the right edge of one
+                    to the left edge of the other to connect them. Or load an example from the top bar.
+                  </p>
                 </section>
+              ) : (
+                problems.length > 0 && (
+                  <section role="alert" className="canvas-banner hint">
+                    <strong style={{ color: "var(--warn)", display: "flex", gap: 6, alignItems: "center" }}>
+                      <Icon name="warn" small />
+                      The design can't run yet
+                    </strong>
+                    <ul>
+                      {problems.map((problem) => (
+                        <li key={problem}>{problem}</li>
+                      ))}
+                    </ul>
+                  </section>
+                )
               )}
             </div>
             <RunDock key={simulation.runNumber} design={runnable} simulation={simulation} />

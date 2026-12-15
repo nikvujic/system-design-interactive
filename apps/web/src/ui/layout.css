@@ -574,3 +574,19 @@
   font-family: var(--font-mono);
   color: var(--text);
 }
+
+.canvas-empty {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  width: 360px;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+  display: grid;
+  gap: var(--space-2);
+  text-align: center;
+}
