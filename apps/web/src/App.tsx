@@ -1,3 +1,4 @@
+import type { ClientsNode } from "@sdi/schema";
 import { useState } from "react";
 import { DesignCanvas, type DesignEditing } from "./canvas/DesignCanvas";
 import { LiveStoreContext } from "./canvas/live-store";
@@ -36,9 +37,10 @@ export function App() {
   const selected = useDesignStore((state) => state.design.nodes.find((node) => node.id === state.selectedId));
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   // The simulation runs the design while it is valid, and restarts only when something it
-  // simulates changes; moving a node does not restart it.
-  const { runnable, problems } = useCheckedDesign(design);
-  const simulation = useSimulation(runnable);
+  // simulates changes; moving a node or changing traffic does not restart it.
+  const { runnable, problems, rates } = useCheckedDesign(design);
+  const simulation = useSimulation(runnable, rates);
+  const clients = design.nodes.filter((node): node is ClientsNode => node.type === "clients");
 
   return (
     <LiveStoreContext value={simulation.live}>
@@ -79,7 +81,12 @@ export function App() {
                 )
               )}
             </div>
-            <RunDock key={simulation.runNumber} design={runnable} simulation={simulation} />
+            <RunDock
+              clients={clients}
+              running={runnable !== undefined}
+              simulation={simulation}
+              onRateChange={(node, requestsPerSecond) => updateNode({ ...node, requestsPerSecond })}
+            />
             <MetricTiles design={design} metrics={simulation.metrics} history={simulation.history} />
             <ChartsDrawer history={simulation.history} />
           </main>

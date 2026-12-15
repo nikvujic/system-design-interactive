@@ -2,7 +2,7 @@ import { parseDesign } from "@sdi/schema";
 import { beforeEach, describe, expect, it } from "vitest";
 import { twoServers } from "../examples";
 import { canConnect, HISTORY_LIMIT, nextNodeId, restoreDesign, useDesignStore } from "./design-store";
-import { describeProblems, simulationKey } from "./simulation-design";
+import { describeProblems, simulationKey, trafficRates } from "./simulation-design";
 
 const store = () => useDesignStore.getState();
 const isValid = () => parseDesign(store().design).ok;
@@ -234,14 +234,21 @@ describe("describeProblems", () => {
 });
 
 describe("simulationKey", () => {
-  it("ignores where nodes sit, but not what they are", () => {
+  it("ignores where nodes sit and how much traffic the clients send, but not what the nodes are", () => {
     const moved = { ...twoServers, nodes: twoServers.nodes.map((n) => ({ ...n, position: { x: 1, y: 2 } })) };
     expect(simulationKey(moved)).toBe(simulationKey(twoServers));
 
-    const changed = {
+    const busier = {
       ...twoServers,
       nodes: twoServers.nodes.map((n) => (n.type === "clients" ? { ...n, requestsPerSecond: 10 } : n)),
     };
-    expect(simulationKey(changed)).not.toBe(simulationKey(twoServers));
+    expect(simulationKey(busier)).toBe(simulationKey(twoServers));
+    expect(trafficRates(busier)).toEqual({ users: 10 });
+
+    const bigger = {
+      ...twoServers,
+      nodes: twoServers.nodes.map((n) => (n.type === "server" ? { ...n, cores: 8 } : n)),
+    };
+    expect(simulationKey(bigger)).not.toBe(simulationKey(twoServers));
   });
 });

@@ -71,10 +71,13 @@ Provide a color-blind-safe palette.
   canvas lists what to fix. A change that affects the simulation starts a new run from time 0 with the
   design's own traffic; if the previous run was playing, the new one keeps playing at the same speed, so
   stepping a setting during a run shows its effect right away. Moving nodes does not start a new run.
-  Restart starts again paused, at normal speed. Applying edits at the current simulated time, without
+  Restart starts again paused, at normal speed, with the clients' current traffic. Applying edits at the current simulated time, without
   starting over, belongs to the live-editing work in Phase 4.
 - **Traffic control during a run:** change a clients node's request rate while the simulation runs and
-  watch queues, latency and errors respond. Runs continue until stopped, and metrics cover the last few
+  watch queues, latency and errors respond. The traffic slider is the clients node's request rate: while
+  it is dragged the running simulation follows it, and on release the rate is saved in the design as one
+  undoable edit. Traffic changes, from the slider or the side panel, apply to the running simulation
+  without starting a new run, and later runs start with the current rate. Runs continue until stopped, and metrics cover the last few
   seconds of simulated time.
 - **Live editing during a run** (Sandbox): change replicas or cache size mid-run and watch the system react.
   It's a strong learning experience ("I added a server and the queue drained"). The engine supports

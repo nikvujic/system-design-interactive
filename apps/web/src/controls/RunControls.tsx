@@ -1,10 +1,13 @@
-import type { ClientsNode, Design } from "@sdi/schema";
+import type { ClientsNode } from "@sdi/schema";
 import { useState } from "react";
 import type { SimulationState } from "../simulation/use-simulation";
 import { Icon } from "../ui/Icon";
 
 /** Simulated seconds per wall-clock second. */
 export const SPEEDS = [0.5, 1, 2, 5, 10, 20] as const;
+
+/** The traffic slider moves in steps of this many requests per second, starting from one step. */
+const SLIDER_STEP = 100;
 
 /** The traffic slider goes up to at least this many requests per second. */
 const MIN_SLIDER_MAX = 10_000;
@@ -23,17 +26,28 @@ export function simClock(seconds: number): string {
 
 /**
  * The run dock under the canvas: play, pause and restart, the speed, a traffic slider for each
- * clients node, and the simulated time. Everything about the run lives here; everything about a
- * node lives in the side panel. Without a runnable design the controls are disabled.
+ * clients node, and the simulated time. Everything else about a node lives in the side panel.
+ * Without a runnable design the controls are disabled.
  *
- * Remounted for each run (by its `key`), so the sliders start from the design's values.
- * The sliders keep their own value while dragging, so they follow the pointer without waiting for
- * the worker; the worker applies each change from the simulated time it arrives.
+ * A traffic slider is the clients node's request rate. While it is dragged, each value goes straight
+ * to the running simulation; when it is released, the rate is saved in the design (one undo step),
+ * which the simulation picks up without starting over.
  */
-export function RunDock({ design, simulation }: { design: Design | undefined; simulation: SimulationState }) {
+export function RunDock({
+  clients,
+  running,
+  simulation,
+  onRateChange,
+}: {
+  /** The design's clients nodes. */
+  clients: ClientsNode[];
+  /** Whether the design can run. */
+  running: boolean;
+  simulation: SimulationState;
+  /** Saves a clients node's new request rate in the design. */
+  onRateChange: (node: ClientsNode, requestsPerSecond: number) => void;
+}) {
   const { speed } = simulation;
-  const clients = (design?.nodes ?? []).filter((node): node is ClientsNode => node.type === "clients");
-  const running = design !== undefined;
   const time = simulation.metrics?.timeSeconds ?? 0;
 
   return (
@@ -77,10 +91,13 @@ export function RunDock({ design, simulation }: { design: Design | undefined; si
       </select>
       {clients.map((node) => (
         <TrafficSlider
-          key={node.id}
+          // A new key when the rate changes from outside (an undo, the side panel) resets the slider.
+          key={`${node.id}=${node.requestsPerSecond}`}
           node={node}
           label={clients.length > 1 ? `${node.id} traffic` : "Traffic"}
-          onChange={(rate) => simulation.setRequestsPerSecond(node.id, rate)}
+          disabled={!running}
+          onDrag={(rate) => simulation.setRequestsPerSecond(node.id, rate)}
+          onRelease={(rate) => onRateChange(node, rate)}
         />
       ))}
       <span className="spacer" />
@@ -103,27 +120,37 @@ export function RunDock({ design, simulation }: { design: Design | undefined; si
 function TrafficSlider({
   node,
   label,
-  onChange,
+  disabled,
+  onDrag,
+  onRelease,
 }: {
   node: ClientsNode;
   label: string;
-  onChange: (rate: number) => void;
+  disabled: boolean;
+  onDrag: (rate: number) => void;
+  onRelease: (rate: number) => void;
 }) {
   const [rate, setRate] = useState(node.requestsPerSecond);
+  const release = () => {
+    if (rate !== node.requestsPerSecond) onRelease(rate);
+  };
   return (
     <label className="traffic" title="Requests per second the clients send; changes apply while running">
       <span className="dock-label">{label}</span>
       <input
         type="range"
-        min={0}
+        min={SLIDER_STEP}
         max={sliderMax(node.requestsPerSecond)}
-        step={100}
+        step={SLIDER_STEP}
         value={rate}
+        disabled={disabled}
         onChange={(event) => {
           const value = Number(event.target.value);
           setRate(value);
-          onChange(value);
+          onDrag(value);
         }}
+        onPointerUp={release}
+        onKeyUp={release}
       />
       <output>{rate.toLocaleString("en-US")} rps</output>
     </label>
