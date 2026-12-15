@@ -25,6 +25,7 @@ const editing: DesignEditing = {
   remove: (nodeIds, edgeKeys) => useDesignStore.getState().remove(nodeIds, edgeKeys),
   select: (nodeId) => useDesignStore.getState().select(nodeId),
   updateNode: (node) => useDesignStore.getState().updateNode(node),
+  addNode: (kind, position) => useDesignStore.getState().addNode(kind, position),
 };
 
 export function App() {
@@ -61,8 +62,9 @@ export function App() {
                 <section className="canvas-empty">
                   <h2 className="heading">Start a design</h2>
                   <p className="hint">
-                    Add Clients from the list on the left, then a Server, and drag from the right edge of one
-                    to the left edge of the other to connect them. Or load an example from the top bar.
+                    Drag Clients from the list on the left onto the canvas, then a Server, and drag from the
+                    right edge of one to the left edge of the other to connect them. Or load an example from
+                    the top bar.
                   </p>
                 </section>
               ) : (

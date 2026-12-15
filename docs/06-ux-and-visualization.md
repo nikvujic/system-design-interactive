@@ -26,7 +26,8 @@ Left panel collapses to a story/problem tab in Problem mode.
 
 - **Top bar:** undo and redo, New, an example list, Import and Export.
 - **Left panel:** the component palette, grouped by role (traffic, edge, compute, data), with each
-  component's monthly price at its starting size. Components from later catalog waves are listed as
+  component's monthly price at its starting size. A component is dragged onto the canvas and placed where
+  it is dropped; clicking one adds it to the right of the design. Components from later catalog waves are listed as
   arriving later.
 - **Under the canvas:** the run dock (restart, play and pause, speed, a traffic slider per clients node,
   simulated time), metric tiles (p99 latency, error rate, throughput, cost, each with a short trend line)

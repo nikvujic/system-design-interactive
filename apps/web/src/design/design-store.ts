@@ -101,8 +101,11 @@ export interface DesignState {
   design: Design;
   /** Saves where a node sits on the canvas. Positions are whole canvas units. */
   moveNode(id: string, position: { x: number; y: number }): void;
-  /** Adds a node with starting settings, right of the current design. Returns its id. */
-  addNode(kind: NodeKind): string;
+  /**
+   * Adds a node with starting settings at `position` (such as where it was dropped), or right of the
+   * current design without one. Returns its id.
+   */
+  addNode(kind: NodeKind, position?: { x: number; y: number }): string;
   /** Replaces a node's settings (same id and type), keeping its position. */
   updateNode(node: Node): void;
   /** Connects two nodes, unless they are connected already. */
@@ -184,7 +187,7 @@ export const useDesignStore = create<DesignState>()(
           });
         },
 
-        addNode: (kind) => {
+        addNode: (kind, position) => {
           const { design } = get();
           const id = nextNodeId(design, kind);
           // Save the current layout first, so existing nodes stay where they are shown.
@@ -193,14 +196,18 @@ export const useDesignStore = create<DesignState>()(
             ...node,
             position: positions.get(node.id) ?? { x: 0, y: 0 },
           }));
-          const x = Math.max(0, ...nodes.map((node) => node.position.x)) + COLUMN_WIDTH;
-          let y = 0;
-          while (
-            nodes.some((node) => Math.abs(node.position.x - x) < 50 && Math.abs(node.position.y - y) < 50)
-          ) {
-            y += ROW_HEIGHT;
-          }
-          commit({ ...design, nodes: [...nodes, { ...NEW_NODE[kind](id), position: { x, y } }] });
+          const place = () => {
+            if (position) return { x: Math.round(position.x), y: Math.round(position.y) };
+            const x = Math.max(0, ...nodes.map((node) => node.position.x)) + COLUMN_WIDTH;
+            let y = 0;
+            while (
+              nodes.some((node) => Math.abs(node.position.x - x) < 50 && Math.abs(node.position.y - y) < 50)
+            ) {
+              y += ROW_HEIGHT;
+            }
+            return { x, y };
+          };
+          commit({ ...design, nodes: [...nodes, { ...NEW_NODE[kind](id), position: place() }] });
           return id;
         },
 

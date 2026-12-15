@@ -13,6 +13,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { canConnect } from "../design/design-store";
+import { NODE_KIND_DRAG_TYPE } from "../design/Palette";
 import { type LiveStore, LiveStoreContext } from "./live-store";
 import { nodeTypes } from "./nodes";
 import { type NodeActions, NodeActionsContext } from "./QuickActions";
@@ -29,7 +30,12 @@ export interface DesignEditing {
   select(nodeId: string | undefined): void;
   /** Replaces a node's settings, from the selected node's toolbar. */
   updateNode(node: Node): void;
+  /** Adds a node of this kind at a canvas position, when one is dropped from the palette. */
+  addNode(kind: Node["type"], position: { x: number; y: number }): void;
 }
+
+/** Where a dropped card goes, relative to the pointer: centered across, the pointer on its title row. */
+const DROP_OFFSET = { x: 100, y: 20 };
 
 /**
  * Draws a design as boxes and connections, with live numbers on each node and moving dashes for the
@@ -121,6 +127,18 @@ export const DesignCanvas = memo(function DesignCanvas({
           edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
+          onDragOver={(event) => {
+            if (!event.dataTransfer.types.includes(NODE_KIND_DRAG_TYPE)) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "copy";
+          }}
+          onDrop={(event) => {
+            const kind = event.dataTransfer.getData(NODE_KIND_DRAG_TYPE) as Node["type"];
+            if (!kind || !instance.current) return;
+            event.preventDefault();
+            const point = instance.current.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+            editing.addNode(kind, { x: point.x - DROP_OFFSET.x, y: point.y - DROP_OFFSET.y });
+          }}
           onInit={(flowInstance) => {
             instance.current = flowInstance;
           }}

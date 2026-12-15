@@ -125,7 +125,7 @@ function Overview({ design }: { design: Design }) {
       <div className="section" style={{ borderBottom: 0 }}>
         <span className="caption">Working with the canvas</span>
         <ul className="hint" style={{ paddingLeft: 16, display: "grid", gap: 4 }}>
-          <li>Add components from the list on the left.</li>
+          <li>Drag components from the list on the left onto the canvas, or click one to add it.</li>
           <li>
             Connect two components by dragging from the right edge of one to the left edge of the other.
           </li>

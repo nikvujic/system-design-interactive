@@ -3,6 +3,9 @@ import { Icon, type IconName, NODE_ICON } from "../ui/Icon";
 import { type NodeKind, startingNode } from "./design-store";
 import { NODE_KIND } from "./node-kinds";
 
+/** The drag-and-drop data type that carries a component kind from the palette to the canvas. */
+export const NODE_KIND_DRAG_TYPE = "application/x-sdi-node-kind";
+
 const GROUPS: { title: string; kinds: NodeKind[] }[] = [
   { title: "Traffic", kinds: ["clients"] },
   { title: "Edge", kinds: ["load_balancer"] },
@@ -43,7 +46,12 @@ export function Palette({ onAdd }: { onAdd: (kind: NodeKind) => void }) {
                   key={kind}
                   type="button"
                   className="pal-item"
-                  title={`Add a ${label.toLowerCase()} to the design`}
+                  title={`Drag onto the canvas, or click to add a ${label.toLowerCase()}`}
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData(NODE_KIND_DRAG_TYPE, kind);
+                    event.dataTransfer.effectAllowed = "copy";
+                  }}
                   onClick={() => onAdd(kind)}
                 >
                   <span className="pal-icon">

@@ -56,6 +56,13 @@ describe("design store", () => {
   });
 });
 
+describe("addNode", () => {
+  it("places a dropped node where it was dropped, in whole canvas units", () => {
+    const id = store().addNode("cache", { x: 410.6, y: -80.2 });
+    expect(store().design.nodes.find((node) => node.id === id)?.position).toEqual({ x: 411, y: -80 });
+  });
+});
+
 describe("loads", () => {
   it("counts loading a different design, so the canvas fits it into view", () => {
     const before = store().loads;
