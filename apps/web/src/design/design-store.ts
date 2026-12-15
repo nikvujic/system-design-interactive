@@ -238,8 +238,10 @@ export const useDesignStore = create<DesignState>()(
         },
 
         setDesign: (design) => {
+          // Loading the design already shown changes nothing, so the view is not fitted again.
+          const changed = design !== get().design;
           commit(design);
-          set((state) => ({ selectedId: undefined, loads: state.loads + 1 }));
+          set((state) => ({ selectedId: undefined, loads: changed ? state.loads + 1 : state.loads }));
         },
         loads: 0,
 

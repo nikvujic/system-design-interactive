@@ -42,21 +42,23 @@ export function SidePanel({
 
   return (
     <aside className="side side-right" aria-label="Side panel">
-      <div className="tabs" role="tablist">
-        <button type="button" role="tab" className="tab" aria-selected={true}>
-          Inspect
-        </button>
-        <button
-          type="button"
-          role="tab"
-          className="tab"
-          aria-selected={false}
-          disabled
-          title="Explanations of each component and problem arrive with the learning mode"
-        >
-          <Icon name="book" small />
-          Learn <span className="badge">later</span>
-        </button>
+      <div className="tabs">
+        <div role="tablist" aria-label="Panel" style={{ display: "flex", gap: 2 }}>
+          <button type="button" role="tab" className="tab" aria-selected={true}>
+            Inspect
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className="tab"
+            aria-selected={false}
+            disabled
+            title="Explanations of each component and problem arrive with the learning mode"
+          >
+            <Icon name="book" small />
+            Learn <span className="badge">later</span>
+          </button>
+        </div>
         <span className="spacer" />
         <button
           type="button"
@@ -69,7 +71,7 @@ export function SidePanel({
           <Icon name="panel" />
         </button>
       </div>
-      <div className="side-scroll">
+      <div className="side-scroll" role="tabpanel" aria-label="Inspect">
         {selected ? (
           <Inspector
             key={selected.id}

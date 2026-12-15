@@ -37,7 +37,7 @@ export function quickSetting(node: Node): QuickSetting | undefined {
         field: "capacityItems",
         value: node.capacityItems,
         label: `${node.capacityItems.toLocaleString("en-US")} items`,
-        down: Math.round(node.capacityItems / 2),
+        down: Math.max(1, Math.floor(node.capacityItems / 2)),
         up: node.capacityItems * 2,
       };
     default:
@@ -53,12 +53,14 @@ export function QuickActions({ node }: { node: Node }) {
   const actions = useContext(NodeActionsContext);
   if (!actions) return null;
   const setting = quickSetting(node);
-  const stepTo = (value: number) => {
-    const result = setting ? editNode(node, [setting.field], value) : undefined;
-    return result?.ok ? result.node : undefined;
+  /** The node after the step, or why the step is not possible. */
+  const stepTo = (value: number): { node?: Node; reason?: string } => {
+    if (!setting || value === setting.value) return { reason: "Already at the limit" };
+    const result = editNode(node, [setting.field], value);
+    return result.ok ? { node: result.node } : { reason: [...result.errors.values()].join(" ") };
   };
-  const down = setting && stepTo(setting.down);
-  const up = setting && stepTo(setting.up);
+  const down = stepTo(setting?.down ?? 0);
+  const up = stepTo(setting?.up ?? 0);
 
   return (
     <NodeToolbar position={Position.Top} offset={14} className="quick-actions">
@@ -67,10 +69,10 @@ export function QuickActions({ node }: { node: Node }) {
           <button
             type="button"
             className="icon-btn"
-            disabled={!down}
-            onClick={() => down && actions.update(down)}
+            disabled={!down.node}
+            onClick={() => down.node && actions.update(down.node)}
             aria-label={`Fewer ${setting.field === "cores" ? "cores" : "items"}`}
-            title="Step down"
+            title={down.reason ?? "Step down"}
           >
             <Icon name="minus" small />
           </button>
@@ -78,10 +80,10 @@ export function QuickActions({ node }: { node: Node }) {
           <button
             type="button"
             className="icon-btn"
-            disabled={!up}
-            onClick={() => up && actions.update(up)}
+            disabled={!up.node}
+            onClick={() => up.node && actions.update(up.node)}
             aria-label={`More ${setting.field === "cores" ? "cores" : "items"}`}
-            title="Step up"
+            title={up.reason ?? "Step up"}
           >
             <Icon name="plus" small />
           </button>

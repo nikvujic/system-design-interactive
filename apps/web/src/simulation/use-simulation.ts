@@ -70,10 +70,9 @@ export function useSimulation(design: Design | undefined, seed = 1): SimulationS
     };
     const load: ToWorker = { type: "load", design, seed };
     instance.postMessage(load);
-    if (continueRun.current.playing) {
-      instance.postMessage({ type: "setSpeed", speed: continueRun.current.speed } satisfies ToWorker);
-      instance.postMessage({ type: "play" } satisfies ToWorker);
-    }
+    // Loading resets the worker to normal speed; the speed shown in the dock carries over.
+    instance.postMessage({ type: "setSpeed", speed: continueRun.current.speed } satisfies ToWorker);
+    if (continueRun.current.playing) instance.postMessage({ type: "play" } satisfies ToWorker);
     worker.current = instance;
     return () => {
       instance.terminate();

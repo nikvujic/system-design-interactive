@@ -21,7 +21,7 @@ export function ChartsDrawer({ history }: { history: MetricsHistory }) {
 
   return (
     <section aria-label="Charts">
-      <div className="drawer-bar" role="tablist">
+      <div className="drawer-bar">
         <button
           type="button"
           className="drawer-toggle"
@@ -32,23 +32,25 @@ export function ChartsDrawer({ history }: { history: MetricsHistory }) {
           <Icon name={open ? "chevd" : "chevu"} small />
           Charts
         </button>
-        {CHARTS.map((name) => (
-          <button
-            key={name}
-            type="button"
-            role="tab"
-            aria-selected={chart === name}
-            onClick={() => {
-              setChart(name);
-              setOpen(true);
-            }}
-          >
-            {name}
-          </button>
-        ))}
+        <div role="tablist" aria-label="Chart" style={{ display: "flex", gap: "var(--space-3)" }}>
+          {CHARTS.map((name) => (
+            <button
+              key={name}
+              type="button"
+              role="tab"
+              aria-selected={chart === name}
+              onClick={() => {
+                setChart(name);
+                setOpen(true);
+              }}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
       </div>
       {open && (
-        <div className="drawer-body">
+        <div className="drawer-body" role="tabpanel" aria-label={chart}>
           {chart === "Latency" && (
             <TimeChart
               key={chart}

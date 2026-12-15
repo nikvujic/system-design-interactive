@@ -25,6 +25,17 @@ describe("quickSetting", () => {
     expect(quickSetting(cache)).toMatchObject({ label: "10,000 items", down: 5_000, up: 20_000 });
   });
 
+  it("never steps a cache below one item", () => {
+    const cache = {
+      id: "cache",
+      type: "cache",
+      capacityItems: 1,
+      maxConnections: 10,
+      lookupTime: { kind: "constant", ms: 0.01 },
+    } as const;
+    expect(quickSetting(cache)).toMatchObject({ value: 1, down: 1, up: 2 });
+  });
+
   it("offers no step for load balancers", () => {
     expect(quickSetting({ id: "lb", type: "load_balancer", algorithm: "round_robin" })).toBeUndefined();
   });

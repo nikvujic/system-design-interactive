@@ -56,6 +56,20 @@ describe("design store", () => {
   });
 });
 
+describe("loads", () => {
+  it("counts loading a different design, so the canvas fits it into view", () => {
+    const before = store().loads;
+    store().setDesign({ schemaVersion: 2, nodes: [], edges: [] });
+    expect(store().loads).toBe(before + 1);
+  });
+
+  it("does not count loading the design already shown", () => {
+    const before = store().loads;
+    store().setDesign(store().design);
+    expect(store().loads).toBe(before);
+  });
+});
+
 describe("undo and redo", () => {
   const ids = () => store().design.nodes.map((n) => n.id);
 

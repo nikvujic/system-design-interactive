@@ -136,7 +136,7 @@ function ServerNode({ data, id }: Props) {
     <Card
       node={node}
       detail={cores(node.cores)}
-      heat={heat(m?.utilization, queue >= node.queueCapacity)}
+      heat={heat(m?.utilization, node.queueCapacity > 0 && queue >= node.queueCapacity)}
       inputs
       outputs
     >

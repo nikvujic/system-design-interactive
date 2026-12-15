@@ -64,26 +64,28 @@ export const DesignCanvas = memo(function DesignCanvas({
   // what is selected. The design is only updated when an edit is finished.
   const [nodes, setNodes] = useState<CanvasNode[]>(flow.nodes);
   const [edges, setEdges] = useState<CanvasEdge[]>(flow.edges);
+  // After a design is loaded, fit it into view once every node has been measured.
+  const instance = useRef<ReactFlowInstance<CanvasNode, CanvasEdge>>(undefined);
+  const fitPending = useRef(false);
+  const fittedLoads = useRef(loads);
   useEffect(() => {
     // The design changed: take its nodes and connections, keeping measured sizes (so nothing
-    // flickers while React Flow measures again) and the selection.
+    // flickers while React Flow measures again) and the selection. A loaded design is measured
+    // afresh, since its cards may differ from earlier ones with the same id.
+    const loaded = loads !== fittedLoads.current;
+    fittedLoads.current = loads;
+    if (loaded) fitPending.current = true;
     setNodes((previous) =>
       flow.nodes.map((node) => {
-        const before = previous.find((p) => p.id === node.id);
+        const before = loaded ? undefined : previous.find((p) => p.id === node.id);
         return { ...node, measured: before?.measured, selected: before?.selected };
       }),
     );
     setEdges((previous) =>
       flow.edges.map((edge) => ({ ...edge, selected: previous.find((p) => p.id === edge.id)?.selected })),
     );
-  }, [flow]);
+  }, [flow, loads]);
 
-  // After a design is loaded, fit it into view once every node has been measured.
-  const instance = useRef<ReactFlowInstance<CanvasNode, CanvasEdge>>(undefined);
-  const fitPending = useRef(false);
-  useEffect(() => {
-    if (loads > 0) fitPending.current = true;
-  }, [loads]);
   useEffect(() => {
     if (!fitPending.current || !instance.current || !nodes.every((node) => node.measured)) return;
     fitPending.current = false;
