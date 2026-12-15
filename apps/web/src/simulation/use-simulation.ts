@@ -11,8 +11,6 @@ export interface SimulationState {
   /** Simulated seconds per wall-clock second. */
   speed: number;
   error: string | undefined;
-  /** Counts runs (restarts and design changes), so controls with their own state can reset with them. */
-  runNumber: number;
   /** The latest metrics for the canvas, which subscribes per node and connection. */
   live: LiveStore;
   /** The current run's metrics over time, for the charts. */
@@ -49,7 +47,6 @@ export function useSimulation(
   const currentRates = useRef(rates);
   currentRates.current = rates;
   const [error, setError] = useState<string>();
-  const [runNumber, setRunNumber] = useState(0);
   // One store for the hook's whole life; useState's initializer runs only on the first render.
   const [live] = useState(() => new LiveStore());
   const [history] = useState(() => new MetricsHistory());
@@ -60,7 +57,6 @@ export function useSimulation(
     setMetrics(undefined);
     setPlaying(false);
     setError(undefined);
-    setRunNumber((n) => n + 1);
     if (!design) {
       continueRun.current.playing = false;
       return;
@@ -104,7 +100,6 @@ export function useSimulation(
     playing,
     speed,
     error,
-    runNumber,
     live,
     history,
     play: () => send({ type: "play" }),
@@ -113,7 +108,6 @@ export function useSimulation(
       setError(undefined);
       setSpeedState(1);
       continueRun.current = { playing: false, speed: 1 };
-      setRunNumber((n) => n + 1);
       history.clear();
       if (design) send(loadMessage(design, seed, currentRates.current));
     },
