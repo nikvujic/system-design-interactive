@@ -54,5 +54,6 @@ describe("heat", () => {
     expect(heat(0.6)).toBe("ok");
     expect(heat(0.75)).toBe("busy");
     expect(heat(1)).toBe("saturated");
+    expect(heat(0.4, true)).toBe("saturated");
   });
 });

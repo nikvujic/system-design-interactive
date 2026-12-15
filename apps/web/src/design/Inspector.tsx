@@ -1,35 +1,108 @@
-import { formatMonthly, nodeCost } from "@sdi/engine";
+import { formatMonthly, type LiveNodeMetrics, nodeCost } from "@sdi/engine";
 import { type JsonSchema, type Node, nodeJsonSchema } from "@sdi/schema";
 import { type ReactNode, useMemo, useState } from "react";
+import { useNodeMetrics } from "../canvas/live-store";
+import { lag } from "../canvas/nodes";
+import { Icon, NODE_ICON } from "../ui/Icon";
 import { editableFields, editNode, optionLabel, variantOf } from "./form";
+import { NODE_KIND } from "./node-kinds";
 
-const TYPE_TITLE: Record<Node["type"], string> = {
-  clients: "Clients",
-  load_balancer: "Load balancer",
-  server: "Server",
-  database: "Database",
-  cache: "Cache",
-};
+const perSecond = (value: number | undefined) => `${Math.round(value ?? 0).toLocaleString("en-US")}/s`;
+const percent = (value: number | undefined) => (value === undefined ? "–" : `${Math.round(value * 100)}%`);
+
+/** The live numbers worth watching for one node, as label and value pairs. */
+export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean): [string, string][] {
+  switch (node.type) {
+    case "clients":
+      return [["Sending", perSecond(m.requestsPerSecond)]];
+    case "load_balancer":
+      return [];
+    case "server": {
+      const figures: [string, string][] = [
+        ["Busy", percent(m.utilization)],
+        ["Served", perSecond(m.completedPerSecond)],
+        ["Queue", `${m.queueLength ?? 0} / ${node.queueCapacity}`],
+        ["Rejected", perSecond(m.rejectedPerSecond)],
+      ];
+      if (fetchesData)
+        figures.push(
+          ["Waiting for data", String(m.waitingOnCalls ?? 0)],
+          ["Failed by data", perSecond(m.failedPerSecond)],
+        );
+      return figures;
+    }
+    case "database": {
+      const figures: [string, string][] = [
+        ["Busy", percent(m.utilization)],
+        ["Served", perSecond(m.completedPerSecond)],
+        ["Connections", `${(m.inService ?? 0) + (m.queueLength ?? 0)} / ${node.maxConnections}`],
+        ["Rejected", perSecond(m.rejectedPerSecond)],
+      ];
+      if (m.replicaUtilization !== undefined)
+        figures.push(
+          ["Replicas busy", percent(m.replicaUtilization)],
+          ["Replication lag", lag(m.replicationLagMs ?? 0)],
+          ["Stale reads", m.staleReadShare === undefined ? "–" : `${(m.staleReadShare * 100).toFixed(1)}%`],
+        );
+      return figures;
+    }
+    case "cache":
+      return [
+        ["Hit rate", percent(m.hitRate)],
+        ["Busy", percent(m.utilization)],
+        [
+          "Items stored",
+          `${(m.storedItems ?? 0).toLocaleString("en-US")} / ${node.capacityItems.toLocaleString("en-US")}`,
+        ],
+        ["Rejected", perSecond(m.rejectedPerSecond)],
+      ];
+  }
+}
+
+function LiveFigures({ node, fetchesData }: { node: Node; fetchesData: boolean }) {
+  const metrics = useNodeMetrics(node.id);
+  if (node.type === "load_balancer") return null;
+  return (
+    <div className="section">
+      <span className="caption">Live · last few seconds of simulated time</span>
+      {metrics ? (
+        <div className="live-grid">
+          {liveFigures(node, metrics, fetchesData).map(([label, value]) => (
+            <div key={label}>
+              <div className="live-key">{label}</div>
+              <div className="live-value">{value}</div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="hint">Press play to see this component's live numbers.</p>
+      )}
+    </div>
+  );
+}
 
 /**
- * Edits the selected node. The form is generated from the node type's schema (labels, help text,
- * units and limits come from the schema's field descriptions), so new node types need no changes
- * here. A value is applied when the input loses focus or Enter is pressed, and only if the node
- * schema accepts it; otherwise the reason is shown under the field.
+ * Shows and edits the selected node: its live numbers, its settings and its cost. The settings form is
+ * generated from the node type's schema (labels, help text, units and limits come from the schema's
+ * field descriptions), so new node types need no changes here. A value is applied when the input
+ * loses focus or Enter is pressed, and only if the node schema accepts it; otherwise the reason is
+ * shown under the field.
  */
 export function Inspector({
   node,
+  fetchesData,
   onChange,
   onDelete,
-  onClose,
 }: {
   node: Node;
+  /** Servers only: whether it calls a cache or database. */
+  fetchesData: boolean;
   onChange: (node: Node) => void;
   onDelete: () => void;
-  onClose: () => void;
 }) {
   const schema = useMemo(() => nodeJsonSchema(node.type), [node.type]);
   const cost = nodeCost(node);
+  const kind = NODE_KIND[node.type];
   // Errors belong to the node version they were found on; once the node changes (an accepted
   // edit, or undo) they no longer apply.
   const [rejected, setRejected] = useState<{ node: Node; errors: Map<string, string> }>();
@@ -50,41 +123,43 @@ export function Inspector({
     if (field.oneOf) {
       const variant = variantOf(field, value);
       return (
-        <fieldset key={key} style={{ border: "1px solid #e5e7eb", borderRadius: 6, padding: 8, margin: 0 }}>
-          <legend style={{ fontSize: 12, fontWeight: 600 }}>{field.title ?? key}</legend>
-          <Help text={field.description} />
-          <select
-            aria-label={field.title ?? key}
-            value={String(variant?.properties?.kind?.const ?? "")}
-            onChange={(event) => {
-              const next = field.oneOf?.find((v) => v.properties?.kind?.const === event.target.value);
-              if (next) commit(path, { kind: event.target.value, ...next.initial });
-            }}
-          >
-            {field.oneOf.map((option) => {
-              const kind = String(option.properties?.kind?.const);
-              return (
-                <option key={kind} value={kind}>
-                  {option.title ?? kind}
-                </option>
-              );
-            })}
-          </select>
-          <Help text={variant?.description} />
+        <div key={key} className="field-group">
+          <label className="field">
+            <span className="field-label">{field.title ?? key}</span>
+            <select
+              className="select"
+              value={String(variant?.properties?.kind?.const ?? "")}
+              onChange={(event) => {
+                const next = field.oneOf?.find((v) => v.properties?.kind?.const === event.target.value);
+                if (next) commit(path, { kind: event.target.value, ...next.initial });
+              }}
+            >
+              {field.oneOf.map((option) => {
+                const optionKind = String(option.properties?.kind?.const);
+                return (
+                  <option key={optionKind} value={optionKind}>
+                    {option.title ?? optionKind}
+                  </option>
+                );
+              })}
+            </select>
+            <Help text={variant?.description ?? field.description} />
+          </label>
           {variant &&
             editableFields(variant)
               .filter(([name]) => name !== "kind")
               .map(([name, sub]) =>
                 renderField([...path, name], sub, (value as Record<string, unknown>)[name]),
               )}
-        </fieldset>
+        </div>
       );
     }
     if (field.enum) {
       return (
-        <label key={key} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <label key={key} className="field">
           <Label field={field} name={key} />
           <select
+            className="select"
             value={String(value ?? field.default)}
             onChange={(event) => commit(path, event.target.value)}
           >
@@ -96,15 +171,6 @@ export function Inspector({
           </select>
           <Help text={field.description} />
         </label>
-      );
-    }
-    if (field.const !== undefined) {
-      return (
-        <div key={key}>
-          <Label field={field} name={key} />
-          <div style={{ fontSize: 13 }}>{String(value ?? field.const).replaceAll("_", " ")}</div>
-          <Help text={field.description} />
-        </div>
       );
     }
     if (field.type === "number" || field.type === "integer") {
@@ -124,47 +190,56 @@ export function Inspector({
   };
 
   return (
-    <section
-      aria-label="Inspector"
-      style={{ display: "flex", flexDirection: "column", gap: 12, fontSize: 13 }}
-    >
-      <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 11, textTransform: "uppercase", color: "#6b7280" }}>
-            {TYPE_TITLE[node.type]}
-          </div>
-          <strong style={{ fontSize: 15 }}>{node.id}</strong>
-          <div style={{ fontSize: 12, color: "#6b7280" }} title="Representative prices (initial estimates)">
-            {formatMonthly(cost.monthly)} · {cost.explanation}
-          </div>
-        </div>
-        <button type="button" onClick={onClose} aria-label="Close" title="Close">
-          ×
+    <section aria-label="Inspector">
+      <div className="insp-head">
+        <span className="insp-icon">
+          <Icon name={NODE_ICON[node.type]} />
+        </span>
+        <h2 className="heading">{node.id}</h2>
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onDelete}
+          aria-label={`Delete ${node.id}`}
+          title="Remove this component and its connections (Delete)"
+        >
+          <Icon name="trash" />
         </button>
+        <span className="caption" style={{ gridColumn: "2 / -1" }}>
+          {kind.label} · {kind.description.toLowerCase()}
+        </span>
       </div>
-      {editableFields(schema).map(([name, field]) =>
-        renderField([name], field, (node as Record<string, unknown>)[name]),
-      )}
-      {errors.get("") && <p style={{ color: "#991b1b", margin: 0 }}>{errors.get("")}</p>}
-      <button type="button" onClick={onDelete} title="Remove this component and its connections (Delete)">
-        Delete {TYPE_TITLE[node.type].toLowerCase()}
-      </button>
+      <LiveFigures node={node} fetchesData={fetchesData} />
+      <div className="section">
+        <span className="caption">Settings</span>
+        {editableFields(schema).map(([name, field]) =>
+          renderField([name], field, (node as Record<string, unknown>)[name]),
+        )}
+        {errors.get("") && <p className="field-error">{errors.get("")}</p>}
+      </div>
+      <div className="section" style={{ borderBottom: 0 }}>
+        <span className="caption">Cost</span>
+        <div className="cost-row" title="Representative prices (initial estimates); machines only">
+          <span>{cost.explanation}</span>
+          <b>{formatMonthly(cost.monthly)}</b>
+        </div>
+      </div>
     </section>
   );
 }
 
 function Label({ field, name }: { field: JsonSchema; name: string }) {
   return (
-    <span style={{ fontSize: 12, fontWeight: 600 }}>
+    <span className="field-label">
       {field.title ?? name}
-      {field.unit && <span style={{ fontWeight: 400, color: "#6b7280" }}> ({field.unit})</span>}
+      {field.unit && <small> ({field.unit})</small>}
     </span>
   );
 }
 
 function Help({ text }: { text: string | undefined }) {
   if (!text) return null;
-  return <p style={{ fontSize: 12, color: "#6b7280", margin: "2px 0 4px" }}>{text}</p>;
+  return <p className="hint">{text}</p>;
 }
 
 function NumberField(props: {
@@ -181,9 +256,10 @@ function NumberField(props: {
     if (text.trim() !== "" && value !== props.value) props.onCommit(value);
   };
   return (
-    <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+    <label className="field">
       <Label field={field} name={props.name} />
       <input
+        className="input"
         type="number"
         value={text}
         min={field.minimum ?? field.exclusiveMinimum}
@@ -196,11 +272,7 @@ function NumberField(props: {
         }}
         aria-invalid={props.error !== undefined}
       />
-      {props.error ? (
-        <span style={{ fontSize: 12, color: "#991b1b" }}>{props.error}</span>
-      ) : (
-        <Help text={field.description} />
-      )}
+      {props.error ? <span className="field-error">{props.error}</span> : <Help text={field.description} />}
     </label>
   );
 }

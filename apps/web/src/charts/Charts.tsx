@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Icon } from "../ui/Icon";
 import type { MetricsHistory } from "./metrics-history";
 import { TimeChart } from "./TimeChart";
 
@@ -5,48 +7,84 @@ const ms = (value: number) => `${value < 10 ? value.toFixed(1) : value.toFixed(0
 const perSecond = (value: number) => `${value < 10 ? value.toFixed(1) : value.toFixed(0)}/s`;
 const percent = (value: number) => `${(value * 100).toFixed(0)}%`;
 
+const CHARTS = ["Latency", "Throughput & errors", "Utilization"] as const;
+type ChartName = (typeof CHARTS)[number];
+
 /**
- * The run over time: latency, throughput against rejected requests, and how busy each
- * server, database and cache is.
- * Each point is the average over the last few seconds of simulated time.
+ * The run over time, in a drawer under the metric tiles: one chart at a time, picked by tab. Closed,
+ * only the tab bar shows, so the canvas keeps the space. Each point is the average over the last few
+ * seconds of simulated time.
  */
-export function Charts({ history }: { history: MetricsHistory }) {
+export function ChartsDrawer({ history }: { history: MetricsHistory }) {
+  const [open, setOpen] = useState(false);
+  const [chart, setChart] = useState<ChartName>("Latency");
+
   return (
-    <section
-      aria-label="Charts"
-      style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-        gap: 16,
-        padding: "8px 16px",
-        borderTop: "1px solid #e5e7eb",
-      }}
-    >
-      <TimeChart
-        title="Latency"
-        history={history}
-        formatValue={ms}
-        series={(c) => [
-          { label: "p50", values: c.p50Ms },
-          { label: "p99", values: c.p99Ms },
-        ]}
-      />
-      <TimeChart
-        title="Requests"
-        history={history}
-        formatValue={perSecond}
-        series={(c) => [
-          { label: "completed", values: c.completedPerSecond },
-          { label: "rejected", values: c.rejectedPerSecond },
-        ]}
-      />
-      <TimeChart
-        title="Utilization"
-        history={history}
-        formatValue={percent}
-        maxY={1}
-        series={(c) => c.utilization.map((s) => ({ label: s.id, values: s.values }))}
-      />
+    <section aria-label="Charts">
+      <div className="drawer-bar" role="tablist">
+        <button
+          type="button"
+          className="drawer-toggle"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          title={open ? "Hide the charts" : "Show the charts"}
+        >
+          <Icon name={open ? "chevd" : "chevu"} small />
+          Charts
+        </button>
+        {CHARTS.map((name) => (
+          <button
+            key={name}
+            type="button"
+            role="tab"
+            aria-selected={chart === name}
+            onClick={() => {
+              setChart(name);
+              setOpen(true);
+            }}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {open && (
+        <div className="drawer-body">
+          {chart === "Latency" && (
+            <TimeChart
+              key={chart}
+              title="Latency: half of requests finish within p50, all but the slowest 1% within p99"
+              history={history}
+              formatValue={ms}
+              series={(c) => [
+                { label: "p50", values: c.p50Ms },
+                { label: "p99", values: c.p99Ms },
+              ]}
+            />
+          )}
+          {chart === "Throughput & errors" && (
+            <TimeChart
+              key={chart}
+              title="Requests per second, completed and rejected"
+              history={history}
+              formatValue={perSecond}
+              series={(c) => [
+                { label: "completed", values: c.completedPerSecond },
+                { label: "rejected", values: c.rejectedPerSecond },
+              ]}
+            />
+          )}
+          {chart === "Utilization" && (
+            <TimeChart
+              key={chart}
+              title="Share of busy cores per server, database and cache"
+              history={history}
+              formatValue={percent}
+              maxY={1}
+              series={(c) => c.utilization.map((s) => ({ label: s.id, values: s.values }))}
+            />
+          )}
+        </div>
+      )}
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { BaseEdge, EdgeLabelRenderer, type EdgeProps, getStraightPath } from "@xyflow/react";
+import { BaseEdge, EdgeLabelRenderer, type EdgeProps, getBezierPath } from "@xyflow/react";
 import { useEdgeMetrics, usePlaying } from "./live-store";
 import type { CanvasEdge } from "./to-flow";
 import "./traffic-edge.css";
@@ -20,14 +20,23 @@ export function TrafficEdge({
   id,
   sourceX,
   sourceY,
+  sourcePosition,
   targetX,
   targetY,
+  targetPosition,
   markerEnd,
   data,
 }: EdgeProps<CanvasEdge>) {
   const traffic = useEdgeMetrics(data?.index ?? -1);
   const playing = usePlaying();
-  const [path, labelX, labelY] = getStraightPath({ sourceX, sourceY, targetX, targetY });
+  const [path, labelX, labelY] = getBezierPath({
+    sourceX,
+    sourceY,
+    sourcePosition,
+    targetX,
+    targetY,
+    targetPosition,
+  });
   const rate = traffic?.requestsPerSecond ?? 0;
   const flowing = rate >= IDLE_RATE;
   const rejectedShare = flowing ? (traffic?.rejectedPerSecond ?? 0) / rate : 0;
@@ -43,20 +52,13 @@ export function TrafficEdge({
       {flowing && (
         <EdgeLabelRenderer>
           <div
-            className="nodrag nopan"
-            style={{
-              position: "absolute",
-              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
-              fontSize: 10,
-              padding: "1px 4px",
-              borderRadius: 4,
-              background: "rgba(255, 255, 255, 0.9)",
-              color: "#374151",
-              fontVariantNumeric: "tabular-nums",
-            }}
+            className="edge-label nodrag nopan"
+            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
           >
             {rateLabel(rate)}
-            {rejectedShare >= 0.005 && ` · ${Math.round(rejectedShare * 100)}% rejected`}
+            {rejectedShare >= 0.005 && (
+              <span className="bad"> · {Math.round(rejectedShare * 100)}% rejected</span>
+            )}
           </div>
         </EdgeLabelRenderer>
       )}

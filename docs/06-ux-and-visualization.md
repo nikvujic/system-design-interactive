@@ -22,6 +22,22 @@
 
 Left panel collapses to a story/problem tab in Problem mode.
 
+**Implemented so far (Sandbox):**
+
+- **Top bar:** undo and redo, New, an example list, Import and Export.
+- **Left panel:** the component palette, grouped by role (traffic, edge, compute, data), with each
+  component's monthly price at its starting size. Components from later catalog waves are listed as
+  arriving later.
+- **Under the canvas:** the run dock (restart, play and pause, speed, a traffic slider per clients node,
+  simulated time), metric tiles (p99 latency, error rate, throughput, cost, each with a short trend line)
+  and a charts drawer. The drawer is closed by default and shows one chart at a time.
+- **Right panel:** always present, so selecting a node never opens or closes a panel and the canvas never
+  shifts. With a node selected it shows the node's live numbers, settings and cost; with nothing selected
+  it shows an overview of the design (cost per component and how to work with the canvas). It folds to a
+  narrow strip to give the canvas the full width. A Learn tab is reserved for the learning layer (§6.7).
+- **Canvas:** node cards with an icon, name, kind, a load bar with its percentage, and served and rejected
+  rates. Loading a design fits it into view.
+
 ## 6.2 Visual language on the canvas
 
 | Signal | Encoding |
@@ -117,3 +133,11 @@ Provide a color-blind-safe palette.
 Calm, technical, high-contrast dark theme by default (light theme available). Think Linear/Vercel
 dashboard rather than a game. Icons: neutral, vendor-agnostic shapes (no AWS icon set: licensing,
 plus we're vendor-neutral). Motion is purposeful: traffic on connections and node heat, no decorative animation.
+
+**Implemented so far:** the dark theme, from design tokens (colors, type, spacing, radii and panel sizes)
+in `apps/web/src/ui/tokens.css`. Light-theme values are defined with the same token names; a theme switch
+is not built yet. Interface text uses IBM Plex Sans and every changing number IBM Plex Mono with tabular
+figures, served with the app rather than from a font service. Status uses three hues, each paired with an
+icon and a word: cyan for healthy, amber for Busy (70% of cores or more), vermillion for Saturated (90% or
+more, or a full queue). Violet is reserved for guidance. Chart lines use a fixed eight-color order
+validated for color-blind separation and contrast against the panel color.

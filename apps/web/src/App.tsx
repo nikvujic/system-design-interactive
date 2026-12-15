@@ -1,17 +1,18 @@
-import { designCost, formatMonthly } from "@sdi/engine";
+import { useState } from "react";
 import { DesignCanvas, type DesignEditing } from "./canvas/DesignCanvas";
-import { Charts } from "./charts/Charts";
-import { RunControls } from "./controls/RunControls";
+import { LiveStoreContext } from "./canvas/live-store";
+import { ChartsDrawer } from "./charts/Charts";
+import { MetricTiles } from "./charts/MetricTiles";
+import { RunDock } from "./controls/RunControls";
 import { useDesignStore } from "./design/design-store";
-import { FileActions } from "./design/FileActions";
-import { HistoryButtons, useHistoryShortcuts } from "./design/History";
-import { Inspector } from "./design/Inspector";
-import { Palette, Problems } from "./design/Palette";
+import { useHistoryShortcuts } from "./design/History";
+import { Palette } from "./design/Palette";
+import { SidePanel } from "./design/SidePanel";
 import { useCheckedDesign } from "./design/simulation-design";
+import { TopBar } from "./design/TopBar";
 import { useSimulation } from "./simulation/use-simulation";
-
-const ms = (value: number) => `${value.toFixed(1)} ms`;
-const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
+import { Icon } from "./ui/Icon";
+import "./ui/layout.css";
 
 /**
  * Canvas edits go straight to the design store. Defined once, outside the component, so the canvas
@@ -30,92 +31,57 @@ export function App() {
   const addNode = useDesignStore((state) => state.addNode);
   const updateNode = useDesignStore((state) => state.updateNode);
   const setDesign = useDesignStore((state) => state.setDesign);
+  const loads = useDesignStore((state) => state.loads);
   const selected = useDesignStore((state) => state.design.nodes.find((node) => node.id === state.selectedId));
+  const [panelCollapsed, setPanelCollapsed] = useState(false);
   // The simulation runs the design while it is valid, and restarts only when something it
   // simulates changes; moving a node does not restart it.
   const { runnable, problems } = useCheckedDesign(design);
   const simulation = useSimulation(runnable);
-  const { metrics, error } = simulation;
 
   return (
-    <main
-      style={{
-        fontFamily: "system-ui, sans-serif",
-        height: "100vh",
-        display: "flex",
-        flexDirection: "column",
-      }}
-    >
-      <header
-        style={{
-          display: "flex",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 24,
-          padding: "8px 16px",
-          borderBottom: "1px solid #e5e7eb",
-          fontSize: 14,
-        }}
-      >
-        <strong>System Design Interactive</strong>
-        <span title="What the design would cost per month, at representative prices (initial estimates)">
-          {formatMonthly(designCost(design).monthly)}
-        </span>
-        {runnable && <RunControls key={simulation.runNumber} design={runnable} simulation={simulation} />}
-        {metrics && (
-          <>
-            <span>t = {metrics.timeSeconds.toFixed(1)} s</span>
-            <span>{metrics.throughputPerSecond.toFixed(0)} req/s</span>
-            <span>errors {percent(metrics.errorRate)}</span>
-            <span>
-              p50 / p99{" "}
-              {metrics.latency ? `${ms(metrics.latency.p50Ms)} / ${ms(metrics.latency.p99Ms)}` : "-"}
-            </span>
-            <span style={{ color: "#6b7280" }}>last {metrics.windowSeconds.toFixed(0)} s</span>
-          </>
-        )}
-        {error && <span role="alert">Simulation error: {error}</span>}
-      </header>
-      <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
-        <aside
-          style={{
-            width: 220,
-            padding: 12,
-            borderRight: "1px solid #e5e7eb",
-            display: "flex",
-            flexDirection: "column",
-            gap: 16,
-            overflowY: "auto",
-          }}
-        >
-          <HistoryButtons />
+    <LiveStoreContext value={simulation.live}>
+      <div className="app">
+        <TopBar design={design} onLoad={setDesign} />
+        <div className={panelCollapsed ? "app-body panel-collapsed" : "app-body"}>
           <Palette onAdd={addNode} />
-          <Problems problems={problems} />
-          <FileActions design={design} onLoad={setDesign} />
-        </aside>
-        <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-          <div style={{ flex: 1, minHeight: 0 }}>
-            <DesignCanvas
-              design={design}
-              selectedId={selected?.id}
-              live={simulation.live}
-              editing={editing}
-            />
-          </div>
-          {runnable && <Charts history={simulation.history} />}
+          <main className="center">
+            <div className="canvas-area">
+              <DesignCanvas
+                design={design}
+                selectedId={selected?.id}
+                loads={loads}
+                live={simulation.live}
+                editing={editing}
+              />
+              {problems.length > 0 && (
+                <section role="alert" className="canvas-banner hint">
+                  <strong style={{ color: "var(--warn)", display: "flex", gap: 6, alignItems: "center" }}>
+                    <Icon name="warn" small />
+                    The design can't run yet
+                  </strong>
+                  <ul>
+                    {problems.map((problem) => (
+                      <li key={problem}>{problem}</li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
+            <RunDock key={simulation.runNumber} design={runnable} simulation={simulation} />
+            <MetricTiles design={design} metrics={simulation.metrics} history={simulation.history} />
+            <ChartsDrawer history={simulation.history} />
+          </main>
+          <SidePanel
+            design={design}
+            selected={selected}
+            collapsed={panelCollapsed}
+            onCollapse={setPanelCollapsed}
+            onChange={updateNode}
+            onDelete={(id) => editing.remove([id], [])}
+          />
         </div>
-        {selected && (
-          <aside style={{ width: 260, padding: 12, borderLeft: "1px solid #e5e7eb", overflowY: "auto" }}>
-            <Inspector
-              key={selected.id}
-              node={selected}
-              onChange={updateNode}
-              onDelete={() => editing.remove([selected.id], [])}
-              onClose={() => editing.select(undefined)}
-            />
-          </aside>
-        )}
       </div>
-    </main>
+    </LiveStoreContext>
   );
 }

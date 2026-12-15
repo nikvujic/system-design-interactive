@@ -1,0 +1,10 @@
+import type { Node } from "@sdi/schema";
+
+/** How each kind of component is named and described across the interface. */
+export const NODE_KIND: Record<Node["type"], { label: string; description: string }> = {
+  clients: { label: "Clients", description: "Sends requests" },
+  load_balancer: { label: "Load balancer", description: "Splits traffic" },
+  server: { label: "Server", description: "Runs request handlers" },
+  cache: { label: "Cache", description: "Fast memory for hot data" },
+  database: { label: "Database", description: "Stores the data" },
+};

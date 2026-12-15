@@ -36,26 +36,3 @@ export function useHistoryShortcuts(): void {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 }
-
-/** Undo and Redo buttons, disabled when there is nothing to undo or redo. */
-export function HistoryButtons() {
-  const canUndo = useDesignStore((state) => state.past.length > 0);
-  const canRedo = useDesignStore((state) => state.future.length > 0);
-  const { undo, redo } = useDesignStore.getState();
-  return (
-    <section aria-label="History" style={{ display: "flex", gap: 8 }}>
-      <button type="button" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)" style={{ flex: 1 }}>
-        Undo
-      </button>
-      <button
-        type="button"
-        onClick={redo}
-        disabled={!canRedo}
-        title="Redo (Ctrl+Shift+Z)"
-        style={{ flex: 1 }}
-      >
-        Redo
-      </button>
-    </section>
-  );
-}

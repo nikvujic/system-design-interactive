@@ -12,6 +12,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
     "@sdi/engine": "workspace:*",
     "@sdi/schema": "workspace:*",
     "@xyflow/react": "^13.0.2",

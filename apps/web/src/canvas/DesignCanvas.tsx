@@ -1,15 +1,17 @@
 import type { Design } from "@sdi/schema";
 import {
   Background,
+  BackgroundVariant,
   Controls,
   type EdgeTypes,
   type IsValidConnection,
   type OnEdgesChange,
   type OnNodesChange,
   ReactFlow,
+  type ReactFlowInstance,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { canConnect } from "../design/design-store";
 import { type LiveStore, LiveStoreContext } from "./live-store";
 import { nodeTypes } from "./nodes";
@@ -38,10 +40,13 @@ export interface DesignEditing {
 export const DesignCanvas = memo(function DesignCanvas({
   design,
   selectedId,
+  loads,
   live,
   editing,
 }: {
   design: Design;
+  /** Changes when a whole design is loaded; the view then zooms to fit it. */
+  loads: number;
   /** The node shown in the inspector. When it is closed from outside, the canvas deselects the node too. */
   selectedId: string | undefined;
   live: LiveStore;
@@ -65,6 +70,18 @@ export const DesignCanvas = memo(function DesignCanvas({
       flow.edges.map((edge) => ({ ...edge, selected: previous.find((p) => p.id === edge.id)?.selected })),
     );
   }, [flow]);
+
+  // After a design is loaded, fit it into view once every node has been measured.
+  const instance = useRef<ReactFlowInstance<CanvasNode, CanvasEdge>>(undefined);
+  const fitPending = useRef(false);
+  useEffect(() => {
+    if (loads > 0) fitPending.current = true;
+  }, [loads]);
+  useEffect(() => {
+    if (!fitPending.current || !instance.current || !nodes.every((node) => node.measured)) return;
+    fitPending.current = false;
+    void instance.current.fitView({ padding: 0.15, duration: 200 });
+  }, [nodes]);
 
   useEffect(() => {
     // The inspector was closed: deselect the node, or it would stay highlighted, clicking it would not
@@ -94,6 +111,9 @@ export const DesignCanvas = memo(function DesignCanvas({
         edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
+        onInit={(flowInstance) => {
+          instance.current = flowInstance;
+        }}
         onNodeDragStop={(_event, node) => editing.moveNode(node.id, node.position)}
         isValidConnection={isValidConnection}
         onConnect={(connection) => editing.connect(connection.source, connection.target)}
@@ -107,9 +127,11 @@ export const DesignCanvas = memo(function DesignCanvas({
           editing.select(selected.length === 1 ? selected[0]?.id : undefined)
         }
         deleteKeyCode={["Delete", "Backspace"]}
+        forceColorMode="dark"
         fitView
+        fitViewOptions={{ padding: 0.15 }}
       >
-        <Background />
+        <Background variant={BackgroundVariant.Dots} gap={32} size={1.2} />
         <Controls showInteractive={false} />
       </ReactFlow>
     </LiveStoreContext>

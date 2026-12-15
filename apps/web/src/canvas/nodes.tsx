@@ -1,87 +1,29 @@
 import type { LiveNodeMetrics } from "@sdi/engine";
 import { Handle, type NodeProps, type NodeTypes, Position } from "@xyflow/react";
 import type { ReactNode } from "react";
+import { optionLabel } from "../design/form";
+import { NODE_KIND } from "../design/node-kinds";
+import { Icon, NODE_ICON } from "../ui/Icon";
 import { useNodeMetrics } from "./live-store";
 import type { CanvasNode } from "./to-flow";
+import "./canvas.css";
 
 type Props = NodeProps<CanvasNode>;
 
-/** How loaded a server, database or cache is. Shown as a border color and always also as text, never color alone. */
-export function heat(utilization: number | undefined): "idle" | "ok" | "busy" | "saturated" {
+export type Heat = "idle" | "ok" | "busy" | "saturated";
+
+/**
+ * How loaded a server, database or cache is: Busy from 70% of its cores, Saturated from 90% or when
+ * its queue is full. Shown as a border color, and always also as a word and a printed percentage.
+ */
+export function heat(utilization: number | undefined, queueFull = false): Heat {
   if (utilization === undefined) return "idle";
-  if (utilization >= 0.9) return "saturated";
+  if (utilization >= 0.9 || queueFull) return "saturated";
   if (utilization >= 0.7) return "busy";
   return "ok";
 }
 
-const HEAT_COLOR = { idle: "#9ca3af", ok: "#16a34a", busy: "#d97706", saturated: "#dc2626" };
-
-const perSecond = (value: number) => `${Math.round(value).toLocaleString("en-US")}/s`;
-
-function Box(props: {
-  title: string;
-  kind: string;
-  border?: string;
-  children?: ReactNode;
-  inputs?: boolean;
-  outputs?: boolean;
-}) {
-  return (
-    <div
-      style={{
-        minWidth: 170,
-        padding: "8px 12px",
-        borderRadius: 8,
-        background: "white",
-        border: `2px solid ${props.border ?? HEAT_COLOR.idle}`,
-        fontSize: 12,
-      }}
-    >
-      {props.inputs && <Handle type="target" position={Position.Left} />}
-      <div style={{ fontSize: 10, textTransform: "uppercase", color: "#6b7280" }}>{props.kind}</div>
-      <div style={{ fontWeight: 600, fontSize: 14 }}>{props.title}</div>
-      {props.children && <div style={{ marginTop: 4, color: "#374151" }}>{props.children}</div>}
-      {props.outputs && <Handle type="source" position={Position.Right} />}
-    </div>
-  );
-}
-
-function ClientsNode({ data }: Props) {
-  const metrics = useNodeMetrics(data.node.id);
-  if (data.node.type !== "clients") return null;
-  const rate = metrics?.requestsPerSecond ?? data.node.requestsPerSecond;
-  return (
-    <Box title={data.node.id} kind="Clients" outputs>
-      sending {perSecond(rate)}
-    </Box>
-  );
-}
-
-function LoadBalancerNode({ data }: Props) {
-  if (data.node.type !== "load_balancer") return null;
-  return (
-    <Box title={data.node.id} kind="Load balancer" inputs outputs>
-      {data.node.algorithm.replace("_", " ")}
-    </Box>
-  );
-}
-
-/** The live numbers servers, databases and caches share, with room for more lines below. */
-function Load({ metrics: m, children }: { metrics: LiveNodeMetrics | undefined; children: ReactNode }) {
-  if (m?.utilization === undefined) return "not running";
-  return (
-    <>
-      <div>
-        {Math.round(m.utilization * 100)}% busy{heat(m.utilization) === "saturated" ? " (saturated)" : ""}
-      </div>
-      <div>
-        {perSecond(m.completedPerSecond ?? 0)} served
-        {(m.rejectedPerSecond ?? 0) > 0 && <> · {perSecond(m.rejectedPerSecond ?? 0)} rejected</>}
-      </div>
-      {children}
-    </>
-  );
-}
+const perSecond = (value: number | undefined) => `${Math.round(value ?? 0).toLocaleString("en-US")}/s`;
 
 /** Replication lag: below 1 ms in fractions, up to a second in milliseconds, then in seconds. */
 export function lag(ms: number): string {
@@ -92,30 +34,129 @@ export function lag(ms: number): string {
 
 const cores = (count: number) => `${count} ${count === 1 ? "core" : "cores"}`;
 
+/** The card every node is drawn as: icon, name and kind, a load state label, then its rows. */
+function Card(props: {
+  id: string;
+  type: CanvasNode["type"];
+  detail: string;
+  heat?: Heat;
+  inputs?: boolean;
+  outputs?: boolean;
+  children?: ReactNode;
+}) {
+  const state = props.heat === "busy" ? "Busy" : props.heat === "saturated" ? "Saturated" : undefined;
+  return (
+    <div className={`node ${props.heat ?? ""}`}>
+      {props.inputs && <Handle type="target" position={Position.Left} />}
+      <div className="node-head">
+        <Icon name={NODE_ICON[props.type]} />
+        <div>
+          <div className="node-name">{props.id}</div>
+          <div className="node-kind">
+            {NODE_KIND[props.type].label} · {props.detail}
+          </div>
+        </div>
+      </div>
+      {state && (
+        <span className="node-state">
+          <Icon name={state === "Busy" ? "warn" : "fail"} small />
+          {state}
+        </span>
+      )}
+      {props.children}
+      {props.outputs && <Handle type="source" position={Position.Right} />}
+    </div>
+  );
+}
+
+/** A bar with its value printed beside it, from 0 to 1. */
+function Bar({ value, label, className = "" }: { value: number; label: string; className?: string }) {
+  return (
+    <div className="node-row">
+      <span className={`node-bar ${className}`}>
+        <b style={{ width: `${Math.min(100, Math.round(value * 100))}%` }} />
+      </span>
+      <span className="node-pct">{label}</span>
+    </div>
+  );
+}
+
+/** Two figures on one line, left and right. */
+function Figures({ left, right, rightBad = false }: { left: string; right?: string; rightBad?: boolean }) {
+  return (
+    <div className="node-figures">
+      <span>{left}</span>
+      {right && <span className={rightBad ? "bad" : undefined}>{right}</span>}
+    </div>
+  );
+}
+
+/** The rows servers, databases and caches share: load, and what they serve and reject. */
+function LoadRows({ metrics: m }: { metrics: LiveNodeMetrics | undefined }) {
+  if (m?.utilization === undefined) return <Figures left="not running" />;
+  const rejected = m.rejectedPerSecond ?? 0;
+  return (
+    <>
+      <Bar value={m.utilization} label={`${Math.round(m.utilization * 100)}%`} className="load" />
+      <Figures
+        left={`${perSecond(m.completedPerSecond)} served`}
+        right={rejected > 0 ? `${perSecond(rejected)} rejected` : undefined}
+        rightBad
+      />
+    </>
+  );
+}
+
+function ClientsNode({ data, id }: Props) {
+  const m = useNodeMetrics(id);
+  const { node } = data;
+  if (node.type !== "clients") return null;
+  const writes = node.writeShare > 0 ? `${Math.round(node.writeShare * 100)}% writes` : "reads only";
+  return (
+    <Card id={id} type="clients" detail={writes} outputs>
+      <Figures left={`${perSecond(m?.requestsPerSecond ?? node.requestsPerSecond)} sent`} />
+    </Card>
+  );
+}
+
+function LoadBalancerNode({ data, id }: Props) {
+  const { node } = data;
+  if (node.type !== "load_balancer") return null;
+  return (
+    <Card id={id} type="load_balancer" detail={optionLabel(node.algorithm).toLowerCase()} inputs outputs />
+  );
+}
+
 function ServerNode({ data, id }: Props) {
   const m = useNodeMetrics(id);
   const { node } = data;
   if (node.type !== "server") return null;
+  const queue = m?.queueLength ?? 0;
   return (
-    <Box
-      title={id}
-      kind={`Server · ${cores(node.cores)}`}
-      border={HEAT_COLOR[heat(m?.utilization)]}
+    <Card
+      id={id}
+      type="server"
+      detail={cores(node.cores)}
+      heat={heat(m?.utilization, queue >= node.queueCapacity)}
       inputs
       outputs
     >
-      <Load metrics={m}>
-        <div>
-          queue {m?.queueLength ?? 0} / {node.queueCapacity}
-        </div>
-        {data.fetchesData && (
-          <div>
-            {m?.waitingOnCalls ?? 0} waiting for data
-            {(m?.failedPerSecond ?? 0) > 0 && <> · {perSecond(m?.failedPerSecond ?? 0)} failed</>}
-          </div>
-        )}
-      </Load>
-    </Box>
+      <LoadRows metrics={m} />
+      {queue > 0 && (
+        <Bar
+          value={queue / node.queueCapacity}
+          label={`queue ${queue}/${node.queueCapacity}`}
+          className="queue"
+        />
+      )}
+      {data.fetchesData && m?.utilization !== undefined && (
+        <Figures
+          left={`${m.waitingOnCalls ?? 0} waiting`}
+          right={(m.failedPerSecond ?? 0) > 0 ? `${perSecond(m.failedPerSecond)} failed` : undefined}
+          rightBad
+        />
+      )}
+    </Card>
   );
 }
 
@@ -124,32 +165,26 @@ function DatabaseNode({ data, id }: Props) {
   const { node } = data;
   if (node.type !== "database") return null;
   const replicas = node.readReplicas;
-  // The border shows the busiest part: the primary or the replicas.
-  const busiest = Math.max(m?.utilization ?? 0, m?.replicaUtilization ?? 0);
+  const connections = (m?.inService ?? 0) + (m?.queueLength ?? 0);
+  // The state shows the busiest part: the primary or the replicas.
+  const busiest =
+    m?.utilization === undefined ? undefined : Math.max(m.utilization, m.replicaUtilization ?? 0);
   return (
-    <Box
-      title={id}
-      kind={`Database · ${cores(node.cores)}${replicas > 0 ? ` · ${replicas} read replica${replicas === 1 ? "" : "s"}` : ""}`}
-      border={HEAT_COLOR[heat(m?.utilization === undefined ? undefined : busiest)]}
+    <Card
+      id={id}
+      type="database"
+      detail={`${cores(node.cores)}${replicas > 0 ? ` · ${replicas} replica${replicas === 1 ? "" : "s"}` : ""}`}
+      heat={heat(busiest, connections >= node.maxConnections)}
       inputs
     >
-      <Load metrics={m}>
-        <div>
-          connections {(m?.inService ?? 0) + (m?.queueLength ?? 0)} / {node.maxConnections}
-          {replicas > 0 && " (primary)"}
-        </div>
-        {m?.replicaUtilization !== undefined && (
-          <>
-            <div>
-              replicas {Math.round(m.replicaUtilization * 100)}% busy · lag {lag(m.replicationLagMs ?? 0)}
-            </div>
-            <div>
-              stale reads {m.staleReadShare === undefined ? "-" : `${(m.staleReadShare * 100).toFixed(1)}%`}
-            </div>
-          </>
-        )}
-      </Load>
-    </Box>
+      <LoadRows metrics={m} />
+      {m?.replicaUtilization !== undefined && (
+        <Figures
+          left={`replicas ${Math.round(m.replicaUtilization * 100)}%`}
+          right={m.staleReadShare === undefined ? undefined : `${(m.staleReadShare * 100).toFixed(1)}% stale`}
+        />
+      )}
+    </Card>
   );
 }
 
@@ -157,16 +192,22 @@ function CacheNode({ data, id }: Props) {
   const m = useNodeMetrics(id);
   const { node } = data;
   if (node.type !== "cache") return null;
-  const count = (items: number) => items.toLocaleString("en-US");
   return (
-    <Box title={id} kind="Cache" border={HEAT_COLOR[heat(m?.utilization)]} inputs>
-      <Load metrics={m}>
-        <div>hit rate {m?.hitRate === undefined ? "-" : `${Math.round(m.hitRate * 100)}%`}</div>
-        <div>
-          items {count(m?.storedItems ?? 0)} / {count(node.capacityItems)}
-        </div>
-      </Load>
-    </Box>
+    <Card
+      id={id}
+      type="cache"
+      detail={`${node.capacityItems.toLocaleString("en-US")} items`}
+      heat={heat(m?.utilization)}
+      inputs
+    >
+      <LoadRows metrics={m} />
+      {m?.utilization !== undefined && (
+        <Figures
+          left={`hit rate ${m.hitRate === undefined ? "–" : `${Math.round(m.hitRate * 100)}%`}`}
+          right={`${(m.storedItems ?? 0).toLocaleString("en-US")} stored`}
+        />
+      )}
+    </Card>
   );
 }
 

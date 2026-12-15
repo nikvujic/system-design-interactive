@@ -4,19 +4,19 @@ import "uplot/dist/uPlot.min.css";
 import type { Column, HistoryColumns, MetricsHistory } from "./metrics-history";
 
 /**
- * Line colors, used in this order and never cycled: series 1 is always blue, series 2 orange.
- * Checked for color-blind separation. Several are light on white, so every line is also named, with
- * its current value, in the legend.
+ * Line colors for the dark theme, used in this order and never cycled: series 1 is always blue,
+ * series 2 orange. Validated as a set against the panel color (lightness, color-blind separation,
+ * 3:1 contrast). Every line is also named, with its current value, in the legend.
  */
 export const SERIES_COLORS = [
-  "#257de0",
-  "#f47230",
-  "#00b894",
-  "#f2a600",
-  "#ee7fac",
-  "#008a17",
-  "#6a4ce2",
-  "#ec4647",
+  "#338ced",
+  "#e76624",
+  "#00a888",
+  "#d28e05",
+  "#e24d8b",
+  "#0aac23",
+  "#9887ef",
+  "#eb6263",
 ] as const;
 
 export interface ChartSeries {
@@ -27,7 +27,17 @@ export interface ChartSeries {
 /** Height of the plot with its axes, in pixels. The legend goes below it. */
 const PLOT_HEIGHT = 140;
 
-const AXIS = { stroke: "#6b7280", grid: { stroke: "#f0f1f3", width: 1 }, ticks: { show: false } };
+/** Axis and grid colors from the theme's tokens; the chart draws on a canvas, so it needs the values. */
+function axisStyle() {
+  const style = getComputedStyle(document.documentElement);
+  const token = (name: string) => style.getPropertyValue(name).trim();
+  return {
+    stroke: token("--text-muted"),
+    grid: { stroke: token("--line"), width: 1 },
+    ticks: { show: false },
+    font: `11px ${token("--font-mono")}`,
+  };
+}
 
 /**
  * A line chart of the run's history, with simulated time along the bottom. It subscribes to the
@@ -64,6 +74,7 @@ export function TimeChart({
     const build = (lines: ChartSeries[]) => {
       chart?.destroy();
       const { formatValue: format, maxY: top } = options.current;
+      const axis = axisStyle();
       const opts: uPlot.Options = {
         width: target.clientWidth,
         height: PLOT_HEIGHT,
@@ -72,8 +83,8 @@ export function TimeChart({
           y: { range: (_u, _min, max) => [0, top ?? (max > 0 ? max * 1.1 : 1)] },
         },
         axes: [
-          { ...AXIS, values: (_u, ticks) => ticks.map((t) => `${t} s`) },
-          { ...AXIS, size: 56, values: (_u, ticks) => ticks.map(format) },
+          { ...axis, values: (_u, ticks) => ticks.map((t) => `${t} s`) },
+          { ...axis, size: 60, values: (_u, ticks) => ticks.map(format) },
         ],
         series: [
           { label: "time", value: (_u, v) => (v == null ? "-" : `${v.toFixed(1)} s`) },
@@ -120,8 +131,8 @@ export function TimeChart({
   }, [history]);
 
   return (
-    <figure style={{ margin: 0, minWidth: 0 }}>
-      <figcaption style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>{title}</figcaption>
+    <figure className="time-chart" style={{ margin: 0, minWidth: 0 }}>
+      <figcaption className="caption">{title}</figcaption>
       <div ref={container} />
     </figure>
   );

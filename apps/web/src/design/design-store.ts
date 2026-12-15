@@ -45,6 +45,11 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
   }),
 };
 
+/** A new node of this kind with its starting settings. */
+export function startingNode(kind: NodeKind, id: string): Node {
+  return NEW_NODE[kind](id);
+}
+
 const ID_PREFIX: Record<NodeKind, string> = {
   clients: "clients",
   load_balancer: "lb",
@@ -106,6 +111,8 @@ export interface DesignState {
   remove(nodeIds: readonly string[], edgeKeys: readonly string[]): void;
   /** Replaces the whole design, for example when loading one. Can be undone like any edit. */
   setDesign(design: Design): void;
+  /** Counts whole-design replacements (`setDesign`), so the canvas can fit the new design into view. */
+  loads: number;
   /** Earlier designs, oldest first; `undo` goes back to the last one. */
   past: Design[];
   /** Designs undone, the next one to redo last. Cleared by any new edit. */
@@ -232,8 +239,9 @@ export const useDesignStore = create<DesignState>()(
 
         setDesign: (design) => {
           commit(design);
-          set({ selectedId: undefined });
+          set((state) => ({ selectedId: undefined, loads: state.loads + 1 }));
         },
+        loads: 0,
 
         undo: () => {
           const { design, past, future } = get();

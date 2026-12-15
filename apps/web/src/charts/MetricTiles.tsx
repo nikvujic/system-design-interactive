@@ -1,0 +1,111 @@
+import { designCost, type LiveMetrics } from "@sdi/engine";
+import type { Design } from "@sdi/schema";
+import type { Column, MetricsHistory } from "./metrics-history";
+
+/** Samples a sparkline shows: the last half minute or so of real time. */
+const SPARK_SAMPLES = 30;
+
+/**
+ * The SVG path of a small line chart for the latest values of a column, scaled to fit a 72 × 22 box
+ * with 0 at the bottom. Gaps (no value) break the line. Returns an empty string with fewer than two values.
+ */
+export function sparkPath(column: Column): string {
+  const values = column.slice(-SPARK_SAMPLES);
+  if (values.filter((v) => v !== null).length < 2) return "";
+  const max = Math.max(...values.map((v) => v ?? 0)) || 1;
+  const step = 72 / Math.max(values.length - 1, 1);
+  let path = "";
+  let drawing = false;
+  values.forEach((value, i) => {
+    if (value === null) {
+      drawing = false;
+      return;
+    }
+    const x = (i * step).toFixed(1);
+    const y = (21 - (value / max) * 20).toFixed(1);
+    path += `${drawing ? "L" : "M"}${x} ${y} `;
+    drawing = true;
+  });
+  return path.trim();
+}
+
+const number = (value: number, digits = 0) =>
+  value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+function Tile({
+  label,
+  value,
+  unit,
+  note,
+  spark,
+}: {
+  label: string;
+  value: string;
+  unit: string;
+  note: string;
+  spark?: Column;
+}) {
+  const path = spark ? sparkPath(spark) : "";
+  return (
+    <div className="tile">
+      <span className="tile-key">{label}</span>
+      <span className="tile-value">
+        {value}
+        <small>{unit}</small>
+      </span>
+      <span className="tile-note">{note}</span>
+      {path && (
+        <svg className="spark" viewBox="0 0 72 22" aria-hidden="true">
+          <path d={path} />
+        </svg>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The headline numbers under the canvas: latency, errors, throughput and cost. Run numbers are
+ * averages over the metrics window (the last few seconds of simulated time); cost follows the design.
+ */
+export function MetricTiles({
+  design,
+  metrics,
+  history,
+}: {
+  design: Design;
+  metrics: LiveMetrics | undefined;
+  history: MetricsHistory;
+}) {
+  const columns = history.current();
+  const sent = metrics?.nodes.reduce((sum, node) => sum + (node.requestsPerSecond ?? 0), 0) ?? 0;
+  const rejectedPerSecond =
+    metrics && metrics.windowSeconds > 0 ? metrics.requests.rejected / metrics.windowSeconds : 0;
+  const latency = metrics?.latency;
+
+  return (
+    <section className="tiles" aria-label="Metrics">
+      <Tile
+        label="Latency p99"
+        value={latency ? number(latency.p99Ms, latency.p99Ms < 10 ? 1 : 0) : "–"}
+        unit="ms"
+        note={latency ? `p50 ${number(latency.p50Ms, 1)} ms · slowest 1% above p99` : "no requests yet"}
+        spark={columns.p99Ms}
+      />
+      <Tile
+        label="Error rate"
+        value={metrics ? number(metrics.errorRate * 100, 2) : "–"}
+        unit="%"
+        note={metrics ? `${number(rejectedPerSecond)} rejected per second` : "no requests yet"}
+        spark={columns.rejectedPerSecond}
+      />
+      <Tile
+        label="Throughput"
+        value={metrics ? number(metrics.throughputPerSecond) : "–"}
+        unit="/s"
+        note={metrics ? `of ${number(sent)} sent per second` : "no requests yet"}
+        spark={columns.completedPerSecond}
+      />
+      <Tile label="Cost" value={`$${number(designCost(design).monthly)}`} unit="/mo" note="machines only" />
+    </section>
+  );
+}

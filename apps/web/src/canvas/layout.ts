@@ -6,7 +6,7 @@ export interface Point {
 }
 
 export const COLUMN_WIDTH = 280;
-export const ROW_HEIGHT = 150;
+export const ROW_HEIGHT = 180;
 
 /**
  * Positions for every node of a design. Nodes with a saved position keep it. The others are

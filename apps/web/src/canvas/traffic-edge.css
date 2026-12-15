@@ -3,7 +3,7 @@
  * `dashdraw` animation). The browser runs the animation, so it stays smooth however busy the page is.
  */
 .react-flow__edge-path.traffic-flowing {
-  stroke: #64748b;
+  stroke: var(--dot-flight);
   stroke-width: 1.5;
   stroke-dasharray: 5;
   animation: dashdraw 0.5s linear infinite;

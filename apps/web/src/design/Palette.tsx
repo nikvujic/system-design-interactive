@@ -1,47 +1,86 @@
-import type { NodeKind } from "./design-store";
+import { formatMonthly, nodeCost } from "@sdi/engine";
+import { Icon, type IconName, NODE_ICON } from "../ui/Icon";
+import { type NodeKind, startingNode } from "./design-store";
+import { NODE_KIND } from "./node-kinds";
 
-const KINDS: { kind: NodeKind; label: string; hint: string }[] = [
-  { kind: "clients", label: "Clients", hint: "Users sending requests" },
-  { kind: "load_balancer", label: "Load balancer", hint: "Spreads requests over servers" },
-  { kind: "server", label: "Server", hint: "Processes requests on its cores" },
-  { kind: "database", label: "Database", hint: "Answers queries from servers" },
-  { kind: "cache", label: "Cache", hint: "Keeps popular data so servers query the database less" },
+const GROUPS: { title: string; kinds: NodeKind[] }[] = [
+  { title: "Traffic", kinds: ["clients"] },
+  { title: "Edge", kinds: ["load_balancer"] },
+  { title: "Compute", kinds: ["server"] },
+  { title: "Data", kinds: ["cache", "database"] },
 ];
 
-/** Buttons that add a component to the design. */
-export function Palette({ onAdd }: { onAdd: (kind: NodeKind) => void }) {
-  return (
-    <nav aria-label="Components" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <strong style={{ fontSize: 12, textTransform: "uppercase", color: "#6b7280" }}>Add</strong>
-      {KINDS.map(({ kind, label, hint }) => (
-        <button
-          key={kind}
-          type="button"
-          title={hint}
-          onClick={() => onAdd(kind)}
-          style={{ textAlign: "left" }}
-        >
-          + {label}
-        </button>
-      ))}
-      <p style={{ fontSize: 12, color: "#6b7280", margin: 0 }}>
-        Connect: drag from a node's right dot to another node's left dot. Remove: select, then Delete.
-      </p>
-    </nav>
-  );
+/** Components planned for later waves of the catalog, shown so the palette's growth is visible. */
+const LATER: { icon: IconName; label: string }[] = [
+  { icon: "queue", label: "Queue" },
+  { icon: "worker", label: "Worker" },
+  { icon: "cdn", label: "CDN" },
+  { icon: "storage", label: "Object storage" },
+  { icon: "gateway", label: "API gateway" },
+];
+
+/** What a component costs per month with its starting settings. */
+function startingPrice(kind: NodeKind): string {
+  const monthly = nodeCost(startingNode(kind, kind)).monthly;
+  return monthly === 0 ? "free" : formatMonthly(monthly).replace("/month", "");
 }
 
-/** What stops the design from running, or nothing when it can run. */
-export function Problems({ problems }: { problems: readonly string[] }) {
-  if (problems.length === 0) return null;
+/** The components that can be added, grouped by role, with their starting monthly price. */
+export function Palette({ onAdd }: { onAdd: (kind: NodeKind) => void }) {
   return (
-    <section role="alert" style={{ fontSize: 12, color: "#991b1b" }}>
-      <strong>The design can't run yet:</strong>
-      <ul style={{ margin: "4px 0 0", paddingLeft: 16 }}>
-        {problems.map((problem) => (
-          <li key={problem}>{problem}</li>
+    <aside className="side side-left" aria-label="Components">
+      <div className="panel-head">
+        <h2 className="heading">Components</h2>
+      </div>
+      <div className="side-scroll">
+        {GROUPS.map((group) => (
+          <div key={group.title} className="pal-group">
+            <span className="caption">{group.title}</span>
+            {group.kinds.map((kind) => {
+              const { label, description } = NODE_KIND[kind];
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  className="pal-item"
+                  title={`Add a ${label.toLowerCase()} to the design`}
+                  onClick={() => onAdd(kind)}
+                >
+                  <span className="pal-icon">
+                    <Icon name={NODE_ICON[kind]} />
+                  </span>
+                  <span>
+                    <span className="pal-name" style={{ display: "block" }}>
+                      {label}
+                    </span>
+                    <span className="pal-desc">{description}</span>
+                  </span>
+                  <span className="pal-price">{startingPrice(kind)}</span>
+                </button>
+              );
+            })}
+          </div>
         ))}
-      </ul>
-    </section>
+        <div className="pal-group">
+          <span className="caption">Arriving later</span>
+          <div className="later-box">
+            <div className="later-icons">
+              {LATER.map(({ icon }) => (
+                <Icon key={icon} name={icon} small />
+              ))}
+            </div>
+            <p className="hint" style={{ marginTop: 4 }}>
+              {LATER.map(({ label }) => label).join(", ")}
+            </p>
+          </div>
+        </div>
+      </div>
+      <div className="section" style={{ borderTop: "1px solid var(--line)", borderBottom: 0 }}>
+        <p className="hint">
+          Monthly prices for the starting size, at representative rates. Machines only: data transfer and
+          storage are not included.
+        </p>
+      </div>
+    </aside>
   );
 }

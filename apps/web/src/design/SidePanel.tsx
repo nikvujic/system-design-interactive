@@ -1,0 +1,136 @@
+import { designCost, formatMonthly } from "@sdi/engine";
+import type { Design, Node } from "@sdi/schema";
+import { Icon } from "../ui/Icon";
+import { Inspector } from "./Inspector";
+
+/**
+ * The panel on the right. It is always there, so selecting a node never opens or closes anything
+ * and the canvas never jumps: with a node selected it shows that node, otherwise an overview of the
+ * whole design. It can be folded to a thin strip to give the canvas the full width. The Learn tab
+ * is reserved for guidance content.
+ */
+export function SidePanel({
+  design,
+  selected,
+  collapsed,
+  onCollapse,
+  onChange,
+  onDelete,
+}: {
+  design: Design;
+  selected: Node | undefined;
+  collapsed: boolean;
+  onCollapse: (collapsed: boolean) => void;
+  onChange: (node: Node) => void;
+  onDelete: (id: string) => void;
+}) {
+  if (collapsed) {
+    return (
+      <aside className="side side-right collapsed-strip" aria-label="Side panel">
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Show the side panel"
+          title="Show the side panel"
+          onClick={() => onCollapse(false)}
+        >
+          <Icon name="panel" />
+        </button>
+      </aside>
+    );
+  }
+
+  return (
+    <aside className="side side-right" aria-label="Side panel">
+      <div className="tabs" role="tablist">
+        <button type="button" role="tab" className="tab" aria-selected={true}>
+          Inspect
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className="tab"
+          aria-selected={false}
+          disabled
+          title="Explanations of each component and problem arrive with the learning mode"
+        >
+          <Icon name="book" small />
+          Learn <span className="badge">later</span>
+        </button>
+        <span className="spacer" />
+        <button
+          type="button"
+          className="icon-btn"
+          style={{ alignSelf: "center" }}
+          aria-label="Hide the side panel"
+          title="Hide the side panel"
+          onClick={() => onCollapse(true)}
+        >
+          <Icon name="panel" />
+        </button>
+      </div>
+      <div className="side-scroll">
+        {selected ? (
+          <Inspector
+            key={selected.id}
+            node={selected}
+            fetchesData={design.edges.some((edge) => edge.from === selected.id)}
+            onChange={onChange}
+            onDelete={() => onDelete(selected.id)}
+          />
+        ) : (
+          <Overview design={design} />
+        )}
+      </div>
+    </aside>
+  );
+}
+
+/** With nothing selected: what the design costs, part by part, and how to work with the canvas. */
+function Overview({ design }: { design: Design }) {
+  const cost = designCost(design);
+  const billed = cost.nodes.filter((node) => node.monthly > 0);
+  return (
+    <section aria-label="Design overview">
+      <div className="insp-head">
+        <span className="insp-icon">
+          <Icon name="fit" />
+        </span>
+        <h2 className="heading">This design</h2>
+        <span />
+        <span className="caption" style={{ gridColumn: "2 / -1" }}>
+          {design.nodes.length === 1 ? "1 component" : `${design.nodes.length} components`} ·{" "}
+          {design.edges.length === 1 ? "1 connection" : `${design.edges.length} connections`}
+        </span>
+      </div>
+      <div className="section">
+        <span className="caption">Monthly cost</span>
+        {billed.map((node) => (
+          <div key={node.id} className="cost-row" title={node.explanation}>
+            <span>{node.id}</span>
+            <b>{formatMonthly(node.monthly)}</b>
+          </div>
+        ))}
+        <div className="cost-row" style={{ borderTop: "1px solid var(--line)", marginTop: 4, paddingTop: 6 }}>
+          <span>Total</span>
+          <b>{formatMonthly(cost.monthly)}</b>
+        </div>
+        <p className="hint" style={{ marginTop: 6 }}>
+          Machines only, at representative prices. Data transfer, storage and traffic-based fees are not
+          included, so a real bill would be higher.
+        </p>
+      </div>
+      <div className="section" style={{ borderBottom: 0 }}>
+        <span className="caption">Working with the canvas</span>
+        <ul className="hint" style={{ paddingLeft: 16, display: "grid", gap: 4 }}>
+          <li>Add components from the list on the left.</li>
+          <li>
+            Connect two components by dragging from the right edge of one to the left edge of the other.
+          </li>
+          <li>Select a component to see its live numbers and change its settings here.</li>
+          <li>Delete or Backspace removes what is selected. Ctrl+Z undoes it.</li>
+        </ul>
+      </div>
+    </section>
+  );
+}

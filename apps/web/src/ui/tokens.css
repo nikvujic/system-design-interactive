@@ -1,0 +1,82 @@
+/*
+ * Design tokens: every color, size and font the interface uses. Dark is the default theme; the light
+ * theme uses the same names. Components refer to these variables, never to raw values.
+ */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #0b0d10;
+  --bg-panel: #111418;
+  --bg-raised: #181c22;
+  --bg-hover: #1f242b;
+  --bg-scrim: #05060899;
+  --line: #252b33;
+  --line-control: #646d7a;
+  --text: #e8ebef;
+  --text-muted: #a3acb7;
+  --text-faint: #858e9a;
+  --primary: #e8ebef;
+  --on-primary: #0b0d10;
+  --focus: #e8ebef;
+  --select: #e8ebef;
+  --ok: #4cc3dc;
+  --ok-soft: #0f2a31;
+  --warn: #eaa53a;
+  --warn-soft: #2e2210;
+  --danger: #ff6d52;
+  --danger-soft: #331611;
+  --on-status: #0b0d10;
+  --learn: #b8a6ff;
+  --learn-soft: #1f1a38;
+  --dot-flight: #c3cbd5;
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: #f4f5f7;
+  --bg-panel: #ffffff;
+  --bg-raised: #eef0f3;
+  --bg-hover: #e4e7eb;
+  --bg-scrim: #14181d66;
+  --line: #dfe3e8;
+  --line-control: #848d98;
+  --text: #14181d;
+  --text-muted: #4d5762;
+  --text-faint: #626c78;
+  --primary: #14181d;
+  --on-primary: #ffffff;
+  --focus: #14181d;
+  --select: #14181d;
+  --ok: #0a7189;
+  --ok-soft: #e1f3f7;
+  --warn: #8f5600;
+  --warn-soft: #fbefdc;
+  --danger: #c2320f;
+  --danger-soft: #fbe5df;
+  --on-status: #ffffff;
+  --learn: #5f43d1;
+  --learn-soft: #eeeafd;
+  --dot-flight: #56606b;
+  --shadow-pop: 0 8px 24px rgba(20, 24, 29, 0.14);
+}
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --topbar-h: 44px;
+  --left-w: 248px;
+  --inspector-w: 320px;
+  --rundock-h: 52px;
+  --slo-h: 76px;
+  --node-w: 200px;
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
