@@ -5,6 +5,7 @@ import { optionLabel } from "../design/form";
 import { NODE_KIND } from "../design/node-kinds";
 import { Icon, NODE_ICON } from "../ui/Icon";
 import { useNodeMetrics } from "./live-store";
+import { QuickActions } from "./QuickActions";
 import type { CanvasNode } from "./to-flow";
 import "./canvas.css";
 
@@ -36,24 +37,25 @@ const cores = (count: number) => `${count} ${count === 1 ? "core" : "cores"}`;
 
 /** The card every node is drawn as: icon, name and kind, a load state label, then its rows. */
 function Card(props: {
-  id: string;
-  type: CanvasNode["type"];
+  node: CanvasNode["data"]["node"];
   detail: string;
   heat?: Heat;
   inputs?: boolean;
   outputs?: boolean;
   children?: ReactNode;
 }) {
+  const { id, type } = props.node;
   const state = props.heat === "busy" ? "Busy" : props.heat === "saturated" ? "Saturated" : undefined;
   return (
     <div className={`node ${props.heat ?? ""}`}>
+      <QuickActions node={props.node} />
       {props.inputs && <Handle type="target" position={Position.Left} />}
       <div className="node-head">
-        <Icon name={NODE_ICON[props.type]} />
+        <Icon name={NODE_ICON[type]} />
         <div>
-          <div className="node-name">{props.id}</div>
+          <div className="node-name">{id}</div>
           <div className="node-kind">
-            {NODE_KIND[props.type].label} · {props.detail}
+            {NODE_KIND[type].label} · {props.detail}
           </div>
         </div>
       </div>
@@ -113,18 +115,16 @@ function ClientsNode({ data, id }: Props) {
   if (node.type !== "clients") return null;
   const writes = node.writeShare > 0 ? `${Math.round(node.writeShare * 100)}% writes` : "reads only";
   return (
-    <Card id={id} type="clients" detail={writes} outputs>
+    <Card node={node} detail={writes} outputs>
       <Figures left={`${perSecond(m?.requestsPerSecond ?? node.requestsPerSecond)} sent`} />
     </Card>
   );
 }
 
-function LoadBalancerNode({ data, id }: Props) {
+function LoadBalancerNode({ data }: Props) {
   const { node } = data;
   if (node.type !== "load_balancer") return null;
-  return (
-    <Card id={id} type="load_balancer" detail={optionLabel(node.algorithm).toLowerCase()} inputs outputs />
-  );
+  return <Card node={node} detail={optionLabel(node.algorithm).toLowerCase()} inputs outputs />;
 }
 
 function ServerNode({ data, id }: Props) {
@@ -134,8 +134,7 @@ function ServerNode({ data, id }: Props) {
   const queue = m?.queueLength ?? 0;
   return (
     <Card
-      id={id}
-      type="server"
+      node={node}
       detail={cores(node.cores)}
       heat={heat(m?.utilization, queue >= node.queueCapacity)}
       inputs
@@ -171,8 +170,7 @@ function DatabaseNode({ data, id }: Props) {
     m?.utilization === undefined ? undefined : Math.max(m.utilization, m.replicaUtilization ?? 0);
   return (
     <Card
-      id={id}
-      type="database"
+      node={node}
       detail={`${cores(node.cores)}${replicas > 0 ? ` · ${replicas} replica${replicas === 1 ? "" : "s"}` : ""}`}
       heat={heat(busiest, connections >= node.maxConnections)}
       inputs
@@ -194,8 +192,7 @@ function CacheNode({ data, id }: Props) {
   if (node.type !== "cache") return null;
   return (
     <Card
-      id={id}
-      type="cache"
+      node={node}
       detail={`${node.capacityItems.toLocaleString("en-US")} items`}
       heat={heat(m?.utilization)}
       inputs

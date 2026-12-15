@@ -1,0 +1,102 @@
+import type { Node } from "@sdi/schema";
+import { NodeToolbar, Position } from "@xyflow/react";
+import { createContext, useContext } from "react";
+import { editNode } from "../design/form";
+import { Icon } from "../ui/Icon";
+
+/** What the selected node's toolbar can do to the design. */
+export interface NodeActions {
+  update(node: Node): void;
+  remove(id: string): void;
+}
+
+export const NodeActionsContext = createContext<NodeActions | undefined>(undefined);
+
+/** The one setting a node's toolbar steps up and down: the setting most often changed while experimenting. */
+interface QuickSetting {
+  field: string;
+  value: number;
+  label: string;
+  down: number;
+  up: number;
+}
+
+export function quickSetting(node: Node): QuickSetting | undefined {
+  switch (node.type) {
+    case "server":
+    case "database":
+      return {
+        field: "cores",
+        value: node.cores,
+        label: `${node.cores} ${node.cores === 1 ? "core" : "cores"}`,
+        down: node.cores - 1,
+        up: node.cores + 1,
+      };
+    case "cache":
+      return {
+        field: "capacityItems",
+        value: node.capacityItems,
+        label: `${node.capacityItems.toLocaleString("en-US")} items`,
+        down: Math.round(node.capacityItems / 2),
+        up: node.capacityItems * 2,
+      };
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * A small toolbar above the selected node: step its main setting down or up, and delete it. Steps
+ * that the node's schema would refuse (such as 0 cores) are disabled. The side panel has every setting.
+ */
+export function QuickActions({ node }: { node: Node }) {
+  const actions = useContext(NodeActionsContext);
+  if (!actions) return null;
+  const setting = quickSetting(node);
+  const stepTo = (value: number) => {
+    const result = setting ? editNode(node, [setting.field], value) : undefined;
+    return result?.ok ? result.node : undefined;
+  };
+  const down = setting && stepTo(setting.down);
+  const up = setting && stepTo(setting.up);
+
+  return (
+    <NodeToolbar position={Position.Top} offset={14} className="quick-actions">
+      {setting && (
+        <>
+          <button
+            type="button"
+            className="icon-btn"
+            disabled={!down}
+            onClick={() => down && actions.update(down)}
+            aria-label={`Fewer ${setting.field === "cores" ? "cores" : "items"}`}
+            title="Step down"
+          >
+            <Icon name="minus" small />
+          </button>
+          <span className="quick-value">{setting.label}</span>
+          <button
+            type="button"
+            className="icon-btn"
+            disabled={!up}
+            onClick={() => up && actions.update(up)}
+            aria-label={`More ${setting.field === "cores" ? "cores" : "items"}`}
+            title="Step up"
+          >
+            <Icon name="plus" small />
+          </button>
+          <span className="divider-v" style={{ height: 18 }} />
+        </>
+      )}
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={() => actions.remove(node.id)}
+        aria-label={`Delete ${node.id}`}
+        title="Delete (Delete key)"
+      >
+        <Icon name="trash" small />
+      </button>
+    </NodeToolbar>
+  );
+}

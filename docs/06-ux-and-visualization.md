@@ -36,7 +36,8 @@ Left panel collapses to a story/problem tab in Problem mode.
   it shows an overview of the design (cost per component and how to work with the canvas). It folds to a
   narrow strip to give the canvas the full width. A Learn tab is reserved for the learning layer (§6.7).
 - **Canvas:** node cards with an icon, name, kind, a load bar with its percentage, and served and rejected
-  rates. Loading a design fits it into view.
+  rates. Loading a design fits it into view. The selected node gets a small toolbar above it that steps its
+  main setting (cores for servers and databases, capacity for caches) and deletes it.
 
 ## 6.2 Visual language on the canvas
 

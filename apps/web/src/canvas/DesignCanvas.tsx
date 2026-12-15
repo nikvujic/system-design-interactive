@@ -1,4 +1,4 @@
-import type { Design } from "@sdi/schema";
+import type { Design, Node } from "@sdi/schema";
 import {
   Background,
   BackgroundVariant,
@@ -15,6 +15,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { canConnect } from "../design/design-store";
 import { type LiveStore, LiveStoreContext } from "./live-store";
 import { nodeTypes } from "./nodes";
+import { type NodeActions, NodeActionsContext } from "./QuickActions";
 import { TrafficEdge } from "./TrafficEdge";
 import { type CanvasEdge, type CanvasNode, toFlow } from "./to-flow";
 
@@ -26,6 +27,8 @@ export interface DesignEditing {
   remove(nodeIds: readonly string[], edgeKeys: readonly string[]): void;
   /** The single selected node, or `undefined` when none or several are selected. */
   select(nodeId: string | undefined): void;
+  /** Replaces a node's settings, from the selected node's toolbar. */
+  updateNode(node: Node): void;
 }
 
 /**
@@ -53,6 +56,10 @@ export const DesignCanvas = memo(function DesignCanvas({
   editing: DesignEditing;
 }) {
   const flow = useMemo(() => toFlow(design), [design]);
+  const actions = useMemo<NodeActions>(
+    () => ({ update: editing.updateNode, remove: (id) => editing.remove([id], []) }),
+    [editing],
+  );
   // React Flow's own copies: it moves nodes while dragging, records their measured size and tracks
   // what is selected. The design is only updated when an edit is finished.
   const [nodes, setNodes] = useState<CanvasNode[]>(flow.nodes);
@@ -104,36 +111,38 @@ export const DesignCanvas = memo(function DesignCanvas({
 
   return (
     <LiveStoreContext value={live}>
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onInit={(flowInstance) => {
-          instance.current = flowInstance;
-        }}
-        onNodeDragStop={(_event, node) => editing.moveNode(node.id, node.position)}
-        isValidConnection={isValidConnection}
-        onConnect={(connection) => editing.connect(connection.source, connection.target)}
-        onDelete={({ nodes: removedNodes, edges: removedEdges }) =>
-          editing.remove(
-            removedNodes.map((node) => node.id),
-            removedEdges.map((edge) => edge.id),
-          )
-        }
-        onSelectionChange={({ nodes: selected }) =>
-          editing.select(selected.length === 1 ? selected[0]?.id : undefined)
-        }
-        deleteKeyCode={["Delete", "Backspace"]}
-        forceColorMode="dark"
-        fitView
-        fitViewOptions={{ padding: 0.15 }}
-      >
-        <Background variant={BackgroundVariant.Dots} gap={32} size={1.2} />
-        <Controls showInteractive={false} />
-      </ReactFlow>
+      <NodeActionsContext value={actions}>
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onInit={(flowInstance) => {
+            instance.current = flowInstance;
+          }}
+          onNodeDragStop={(_event, node) => editing.moveNode(node.id, node.position)}
+          isValidConnection={isValidConnection}
+          onConnect={(connection) => editing.connect(connection.source, connection.target)}
+          onDelete={({ nodes: removedNodes, edges: removedEdges }) =>
+            editing.remove(
+              removedNodes.map((node) => node.id),
+              removedEdges.map((edge) => edge.id),
+            )
+          }
+          onSelectionChange={({ nodes: selected }) =>
+            editing.select(selected.length === 1 ? selected[0]?.id : undefined)
+          }
+          deleteKeyCode={["Delete", "Backspace"]}
+          forceColorMode="dark"
+          fitView
+          fitViewOptions={{ padding: 0.15 }}
+        >
+          <Background variant={BackgroundVariant.Dots} gap={32} size={1.2} />
+          <Controls showInteractive={false} />
+        </ReactFlow>
+      </NodeActionsContext>
     </LiveStoreContext>
   );
 });

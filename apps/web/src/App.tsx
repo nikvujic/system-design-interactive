@@ -23,6 +23,7 @@ const editing: DesignEditing = {
   connect: (from, to) => useDesignStore.getState().connect(from, to),
   remove: (nodeIds, edgeKeys) => useDesignStore.getState().remove(nodeIds, edgeKeys),
   select: (nodeId) => useDesignStore.getState().select(nodeId),
+  updateNode: (node) => useDesignStore.getState().updateNode(node),
 };
 
 export function App() {
