@@ -8,6 +8,8 @@ import type { FromWorker, ToWorker } from "./protocol";
 export interface SimulationState {
   metrics: LiveMetrics | undefined;
   playing: boolean;
+  /** Simulated seconds per wall-clock second. */
+  speed: number;
   error: string | undefined;
   /** Counts runs (restarts and design changes), so controls with their own state can reset with them. */
   runNumber: number;
@@ -25,13 +27,17 @@ export interface SimulationState {
 
 /**
  * Runs `design` in a Web Worker and returns its latest metrics, which update about once a
- * second while playing. A new design starts a new run, paused. With no design (one that cannot
- * run), there is no worker and no metrics.
+ * second while playing. A new design starts a new run from time 0; if the previous run was playing,
+ * the new one plays too, at the same speed, so editing during a run feels live. With no design (one
+ * that cannot run), there is no worker and no metrics.
  */
 export function useSimulation(design: Design | undefined, seed = 1): SimulationState {
   const worker = useRef<Worker | undefined>(undefined);
   const [metrics, setMetrics] = useState<LiveMetrics>();
   const [playing, setPlaying] = useState(false);
+  const [speed, setSpeedState] = useState(1);
+  // Read when a new run starts, without making the run depend on them.
+  const continueRun = useRef({ playing: false, speed: 1 });
   const [error, setError] = useState<string>();
   const [runNumber, setRunNumber] = useState(0);
   // One store for the hook's whole life; useState's initializer runs only on the first render.
@@ -45,13 +51,17 @@ export function useSimulation(design: Design | undefined, seed = 1): SimulationS
     setPlaying(false);
     setError(undefined);
     setRunNumber((n) => n + 1);
-    if (!design) return;
+    if (!design) {
+      continueRun.current.playing = false;
+      return;
+    }
     const instance = new Worker(new URL("./simulation.worker.ts", import.meta.url), { type: "module" });
     instance.onmessage = (event: MessageEvent<FromWorker>) => {
       const message = event.data;
       if (message.type === "metrics") {
         setMetrics(message.metrics);
         setPlaying(message.playing);
+        continueRun.current.playing = message.playing;
         live.set(message.metrics, message.playing);
         history.add(message.metrics);
       } else {
@@ -60,6 +70,10 @@ export function useSimulation(design: Design | undefined, seed = 1): SimulationS
     };
     const load: ToWorker = { type: "load", design, seed };
     instance.postMessage(load);
+    if (continueRun.current.playing) {
+      instance.postMessage({ type: "setSpeed", speed: continueRun.current.speed } satisfies ToWorker);
+      instance.postMessage({ type: "play" } satisfies ToWorker);
+    }
     worker.current = instance;
     return () => {
       instance.terminate();
@@ -71,6 +85,7 @@ export function useSimulation(design: Design | undefined, seed = 1): SimulationS
   return {
     metrics,
     playing,
+    speed,
     error,
     runNumber,
     live,
@@ -79,11 +94,17 @@ export function useSimulation(design: Design | undefined, seed = 1): SimulationS
     pause: () => send({ type: "pause" }),
     restart: () => {
       setError(undefined);
+      setSpeedState(1);
+      continueRun.current = { playing: false, speed: 1 };
       setRunNumber((n) => n + 1);
       history.clear();
       if (design) send({ type: "load", design, seed });
     },
-    setSpeed: (speed) => send({ type: "setSpeed", speed }),
+    setSpeed: (next) => {
+      setSpeedState(next);
+      continueRun.current.speed = next;
+      send({ type: "setSpeed", speed: next });
+    },
     setRequestsPerSecond: (nodeId, requestsPerSecond) =>
       send({ type: "setRequestsPerSecond", nodeId, requestsPerSecond }),
   };

@@ -67,9 +67,12 @@ Provide a color-blind-safe palette.
 - Speed: 0.1×, 0.5×, 1×, 5×, 20×, Max (no animation, compute as fast as possible, then show results).
 - **Timeline scrubber** showing scenario events (spike at 30s, failure at 60s) as markers.
 - **Editing and runs:** the Sandbox checks the design with the same rules as everywhere else. While the design
-  cannot run (for example a load balancer with nothing to send to), the run controls are replaced by a list of
-  what to fix. A change that affects the simulation starts a new run, paused, at normal speed and with the
-  design's own traffic; moving nodes does not.
+  cannot run (for example a load balancer with nothing to send to), the run controls are disabled and the
+  canvas lists what to fix. A change that affects the simulation starts a new run from time 0 with the
+  design's own traffic; if the previous run was playing, the new one keeps playing at the same speed, so
+  stepping a setting during a run shows its effect right away. Moving nodes does not start a new run.
+  Restart starts again paused, at normal speed. Applying edits at the current simulated time, without
+  starting over, belongs to the live-editing work in Phase 4.
 - **Traffic control during a run:** change a clients node's request rate while the simulation runs and
   watch queues, latency and errors respond. Runs continue until stopped, and metrics cover the last few
   seconds of simulated time.

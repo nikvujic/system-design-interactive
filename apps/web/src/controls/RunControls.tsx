@@ -26,12 +26,12 @@ export function simClock(seconds: number): string {
  * clients node, and the simulated time. Everything about the run lives here; everything about a
  * node lives in the side panel. Without a runnable design the controls are disabled.
  *
- * Remounted for each run (by its `key`), so the speed and sliders start from the design's values.
+ * Remounted for each run (by its `key`), so the sliders start from the design's values.
  * The sliders keep their own value while dragging, so they follow the pointer without waiting for
  * the worker; the worker applies each change from the simulated time it arrives.
  */
 export function RunDock({ design, simulation }: { design: Design | undefined; simulation: SimulationState }) {
-  const [speed, setSpeed] = useState(1);
+  const { speed } = simulation;
   const clients = (design?.nodes ?? []).filter((node): node is ClientsNode => node.type === "clients");
   const running = design !== undefined;
   const time = simulation.metrics?.timeSeconds ?? 0;
@@ -67,11 +67,7 @@ export function RunDock({ design, simulation }: { design: Design | undefined; si
         title="Simulated seconds per real second"
         value={speed}
         disabled={!running}
-        onChange={(event) => {
-          const value = Number(event.target.value);
-          setSpeed(value);
-          simulation.setSpeed(value);
-        }}
+        onChange={(event) => simulation.setSpeed(Number(event.target.value))}
       >
         {SPEEDS.map((s) => (
           <option key={s} value={s}>
