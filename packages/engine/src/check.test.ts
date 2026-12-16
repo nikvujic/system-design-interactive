@@ -1,0 +1,93 @@
+import { type Design, parseDesign, type Scenario } from "@sdi/schema";
+import { describe, expect, it } from "vitest";
+import { checkDesign } from "./check";
+
+function design(input: unknown): Design {
+  const result = parseDesign(input);
+  if (!result.ok) throw new Error(result.errors.join("\n"));
+  return result.design;
+}
+
+/** One server that finishes exactly 1,000 requests per second per core, at 2,000 requests per second. */
+const oneServer = (cores: number) =>
+  design({
+    schemaVersion: 2,
+    nodes: [
+      { id: "users", type: "clients", requestsPerSecond: 2000, writeShare: 0 },
+      { id: "api", type: "server", cores, queueCapacity: 50, serviceTime: { kind: "constant", ms: 1 } },
+    ],
+    edges: [{ from: "users", to: "api" }],
+  });
+
+const steady: Scenario = { name: "Steady", durationSeconds: 20, warmupSeconds: 2, events: [] };
+const spike: Scenario = {
+  name: "Spike",
+  durationSeconds: 20,
+  warmupSeconds: 2,
+  events: [{ atSeconds: 10, requestsPerSecond: 6000, rampSeconds: 0 }],
+};
+
+describe("checkDesign", () => {
+  it("passes a design that meets every target in every scenario", () => {
+    // 4 cores finish 4,000/s: 2,000/s keeps them half busy, and 6,000/s overloads them.
+    const result = checkDesign(oneServer(4), {
+      scenarios: [steady],
+      seeds: [1, 2, 3],
+      targets: [
+        { metric: "errorRate", max: 0.001 },
+        { metric: "monthlyCost", max: 200 },
+      ],
+    });
+    expect(result.passed).toBe(true);
+    expect(result.scenarios[0]?.targets.map((t) => t.met)).toEqual([true, true]);
+  });
+
+  it("fails a scenario when any seed misses a target, and reports the worst value", () => {
+    const result = checkDesign(oneServer(4), {
+      scenarios: [steady, spike],
+      seeds: [1, 2],
+      targets: [{ metric: "errorRate", max: 0.001 }],
+    });
+    expect(result.passed).toBe(false);
+    const [steadyResult, spikeResult] = result.scenarios;
+    expect(steadyResult?.passed).toBe(true);
+    expect(spikeResult?.passed).toBe(false);
+    // After the warm-up: 8 s at 2,000/s (16,000 requests), then 10 s at 6,000/s to a server finishing
+    // 4,000/s, so about 20,000 of those 60,000 fail. 20,000 of 76,000 is about 26%.
+    const errors = spikeResult!.targets[0]!;
+    expect(errors.value).toBeGreaterThan(0.23);
+    expect(errors.value).toBeLessThan(0.29);
+    expect(errors.met).toBe(false);
+  });
+
+  it("checks cost from the design, the same in every scenario", () => {
+    const result = checkDesign(oneServer(4), {
+      scenarios: [steady],
+      seeds: [1],
+      targets: [{ metric: "monthlyCost", max: 100 }],
+    });
+    // 4 cores at $30 each.
+    expect(result.scenarios[0]?.targets[0]).toEqual({
+      metric: "monthlyCost",
+      max: 100,
+      value: 120,
+      met: false,
+    });
+  });
+
+  it("treats a run where no request finished as missing a latency target", () => {
+    const result = checkDesign(oneServer(1), {
+      scenarios: [
+        {
+          name: "Nothing",
+          durationSeconds: 1,
+          warmupSeconds: 0,
+          events: [{ atSeconds: 0, requestsPerSecond: 0, rampSeconds: 0 }],
+        },
+      ],
+      seeds: [1],
+      targets: [{ metric: "latencyP99Ms", max: 50 }],
+    });
+    expect(result.scenarios[0]?.targets[0]?.met).toBe(false);
+  });
+});

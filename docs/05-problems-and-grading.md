@@ -74,6 +74,14 @@ Submit ─► validate design (schema, unlocked components, locked nodes untouch
        ─► store result, update percentiles, return report
 ```
 
+**Implemented so far:** the check itself, in the engine (`checkDesign`). Targets are JSON
+(`TargetSchema` in `@sdi/schema`): a metric (`latencyP99Ms`, `errorRate` as a share from 0 to 1, or
+`monthlyCost`) and a `max` the value must stay below. The check runs the design through each scenario with
+each seed, measures at the clients after the warm-up, and keeps each target's worst value over the seeds. A
+scenario passes when every target holds; the design passes when every scenario does. A latency target with
+no finished requests counts as missed. Locked nodes, unlocked components and hidden scenarios come with the
+problem format.
+
 ### Why multiple seeds and hidden scenarios
 
 - **Multiple seeds:** a design that passes p99 < 300 ms with one random seed but fails with another is

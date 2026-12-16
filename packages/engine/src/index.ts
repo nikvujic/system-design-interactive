@@ -1,3 +1,11 @@
+export {
+  type CheckResult,
+  type CheckSpec,
+  checkDesign,
+  type ScenarioCheck,
+  type TargetResult,
+} from "./check";
+
 import { DESIGN_SCHEMA_VERSION } from "@sdi/schema";
 
 export { type BuildObservers, type BuiltDesign, buildDesign } from "./build-design";

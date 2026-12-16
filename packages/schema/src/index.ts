@@ -36,3 +36,4 @@ export {
   type TrafficEvent,
   TrafficEventSchema,
 } from "./scenario";
+export { type Target, type TargetMetric, TargetSchema } from "./targets";
