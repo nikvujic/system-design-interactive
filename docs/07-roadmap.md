@@ -58,8 +58,10 @@ what is happening without additional explanation.
 **Progress:** the problem format, the content package with its validation tests, problem mode in the editor
 (brief, locks, targets on the tiles, hints), Check solution against the visible and hidden scenarios with
 three seeds, bottleneck detection v1 with a result report, and problems 1 to 5 are built. The local check goes
-further than planned: it also runs the hidden scenarios, in the browser. Learn cards and the outside test with
-five people remain.
+further than planned: it also runs the hidden scenarios, in the browser. In place of learn cards, the concepts
+are taught by interactive lessons: step-by-step explanations with tasks on the canvas that the app detects,
+six of them so far, and a glossary whose definitions appear wherever a term is used. The outside test with
+five people remains.
 
 ---
 

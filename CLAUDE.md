@@ -11,7 +11,8 @@ availability and cost targets.
 **Status:** Phase 2, problem mode ([Roadmap](docs/07-roadmap.md)). Phase 0 delivered the engine core and its
 validation suite; Phase 1 the Sandbox: the editor in `apps/web` with five components, a live simulation in a Web
 Worker, charts and cost. Phase 2 so far: scenarios, checking a design against targets, a bottleneck detector,
-the problem format, five Foundations problems in `packages/content`, and problem mode in the web app.
+the problem format, five Foundations problems in `packages/content`, problem mode in the web app, a glossary,
+and interactive lessons (six so far) with tasks the app detects on the canvas.
 
 ## Read first
 

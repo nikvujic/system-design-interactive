@@ -1,15 +1,23 @@
-import { PROBLEMS } from "@sdi/content";
+import { LESSONS, PROBLEMS } from "@sdi/content";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDesignStore } from "../design/design-store";
 import { twoServers } from "../examples";
-import { designForSlot, SANDBOX, useWorkspaceStore } from "./workspace-store";
+import { designForSlot, lessonSlot, SANDBOX, useWorkspaceStore } from "./workspace-store";
 
 const workspace = () => useWorkspaceStore.getState();
 const designs = () => useDesignStore.getState();
 const [first, second] = PROBLEMS as [(typeof PROBLEMS)[number], (typeof PROBLEMS)[number]];
+const lesson = LESSONS[0] as (typeof LESSONS)[number];
 
 beforeEach(() => {
-  useWorkspaceStore.setState({ open: SANDBOX, choosingProblem: false, drafts: {}, solved: [] });
+  useWorkspaceStore.setState({
+    open: SANDBOX,
+    choosing: undefined,
+    drafts: {},
+    solved: [],
+    lessons: {},
+    finished: [],
+  });
   designs().replaceDesign(twoServers);
 });
 
@@ -43,10 +51,10 @@ describe("workspace", () => {
   it("shows the problem list without leaving the open design", () => {
     workspace().openProblem(first.id);
     workspace().chooseProblem();
-    expect(workspace().choosingProblem).toBe(true);
+    expect(workspace().choosing).toBe("problem");
     expect(workspace().open).toBe(first.id);
     workspace().openProblem(first.id);
-    expect(workspace().choosingProblem).toBe(false);
+    expect(workspace().choosing).toBeUndefined();
   });
 
   it("remembers solved problems once", () => {
@@ -82,5 +90,47 @@ describe("opening the sandbox without a saved draft", () => {
     useWorkspaceStore.setState({ drafts: {} });
     workspace().openSandbox();
     expect(designs().design).toBe(twoServers);
+  });
+});
+
+describe("lessons", () => {
+  it("opens a lesson at its starting design and keeps its draft apart", () => {
+    workspace().openLesson(lesson.id);
+    expect(workspace().open).toBe(lessonSlot(lesson.id));
+    expect(designs().design).toBe(lesson.startingDesign);
+    designs().addNode("server");
+    const draft = designs().design;
+
+    workspace().openSandbox();
+    workspace().openLesson(lesson.id);
+    expect(designs().design).toEqual(draft);
+  });
+
+  it("remembers the step shown and the steps done, each once", () => {
+    workspace().showStep(lesson.id, 2);
+    workspace().markStepDone(lesson.id, 1);
+    workspace().markStepDone(lesson.id, 1);
+    expect(workspace().lessons[lesson.id]).toEqual({ step: 2, done: [1] });
+  });
+
+  it("starts a lesson over from its first step and starting design", () => {
+    workspace().openLesson(lesson.id);
+    designs().addNode("server");
+    workspace().showStep(lesson.id, 2);
+    workspace().markStepDone(lesson.id, 0);
+    workspace().restartLesson(lesson.id);
+    expect(workspace().lessons[lesson.id]).toEqual({ step: 0, done: [] });
+    expect(designs().design).toBe(lesson.startingDesign);
+  });
+
+  it("shows the lesson list without leaving the open lesson", () => {
+    workspace().openLesson(lesson.id);
+    workspace().chooseLesson();
+    expect(workspace().choosing).toBe("lesson");
+    expect(workspace().open).toBe(lessonSlot(lesson.id));
+  });
+
+  it("keeps any restored design for a lesson, which has no rules", () => {
+    expect(designForSlot(lessonSlot(lesson.id), twoServers, {}, false)).toBeUndefined();
   });
 });

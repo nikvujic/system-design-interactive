@@ -1,4 +1,4 @@
-import type { Design, Problem } from "@sdi/schema";
+import type { Design, Lesson, Problem } from "@sdi/schema";
 import { DESIGN_SCHEMA_VERSION } from "@sdi/schema";
 import { type ReactNode, useRef, useState } from "react";
 import { EXAMPLES } from "../examples";
@@ -11,21 +11,24 @@ import { downloadDesign, readDesignFile } from "./files";
 const EMPTY_DESIGN: Design = { schemaVersion: DESIGN_SCHEMA_VERSION, nodes: [], edges: [] };
 
 /**
- * The app's top bar: the switch between the sandbox and the problems, where you are, undo and redo,
- * and the design's file actions. In the sandbox those are a new design, an example and importing a
- * file; in a problem, going back to its starting design. Exporting works in both. The design is also
+ * The app's top bar: the switch between the sandbox, the lessons and the problems, where you are, undo
+ * and redo, and the design's file actions. In the sandbox those are a new design, an example and
+ * importing a file; in a problem, going back to its starting design. Exporting works everywhere. The design is also
  * saved in the browser automatically; files are for keeping or sharing designs, and can be run with
  * `pnpm sim run`. Loading replaces the design as one edit, so it can be undone.
  */
 export function TopBar({
   design,
   problem,
+  lesson,
   onLoad,
   children,
 }: {
   design: Design;
   /** The open problem, or `undefined` in the sandbox. */
   problem: Problem | undefined;
+  /** The open lesson, if any. */
+  lesson?: Lesson | undefined;
   onLoad: (design: Design) => void;
   /** Actions at the right end, such as Check solution. */
   children?: ReactNode;
@@ -61,6 +64,10 @@ export function TopBar({
           <>
             Foundations <span className="faint">›</span> <b>{problem.title}</b>
           </>
+        ) : lesson ? (
+          <>
+            Lessons <span className="faint">›</span> <b>{lesson.title}</b>
+          </>
         ) : (
           <b>Sandbox</b>
         )}
@@ -88,7 +95,7 @@ export function TopBar({
         <Icon name="redo" />
       </button>
       <span className="divider-v" />
-      {problem ? (
+      {lesson ? null : problem ? (
         <button
           type="button"
           className="btn btn-ghost"
@@ -178,16 +185,26 @@ export function TopBar({
   );
 }
 
-/** Switches between the free-form sandbox and the problems. */
+/** The part of the app open now, as the mode switch shows it. */
+type Mode = "sandbox" | "lessons" | "problems";
+
+/** Switches between the free-form sandbox, the lessons and the problems. */
 function ModeSwitch() {
-  const inSandbox = useWorkspaceStore((state) => state.open === SANDBOX && !state.choosingProblem);
-  const { openSandbox, chooseProblem } = useWorkspaceStore.getState();
+  const mode = useWorkspaceStore((state): Mode => {
+    if (state.choosing) return state.choosing === "lesson" ? "lessons" : "problems";
+    if (state.open === SANDBOX) return "sandbox";
+    return state.open.startsWith("lesson:") ? "lessons" : "problems";
+  });
+  const { openSandbox, chooseLesson, chooseProblem } = useWorkspaceStore.getState();
   return (
     <span className="mode-switch">
-      <button type="button" aria-pressed={inSandbox} onClick={openSandbox}>
+      <button type="button" aria-pressed={mode === "sandbox"} onClick={openSandbox}>
         Sandbox
       </button>
-      <button type="button" aria-pressed={!inSandbox} onClick={chooseProblem}>
+      <button type="button" aria-pressed={mode === "lessons"} onClick={chooseLesson}>
+        Lessons
+      </button>
+      <button type="button" aria-pressed={mode === "problems"} onClick={chooseProblem}>
         Problems
       </button>
     </span>

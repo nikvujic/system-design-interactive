@@ -58,7 +58,7 @@ whether the problem is solved.
   it shows an overview of the design (cost per component and how to work with the canvas). It folds to a
   narrow strip to give the canvas the full width. Both side panels can be resized by dragging their inner border (or with the
   arrow keys once it has focus); double-clicking the border restores the default width. Widths are saved
-  on the device. A Learn tab is reserved for the learning layer (§6.7).
+  on the device. During a lesson the panel has a Lesson tab beside Inspect (§6.7).
 - **Canvas:** node cards with an icon, name, kind, a load bar with its percentage, and served and rejected
   rates. Loading a design fits it into view. The selected node gets a small toolbar above it that steps its
   main setting (cores for servers and databases, capacity for caches) and deletes it. Connections thicken under the pointer;
@@ -153,6 +153,17 @@ restart, autosave and export/import. Run shortcuts are ignored while a form cont
 
 ## 6.7 Learning layer
 
+- **Lessons** (format in [Problems & grading §5.8](05-problems-and-grading.md)): the mode switch in the top
+  bar has Sandbox, Lessons and Problems. Lessons mode lists the lessons with which ones are finished; an
+  open lesson shows its title, summary and the components it uses on the left, and its current step in the
+  right panel's Lesson tab: the explanation, the task, a "Show me" button that puts a design completing the
+  task on the canvas (as one edit, so it can be undone), and Back and Next. Next waits until the task is
+  done, which the app detects from the design and the live run; the step's comment then appears below the
+  task. The current task also shows in a banner at the top of the canvas, so it stays in view while the
+  panel shows something else. The panel follows the learner: selecting a node or connection switches to
+  Inspect, and a new step or a completed task switches back to Lesson. A step can bring its own design
+  (a "phase", such as a system with a flaw to fix), loaded the first time the learner reaches it. Each
+  lesson keeps its own design and progress on the device, and can be started over.
 - **Learn cards:** short (≤ 200 words), concept explanations with an embedded mini-simulation where
   possible. Linked from components, failures and hints.
 - **Contextual explanations for every choice:** components, settings and pattern presets (e.g. Cache-aside)

@@ -1,14 +1,17 @@
 import { designCost, formatMonthly } from "@sdi/engine";
 import type { Design, Node } from "@sdi/schema";
+import type { ReactNode } from "react";
 import { Icon } from "../ui/Icon";
 import { ConnectionInspector } from "./ConnectionInspector";
 import { Inspector } from "./Inspector";
 
+export type SideTab = "lesson" | "inspect";
+
 /**
  * The panel on the right. It is always there, so selecting a node never opens or closes anything
- * and the canvas never jumps: with a node selected it shows that node, otherwise an overview of the
- * whole design. It can be folded to a thin strip to give the canvas the full width. The Learn tab
- * is reserved for guidance content.
+ * and the canvas never jumps: the Inspect tab shows the selected node or connection, otherwise an
+ * overview of the whole design. During a lesson, a Lesson tab holds the lesson's steps. The panel
+ * can be folded to a thin strip to give the canvas the full width.
  */
 export function SidePanel({
   design,
@@ -19,6 +22,9 @@ export function SidePanel({
   onCollapse,
   onChange,
   onDelete,
+  lesson,
+  tab = "inspect",
+  onTab,
 }: {
   design: Design;
   selected: Node | undefined;
@@ -29,7 +35,12 @@ export function SidePanel({
   /** The selected connection's index in `design.edges`, shown when no node is selected. */
   selectedEdge?: number;
   onDeleteEdge: (edgeKey: string) => void;
+  /** The lesson tab's content, during a lesson. */
+  lesson?: ReactNode;
+  tab?: SideTab;
+  onTab?: (tab: SideTab) => void;
 }) {
+  const shown: SideTab = lesson ? tab : "inspect";
   const edge = selectedEdge === undefined ? undefined : design.edges[selectedEdge];
   if (collapsed) {
     return (
@@ -51,19 +62,26 @@ export function SidePanel({
     <aside className="side side-right" aria-label="Side panel">
       <div className="tabs">
         <div role="tablist" aria-label="Panel" style={{ display: "flex", gap: 2 }}>
-          <button type="button" role="tab" className="tab" aria-selected={true}>
-            Inspect
-          </button>
+          {lesson && (
+            <button
+              type="button"
+              role="tab"
+              className="tab"
+              aria-selected={shown === "lesson"}
+              onClick={() => onTab?.("lesson")}
+            >
+              <Icon name="book" small />
+              Lesson
+            </button>
+          )}
           <button
             type="button"
             role="tab"
             className="tab"
-            aria-selected={false}
-            disabled
-            title="Explanations of each component and problem arrive with the learning mode"
+            aria-selected={shown === "inspect"}
+            onClick={() => onTab?.("inspect")}
           >
-            <Icon name="book" small />
-            Learn <span className="badge">later</span>
+            Inspect
           </button>
         </div>
         <span className="spacer" />
@@ -78,8 +96,10 @@ export function SidePanel({
           <Icon name="panel" />
         </button>
       </div>
-      <div className="side-scroll" role="tabpanel" aria-label="Inspect">
-        {selected ? (
+      <div className="side-scroll" role="tabpanel" aria-label={shown === "lesson" ? "Lesson" : "Inspect"}>
+        {shown === "lesson" ? (
+          lesson
+        ) : selected ? (
           <Inspector
             key={selected.id}
             node={selected}

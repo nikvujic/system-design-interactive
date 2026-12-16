@@ -1,6 +1,6 @@
 import { PROBLEMS } from "@sdi/content";
 import type { ClientsNode, Node } from "@sdi/schema";
-import { type CSSProperties, useEffect } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { DesignCanvas, type DesignEditing } from "./canvas/DesignCanvas";
 import { LiveStoreContext } from "./canvas/live-store";
 import { ChartsDrawer } from "./charts/Charts";
@@ -9,14 +9,16 @@ import { RunDock, useRunShortcuts } from "./controls/RunControls";
 import { useDesignStore } from "./design/design-store";
 import { useHistoryShortcuts } from "./design/History";
 import { Palette } from "./design/Palette";
-import { SidePanel } from "./design/SidePanel";
+import { SidePanel, type SideTab } from "./design/SidePanel";
 import { useCheckedDesign } from "./design/simulation-design";
 import { TopBar } from "./design/TopBar";
+import { LessonGuide, LessonList, LessonSidebar, TaskBanner } from "./lessons/LessonPanel";
+import { useLessonStep } from "./lessons/use-lesson-step";
 import { keepsLocks, nodeLock } from "./problems/locks";
 import { ProblemList, ProblemPanel } from "./problems/ProblemPanel";
 import { ResultSheet } from "./problems/ResultSheet";
 import { useCheck } from "./problems/use-check";
-import { findProblem, useOpenProblem, useWorkspaceStore } from "./problems/workspace-store";
+import { findProblem, useOpenLesson, useOpenProblem, useWorkspaceStore } from "./problems/workspace-store";
 import { useSimulation } from "./simulation/use-simulation";
 import { Icon } from "./ui/Icon";
 import { useLayoutStore } from "./ui/layout-store";
@@ -64,9 +66,11 @@ export function App() {
   const selectedEdge = useDesignStore((state) => state.selectedEdge);
   const edgeIndex = design.edges.findIndex((edge) => `${edge.from}->${edge.to}` === selectedEdge);
   const problem = useOpenProblem();
-  const choosingProblem = useWorkspaceStore((state) => state.choosingProblem);
+  const openLesson = useOpenLesson();
+  const choosing = useWorkspaceStore((state) => state.choosing);
   const check = useCheck();
-  const solving = problem && !choosingProblem ? problem : undefined;
+  const solving = problem && !choosing ? problem : undefined;
+  const learning = openLesson && !choosing ? openLesson : undefined;
   const done = check.state.status === "done" ? check.state : undefined;
   // A passed check marks the problem it checked as solved, once, when its result arrives.
   useEffect(() => {
@@ -86,12 +90,24 @@ export function App() {
   const { runnable, problems, rates } = useCheckedDesign(design);
   const simulation = useSimulation(runnable, rates);
   useRunShortcuts(simulation, runnable !== undefined);
+  const lessonStep = useLessonStep(learning, design, simulation.metrics);
+  const [sideTab, setSideTab] = useState<SideTab>("lesson");
+  // The right panel follows what the learner does: selecting something shows it in Inspect, and a
+  // new step or a finished task brings the lesson back into view.
+  const selectionKey = selected?.id ?? selectedEdge;
+  useEffect(() => {
+    if (selectionKey !== undefined) setSideTab("inspect");
+  }, [selectionKey]);
+  const stepKey = lessonStep ? `${lessonStep.lesson.id}:${lessonStep.index}:${lessonStep.done}` : undefined;
+  useEffect(() => {
+    if (stepKey !== undefined) setSideTab("lesson");
+  }, [stepKey]);
   const clients = design.nodes.filter((node): node is ClientsNode => node.type === "clients");
 
   return (
     <LiveStoreContext value={simulation.live}>
       <div className="app">
-        <TopBar design={design} problem={problem} onLoad={setDesign}>
+        <TopBar design={design} problem={problem} lesson={openLesson} onLoad={setDesign}>
           {solving && (
             <button
               type="button"
@@ -125,8 +141,12 @@ export function App() {
         >
           <PanelResizer side="left" />
           {!rightCollapsed && <PanelResizer side="right" />}
-          {choosingProblem ? (
+          {choosing === "problem" ? (
             <ProblemList />
+          ) : choosing === "lesson" ? (
+            <LessonList />
+          ) : openLesson ? (
+            <LessonSidebar lesson={openLesson} onAdd={addNode} />
           ) : problem ? (
             <ProblemPanel problem={problem} onAdd={addNode} />
           ) : (
@@ -141,7 +161,8 @@ export function App() {
                 live={simulation.live}
                 editing={editing}
               />
-              {problem && !choosingProblem && (
+              {lessonStep && <TaskBanner current={lessonStep} />}
+              {solving && (
                 <span className="canvas-tag">
                   <Icon name="lock" small /> Practice run · nodes marked "Set by problem" stay as they are
                 </span>
@@ -194,6 +215,9 @@ export function App() {
             onChange={updateNode}
             onDelete={(id) => editing.remove([id], [])}
             onDeleteEdge={(key) => editing.remove([], [key])}
+            lesson={lessonStep && <LessonGuide current={lessonStep} onLoad={setDesign} />}
+            tab={sideTab}
+            onTab={setSideTab}
           />
         </div>
       </div>
