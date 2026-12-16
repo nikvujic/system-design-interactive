@@ -34,6 +34,9 @@ export interface DesignEditing {
   addNode(kind: Node["type"], position: { x: number; y: number }): void;
 }
 
+/** Fitting a small design into view zooms in no further than this, so its cards keep a normal size. */
+const MAX_FIT_ZOOM = 1.1;
+
 /** Where a dropped card goes, relative to the pointer: centered across, the pointer on its title row. */
 const DROP_OFFSET = { x: 100, y: 20 };
 
@@ -95,7 +98,7 @@ export const DesignCanvas = memo(function DesignCanvas({
   useEffect(() => {
     if (!fitPending.current || !instance.current || !nodes.every((node) => node.measured)) return;
     fitPending.current = false;
-    void instance.current.fitView({ padding: 0.06, duration: 200 });
+    void instance.current.fitView({ padding: 0.06, maxZoom: MAX_FIT_ZOOM, duration: 200 });
   }, [nodes]);
 
   useEffect(() => {
@@ -157,7 +160,7 @@ export const DesignCanvas = memo(function DesignCanvas({
           deleteKeyCode={["Delete", "Backspace"]}
           forceColorMode="dark"
           fitView
-          fitViewOptions={{ padding: 0.06 }}
+          fitViewOptions={{ padding: 0.06, maxZoom: MAX_FIT_ZOOM }}
         >
           <Background variant={BackgroundVariant.Dots} gap={32} size={1.2} />
           <Controls showInteractive={false} />
