@@ -8,9 +8,10 @@ System Design Interactive is a browser app for learning system design. Users bui
 infrastructure components, run a traffic simulation, and see whether the design meets its latency, error-rate,
 availability and cost targets.
 
-**Status:** Phase 1, the Sandbox MVP ([Roadmap](docs/07-roadmap.md)). Phase 0 delivered the engine core
-(event loop, seeded randomness, server node, latency histograms), its validation suite, the design schema
-and a command-line runner. The web app (`apps/web`) is a skeleton that runs an example design in the browser.
+**Status:** Phase 2, problem mode ([Roadmap](docs/07-roadmap.md)). Phase 0 delivered the engine core and its
+validation suite; Phase 1 the Sandbox: the editor in `apps/web` with five components, a live simulation in a Web
+Worker, charts and cost. Phase 2 so far: scenarios, checking a design against targets, a bottleneck detector,
+the problem format, five Foundations problems in `packages/content`, and problem mode in the web app.
 
 ## Read first
 

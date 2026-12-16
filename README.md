@@ -4,9 +4,10 @@ A LeetCode-style platform for **system design**. Instead of writing code, users 
 (load balancers, servers, caches, databases, queues, CDNs...), configure them, and run a **realistic traffic
 simulation** to see whether the design meets its targets: latency, error rate, availability, and cost.
 
-> Status: early development. Phase 0 (simulation engine) is complete. Phase 1, the Sandbox, is in progress: a
-> browser editor with clients, load balancers, servers, databases (with read replicas) and caches, running a live
-> simulation. See the [Roadmap](docs/07-roadmap.md).
+> Status: early development. The simulation engine (Phase 0) and the Sandbox (Phase 1) are built: a browser
+> editor with clients, load balancers, servers, databases (with read replicas) and caches, running a live
+> simulation. Phase 2, problem mode, is in progress: the first five Foundations problems can be solved and
+> checked in the browser. See the [Roadmap](docs/07-roadmap.md).
 
 ## Getting started
 

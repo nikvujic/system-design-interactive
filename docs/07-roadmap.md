@@ -55,6 +55,11 @@ what is happening without additional explanation.
 
 **Exit criterion:** 5 people outside the project complete problems 1-5. Collect feedback on realism and clarity.
 
+**Progress:** the problem format, the content package with its validation tests, problem mode in the editor
+(brief, locks, targets on the tiles, hints), Check solution against the visible and hidden scenarios with
+three seeds, bottleneck detection v1 with a result report, and problems 1 to 5 are built. The check runs in the
+browser rather than against the visible scenario only. Learn cards and the outside test with five people remain.
+
 ---
 
 ## Phase 3: Backend & real platform (4-6 weeks)
