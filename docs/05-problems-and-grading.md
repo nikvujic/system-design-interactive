@@ -104,6 +104,13 @@ A failed submission must explain *why*, not only "failed":
 **Automatic bottleneck detection** (heuristics over telemetry: first node to saturate, longest queue,
 highest error source) is a high-value feature. It's what turns a simulator into a teacher.
 
+**Implemented so far (v1, `findBottleneck` in the engine):** from each node's totals for a run or a metrics
+window. The node that turned away the most requests is the bottleneck ("rejecting"); without rejections, the
+busiest node at 90% of its cores or more ("saturated"), then at 70% or more ("busy"). A database's read
+replicas count as part of the database. A failed scenario in a check reports the bottleneck of its worst run
+(most errors, then slowest). Not yet covered: when a node saturated, and tracing slow requests back through
+the nodes waiting on each other.
+
 ### Anti-cheese rules
 
 Users will try degenerate solutions. Guardrails:

@@ -58,6 +58,8 @@ describe("checkDesign", () => {
     expect(errors.value).toBeGreaterThan(0.23);
     expect(errors.value).toBeLessThan(0.29);
     expect(errors.met).toBe(false);
+    expect(spikeResult?.bottleneck).toMatchObject({ nodeId: "api", kind: "rejecting" });
+    expect(steadyResult?.bottleneck).toBeUndefined();
   });
 
   it("checks cost from the design, the same in every scenario", () => {

@@ -1,0 +1,120 @@
+import { type Design, parseDesign } from "@sdi/schema";
+import { describe, expect, it } from "vitest";
+import { findBottleneck } from "./bottleneck";
+import { runDesign } from "./run-design";
+
+function design(input: unknown): Design {
+  const result = parseDesign(input);
+  if (!result.ok) throw new Error(result.errors.join("\n"));
+  return result.design;
+}
+
+const server = (id: string, cores: number) => ({
+  id,
+  type: "server",
+  cores,
+  queueCapacity: 100,
+  serviceTime: { kind: "lognormal", medianMs: 2, p99Ms: 8 },
+});
+
+/** Clients -> load balancer -> servers, optionally all calling one database. */
+const behindBalancer = (rate: number, servers: { id: string; cores: number }[], databaseCores?: number) =>
+  design({
+    schemaVersion: 2,
+    nodes: [
+      { id: "users", type: "clients", requestsPerSecond: rate, writeShare: 0 },
+      { id: "lb", type: "load_balancer" },
+      ...servers.map((s) => server(s.id, s.cores)),
+      ...(databaseCores === undefined
+        ? []
+        : [
+            {
+              id: "db",
+              type: "database",
+              cores: databaseCores,
+              maxConnections: 100,
+              readTime: { kind: "lognormal", medianMs: 0.5, p99Ms: 2.5 },
+              writeTime: { kind: "lognormal", medianMs: 2, p99Ms: 6 },
+            },
+          ]),
+    ],
+    edges: [
+      { from: "users", to: "lb" },
+      ...servers.map((s) => ({ from: "lb", to: s.id })),
+      ...(databaseCores === undefined ? [] : servers.map((s) => ({ from: s.id, to: "db" }))),
+    ],
+  });
+
+const run = (d: Design) => runDesign(d, { durationSeconds: 30, warmupSeconds: 5, seed: 1 });
+
+// Each server request takes about 2.4 ms on average, so a 4-core server finishes about 1,670 per second.
+describe("findBottleneck", () => {
+  it("names the shared database when it turns queries away while the servers have room", () => {
+    // Three servers with room to spare share a 2-core database that cannot keep up with 4,000 queries/s.
+    const three = [1, 2, 3].map((n) => ({ id: `api-${n}`, cores: 4 }));
+    const result = findBottleneck(run(behindBalancer(4000, three, 2)));
+    expect(result).toMatchObject({ nodeId: "db", kind: "rejecting" });
+  });
+
+  it("names the single server when it is overloaded", () => {
+    expect(findBottleneck(run(behindBalancer(2000, [{ id: "api", cores: 4 }])))).toMatchObject({
+      nodeId: "api",
+      kind: "rejecting",
+    });
+  });
+
+  it("names the small server when round robin overloads it", () => {
+    const uneven = [
+      { id: "small", cores: 2 },
+      { id: "large", cores: 6 },
+    ];
+    expect(findBottleneck(run(behindBalancer(2000, uneven)))).toMatchObject({
+      nodeId: "small",
+      kind: "rejecting",
+    });
+  });
+
+  it("finds nothing in a design with room to spare", () => {
+    // Two servers about 60% busy.
+    const two = [
+      { id: "api-1", cores: 4 },
+      { id: "api-2", cores: 4 },
+    ];
+    expect(findBottleneck(run(behindBalancer(2000, two)))).toBeUndefined();
+  });
+
+  it("points at the busiest component when nothing is turned away yet", () => {
+    const nodes = [
+      { id: "api", utilization: 0.75, rejected: 0 },
+      { id: "db", utilization: 0.93, rejected: 0 },
+    ];
+    expect(findBottleneck({ nodes })).toEqual({
+      nodeId: "db",
+      kind: "saturated",
+      utilization: 0.93,
+      rejected: 0,
+    });
+    expect(findBottleneck({ nodes: [{ id: "api", utilization: 0.75, rejected: 0 }] })).toMatchObject({
+      nodeId: "api",
+      kind: "busy",
+    });
+  });
+
+  it("counts a database's replicas as part of the database", () => {
+    const nodes = [
+      { id: "api", utilization: 0.5, rejected: 0 },
+      {
+        id: "db",
+        utilization: 0.4,
+        rejected: 0,
+        replicas: { count: 2, completed: 0, rejected: 300, utilization: 0.99 },
+      },
+    ];
+    expect(findBottleneck({ nodes })).toEqual({
+      nodeId: "db",
+      kind: "rejecting",
+      utilization: 0.99,
+      rejected: 300,
+    });
+  });
+});

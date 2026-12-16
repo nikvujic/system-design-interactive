@@ -1,4 +1,5 @@
 import type { Design, Scenario, Target, TargetMetric } from "@sdi/schema";
+import { type Bottleneck, findBottleneck } from "./bottleneck";
 import { designCost } from "./cost";
 import { type RunResult, runScenario } from "./run-design";
 
@@ -19,6 +20,8 @@ export interface ScenarioCheck {
   name: string;
   passed: boolean;
   targets: TargetResult[];
+  /** For a failed scenario: what held the design back in its worst run (most errors, then slowest). */
+  bottleneck?: Bottleneck;
 }
 
 export interface CheckResult {
@@ -51,7 +54,17 @@ export function checkDesign(design: Design, spec: CheckSpec): CheckResult {
       const value = values.some((v) => v === undefined) ? undefined : Math.max(...(values as number[]));
       return { ...target, value, met: value !== undefined && value < target.max };
     });
-    return { name: scenario.name, passed: targets.every((t) => t.met), targets };
+    const passed = targets.every((t) => t.met);
+    if (passed) return { name: scenario.name, passed, targets };
+    const worst = runs.reduce((a, b) => (worse(b, a) ? b : a));
+    const bottleneck = findBottleneck(worst);
+    return { name: scenario.name, passed, targets, ...(bottleneck && { bottleneck }) };
   });
   return { passed: scenarios.every((s) => s.passed), scenarios };
+}
+
+/** Whether run `a` went worse than run `b`: more errors, or as many and a slower p99. */
+function worse(a: RunResult, b: RunResult): boolean {
+  if (a.errorRate !== b.errorRate) return a.errorRate > b.errorRate;
+  return (a.latency?.p99Ms ?? Number.POSITIVE_INFINITY) > (b.latency?.p99Ms ?? Number.POSITIVE_INFINITY);
 }

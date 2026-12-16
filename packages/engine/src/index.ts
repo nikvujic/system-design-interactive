@@ -1,3 +1,4 @@
+export { type Bottleneck, findBottleneck, type NodeLoad } from "./bottleneck";
 export {
   type CheckResult,
   type CheckSpec,
