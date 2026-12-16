@@ -9,7 +9,7 @@ const isValid = () => parseDesign(store().design).ok;
 
 beforeEach(() => {
   store().setDesign(twoServers);
-  useDesignStore.setState({ past: [], future: [], selectedId: undefined });
+  useDesignStore.setState({ past: [], future: [], selectedId: undefined, selectedEdge: undefined });
 });
 
 describe("design store", () => {
@@ -124,6 +124,24 @@ describe("undo and redo", () => {
     store().select("api-1");
     store().redo();
     expect(store().selectedId).toBe("api-1");
+  });
+
+  it("keeps a selected connection only while it exists", () => {
+    store().selectEdge("users->lb");
+    store().remove([], ["users->lb"]);
+    expect(store().selectedEdge).toBeUndefined();
+    store().selectEdge("lb->api-1");
+    store().undo();
+    expect(store().selectedEdge).toBe("lb->api-1");
+  });
+
+  it("drops the selected connection when another design is loaded", () => {
+    store().selectEdge("users->lb");
+    store().setDesign({ ...twoServers });
+    expect(store().selectedEdge).toBeUndefined();
+    store().selectEdge("users->lb");
+    store().replaceDesign(twoServers);
+    expect(store().selectedEdge).toBeUndefined();
   });
 
   it("keeps at most HISTORY_LIMIT designs", () => {

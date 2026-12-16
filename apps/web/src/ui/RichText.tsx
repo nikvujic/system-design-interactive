@@ -5,27 +5,42 @@ import { usePopover } from "./popover";
 /**
  * Content text with its marks shown: `**emphasis**` in bold, and `[[term]]` as a dotted-underlined
  * term whose glossary definition appears on hover or keyboard focus. Paragraphs are separated by a
- * blank line in the source text.
+ * blank line in the source text. With `inline`, the text runs on as phrasing content, for use inside
+ * a sentence or another paragraph.
  */
-export function RichText({ text, className = "brief-text" }: { text: string; className?: string }) {
+export function RichText({
+  text,
+  className = "brief-text",
+  inline = false,
+}: {
+  text: string;
+  className?: string;
+  inline?: boolean;
+}) {
+  if (inline) return <Marked text={text.replaceAll("\n\n", " ")} />;
   return (
     <>
       {text.split("\n\n").map((paragraph) => (
         <p key={paragraph} className={className}>
-          {parseRichText(paragraph).map((part, i) =>
-            part.kind === "text" ? (
-              part.text
-            ) : part.kind === "strong" ? (
-              // biome-ignore lint/suspicious/noArrayIndexKey: parts of one fixed paragraph never reorder.
-              <strong key={i}>{part.text}</strong>
-            ) : (
-              // biome-ignore lint/suspicious/noArrayIndexKey: parts of one fixed paragraph never reorder.
-              <Term key={i} id={part.id} text={part.text} />
-            ),
-          )}
+          <Marked text={paragraph} />
         </p>
       ))}
     </>
+  );
+}
+
+/** One paragraph's text with its marks shown. */
+function Marked({ text }: { text: string }) {
+  return parseRichText(text).map((part, i) =>
+    part.kind === "text" ? (
+      part.text
+    ) : part.kind === "strong" ? (
+      // biome-ignore lint/suspicious/noArrayIndexKey: parts of one fixed paragraph never reorder.
+      <strong key={i}>{part.text}</strong>
+    ) : (
+      // biome-ignore lint/suspicious/noArrayIndexKey: parts of one fixed paragraph never reorder.
+      <Term key={i} id={part.id} text={part.text} />
+    ),
   );
 }
 

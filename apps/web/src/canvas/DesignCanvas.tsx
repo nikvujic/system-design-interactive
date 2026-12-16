@@ -36,6 +36,8 @@ export interface DesignEditing {
   updateNode(node: Node): void;
   /** Adds a node of this kind at a canvas position, when one is dropped from the palette. */
   addNode(kind: Node["type"], position: { x: number; y: number }): void;
+  /** A node or connection was clicked, even one already selected, so its details should show. */
+  inspect(): void;
 }
 
 /** Fitting a small design into view zooms in no further than this, so its cards keep a normal size. */
@@ -167,6 +169,8 @@ export const DesignCanvas = memo(function DesignCanvas({
               selectedNodes.length === 0 && selectedEdges.length === 1 ? selectedEdges[0]?.id : undefined,
             );
           }}
+          onNodeClick={() => editing.inspect()}
+          onEdgeClick={() => editing.inspect()}
           deleteKeyCode={["Delete", "Backspace"]}
           forceColorMode="dark"
           fitView

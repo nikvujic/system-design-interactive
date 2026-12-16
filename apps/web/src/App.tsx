@@ -1,6 +1,6 @@
 import { PROBLEMS } from "@sdi/content";
 import type { ClientsNode, Node } from "@sdi/schema";
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, useEffect } from "react";
 import { DesignCanvas, type DesignEditing } from "./canvas/DesignCanvas";
 import { LiveStoreContext } from "./canvas/live-store";
 import { ChartsDrawer } from "./charts/Charts";
@@ -9,7 +9,7 @@ import { RunDock, useRunShortcuts } from "./controls/RunControls";
 import { useDesignStore } from "./design/design-store";
 import { useHistoryShortcuts } from "./design/History";
 import { Palette } from "./design/Palette";
-import { SidePanel, type SideTab } from "./design/SidePanel";
+import { SidePanel } from "./design/SidePanel";
 import { useCheckedDesign } from "./design/simulation-design";
 import { TopBar } from "./design/TopBar";
 import { LessonList, LessonSidebar, lessonFinish, StepGuide, TaskBanner } from "./lessons/LessonPanel";
@@ -42,6 +42,7 @@ const editing: DesignEditing = {
   selectEdge: (edgeKey) => useDesignStore.getState().selectEdge(edgeKey),
   updateNode: (node) => updateNode(node),
   addNode: (kind, position) => useDesignStore.getState().addNode(kind, position),
+  inspect: () => useLayoutStore.getState().setSideTab("inspect"),
 };
 
 /** The problem being solved right now, read when an edit happens. */
@@ -84,7 +85,7 @@ export function App() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the check closes when the open problem changes.
   useEffect(() => closeCheck(), [solvingId]);
   const nextProblem = solving ? PROBLEMS[PROBLEMS.findIndex((p) => p.id === solving.id) + 1] : undefined;
-  const { leftWidth, rightWidth, rightCollapsed } = useLayoutStore();
+  const { leftWidth, rightWidth, rightCollapsed, sideTab, setSideTab } = useLayoutStore();
   // The simulation runs the design while it is valid, and restarts only when something it
   // simulates changes; moving a node or changing traffic does not restart it.
   const { runnable, problems, rates } = useCheckedDesign(design);
@@ -94,22 +95,20 @@ export function App() {
   const walkthrough = learning ?? (solving && { id: solving.id, steps: solving.guide });
   const current = useCurrentStep(walkthrough, design, simulation.metrics);
   const guideLabel = learning ? "Lesson" : "Guide";
-  const [sideTab, setSideTab] = useState<SideTab>("guide");
-  // The right panel follows what the learner does: selecting something shows it in Inspect, and a
-  // new step or a finished task brings the lesson back into view.
-  const selectionKey = selected?.id ?? selectedEdge;
-  useEffect(() => {
-    if (selectionKey !== undefined) setSideTab("inspect");
-  }, [selectionKey]);
+  // The right panel follows what the learner does: clicking a node or connection shows it in Inspect
+  // (see `editing`), and a new step or a finished task brings the steps back into view.
   const stepKey = current ? `${current.walkthrough.id}:${current.index}:${current.done}` : undefined;
   useEffect(() => {
-    if (stepKey !== undefined) setSideTab("guide");
+    if (stepKey !== undefined) useLayoutStore.getState().setSideTab("guide");
   }, [stepKey]);
   const clients = design.nodes.filter((node): node is ClientsNode => node.type === "clients");
 
   return (
     <LiveStoreContext value={simulation.live}>
-      <div className="app">
+      <div
+        className="app"
+        style={{ "--left-w": `${leftWidth}px`, "--inspector-w": `${rightWidth}px` } as CSSProperties}
+      >
         <TopBar design={design} problem={problem} lesson={openLesson} onLoad={setDesign}>
           {solving && (
             <button
@@ -138,10 +137,7 @@ export function App() {
             }
           />
         )}
-        <div
-          className={rightCollapsed ? "app-body panel-collapsed" : "app-body"}
-          style={{ "--left-w": `${leftWidth}px`, "--inspector-w": `${rightWidth}px` } as CSSProperties}
-        >
+        <div className={rightCollapsed ? "app-body panel-collapsed" : "app-body"}>
           <PanelResizer side="left" />
           {!rightCollapsed && <PanelResizer side="right" />}
           {choosing === "problem" ? (

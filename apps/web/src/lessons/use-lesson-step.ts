@@ -1,7 +1,7 @@
 import { conditionMet, type LessonMetrics } from "@sdi/content";
 import type { Design, Step } from "@sdi/schema";
 import { useEffect, useRef } from "react";
-import { useWorkspaceStore } from "../problems/workspace-store";
+import { type StepProgress, useWorkspaceStore } from "../problems/workspace-store";
 import { metricsForStep, type StepStart, stepStart } from "./step-metrics";
 
 /** Steps to take one at a time: a lesson, or a problem's guide (under the problem's id). */
@@ -17,12 +17,33 @@ export interface CurrentStep {
   step: Step;
   /** Whether the step's task is done, or the step has no task. Once done, a task stays done. */
   done: boolean;
+  /** Whether the task has just been completed and is not yet recorded as done. */
+  justDone: boolean;
 }
 
 /**
- * The current step of a lesson or guide that has been started, watching its task: when the task's
- * condition holds for the design and the practice run since the step opened, the step is marked
- * done in the workspace.
+ * The step a walkthrough is at, and whether its task is done: recorded earlier, or completed now by
+ * the design and the run since the step opened (`metrics`). A walkthrough that has not been started
+ * (no progress) has no current step, so nothing about it can be completed.
+ */
+export function currentStep(
+  walkthrough: Walkthrough,
+  progress: StepProgress | undefined,
+  design: Design,
+  metrics: LessonMetrics | undefined,
+): CurrentStep | undefined {
+  if (!progress) return undefined;
+  const index = Math.min(progress.step, walkthrough.steps.length - 1);
+  const step = walkthrough.steps[index];
+  if (!step) return undefined;
+  const recorded = progress.done.includes(index);
+  const justDone = !recorded && step.task !== undefined && conditionMet(step.task.done, design, metrics);
+  return { walkthrough, index, step, done: !step.task || recorded || justDone, justDone };
+}
+
+/**
+ * The current step of a lesson or guide that has been started, watching its task: once the task is
+ * completed, the step is recorded as done in the workspace.
  */
 export function useCurrentStep(
   walkthrough: Walkthrough | undefined,
@@ -30,25 +51,20 @@ export function useCurrentStep(
   metrics: LessonMetrics | undefined,
 ): CurrentStep | undefined {
   const progress = useWorkspaceStore((state) => (walkthrough ? state.progress[walkthrough.id] : undefined));
-  const index = Math.min(progress?.step ?? 0, (walkthrough?.steps.length ?? 1) - 1);
-  const step = walkthrough?.steps[index];
-  const key = walkthrough ? `${walkthrough.id}:${index}` : "";
+  const key = walkthrough && progress ? `${walkthrough.id}:${progress.step}` : "";
 
   // Where this step's view of the run starts. A new run (metrics cleared) starts it again at 0.
   const start = useRef<{ key: string; at: StepStart }>({ key, at: stepStart(metrics) });
   if (start.current.key !== key) start.current = { key, at: stepStart(metrics) };
   else if (metrics === undefined) start.current.at = stepStart(undefined);
 
-  const recorded = progress?.done.includes(index) ?? false;
-  const met =
-    step?.task !== undefined &&
-    !recorded &&
-    conditionMet(step.task.done, design, metricsForStep(start.current.at, metrics));
-  const id = walkthrough?.id;
+  const current = walkthrough
+    ? currentStep(walkthrough, progress, design, metricsForStep(start.current.at, metrics))
+    : undefined;
+  const completedId = current?.justDone ? current.walkthrough.id : undefined;
+  const completedIndex = current?.index ?? 0;
   useEffect(() => {
-    if (met && id) useWorkspaceStore.getState().markStepDone(id, index);
-  }, [met, id, index]);
-
-  if (!walkthrough || !step || !progress) return undefined;
-  return { walkthrough, index, step, done: !step.task || recorded || met };
+    if (completedId) useWorkspaceStore.getState().markStepDone(completedId, completedIndex);
+  }, [completedId, completedIndex]);
+  return current;
 }

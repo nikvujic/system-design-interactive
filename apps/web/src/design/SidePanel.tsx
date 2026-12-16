@@ -2,10 +2,9 @@ import { designCost, formatMonthly } from "@sdi/engine";
 import type { Design, Node } from "@sdi/schema";
 import type { ReactNode } from "react";
 import { Icon } from "../ui/Icon";
+import type { SideTab } from "../ui/layout-store";
 import { ConnectionInspector } from "./ConnectionInspector";
 import { Inspector } from "./Inspector";
-
-export type SideTab = "guide" | "inspect";
 
 /**
  * The panel on the right. It is always there, so selecting a node never opens or closes anything

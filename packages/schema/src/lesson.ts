@@ -84,7 +84,8 @@ export const TaskSchema = z.object({
 
 /**
  * One step of a lesson: an explanation, optionally a design to show (the step's "phase", replacing
- * what is on the canvas), and optionally a task. A step without a task is read and continued.
+ * what is on the canvas the first time the learner reaches it), and optionally a task. A step
+ * without a task is read and continued. The first step shows the lesson's starting design instead.
  */
 export const StepSchema = z.object({
   title: z.string().min(1),

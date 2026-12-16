@@ -3,6 +3,9 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 export type PanelSide = "left" | "right";
 
+/** The right panel's tabs: a lesson's or problem guide's steps, and the inspector. */
+export type SideTab = "guide" | "inspect";
+
 /** Each side panel's default width and the range it can be dragged within, in pixels. */
 export const PANEL_WIDTH: Record<PanelSide, { initial: number; min: number; max: number }> = {
   left: { initial: 248, min: 200, max: 480 },
@@ -23,6 +26,9 @@ export interface LayoutState {
   setWidth(side: PanelSide, width: number): void;
   resetWidth(side: PanelSide): void;
   setRightCollapsed(collapsed: boolean): void;
+  /** The right panel's tab, when it has more than one. Not saved: each visit starts on the steps. */
+  sideTab: SideTab;
+  setSideTab(tab: SideTab): void;
 }
 
 /** How the editor's panels are arranged, saved on the device so the layout stays as the user left it. */
@@ -43,10 +49,13 @@ export const useLayoutStore = create<LayoutState>()(
             : { rightWidth: PANEL_WIDTH.right.initial },
         ),
       setRightCollapsed: (collapsed) => set({ rightCollapsed: collapsed }),
+      sideTab: "guide",
+      setSideTab: (tab) => set({ sideTab: tab }),
     }),
     {
       name: "sdi.layout",
       storage: createJSONStorage(() => localStorage),
+      partialize: ({ leftWidth, rightWidth, rightCollapsed }) => ({ leftWidth, rightWidth, rightCollapsed }),
       // Saved widths from outside the current ranges are brought back inside them.
       merge: (saved, current) => {
         const state = { ...current, ...(saved as Partial<LayoutState>) };

@@ -124,7 +124,7 @@ function Brief({ problem, onAllProblems }: { problem: Problem; onAllProblems: ()
           <p key={hint} className="brief-hint">
             <Icon name="hint" small />{" "}
             <span>
-              <b>Hint {i + 1}.</b> <RichText text={hint} className="inline" />
+              <b>Hint {i + 1}.</b> <RichText text={hint} inline />
             </span>
           </p>
         ))}

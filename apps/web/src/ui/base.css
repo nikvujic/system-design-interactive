@@ -276,9 +276,3 @@ select {
 .term:focus-visible {
   color: var(--learn);
 }
-
-/* Rich text inside a sentence (such as a hint after its label) stays on the same line. */
-p.inline {
-  display: inline;
-  margin: 0;
-}

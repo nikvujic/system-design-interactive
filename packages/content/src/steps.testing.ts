@@ -69,6 +69,10 @@ export function testSteps(
     }
   });
 
+  it("starts from the starting design, not a design of its own on the first step", () => {
+    expect(steps[0]?.design).toBeUndefined();
+  });
+
   it("only refers to glossary terms that exist", () => {
     const texts = steps.flatMap((step) => [
       step.body,

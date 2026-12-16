@@ -224,7 +224,11 @@ export function TaskBanner({ current, tab }: { current: CurrentStep; tab: string
         {current.done ? <Icon name="check" small /> : current.index + 1}
       </span>
       <span>
-        {current.done ? `Done. Read what happened in the ${tab} tab, then go on.` : task.instruction}
+        {current.done ? (
+          `Done. Read what happened in the ${tab} tab, then go on.`
+        ) : (
+          <RichText text={task.instruction} inline />
+        )}
       </span>
     </div>
   );

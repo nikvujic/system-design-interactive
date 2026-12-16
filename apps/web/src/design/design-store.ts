@@ -45,6 +45,11 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
   }),
 };
 
+/** Whether the design has the connection with this `from->to` key. */
+function hasEdge(design: Design, key: string | undefined): boolean {
+  return key !== undefined && design.edges.some((edge) => `${edge.from}->${edge.to}` === key);
+}
+
 /** A new node of this kind with its starting settings. */
 export function startingNode(kind: NodeKind, id: string): Node {
   return NEW_NODE[kind](id);
@@ -172,11 +177,16 @@ export const useDesignStore = create<DesignState>()(
         if (next === design) return;
         set({ design: next, past: [...past, design].slice(-HISTORY_LIMIT), future: [] });
       };
-      /** Shows a design from the history, dropping the selection if its node is not in it. */
+      /** Shows a design from the history, dropping the selection if its node or connection is not in it. */
       const restore = (design: Design, past: Design[], future: Design[]) => {
-        const { selectedId } = get();
-        const keep = design.nodes.some((node) => node.id === selectedId);
-        set({ design, past, future, selectedId: keep ? selectedId : undefined });
+        const { selectedId, selectedEdge } = get();
+        set({
+          design,
+          past,
+          future,
+          selectedId: design.nodes.some((node) => node.id === selectedId) ? selectedId : undefined,
+          selectedEdge: hasEdge(design, selectedEdge) ? selectedEdge : undefined,
+        });
       };
 
       return {
@@ -250,16 +260,28 @@ export const useDesignStore = create<DesignState>()(
           const removedSomething =
             next.nodes.length !== design.nodes.length || next.edges.length !== design.edges.length;
           if (removedSomething) commit(next);
+          if (!hasEdge(next, get().selectedEdge)) set({ selectedEdge: undefined });
         },
 
         setDesign: (design) => {
           // Loading the design already shown changes nothing, so the view is not fitted again.
           const changed = design !== get().design;
           commit(design);
-          set((state) => ({ selectedId: undefined, loads: changed ? state.loads + 1 : state.loads }));
+          set((state) => ({
+            selectedId: undefined,
+            selectedEdge: undefined,
+            loads: changed ? state.loads + 1 : state.loads,
+          }));
         },
         replaceDesign: (design) =>
-          set((state) => ({ design, past: [], future: [], selectedId: undefined, loads: state.loads + 1 })),
+          set((state) => ({
+            design,
+            past: [],
+            future: [],
+            selectedId: undefined,
+            selectedEdge: undefined,
+            loads: state.loads + 1,
+          })),
         loads: 0,
 
         undo: () => {
