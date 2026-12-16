@@ -248,3 +248,14 @@ select {
   white-space: normal;
   text-align: left;
 }
+
+/* A value set by a problem: still fully readable, with a dashed outline instead of control chrome. */
+.input:disabled,
+.select:disabled {
+  border-style: dashed;
+  border-color: var(--line-control);
+  background: transparent;
+  color: var(--text);
+  opacity: 1;
+  cursor: not-allowed;
+}

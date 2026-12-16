@@ -4,6 +4,8 @@ import { type JsonSchema, type Node, nodeJsonSchema } from "@sdi/schema";
 import { type ReactNode, useMemo, useState } from "react";
 import { useNodeMetrics } from "../canvas/live-store";
 import { lag } from "../canvas/nodes";
+import { isSettingLocked, nodeLock } from "../problems/locks";
+import { useOpenProblem } from "../problems/workspace-store";
 import { Explain } from "../ui/Explain";
 import { Icon, NODE_ICON } from "../ui/Icon";
 import { editableFields, editNode, optionLabel, variantOf } from "./form";
@@ -129,6 +131,9 @@ export function Inspector({
   // edit, or undo) they no longer apply.
   const [rejected, setRejected] = useState<{ node: Node; errors: Map<string, string> }>();
   const errors = rejected?.node === node ? rejected.errors : new Map<string, string>();
+  const problem = useOpenProblem();
+  /** Whether the open problem fixes the top-level setting a field belongs to. */
+  const isLocked = (path: string[]) => isSettingLocked(problem, node.id, path[0]!);
 
   const commit = (path: string[], value: unknown) => {
     const result = editNode(node, path, value);
@@ -142,14 +147,16 @@ export function Inspector({
 
   const renderField = (path: string[], field: JsonSchema, value: unknown): ReactNode => {
     const key = path.join(".");
+    const locked = isLocked(path);
     if (field.oneOf) {
       const variant = variantOf(field, value);
       return (
         <div key={key} className="field-group">
           <label className="field">
-            <span className="field-label">{field.title ?? key}</span>
+            <Label field={field} name={key} locked={locked} />
             <select
               className="select"
+              disabled={locked}
               value={String(variant?.properties?.kind?.const ?? "")}
               onChange={(event) => {
                 const next = field.oneOf?.find((v) => v.properties?.kind?.const === event.target.value);
@@ -179,9 +186,10 @@ export function Inspector({
     if (field.enum) {
       return (
         <label key={key} className="field">
-          <Label field={field} name={key} />
+          <Label field={field} name={key} locked={locked} />
           <select
             className="select"
+            disabled={locked}
             value={String(value ?? field.default)}
             onChange={(event) => commit(path, event.target.value)}
           >
@@ -204,6 +212,7 @@ export function Inspector({
           field={field}
           value={Number(value)}
           error={errors.get(key)}
+          locked={locked}
           onCommit={(next) => commit(path, next)}
         />
       );
@@ -218,15 +227,24 @@ export function Inspector({
           <Icon name={NODE_ICON[node.type]} />
         </span>
         <h2 className="heading">{node.id}</h2>
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={onDelete}
-          aria-label={`Delete ${node.id}`}
-          title="Remove this component and its connections (Delete)"
-        >
-          <Icon name="trash" />
-        </button>
+        {nodeLock(problem, node.id) === "node" ? (
+          <span
+            className="locked-tag"
+            title="This problem fixes this component; it cannot be removed or changed"
+          >
+            <Icon name="lock" small /> Set by problem
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onDelete}
+            aria-label={`Delete ${node.id}`}
+            title="Remove this component and its connections (Delete)"
+          >
+            <Icon name="trash" />
+          </button>
+        )}
         <span className="caption" style={{ gridColumn: "2 / -1" }}>
           {kind.label} · {kind.description.toLowerCase()}
         </span>
@@ -250,11 +268,17 @@ export function Inspector({
   );
 }
 
-function Label({ field, name }: { field: JsonSchema; name: string }) {
+function Label({ field, name, locked }: { field: JsonSchema; name: string; locked: boolean }) {
   return (
     <span className="field-label">
       {field.title ?? name}
       {field.unit && <small> ({field.unit})</small>}
+      {locked && (
+        <span className="locked-tag" title="This problem fixes this setting">
+          {" "}
+          <Icon name="lock" small /> Set by problem
+        </span>
+      )}
     </span>
   );
 }
@@ -269,6 +293,7 @@ function NumberField(props: {
   field: JsonSchema;
   value: number;
   error: string | undefined;
+  locked: boolean;
   onCommit: (value: number) => void;
 }) {
   const { field } = props;
@@ -279,10 +304,11 @@ function NumberField(props: {
   };
   return (
     <label className="field">
-      <Label field={field} name={props.name} />
+      <Label field={field} name={props.name} locked={props.locked} />
       <input
         className="input"
         type="number"
+        disabled={props.locked}
         value={text}
         min={field.minimum ?? field.exclusiveMinimum}
         max={field.maximum}

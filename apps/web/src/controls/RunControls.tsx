@@ -1,5 +1,7 @@
 import type { ClientsNode } from "@sdi/schema";
 import { useEffect, useState } from "react";
+import { isSettingLocked } from "../problems/locks";
+import { useOpenProblem } from "../problems/workspace-store";
 import type { SimulationState } from "../simulation/use-simulation";
 import { Icon } from "../ui/Icon";
 
@@ -169,19 +171,29 @@ function TrafficSlider({
   onRelease: (rate: number) => void;
 }) {
   const [rate, setRate] = useState(node.requestsPerSecond);
+  const locked = isSettingLocked(useOpenProblem(), node.id, "requestsPerSecond");
   const release = () => {
     if (rate !== node.requestsPerSecond) onRelease(rate);
   };
   return (
-    <label className="traffic" title="Requests per second the clients send; changes apply while running">
-      <span className="dock-label">{label}</span>
+    <label
+      className="traffic"
+      title={
+        locked
+          ? "The problem sets this traffic; your design has to handle it"
+          : "Requests per second the clients send; changes apply while running"
+      }
+    >
+      <span className="dock-label">
+        {locked && <Icon name="lock" small />} {label}
+      </span>
       <input
         type="range"
         min={SLIDER_STEP}
         max={sliderMax(node.requestsPerSecond)}
         step={SLIDER_STEP}
         value={rate}
-        disabled={disabled}
+        disabled={disabled || locked}
         onChange={(event) => {
           const value = Number(event.target.value);
           setRate(value);

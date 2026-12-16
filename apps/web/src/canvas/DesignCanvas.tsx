@@ -14,6 +14,8 @@ import "@xyflow/react/dist/style.css";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { canConnect } from "../design/design-store";
 import { NODE_KIND_DRAG_TYPE } from "../design/Palette";
+import { nodeLock } from "../problems/locks";
+import { useOpenProblem } from "../problems/workspace-store";
 import { type LiveStore, LiveStoreContext } from "./live-store";
 import { nodeTypes } from "./nodes";
 import { type NodeActions, NodeActionsContext } from "./QuickActions";
@@ -65,6 +67,7 @@ export const DesignCanvas = memo(function DesignCanvas({
   editing: DesignEditing;
 }) {
   const flow = useMemo(() => toFlow(design), [design]);
+  const problem = useOpenProblem();
   const actions = useMemo<NodeActions>(
     () => ({ update: editing.updateNode, remove: (id) => editing.remove([id], []) }),
     [editing],
@@ -87,13 +90,15 @@ export const DesignCanvas = memo(function DesignCanvas({
     setNodes((previous) =>
       flow.nodes.map((node) => {
         const before = loaded ? undefined : previous.find((p) => p.id === node.id);
-        return { ...node, measured: before?.measured, selected: before?.selected };
+        // A node the open problem sets cannot be removed, so React Flow must not drop it either.
+        const deletable = nodeLock(problem, node.id) !== "node";
+        return { ...node, deletable, measured: before?.measured, selected: before?.selected };
       }),
     );
     setEdges((previous) =>
       flow.edges.map((edge) => ({ ...edge, selected: previous.find((p) => p.id === edge.id)?.selected })),
     );
-  }, [flow, loads]);
+  }, [flow, loads, problem]);
 
   useEffect(() => {
     if (!fitPending.current || !instance.current || !nodes.every((node) => node.measured)) return;

@@ -1,7 +1,8 @@
-import type { Design } from "@sdi/schema";
+import type { Design, Problem } from "@sdi/schema";
 import { DESIGN_SCHEMA_VERSION } from "@sdi/schema";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { EXAMPLES } from "../examples";
+import { SANDBOX, useWorkspaceStore } from "../problems/workspace-store";
 import { Icon } from "../ui/Icon";
 import { useDesignStore } from "./design-store";
 import { downloadDesign, readDesignFile } from "./files";
@@ -10,12 +11,25 @@ import { downloadDesign, readDesignFile } from "./files";
 const EMPTY_DESIGN: Design = { schemaVersion: DESIGN_SCHEMA_VERSION, nodes: [], edges: [] };
 
 /**
- * The app's top bar: undo and redo, starting a new design or loading an example, and exporting or
- * importing the design as a JSON file. The design is also saved in the browser automatically; files
- * are for keeping or sharing designs, and can be run with `pnpm sim run`. Loading replaces the design
- * as one edit, so it can be undone.
+ * The app's top bar: the switch between the sandbox and the problems, where you are, undo and redo,
+ * and the design's file actions. In the sandbox those are a new design, an example and importing a
+ * file; in a problem, going back to its starting design. Exporting works in both. The design is also
+ * saved in the browser automatically; files are for keeping or sharing designs, and can be run with
+ * `pnpm sim run`. Loading replaces the design as one edit, so it can be undone.
  */
-export function TopBar({ design, onLoad }: { design: Design; onLoad: (design: Design) => void }) {
+export function TopBar({
+  design,
+  problem,
+  onLoad,
+  children,
+}: {
+  design: Design;
+  /** The open problem, or `undefined` in the sandbox. */
+  problem: Problem | undefined;
+  onLoad: (design: Design) => void;
+  /** Actions at the right end, such as Check solution. */
+  children?: ReactNode;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const canUndo = useDesignStore((state) => state.past.length > 0);
@@ -41,8 +55,15 @@ export function TopBar({ design, onLoad }: { design: Design; onLoad: (design: De
         System Design Interactive
       </span>
       <span className="divider-v" />
+      <ModeSwitch />
       <span className="crumb">
-        <b>Sandbox</b>
+        {problem ? (
+          <>
+            Foundations <span className="faint">›</span> <b>{problem.title}</b>
+          </>
+        ) : (
+          <b>Sandbox</b>
+        )}
         <span className="faint">· saved on this device</span>
       </span>
       <span className="spacer" />
@@ -67,37 +88,56 @@ export function TopBar({ design, onLoad }: { design: Design; onLoad: (design: De
         <Icon name="redo" />
       </button>
       <span className="divider-v" />
-      <button
-        type="button"
-        className="btn btn-ghost"
-        onClick={() => load(EMPTY_DESIGN)}
-        title="Start an empty design"
-      >
-        <Icon name="file" small />
-        New
-      </button>
-      <select
-        className="select"
-        aria-label="Load example"
-        value=""
-        onChange={(event) => {
-          const example = EXAMPLES.find((e) => e.file === event.target.value);
-          if (example) load(example.design);
-        }}
-      >
-        <option value="" disabled>
-          Load example…
-        </option>
-        {EXAMPLES.map((example) => (
-          <option key={example.file} value={example.file}>
-            {example.title}
-          </option>
-        ))}
-      </select>
-      <button type="button" className="btn" onClick={() => input.current?.click()} title="Open a design file">
-        <Icon name="upload" small />
-        Import
-      </button>
+      {problem ? (
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => load(problem.startingDesign)}
+          title="Go back to the problem's starting design (can be undone)"
+        >
+          <Icon name="reset" small />
+          Starting design
+        </button>
+      ) : (
+        <>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => load(EMPTY_DESIGN)}
+            title="Start an empty design"
+          >
+            <Icon name="file" small />
+            New
+          </button>
+          <select
+            className="select"
+            aria-label="Load example"
+            value=""
+            onChange={(event) => {
+              const example = EXAMPLES.find((e) => e.file === event.target.value);
+              if (example) load(example.design);
+            }}
+          >
+            <option value="" disabled>
+              Load example…
+            </option>
+            {EXAMPLES.map((example) => (
+              <option key={example.file} value={example.file}>
+                {example.title}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => input.current?.click()}
+            title="Open a design file"
+          >
+            <Icon name="upload" small />
+            Import
+          </button>
+        </>
+      )}
       <button
         type="button"
         className="btn"
@@ -107,6 +147,7 @@ export function TopBar({ design, onLoad }: { design: Design; onLoad: (design: De
         <Icon name="download" small />
         Export
       </button>
+      {children}
       <input
         ref={input}
         type="file"
@@ -134,5 +175,21 @@ export function TopBar({ design, onLoad }: { design: Design; onLoad: (design: De
         </div>
       )}
     </header>
+  );
+}
+
+/** Switches between the free-form sandbox and the problems. */
+function ModeSwitch() {
+  const inSandbox = useWorkspaceStore((state) => state.open === SANDBOX && !state.choosingProblem);
+  const { openSandbox, chooseProblem } = useWorkspaceStore.getState();
+  return (
+    <span className="mode-switch">
+      <button type="button" aria-pressed={inSandbox} onClick={openSandbox}>
+        Sandbox
+      </button>
+      <button type="button" aria-pressed={!inSandbox} onClick={chooseProblem}>
+        Problems
+      </button>
+    </span>
   );
 }

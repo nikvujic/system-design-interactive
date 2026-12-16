@@ -114,7 +114,12 @@ export interface DesignState {
   remove(nodeIds: readonly string[], edgeKeys: readonly string[]): void;
   /** Replaces the whole design, for example when loading one. Can be undone like any edit. */
   setDesign(design: Design): void;
-  /** Counts whole-design replacements (`setDesign`), so the canvas can fit the new design into view. */
+  /**
+   * Shows a different design, such as another problem's, with a fresh undo history: undo never steps
+   * back into the design that was open before.
+   */
+  replaceDesign(design: Design): void;
+  /** Counts whole-design replacements, so the canvas can fit the new design into view. */
   loads: number;
   /** Earlier designs, oldest first; `undo` goes back to the last one. */
   past: Design[];
@@ -250,6 +255,8 @@ export const useDesignStore = create<DesignState>()(
           commit(design);
           set((state) => ({ selectedId: undefined, loads: changed ? state.loads + 1 : state.loads }));
         },
+        replaceDesign: (design) =>
+          set((state) => ({ design, past: [], future: [], selectedId: undefined, loads: state.loads + 1 })),
         loads: 0,
 
         undo: () => {

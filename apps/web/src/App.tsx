@@ -1,4 +1,4 @@
-import type { ClientsNode } from "@sdi/schema";
+import type { ClientsNode, Node } from "@sdi/schema";
 import { useState } from "react";
 import { DesignCanvas, type DesignEditing } from "./canvas/DesignCanvas";
 import { LiveStoreContext } from "./canvas/live-store";
@@ -11,6 +11,9 @@ import { Palette } from "./design/Palette";
 import { SidePanel } from "./design/SidePanel";
 import { useCheckedDesign } from "./design/simulation-design";
 import { TopBar } from "./design/TopBar";
+import { keepsLocks, nodeLock } from "./problems/locks";
+import { ProblemList, ProblemPanel } from "./problems/ProblemPanel";
+import { findProblem, useOpenProblem, useWorkspaceStore } from "./problems/workspace-store";
 import { useSimulation } from "./simulation/use-simulation";
 import { Icon } from "./ui/Icon";
 import "./ui/layout.css";
@@ -22,20 +25,38 @@ import "./ui/layout.css";
 const editing: DesignEditing = {
   moveNode: (id, position) => useDesignStore.getState().moveNode(id, position),
   connect: (from, to) => useDesignStore.getState().connect(from, to),
-  remove: (nodeIds, edgeKeys) => useDesignStore.getState().remove(nodeIds, edgeKeys),
+  // A problem's locked nodes stay: removing a selection skips them, along with nothing else.
+  remove: (nodeIds, edgeKeys) =>
+    useDesignStore.getState().remove(
+      nodeIds.filter((id) => nodeLock(openProblem(), id) !== "node"),
+      edgeKeys,
+    ),
   select: (nodeId) => useDesignStore.getState().select(nodeId),
-  updateNode: (node) => useDesignStore.getState().updateNode(node),
+  updateNode: (node) => updateNode(node),
   addNode: (kind, position) => useDesignStore.getState().addNode(kind, position),
 };
+
+/** The problem being solved right now, read when an edit happens. */
+function openProblem() {
+  return findProblem(useWorkspaceStore.getState().open);
+}
+
+/** Applies a node edit unless it changes a setting the open problem locks. */
+function updateNode(node: Node) {
+  const before = useDesignStore.getState().design.nodes.find((n) => n.id === node.id);
+  if (before && !keepsLocks(openProblem(), before, node)) return;
+  useDesignStore.getState().updateNode(node);
+}
 
 export function App() {
   useHistoryShortcuts();
   const design = useDesignStore((state) => state.design);
   const addNode = useDesignStore((state) => state.addNode);
-  const updateNode = useDesignStore((state) => state.updateNode);
   const setDesign = useDesignStore((state) => state.setDesign);
   const loads = useDesignStore((state) => state.loads);
   const selected = useDesignStore((state) => state.design.nodes.find((node) => node.id === state.selectedId));
+  const problem = useOpenProblem();
+  const choosingProblem = useWorkspaceStore((state) => state.choosingProblem);
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   // The simulation runs the design while it is valid, and restarts only when something it
   // simulates changes; moving a node or changing traffic does not restart it.
@@ -47,9 +68,15 @@ export function App() {
   return (
     <LiveStoreContext value={simulation.live}>
       <div className="app">
-        <TopBar design={design} onLoad={setDesign} />
+        <TopBar design={design} problem={choosingProblem ? undefined : problem} onLoad={setDesign} />
         <div className={panelCollapsed ? "app-body panel-collapsed" : "app-body"}>
-          <Palette onAdd={addNode} />
+          {choosingProblem ? (
+            <ProblemList />
+          ) : problem ? (
+            <ProblemPanel problem={problem} onAdd={addNode} />
+          ) : (
+            <Palette onAdd={addNode} />
+          )}
           <main className="center">
             <div className="canvas-area">
               <DesignCanvas
@@ -59,6 +86,11 @@ export function App() {
                 live={simulation.live}
                 editing={editing}
               />
+              {problem && !choosingProblem && (
+                <span className="canvas-tag">
+                  <Icon name="lock" small /> Practice run · nodes marked "Set by problem" stay as they are
+                </span>
+              )}
               {design.nodes.length === 0 ? (
                 <section className="canvas-empty">
                   <h2 className="heading">Start a design</h2>

@@ -22,6 +22,15 @@
 
 Left panel collapses to a story/problem tab in Problem mode.
 
+**Problem mode (implemented so far):** a switch in the top bar moves between the Sandbox and the problems.
+Problems shows the list of problems, with the solved ones checked; opening one shows its brief in the left
+panel (story, targets, what Check solution runs, hints revealed one at a time, concepts) and, on a second tab,
+only the components the problem unlocks. Each problem keeps its own design, saved on the device and separate
+from the Sandbox's; switching never carries undo history across. Nodes and settings the problem locks show
+"Set by problem": they stay readable, with a dashed outline instead of controls, and cannot be removed or
+changed from the canvas, the toolbar or the side panel. The problem's traffic is locked in the run dock. The
+top bar offers going back to the starting design (undoable) instead of New, examples and Import.
+
 **Implemented so far (Sandbox):**
 
 - **Top bar:** undo and redo, New, an example list, Import and Export.

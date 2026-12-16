@@ -2,6 +2,8 @@ import type { Node } from "@sdi/schema";
 import { NodeToolbar, Position } from "@xyflow/react";
 import { createContext, useContext } from "react";
 import { editNode } from "../design/form";
+import { isSettingLocked, nodeLock } from "../problems/locks";
+import { useOpenProblem } from "../problems/workspace-store";
 import { Icon } from "../ui/Icon";
 
 /** What the selected node's toolbar can do to the design. */
@@ -47,20 +49,25 @@ export function quickSetting(node: Node): QuickSetting | undefined {
 
 /**
  * A small toolbar above the selected node: step its main setting down or up, and delete it. Steps
- * that the node's schema would refuse (such as 0 cores) are disabled. The side panel has every setting.
+ * that the node's schema would refuse (such as 0 cores) or that change a setting the problem locks
+ * are disabled, and a node the problem sets cannot be deleted. The side panel has every setting.
  */
 export function QuickActions({ node }: { node: Node }) {
   const actions = useContext(NodeActionsContext);
+  const problem = useOpenProblem();
   if (!actions) return null;
   const setting = quickSetting(node);
+  const removable = nodeLock(problem, node.id) !== "node";
   /** The node after the step, or why the step is not possible. */
   const stepTo = (value: number): { node?: Node; reason?: string } => {
+    if (setting && isSettingLocked(problem, node.id, setting.field)) return { reason: "Set by the problem" };
     if (!setting || value === setting.value) return { reason: "Already at the limit" };
     const result = editNode(node, [setting.field], value);
     return result.ok ? { node: result.node } : { reason: [...result.errors.values()].join(" ") };
   };
   const down = stepTo(setting?.down ?? 0);
   const up = stepTo(setting?.up ?? 0);
+  if (!removable && !down.node && !up.node) return null;
 
   return (
     <NodeToolbar position={Position.Top} offset={14} className="quick-actions">
@@ -87,18 +94,20 @@ export function QuickActions({ node }: { node: Node }) {
           >
             <Icon name="plus" small />
           </button>
-          <span className="divider-v" style={{ height: 18 }} />
+          {removable && <span className="divider-v" style={{ height: 18 }} />}
         </>
       )}
-      <button
-        type="button"
-        className="icon-btn"
-        onClick={() => actions.remove(node.id)}
-        aria-label={`Delete ${node.id}`}
-        title="Delete (Delete key)"
-      >
-        <Icon name="trash" small />
-      </button>
+      {removable && (
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={() => actions.remove(node.id)}
+          aria-label={`Delete ${node.id}`}
+          title="Delete (Delete key)"
+        >
+          <Icon name="trash" small />
+        </button>
+      )}
     </NodeToolbar>
   );
 }

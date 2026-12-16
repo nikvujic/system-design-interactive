@@ -212,3 +212,16 @@
   font: 500 11px / 16px var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
+
+.node-lock {
+  position: absolute;
+  top: -9px;
+  left: 8px;
+  padding: 0 4px;
+  background: var(--bg-canvas);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: 500 10px / 16px var(--font-sans);
+  color: var(--text-muted);
+}

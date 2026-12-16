@@ -75,6 +75,12 @@ const PATHS = {
       <path d="M9 12h6M13 9.5 15.5 12 13 14.5" />
     </>
   ),
+  lock: (
+    <>
+      <rect x="5" y="11" width="14" height="9.5" rx="1.5" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </>
+  ),
   play: <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />,
   pause: <path d="M8.5 5.5v13M15.5 5.5v13" strokeWidth="2.6" />,
   reset: (

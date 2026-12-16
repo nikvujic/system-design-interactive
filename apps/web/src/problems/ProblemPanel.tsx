@@ -1,0 +1,145 @@
+import { PROBLEMS } from "@sdi/content";
+import type { Problem } from "@sdi/schema";
+import { useState } from "react";
+import type { NodeKind } from "../design/design-store";
+import { ComponentList, PriceNote } from "../design/Palette";
+import { Icon } from "../ui/Icon";
+import { checkDescription, formatLimit, TARGET_LABEL } from "./targets";
+import { useWorkspaceStore } from "./workspace-store";
+
+/** Every problem in order, with which ones are solved; choosing one opens it. */
+export function ProblemList() {
+  const solved = useWorkspaceStore((state) => state.solved);
+  const openProblem = useWorkspaceStore((state) => state.openProblem);
+  return (
+    <aside className="side side-left" aria-label="Problems">
+      <div className="panel-head">
+        <h2 className="heading">Foundations</h2>
+        <span className="spacer" />
+        <span className="caption">
+          {solved.length} of {PROBLEMS.length} solved
+        </span>
+      </div>
+      <div className="side-scroll">
+        <ol className="problem-list">
+          {PROBLEMS.map((problem, i) => {
+            const done = solved.includes(problem.id);
+            return (
+              <li key={problem.id}>
+                <button type="button" className="problem-item" onClick={() => openProblem(problem.id)}>
+                  <span className={done ? "problem-number done" : "problem-number"}>
+                    {done ? <Icon name="check" small /> : i + 1}
+                  </span>
+                  <span>
+                    <span className="pal-name" style={{ display: "block" }}>
+                      {problem.title}
+                    </span>
+                    <span className="pal-desc">
+                      {problem.concepts.map((c) => c.replaceAll("-", " ")).join(" · ")}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </aside>
+  );
+}
+
+/**
+ * The left panel while solving a problem. The Brief tab holds the story, the targets, what Check
+ * solution runs, hints shown one at a time, and the concepts; the Components tab lists what the
+ * problem lets you add.
+ */
+export function ProblemPanel({ problem, onAdd }: { problem: Problem; onAdd: (kind: NodeKind) => void }) {
+  const [tab, setTab] = useState<"brief" | "components">("brief");
+  const chooseProblem = useWorkspaceStore((state) => state.chooseProblem);
+  return (
+    <aside className="side side-left" aria-label="Problem">
+      <div className="tabs">
+        <div role="tablist" aria-label="Problem" style={{ display: "flex", gap: 2 }}>
+          <button
+            type="button"
+            role="tab"
+            className="tab"
+            aria-selected={tab === "brief"}
+            onClick={() => setTab("brief")}
+          >
+            Brief
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className="tab"
+            aria-selected={tab === "components"}
+            onClick={() => setTab("components")}
+          >
+            Components <span className="faint">{problem.unlockedComponents.length}</span>
+          </button>
+        </div>
+      </div>
+      <div className="side-scroll" role="tabpanel" aria-label={tab === "brief" ? "Brief" : "Components"}>
+        {tab === "brief" ? (
+          <Brief key={problem.id} problem={problem} onAllProblems={chooseProblem} />
+        ) : (
+          <ComponentList onAdd={onAdd} allowed={problem.unlockedComponents} />
+        )}
+      </div>
+      {tab === "components" && <PriceNote />}
+    </aside>
+  );
+}
+
+function Brief({ problem, onAllProblems }: { problem: Problem; onAllProblems: () => void }) {
+  const [hintsShown, setHintsShown] = useState(0);
+  const number = PROBLEMS.findIndex((p) => p.id === problem.id) + 1;
+  return (
+    <>
+      <div className="section">
+        <button type="button" className="link-button caption" onClick={onAllProblems}>
+          Foundations · {number} of {PROBLEMS.length} · all problems
+        </button>
+        <h2 className="brief-title">{problem.title}</h2>
+        {problem.story.split("\n\n").map((paragraph) => (
+          <p key={paragraph} className="brief-text">
+            {paragraph}
+          </p>
+        ))}
+      </div>
+      <div className="section">
+        <span className="caption">Targets · measured at the clients, after the warm-up</span>
+        {problem.targets.map((target) => (
+          <div key={target.metric} className="cost-row">
+            <span>{TARGET_LABEL[target.metric]}</span>
+            <b>{formatLimit(target)}</b>
+          </div>
+        ))}
+      </div>
+      <div className="section">
+        <span className="caption">What the check runs</span>
+        <p className="hint">{checkDescription(problem)}</p>
+      </div>
+      <div className="section" style={{ borderBottom: 0 }}>
+        {problem.hints.slice(0, hintsShown).map((hint, i) => (
+          <p key={hint} className="brief-hint">
+            <Icon name="hint" small />{" "}
+            <span>
+              <b>Hint {i + 1}.</b> {hint}
+            </span>
+          </p>
+        ))}
+        {hintsShown < problem.hints.length && (
+          <button type="button" className="link-button learn" onClick={() => setHintsShown(hintsShown + 1)}>
+            <Icon name="hint" small />
+            Show hint {hintsShown + 1} of {problem.hints.length}
+          </button>
+        )}
+        <p className="hint" style={{ marginTop: 8 }}>
+          Concepts: {problem.concepts.map((c) => c.replaceAll("-", " ")).join(", ")}
+        </p>
+      </div>
+    </>
+  );
+}

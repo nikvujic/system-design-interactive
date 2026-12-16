@@ -3,6 +3,8 @@ import { Handle, type NodeProps, type NodeTypes, Position } from "@xyflow/react"
 import type { ReactNode } from "react";
 import { optionLabel } from "../design/form";
 import { NODE_KIND } from "../design/node-kinds";
+import { nodeLock } from "../problems/locks";
+import { useOpenProblem } from "../problems/workspace-store";
 import { Icon, NODE_ICON } from "../ui/Icon";
 import { useNodeMetrics } from "./live-store";
 import { QuickActions } from "./QuickActions";
@@ -45,6 +47,7 @@ function Card(props: {
   children?: ReactNode;
 }) {
   const { id, type } = props.node;
+  const locked = nodeLock(useOpenProblem(), id) !== undefined;
   const state = props.heat === "busy" ? "Busy" : props.heat === "saturated" ? "Saturated" : undefined;
   return (
     <div className={`node ${props.heat ?? ""}`}>
@@ -59,6 +62,12 @@ function Card(props: {
           </div>
         </div>
       </div>
+      {locked && (
+        <span className="node-lock" title="This problem fixes some or all of this component's settings">
+          <Icon name="lock" small />
+          Set by problem
+        </span>
+      )}
       {state && (
         <span className="node-state">
           <Icon name={state === "Busy" ? "warn" : "fail"} small />

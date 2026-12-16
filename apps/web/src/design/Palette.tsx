@@ -28,47 +28,58 @@ function startingPrice(kind: NodeKind): string {
   return monthly === 0 ? "free" : formatMonthly(monthly).replace("/month", "");
 }
 
-/** The components that can be added, grouped by role, with their starting monthly price. */
-export function Palette({ onAdd }: { onAdd: (kind: NodeKind) => void }) {
+/**
+ * The components that can be added, grouped by role, with their starting monthly price. Drag one onto
+ * the canvas or click it. With `allowed`, only those kinds are listed (a problem's components);
+ * without, every kind is, plus the ones arriving later.
+ */
+export function ComponentList({
+  onAdd,
+  allowed,
+}: {
+  onAdd: (kind: NodeKind) => void;
+  allowed?: readonly NodeKind[];
+}) {
+  const groups = GROUPS.map((group) => ({
+    ...group,
+    kinds: group.kinds.filter((kind) => !allowed || allowed.includes(kind)),
+  })).filter((group) => group.kinds.length > 0);
   return (
-    <aside className="side side-left" aria-label="Components">
-      <div className="panel-head">
-        <h2 className="heading">Components</h2>
-      </div>
-      <div className="side-scroll">
-        {GROUPS.map((group) => (
-          <div key={group.title} className="pal-group">
-            <span className="caption">{group.title}</span>
-            {group.kinds.map((kind) => {
-              const { label, description } = NODE_KIND[kind];
-              return (
-                <button
-                  key={kind}
-                  type="button"
-                  className="pal-item"
-                  title={`Drag onto the canvas, or click to add a ${label.toLowerCase()}`}
-                  draggable
-                  onDragStart={(event) => {
-                    event.dataTransfer.setData(NODE_KIND_DRAG_TYPE, kind);
-                    event.dataTransfer.effectAllowed = "copy";
-                  }}
-                  onClick={() => onAdd(kind)}
-                >
-                  <span className="pal-icon">
-                    <Icon name={NODE_ICON[kind]} />
+    <>
+      {groups.map((group) => (
+        <div key={group.title} className="pal-group">
+          <span className="caption">{group.title}</span>
+          {group.kinds.map((kind) => {
+            const { label, description } = NODE_KIND[kind];
+            return (
+              <button
+                key={kind}
+                type="button"
+                className="pal-item"
+                title={`Drag onto the canvas, or click to add a ${label.toLowerCase()}`}
+                draggable
+                onDragStart={(event) => {
+                  event.dataTransfer.setData(NODE_KIND_DRAG_TYPE, kind);
+                  event.dataTransfer.effectAllowed = "copy";
+                }}
+                onClick={() => onAdd(kind)}
+              >
+                <span className="pal-icon">
+                  <Icon name={NODE_ICON[kind]} />
+                </span>
+                <span>
+                  <span className="pal-name" style={{ display: "block" }}>
+                    {label}
                   </span>
-                  <span>
-                    <span className="pal-name" style={{ display: "block" }}>
-                      {label}
-                    </span>
-                    <span className="pal-desc">{description}</span>
-                  </span>
-                  <span className="pal-price">{startingPrice(kind)}</span>
-                </button>
-              );
-            })}
-          </div>
-        ))}
+                  <span className="pal-desc">{description}</span>
+                </span>
+                <span className="pal-price">{startingPrice(kind)}</span>
+              </button>
+            );
+          })}
+        </div>
+      ))}
+      {!allowed && (
         <div className="pal-group">
           <span className="caption">Arriving later</span>
           <div className="later-box">
@@ -82,13 +93,34 @@ export function Palette({ onAdd }: { onAdd: (kind: NodeKind) => void }) {
             </p>
           </div>
         </div>
+      )}
+    </>
+  );
+}
+
+/** The note under every component list: what the prices cover. */
+export function PriceNote() {
+  return (
+    <div className="section" style={{ borderTop: "1px solid var(--line)", borderBottom: 0 }}>
+      <p className="hint">
+        Monthly prices for the starting size, at representative rates. Machines only: data transfer and
+        storage are not included.
+      </p>
+    </div>
+  );
+}
+
+/** The sandbox's left panel: every component. */
+export function Palette({ onAdd }: { onAdd: (kind: NodeKind) => void }) {
+  return (
+    <aside className="side side-left" aria-label="Components">
+      <div className="panel-head">
+        <h2 className="heading">Components</h2>
       </div>
-      <div className="section" style={{ borderTop: "1px solid var(--line)", borderBottom: 0 }}>
-        <p className="hint">
-          Monthly prices for the starting size, at representative rates. Machines only: data transfer and
-          storage are not included.
-        </p>
+      <div className="side-scroll">
+        <ComponentList onAdd={onAdd} />
       </div>
+      <PriceNote />
     </aside>
   );
 }
