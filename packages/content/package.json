@@ -12,6 +12,10 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@sdi/engine": "workspace:*",
     "vitest": "^5.1.1"
+  },
+  "dependencies": {
+    "@sdi/schema": "workspace:*"
   }
 }

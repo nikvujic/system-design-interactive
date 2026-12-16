@@ -1,0 +1,47 @@
+import { checkDesign } from "@sdi/engine";
+import { parseScenario, ruleViolations } from "@sdi/schema";
+import { describe, expect, it } from "vitest";
+import { PROBLEMS } from "./index";
+
+/**
+ * Content validation: every problem must be solvable and must start unsolved. The starting design
+ * misses its targets in the visible scenario, and every reference solution keeps to the problem's
+ * rules and meets every target in every scenario with every seed.
+ */
+describe.each(PROBLEMS.map((problem) => [problem.id, problem] as const))("%s", (_id, problem) => {
+  const scenarios = [problem.visibleScenario, ...problem.hiddenScenarios];
+
+  it("has scenarios that fit its starting design", () => {
+    for (const scenario of scenarios)
+      expect(parseScenario(scenario, problem.startingDesign)).toMatchObject({ ok: true });
+  });
+
+  it("starts with a design that keeps to the rules but misses the targets", () => {
+    expect(ruleViolations(problem, problem.startingDesign)).toEqual([]);
+    const result = checkDesign(problem.startingDesign, {
+      scenarios: [problem.visibleScenario],
+      seeds: problem.seeds,
+      targets: problem.targets,
+    });
+    expect(result.passed).toBe(false);
+  });
+
+  it.each(problem.referenceSolutions.map((design, i) => [i + 1, design] as const))(
+    "is solved by reference solution %i",
+    (_n, design) => {
+      expect(ruleViolations(problem, design)).toEqual([]);
+      const result = checkDesign(design, { scenarios, seeds: problem.seeds, targets: problem.targets });
+      const missed = result.scenarios.flatMap((s) =>
+        s.targets.filter((t) => !t.met).map((t) => `${s.name}: ${t.metric} ${t.value} (max ${t.max})`),
+      );
+      expect(missed).toEqual([]);
+    },
+  );
+});
+
+describe("PROBLEMS", () => {
+  it("gives every problem its own id", () => {
+    const ids = PROBLEMS.map((problem) => problem.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});

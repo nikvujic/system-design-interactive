@@ -254,7 +254,14 @@ importers:
         version: 5.1.1(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15))
 
   packages/content:
+    dependencies:
+      '@sdi/schema':
+        specifier: workspace:*
+        version: link:../schema
     devDependencies:
+      '@sdi/engine':
+        specifier: workspace:*
+        version: link:../engine
       vitest:
         specifier: ^5.1.1
         version: 5.1.1(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15))
