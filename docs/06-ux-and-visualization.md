@@ -31,6 +31,13 @@ from the Sandbox's; switching never carries undo history across. Nodes and setti
 changed from the canvas, the toolbar or the side panel. The problem's traffic is locked in the run dock. The
 top bar offers going back to the starting design (undoable) instead of New, examples and Import.
 
+**Check solution** is the problem's one primary button. It runs in its own Web Worker, so the editor stays
+responsive, and opens a result sheet over the editor. A rule broken (a locked node changed, a component the
+problem does not use) or a design that cannot run is reported first, without running anything. Otherwise the
+sheet lists each scenario with its worst values over the seeds next to the targets; a failed check names the
+bottleneck of its worst run in a sentence and offers the problem's hints one at a time; a passed check shows
+the debrief, records the problem as solved and offers the next problem.
+
 **Implemented so far (Sandbox):**
 
 - **Top bar:** undo and redo, New, an example list, Import and Export.

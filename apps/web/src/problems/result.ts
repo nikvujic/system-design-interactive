@@ -1,0 +1,59 @@
+import { type Bottleneck, type CheckResult, checkDesign } from "@sdi/engine";
+import { type Design, type Problem, parseDesign, ruleViolations } from "@sdi/schema";
+import { describeProblems } from "../design/simulation-design";
+import { TARGET_LABEL } from "./targets";
+
+/**
+ * What Check solution found, as the result sheet shows it: the design broke the problem's rules, could
+ * not run, or was checked (passing or not).
+ */
+export type CheckOutcome =
+  | { kind: "rules"; violations: string[] }
+  | { kind: "invalid"; problems: string[] }
+  | { kind: "checked"; result: CheckResult };
+
+/** The result's headline: which targets missed, and in which scenarios. */
+export function resultHeadline(result: CheckResult): string {
+  if (result.passed) return "Every target met in every scenario";
+  const failed = result.scenarios.filter((scenario) => !scenario.passed);
+  const missed = [
+    ...new Set(failed.flatMap((s) => s.targets.filter((t) => !t.met).map((t) => TARGET_LABEL[t.metric]))),
+  ];
+  const what =
+    missed.length === 1 ? `${missed[0]} misses its target` : `${missed.join(" and ")} miss their targets`;
+  const where =
+    failed.length === result.scenarios.length
+      ? "in every scenario"
+      : `in ${failed.map((s) => s.name.toLowerCase()).join(" and ")}`;
+  return `${what} ${where}`;
+}
+
+/** The bottleneck in one plain sentence, naming the node and the evidence. */
+export function describeBottleneck(bottleneck: Bottleneck): string {
+  const busy = `${Math.round(bottleneck.utilization * 100)}% busy`;
+  switch (bottleneck.kind) {
+    case "rejecting":
+      return `${bottleneck.nodeId} turned requests away (${busy}): it had no room left for them, so they failed.`;
+    case "saturated":
+      return `${bottleneck.nodeId} was ${busy}, so requests waited in its queue and the slowest ones took much longer.`;
+    case "busy":
+      return `${bottleneck.nodeId} was ${busy}, the busiest component; requests start queueing there first.`;
+  }
+}
+
+/**
+ * Checks a design against a problem, as Check solution does: first the problem's rules, then whether
+ * the design can run at all, then every scenario with every seed. It can take a second or two, so the
+ * app runs it in a worker.
+ */
+export function runCheck(problem: Problem, design: Design): CheckOutcome {
+  const violations = ruleViolations(problem, design);
+  if (violations.length > 0) return { kind: "rules", violations };
+  const parsed = parseDesign(design);
+  if (!parsed.ok) return { kind: "invalid", problems: describeProblems(design, parsed.errors) };
+  const scenarios = [problem.visibleScenario, ...problem.hiddenScenarios];
+  return {
+    kind: "checked",
+    result: checkDesign(parsed.design, { scenarios, seeds: problem.seeds, targets: problem.targets }),
+  };
+}

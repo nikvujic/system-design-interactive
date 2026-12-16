@@ -1,5 +1,6 @@
+import { PROBLEMS } from "@sdi/content";
 import type { ClientsNode, Node } from "@sdi/schema";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DesignCanvas, type DesignEditing } from "./canvas/DesignCanvas";
 import { LiveStoreContext } from "./canvas/live-store";
 import { ChartsDrawer } from "./charts/Charts";
@@ -13,6 +14,8 @@ import { useCheckedDesign } from "./design/simulation-design";
 import { TopBar } from "./design/TopBar";
 import { keepsLocks, nodeLock } from "./problems/locks";
 import { ProblemList, ProblemPanel } from "./problems/ProblemPanel";
+import { ResultSheet } from "./problems/ResultSheet";
+import { useCheck } from "./problems/use-check";
 import { findProblem, useOpenProblem, useWorkspaceStore } from "./problems/workspace-store";
 import { useSimulation } from "./simulation/use-simulation";
 import { Icon } from "./ui/Icon";
@@ -57,6 +60,16 @@ export function App() {
   const selected = useDesignStore((state) => state.design.nodes.find((node) => node.id === state.selectedId));
   const problem = useOpenProblem();
   const choosingProblem = useWorkspaceStore((state) => state.choosingProblem);
+  const check = useCheck();
+  const solving = problem && !choosingProblem ? problem : undefined;
+  const outcome = check.state.status === "done" ? check.state.outcome : undefined;
+  // A passed check marks the problem solved, once, when its result arrives.
+  useEffect(() => {
+    if (solving && outcome?.kind === "checked" && outcome.result.passed) {
+      useWorkspaceStore.getState().markSolved(solving.id);
+    }
+  }, [outcome, solving]);
+  const nextProblem = solving ? PROBLEMS[PROBLEMS.findIndex((p) => p.id === solving.id) + 1] : undefined;
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   // The simulation runs the design while it is valid, and restarts only when something it
   // simulates changes; moving a node or changing traffic does not restart it.
@@ -68,7 +81,34 @@ export function App() {
   return (
     <LiveStoreContext value={simulation.live}>
       <div className="app">
-        <TopBar design={design} problem={choosingProblem ? undefined : problem} onLoad={setDesign} />
+        <TopBar design={design} problem={solving} onLoad={setDesign}>
+          {solving && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={check.state.status === "running"}
+              onClick={() => check.start(solving, design)}
+              title="Run every scenario with every seed and compare the results with the targets"
+            >
+              <Icon name="check" small />
+              {check.state.status === "running" ? "Checking…" : "Check solution"}
+            </button>
+          )}
+        </TopBar>
+        {solving && outcome && (
+          <ResultSheet
+            problem={solving}
+            outcome={outcome}
+            onClose={check.close}
+            onNext={
+              nextProblem &&
+              (() => {
+                check.close();
+                useWorkspaceStore.getState().openProblem(nextProblem.id);
+              })
+            }
+          />
+        )}
         <div className={panelCollapsed ? "app-body panel-collapsed" : "app-body"}>
           {choosingProblem ? (
             <ProblemList />
