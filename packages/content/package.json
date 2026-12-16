@@ -1,0 +1,17 @@
+{
+  "name": "@sdi/content",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Learning content as data: explanations of metrics, later problems and learn cards.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.1"
+  }
+}

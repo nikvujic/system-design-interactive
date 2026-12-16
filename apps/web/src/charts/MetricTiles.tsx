@@ -1,5 +1,7 @@
+import { METRICS, type MetricId } from "@sdi/content";
 import { designCost, type LiveMetrics } from "@sdi/engine";
 import type { Design } from "@sdi/schema";
+import { Explain } from "../ui/Explain";
 import type { Column, MetricsHistory } from "./metrics-history";
 
 /** Samples a sparkline shows: the last half minute or so of real time. */
@@ -33,13 +35,13 @@ const number = (value: number, digits = 0) =>
   value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 function Tile({
-  label,
+  metric,
   value,
   unit,
   note,
   spark,
 }: {
-  label: string;
+  metric: MetricId;
   value: string;
   unit: string;
   note: string;
@@ -48,7 +50,10 @@ function Tile({
   const path = spark ? sparkPath(spark) : "";
   return (
     <div className="tile">
-      <span className="tile-key">{label}</span>
+      <span className="tile-key">
+        {METRICS[metric].term}
+        <Explain metric={metric} />
+      </span>
       <span className="tile-value">
         {value}
         <small>{unit}</small>
@@ -85,27 +90,27 @@ export function MetricTiles({
   return (
     <section className="tiles" aria-label="Metrics">
       <Tile
-        label="Latency p99"
+        metric="latencyP99"
         value={latency ? number(latency.p99Ms, latency.p99Ms < 10 ? 1 : 0) : "–"}
         unit="ms"
         note={latency ? `p50 ${number(latency.p50Ms, 1)} ms · slowest 1% above p99` : "no requests yet"}
         spark={columns.p99Ms}
       />
       <Tile
-        label="Error rate"
+        metric="errorRate"
         value={metrics ? number(metrics.errorRate * 100, 2) : "–"}
         unit="%"
         note={metrics ? `${number(rejectedPerSecond)} rejected per second` : "no requests yet"}
         spark={columns.rejectedPerSecond}
       />
       <Tile
-        label="Throughput"
+        metric="throughput"
         value={metrics ? number(metrics.throughputPerSecond) : "–"}
         unit="/s"
         note={metrics ? `of ${number(sent)} sent per second` : "no requests yet"}
         spark={columns.completedPerSecond}
       />
-      <Tile label="Cost" value={`$${number(designCost(design).monthly)}`} unit="/mo" note="machines only" />
+      <Tile metric="cost" value={`$${number(designCost(design).monthly)}`} unit="/mo" note="machines only" />
     </section>
   );
 }

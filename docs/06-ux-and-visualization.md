@@ -136,6 +136,9 @@ restart, autosave and export/import. Run shortcuts are ignored while a form cont
   according to a guidance level (full / minimal / off). Problems can set the level, so a future challenge mode
   can hide help without changes to the editor.
 - **Explain this number:** hover any metric ("p99") → tooltip definition plus a link to the glossary.
+  Implemented for the metric tiles and the side panel's load, queue, hit-rate and replica figures: an
+  "i" beside the number shows what it measures and what it tells you, on hover or keyboard focus. The
+  text comes from `packages/content`. Glossary links come with the learning layer.
 - **Post-solve debrief:** what you did, what the reference did, the trade-offs, the real-world examples.
 - **"What would break next?"** after solving: a teaser for the next problem. ("Your design handles 2k
   RPS. At 20k, the DB will be the problem.")

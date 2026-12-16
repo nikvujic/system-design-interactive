@@ -69,6 +69,11 @@ Why this split:
 - `content` lives in git: problems are code-reviewed, versioned and validated in CI (every problem's
   reference solution must pass, and its starting design must fail. See doc 05).
 
+**Implemented so far:** `apps/web`, `apps/cli`, `packages/engine`, `packages/schema` and `packages/content`.
+`content` holds the explanation of each metric (what it measures and what it tells you) as typed data,
+with tests that check every entry's shape and length. Problems and learn cards are added there later.
+The catalog and UI packages do not exist yet: component definitions live in the schema and the web app.
+
 ---
 
 ## 4.3 Frontend

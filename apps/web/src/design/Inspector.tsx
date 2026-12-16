@@ -1,8 +1,10 @@
+import type { MetricId } from "@sdi/content";
 import { formatMonthly, type LiveNodeMetrics, nodeCost } from "@sdi/engine";
 import { type JsonSchema, type Node, nodeJsonSchema } from "@sdi/schema";
 import { type ReactNode, useMemo, useState } from "react";
 import { useNodeMetrics } from "../canvas/live-store";
 import { lag } from "../canvas/nodes";
+import { Explain } from "../ui/Explain";
 import { Icon, NODE_ICON } from "../ui/Icon";
 import { editableFields, editNode, optionLabel, variantOf } from "./form";
 import { NODE_KIND } from "./node-kinds";
@@ -59,6 +61,16 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
   }
 }
 
+/** Live figures that have an explanation, by their label. */
+const EXPLAINED: Partial<Record<string, MetricId>> = {
+  Busy: "utilization",
+  "Replicas busy": "utilization",
+  Queue: "queue",
+  "Hit rate": "hitRate",
+  "Replication lag": "replicationLag",
+  "Stale reads": "staleReads",
+};
+
 function LiveFigures({ node, fetchesData }: { node: Node; fetchesData: boolean }) {
   const metrics = useNodeMetrics(node.id);
   if (node.type === "load_balancer") return null;
@@ -67,9 +79,19 @@ function LiveFigures({ node, fetchesData }: { node: Node; fetchesData: boolean }
       <span className="caption">Live · last few seconds of simulated time</span>
       {metrics ? (
         <div className="live-grid">
-          {liveFigures(node, metrics, fetchesData).map(([label, value]) => (
+          {liveFigures(node, metrics, fetchesData).map(([label, value], index) => (
             <div key={label}>
-              <div className="live-key">{label}</div>
+              <div className="live-key">
+                {label}
+                {EXPLAINED[label] && (
+                  // The right-hand column opens its explanation leftward, so it stays inside the panel.
+                  <Explain
+                    metric={EXPLAINED[label]}
+                    placement="below"
+                    align={index % 2 === 0 ? "start" : "end"}
+                  />
+                )}
+              </div>
               <div className="live-value">{value}</div>
             </div>
           ))}

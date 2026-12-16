@@ -378,6 +378,9 @@
 }
 
 .tile-key {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   white-space: nowrap;
   font: 500 11px / 14px var(--font-sans);
   color: var(--text-muted);
@@ -490,6 +493,9 @@
 }
 
 .live-key {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   font-size: 11px;
   line-height: 14px;
   color: var(--text-muted);

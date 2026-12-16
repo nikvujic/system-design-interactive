@@ -1,0 +1,76 @@
+/**
+ * What each number in the interface means, in plain words. The interface shows these when someone
+ * asks about a number ("explain this number"); the text lives here, not in UI components.
+ */
+export interface MetricExplanation {
+  /** The name shown next to the number. */
+  term: string;
+  /** What the number measures. One or two sentences. */
+  definition: string;
+  /** What it tells you about the design, or what usually changes it. One or two sentences. */
+  consequence: string;
+}
+
+export const METRICS = {
+  latencyP99: {
+    term: "Latency p99",
+    definition:
+      "How long requests take, counting all but the slowest 1%: 99 of every 100 requests finish within this time.",
+    consequence:
+      "It shows what your unluckiest users wait for. It climbs well before servers are fully busy, because requests start waiting in queues.",
+  },
+  errorRate: {
+    term: "Error rate",
+    definition:
+      "The share of requests that failed, over the last few seconds of simulated time. A request fails when a server, cache or database has no room left for it and turns it away.",
+    consequence:
+      "Errors usually mean some component is saturated. Find the node marked Saturated and give it more capacity.",
+  },
+  throughput: {
+    term: "Throughput",
+    definition: "Requests completed per second, over the last few seconds of simulated time.",
+    consequence:
+      "When it falls below the traffic being sent, the difference is failing. Throughput cannot grow past the capacity of the busiest component.",
+  },
+  cost: {
+    term: "Cost",
+    definition:
+      "What the design's machines would cost per month at representative prices, from each component's size.",
+    consequence:
+      "Data transfer, storage and traffic-based fees are not included, so a real bill would be higher. Use it to compare designs.",
+  },
+  utilization: {
+    term: "Busy",
+    definition:
+      "The share of time a component's cores spent working, over the last few seconds of simulated time.",
+    consequence:
+      "From about 70% requests start to queue and latency rises; from 90% the queue grows quickly and requests may be turned away.",
+  },
+  queue: {
+    term: "Queue",
+    definition: "Requests waiting for a free core, and how many can wait before new ones are turned away.",
+    consequence:
+      "A queue that keeps filling means requests arrive faster than the component can finish them.",
+  },
+  hitRate: {
+    term: "Hit rate",
+    definition: "The share of cache lookups that found their data, so the database did not have to be asked.",
+    consequence:
+      "A higher hit rate takes more load off the database. A bigger cache raises it, and writes lower it because they remove items.",
+  },
+  replicationLag: {
+    term: "Replication lag",
+    definition:
+      "How far behind the read replicas are: the age of the oldest change they have not applied yet.",
+    consequence:
+      "While a replica lags, reads sent to it can return data that a recent write has already changed.",
+  },
+  staleReads: {
+    term: "Stale reads",
+    definition:
+      "The share of reads that returned old data because their replica had not applied a recent change.",
+    consequence: "More replicas share the reads, so each one keeps up better and fewer reads are stale.",
+  },
+} as const satisfies Record<string, MetricExplanation>;
+
+export type MetricId = keyof typeof METRICS;
