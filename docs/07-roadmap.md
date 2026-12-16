@@ -57,8 +57,9 @@ what is happening without additional explanation.
 
 **Progress:** the problem format, the content package with its validation tests, problem mode in the editor
 (brief, locks, targets on the tiles, hints), Check solution against the visible and hidden scenarios with
-three seeds, bottleneck detection v1 with a result report, and problems 1 to 5 are built. The check runs in the
-browser rather than against the visible scenario only. Learn cards and the outside test with five people remain.
+three seeds, bottleneck detection v1 with a result report, and problems 1 to 5 are built. The local check goes
+further than planned: it also runs the hidden scenarios, in the browser. Learn cards and the outside test with
+five people remain.
 
 ---
 
