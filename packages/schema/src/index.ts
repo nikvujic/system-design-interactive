@@ -27,6 +27,16 @@ export {
   ServiceTimeSchema,
   type ServiceTimeSpec,
 } from "./design";
+export {
+  type Condition,
+  ConditionSchema,
+  type Lesson,
+  LessonSchema,
+  type Step,
+  StepSchema,
+  type Task,
+  TaskSchema,
+} from "./lesson";
 export { migrateDesign } from "./migrations";
 export { type Lock, LockSchema, type Problem, ProblemSchema, ruleViolations } from "./problem";
 export {

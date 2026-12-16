@@ -1,0 +1,414 @@
+import { type Lesson, LessonSchema } from "@sdi/schema";
+import { clients, database, edge, loadBalancer, server } from "../problems/parts";
+
+const design = (nodes: object[], edges: object[]) => ({ schemaVersion: 2, nodes, edges });
+
+/** Clients sending straight to one server. */
+const single = (rate: number, cores: number) =>
+  design([clients(rate), server("api", cores)], [edge("users", "api")]);
+
+/** Clients -> load balancer -> servers. */
+const balanced = (rate: number, servers: object[], algorithm?: "round_robin" | "least_connections") =>
+  design(
+    [clients(rate), loadBalancer(algorithm), ...servers],
+    [edge("users", "lb"), ...servers.map((s) => edge("lb", (s as { id: string }).id))],
+  );
+
+const cache = (capacityItems: number) => ({
+  id: "cache",
+  type: "cache" as const,
+  capacityItems,
+  maxConnections: 10_000,
+  lookupTime: { kind: "constant" as const, ms: 0.01 },
+});
+
+/**
+ * Three servers behind a load balancer sharing one database at 4,000 requests per second: the
+ * database is the bottleneck. `servers` adds servers; `extra` adds nodes and connections.
+ */
+const sharedDatabase = (options: {
+  databaseCores?: number;
+  replicas?: number;
+  servers?: number;
+  extraNodes?: object[];
+  extraEdges?: object[];
+}) => {
+  const ids = Array.from({ length: options.servers ?? 3 }, (_, i) => `api-${i + 1}`);
+  return design(
+    [
+      clients(4000),
+      loadBalancer(),
+      ...ids.map((id) => server(id, 4)),
+      database(options.databaseCores ?? 2, options.replicas ?? 0),
+      ...(options.extraNodes ?? []),
+    ],
+    [
+      edge("users", "lb"),
+      ...ids.flatMap((id) => [edge("lb", id), edge(id, "db")]),
+      ...(options.extraEdges ?? []),
+    ],
+  );
+};
+
+const withCache = sharedDatabase({
+  extraNodes: [cache(10_000)],
+  extraEdges: ["api-1", "api-2", "api-3"].map((id) => edge(id, "cache")),
+});
+
+/**
+ * The first lessons, from what a request is to read replicas. Each assumes readers know what a server
+ * and a database are, and defines everything built on them. The numbers in the text were measured in
+ * the simulator; the content tests check every task can be completed and is not already done.
+ */
+export const FOUNDATION_LESSONS: Lesson[] = [
+  {
+    id: "lesson-01-capacity",
+    title: "Requests, servers and capacity",
+    level: 1,
+    summary: "What a server's capacity is, what happens near it, and what happens past it.",
+    concepts: ["requests", "capacity", "utilization", "queues"],
+    unlockedComponents: ["clients", "server"],
+    startingDesign: single(1000, 4),
+    steps: [
+      {
+        title: "Users send requests",
+        body: `On the canvas, **users** stands for everyone using your app. Each time someone loads a page or taps a button, their device sends a [[request]] to your server. Together they send 1,000 [[rps|requests per second]].
+
+The server answers each request with its [[core|cores]]. It has 4, so it can work on 4 requests at the same moment; a request takes about 2 milliseconds, though a few take much longer.`,
+        task: {
+          instruction: "Press play (or the Space key) and let the simulation run for a few seconds.",
+          done: { kind: "runFor", seconds: 3 },
+          feedback: `The dashes moving along the connection are requests on their way. The numbers on the server show how many it finished per second and how busy it is: about 60% at this traffic.`,
+        },
+      },
+      {
+        title: "How busy is busy?",
+        body: `The bar on the server is its [[utilization]]: the share of time its cores are working. At 60% there is usually a free core when a request arrives.
+
+The more traffic, the busier the server gets. In this app a component is marked **Busy** from 70% and **Saturated** from 90%.`,
+        task: {
+          instruction: "Drag the traffic slider under the canvas up until the server shows Busy.",
+          done: { kind: "nodeMetric", type: "server", metric: "utilization", above: 0.7 },
+          feedback: `Busy means requests now often find every core taken and have to wait. Nothing fails yet, but some answers come back later than before.`,
+          example: single(1300, 4),
+        },
+      },
+      {
+        title: "Past the limit",
+        body: `Every server has a [[capacity]]: the most requests per second it can finish. For this one it is about 1,670, set by its 4 cores and how long requests take.
+
+Requests that arrive while every core is busy wait in the server's [[queue]]. If they keep arriving faster than the server can finish them, the queue fills up.`,
+        task: {
+          instruction: "Push the traffic well past 1,700 requests per second and watch the error rate tile.",
+          done: { kind: "metric", metric: "errorRate", above: 0.01 },
+          feedback: `Once the queue is full, the server has nowhere to put new requests, so it turns them away and they fail. That is what the [[errorRate|error rate]] counts. Notice the server still finishes as many requests as it can; the rest are simply lost.`,
+          example: single(2500, 4),
+        },
+      },
+      {
+        title: "More cores",
+        body: `The simplest fix is a bigger machine: more cores means more requests at once, so more capacity. This is called [[scalingUp|scaling up]].`,
+        task: {
+          instruction:
+            "Select the server and give it more cores (the toolbar above it has a + button) until the errors stop.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "server", field: "cores", atLeast: 6 },
+              { kind: "metric", metric: "errorRate", below: 0.001 },
+            ],
+          },
+          feedback: `With enough cores, the server can finish requests as fast as they arrive, so its queue stays short and nothing is turned away. The cost tile went up too: capacity costs money, which is the trade-off behind most of system design.`,
+          example: single(2500, 8),
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-02-latency",
+    title: "Latency and percentiles",
+    level: 1,
+    summary: "How to measure how long requests take, and why the slowest ones matter most.",
+    concepts: ["latency", "percentiles", "queueing"],
+    unlockedComponents: ["clients", "server"],
+    startingDesign: single(1000, 4),
+    steps: [
+      {
+        title: "How long a request takes",
+        body: `[[latency|Latency]] is how long one request takes, from the moment it is sent until its answer arrives. It is the time the server spends working on it plus any time it waits in a queue first.
+
+Requests do not all take the same time, so one average hides a lot. Instead we use [[percentile|percentiles]]: the [[p50]] is the time half of requests stay under, and the [[p99]] the time 99 of every 100 stay under.`,
+        task: {
+          instruction:
+            "Press play and look at the Latency p99 tile under the canvas, and the p50 written below it.",
+          done: { kind: "runFor", seconds: 5 },
+          feedback: `The p50 is around 2 ms: a typical request. The p99 is several times higher, around 9 ms, because a few requests are naturally slow. The p99 describes what your unluckiest users experience, so it is the number most targets are set on.`,
+        },
+      },
+      {
+        title: "Waiting makes it worse",
+        body: `When the server is busy, some requests arrive while every core is taken and wait. Waiting adds to their latency. The busier the server, the more requests wait, and for longer.`,
+        task: {
+          instruction:
+            "Raise the traffic until the p99 is above 12 ms, but stop before the error rate climbs above 1%.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "metric", metric: "latencyP99Ms", above: 12 },
+              { kind: "metric", metric: "errorRate", below: 0.01 },
+            ],
+          },
+          feedback: `Look at how busy the server is: around 90%. Nothing fails, and the typical request is still quick, but the slowest requests now spend more time waiting than being processed. Latency starts to climb well before a server is full.`,
+          example: single(1550, 4),
+        },
+      },
+      {
+        title: "Headroom",
+        body: `To keep the slowest requests fast, a server needs room to spare, or **headroom**, so that a burst of requests rarely finds every core busy. Many teams aim to keep servers well below full during normal traffic.`,
+        task: {
+          instruction: "Without lowering the traffic, add cores until the p99 is below 10 ms again.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "server", field: "cores", atLeast: 5 },
+              { kind: "metric", metric: "latencyP99Ms", below: 10 },
+            ],
+          },
+          feedback: `With more cores the server is about 60% busy, so requests rarely wait and the p99 drops back to what processing alone takes. You paid for capacity you do not use most of the time; that headroom is what keeps responses fast and predictable.`,
+          example: single(1550, 6),
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-03-load-balancing",
+    title: "Load balancing",
+    level: 2,
+    summary: "Sharing traffic between servers, and how the way it is shared matters.",
+    concepts: ["scaling-out", "load-balancer", "round-robin", "least-connections"],
+    unlockedComponents: ["clients", "server", "load_balancer"],
+    startingDesign: single(2500, 4),
+    steps: [
+      {
+        title: "One server is not enough",
+        body: `This server gets 2,500 [[rps|requests per second]], far more than its 4 cores can finish, so a third of requests fail. Instead of one bigger machine, you can add more machines that share the work. This is called [[scalingOut|scaling out]].
+
+For that you need a [[loadBalancer|load balancer]]: users send every request to it, and it passes each one on to one of the servers.`,
+        task: {
+          instruction: "Drag a load balancer from the components list onto the canvas.",
+          done: { kind: "node", type: "load_balancer" },
+          feedback: `The load balancer is on the canvas but nothing goes through it yet. Requests only travel along connections.`,
+        },
+      },
+      {
+        title: "Put it in front",
+        body: `The users should send to the load balancer, and the load balancer to the server. Clients can only send to one place, so the old connection from users to the server has to go.`,
+        task: {
+          instruction:
+            "Delete the connection from users to the server (select it, then Delete), then connect users to the load balancer and the load balancer to the server.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "connection", from: "clients", to: "load_balancer" },
+              { kind: "connection", from: "load_balancer", to: "server" },
+            ],
+          },
+          feedback: `Requests now pass through the load balancer. With one server behind it nothing has changed yet: the same server still gets all 2,500 requests per second.`,
+        },
+      },
+      {
+        title: "A second server",
+        body: `The point of a load balancer is to have more than one server behind it. By default it uses [[roundRobin|round robin]]: each request goes to the next server in turn.`,
+        task: {
+          instruction:
+            "Add a second server, connect the load balancer to it, and press play until the errors stop.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "node", type: "server", min: 2 },
+              { kind: "metric", metric: "errorRate", below: 0.001 },
+            ],
+          },
+          feedback: `Each server now gets half the traffic, about 1,250 requests per second, and stays around 75% busy. Scaling out has another benefit: if one server goes down, the other can keep serving.`,
+          example: balanced(2500, [server("api-1", 4), server("api-2", 4)]),
+        },
+      },
+      {
+        title: "When servers differ",
+        body: `Here is a different setup: two servers of different sizes, a 2-core and a 6-core machine, behind a round robin load balancer. Round robin gives each the same share, whatever its size.`,
+        design: balanced(2000, [server("small", 2), server("large", 6)]),
+        task: {
+          instruction:
+            "Press play and see which server struggles. Then select the load balancer and change its algorithm so that the errors stop.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "load_balancer", field: "algorithm", equals: "least_connections" },
+              { kind: "metric", metric: "errorRate", below: 0.001 },
+            ],
+          },
+          feedback: `With [[leastConnections|least connections]], each request goes to the server with the fewest requests in progress. The small server falls behind sooner, so it automatically gets fewer requests, and the large one takes the rest.`,
+          example: balanced(2000, [server("small", 2), server("large", 6)], "least_connections"),
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-04-bottlenecks",
+    title: "Databases and bottlenecks",
+    level: 2,
+    summary: "Finding the component that holds a whole system back, and fixing the right thing.",
+    concepts: ["bottlenecks", "databases"],
+    unlockedComponents: ["clients", "server", "load_balancer", "database"],
+    startingDesign: sharedDatabase({}),
+    steps: [
+      {
+        title: "Servers that wait",
+        body: `Real servers rarely answer on their own: most requests need data, so the server asks a database and waits for its answer. Here three servers share one database, at 4,000 [[rps|requests per second]].`,
+        task: {
+          instruction:
+            "Press play and look at each component: which ones are Busy, and which one is Saturated?",
+          done: { kind: "runFor", seconds: 5 },
+          feedback: `The servers are Busy, about 80%, but the database is Saturated at 100% and turns queries away. Over a third of requests fail. The servers show how many requests failed because the database refused them.`,
+        },
+      },
+      {
+        title: "More servers?",
+        body: `When a system fails under load, adding servers is a common first reaction.`,
+        task: {
+          instruction:
+            "Add a fourth server behind the load balancer, connect it to the database too, and watch the error rate for a few seconds.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "node", type: "server", min: 4 },
+              { kind: "runFor", seconds: 8 },
+            ],
+          },
+          feedback: `The servers are less busy now, but the error rate has not moved. Every request still needs the same database, and it was already at its limit. The database is the [[bottleneck]]: the component that limits the whole system. Improving anything else does not help.`,
+          example: sharedDatabase({ servers: 4 }),
+        },
+      },
+      {
+        title: "Fix the bottleneck",
+        body: `To help, the extra capacity has to go where the bottleneck is. The quickest way here is a bigger database.`,
+        task: {
+          instruction: "Select the database and give it more cores until the errors stop.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "database", field: "cores", atLeast: 4 },
+              { kind: "metric", metric: "errorRate", below: 0.001 },
+            ],
+          },
+          feedback: `With 4 cores the database keeps up, and the errors are gone. The fourth server is not needed anymore; you could remove it to save money. Finding the bottleneck first is the most useful habit in system design: it tells you what to fix and what to leave alone.`,
+          example: sharedDatabase({ databaseCores: 4 }),
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-05-caching",
+    title: "Caching",
+    level: 3,
+    summary: "Taking reads off a database by keeping popular data close at hand.",
+    concepts: ["cache", "cache-aside", "hit-rate"],
+    unlockedComponents: ["clients", "server", "load_balancer", "database", "cache"],
+    startingDesign: sharedDatabase({}),
+    steps: [
+      {
+        title: "Most data is read again and again",
+        body: `The database here is overloaded again. Most of its work is reads, and on most sites a small part of the data is asked for over and over: the front page, popular products, a well-known profile.
+
+A [[cache]] is a fast store that keeps copies of data that was read recently, so it does not have to come from the database every time.`,
+        task: {
+          instruction: "Drag a cache onto the canvas.",
+          done: { kind: "node", type: "cache" },
+          feedback: `The cache is ready, but no server uses it yet.`,
+        },
+      },
+      {
+        title: "Check the cache first",
+        body: `Servers use the cache in a pattern called [[cacheAside|cache-aside]]: for a read, a server looks in the cache first. If the data is there, a [[cacheHit|cache hit]], it answers right away. If not, it reads the database and stores the answer in the cache for next time.
+
+Writes still go to the database, and they remove the changed data from the cache so nobody reads an old copy.`,
+        task: {
+          instruction: "Connect every server to the cache.",
+          done: { kind: "connection", from: "server", to: "cache", every: true },
+          feedback: `Every server now checks the cache before the database. A server that is not connected would keep sending all its reads to the database.`,
+          example: withCache,
+        },
+      },
+      {
+        title: "Hit rate",
+        body: `The [[hitRate|hit rate]] is the share of lookups that find their data in the cache. Every hit is a query the database does not have to answer.`,
+        task: {
+          instruction: "Press play and wait until the cache's hit rate is above 50% and the errors are gone.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "nodeMetric", type: "cache", metric: "hitRate", above: 0.5 },
+              { kind: "metric", metric: "errorRate", below: 0.001 },
+            ],
+          },
+          feedback: `The cache holds only a tenth of the data, yet it answers about two thirds of the lookups, because a few items are much more popular than the rest. The database still gets every write and every miss, so it stays busy, but within its limit. For under $30 a month, the cache did what a database twice the size would have.`,
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-06-read-replicas",
+    title: "Read replicas",
+    level: 3,
+    summary: "Copies of a database that share the reads, and the delay that comes with them.",
+    concepts: ["read-replicas", "replication-lag", "stale-reads"],
+    unlockedComponents: ["clients", "server", "load_balancer", "database"],
+    startingDesign: sharedDatabase({}),
+    steps: [
+      {
+        title: "Copies that answer reads",
+        body: `Another way to take reads off a database is to copy it. A [[readReplica|read replica]] is a copy of the database that answers reads. All writes still go to the main database, called the **primary**, which passes each change on to every replica.
+
+Nine in ten requests here only read, so replicas could take most of the load.`,
+        task: {
+          instruction:
+            "Select the database, set its read replicas to 1, and watch the error rate for a few seconds.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "database", field: "readReplicas", atLeast: 1 },
+              { kind: "runFor", seconds: 8 },
+            ],
+          },
+          feedback: `Surprisingly, it got worse. The single replica takes every read and also has to apply every write the primary passes on. That is more work than the primary did on its own, so it turns away even more.`,
+          example: sharedDatabase({ replicas: 1 }),
+        },
+      },
+      {
+        title: "Enough replicas",
+        body: `Replicas share the reads between them, but each one still applies every write. More replicas means less reading work for each.`,
+        task: {
+          instruction: "Add replicas until the errors stop.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "database", field: "readReplicas", atLeast: 2 },
+              { kind: "metric", metric: "errorRate", below: 0.001 },
+            ],
+          },
+          feedback: `With three replicas each answers a third of the reads and the errors are gone. Look at the cost: each replica costs as much as the primary, which is why a cache is often the cheaper fix when the same data is read again and again.`,
+          example: sharedDatabase({ replicas: 3 }),
+        },
+      },
+      {
+        title: "Slightly out of date",
+        body: `A change reaches the replicas a moment after the primary takes it. That delay is [[replicationLag|replication lag]]. A read that arrives at a replica during it gets the old value: a [[staleRead|stale read]].`,
+        task: {
+          instruction: "Keep the simulation running and look at the stale reads on the database.",
+          done: { kind: "nodeMetric", type: "database", metric: "staleReadShare", above: 0 },
+          feedback: `A small share of reads, about 1 to 2%, returns data that a write has just changed. For a product page that is fine; for a bank balance after a transfer it may not be, so real systems send reads that must be current to the primary.`,
+        },
+      },
+    ],
+  },
+].map((lesson) => LessonSchema.parse(lesson));

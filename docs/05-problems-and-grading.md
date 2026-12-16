@@ -196,3 +196,44 @@ Sandbox, export as starting design / reference solution.
 
 Initial difficulty is assigned by the author, then recalibrated from data: solve rate, median attempts,
 time-to-solve. Same approach as competitive programming platforms.
+
+## 5.8 Lessons
+
+Problems test an idea; lessons teach it first. A lesson is a guided sequence of steps shown beside the
+canvas. Each step explains one thing and usually asks the learner to do something on the canvas: add a
+component, connect it, change a setting, or run the simulation and watch a number. The app checks the
+design and the live metrics as the learner works and shows a comment once the task is done, explaining what
+just happened and why.
+
+Lessons assume the reader knows what a server and a database are, and define everything built on them
+(percentiles, replicas, cache hit rate and so on) through glossary terms in the text.
+
+**Format** (`LessonSchema` in `packages/schema`): an id, title, level (1 to 10), summary, the components the
+palette offers, a starting design, and steps. A step has a title and body, an optional design that replaces
+the canvas when the step opens (for example, to show a broken system before the learner fixes it), and an
+optional task. A task has an instruction, a done condition, feedback, and optionally an example design that
+completes it, which the app can show on request.
+
+Done conditions are data, combined with `all`:
+
+| Condition | Holds when |
+|---|---|
+| `node` | the design has at least `min` nodes of a kind |
+| `connection` | a node of one kind connects to a node of another; with `every`, every node of that kind does |
+| `setting` | some node of a kind has a setting equal to a value, or at least or at most a number |
+| `runs` | the design passes every rule, so it can run |
+| `runFor` | the practice run has reached this much simulated time |
+| `metric` | the error rate, p99 latency or throughput of the latest window is above or below a value |
+| `nodeMetric` | some node of a kind has a utilization, hit rate, stale-read share or queue length above or below a value |
+
+Each step starts with a fresh practice run, so conditions about the run only hold for what happens during
+that step.
+
+**Quality gates.** Tests in `packages/content` run each task in the simulator with a fixed seed. No task may
+already hold before anything has run. A task with an example asks for a change: the example must complete it,
+and running the design the learner starts the step with must not. A task without an example that only
+concerns the run asks the learner to watch, so running the starting design must complete it. The numbers
+quoted in lesson text come from these runs.
+
+**Implemented so far:** six Foundations lessons in `packages/content/src/lessons/foundations.ts`: requests and
+capacity, latency and percentiles, load balancing, bottlenecks, caching, and read replicas.

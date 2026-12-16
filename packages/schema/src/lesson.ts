@@ -1,0 +1,116 @@
+import { z } from "zod";
+import { DraftDesignSchema, type Node, NodeSchema } from "./design";
+
+const NodeType = z.enum(
+  NodeSchema.options.map((option) => option.shape.type.value) as [Node["type"], ...Node["type"][]],
+);
+const Bounds = { above: z.number().optional(), below: z.number().optional() };
+
+/**
+ * When a lesson task counts as done, judged on the design being edited and, for some kinds, on the
+ * latest live metrics of the practice run. Every kind is data, so lessons stay content.
+ */
+export type Condition =
+  /** At least `min` nodes of a kind (default 1). */
+  | { kind: "node"; type: Node["type"]; min?: number }
+  /** A connection from a node of one kind to a node of another; with `every`, from every node of that kind. */
+  | { kind: "connection"; from: Node["type"]; to: Node["type"]; every?: boolean }
+  /** Some node of a kind whose setting equals a value, or is at least or at most a number. */
+  | {
+      kind: "setting";
+      type: Node["type"];
+      field: string;
+      equals?: string | number;
+      atLeast?: number;
+      atMost?: number;
+    }
+  /** The design passes every rule, so it can run. */
+  | { kind: "runs" }
+  /** The practice run has reached this much simulated time. */
+  | { kind: "runFor"; seconds: number }
+  /** A whole-design metric of the latest window, above or below a value. */
+  | { kind: "metric"; metric: "errorRate" | "latencyP99Ms" | "throughput"; above?: number; below?: number }
+  /** Some node of a kind whose metric in the latest window is above or below a value. */
+  | {
+      kind: "nodeMetric";
+      type: Node["type"];
+      metric: "utilization" | "hitRate" | "staleReadShare" | "queueLength";
+      above?: number;
+      below?: number;
+    }
+  /** Every condition listed holds. */
+  | { kind: "all"; conditions: Condition[] };
+
+export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
+  z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("node"), type: NodeType, min: z.number().int().positive().optional() }),
+    z.object({ kind: z.literal("connection"), from: NodeType, to: NodeType, every: z.boolean().optional() }),
+    z.object({
+      kind: z.literal("setting"),
+      type: NodeType,
+      field: z.string().min(1),
+      equals: z.union([z.string(), z.number()]).optional(),
+      atLeast: z.number().optional(),
+      atMost: z.number().optional(),
+    }),
+    z.object({ kind: z.literal("runs") }),
+    z.object({ kind: z.literal("runFor"), seconds: z.number().positive() }),
+    z.object({
+      kind: z.literal("metric"),
+      metric: z.enum(["errorRate", "latencyP99Ms", "throughput"]),
+      ...Bounds,
+    }),
+    z.object({
+      kind: z.literal("nodeMetric"),
+      type: NodeType,
+      metric: z.enum(["utilization", "hitRate", "staleReadShare", "queueLength"]),
+      ...Bounds,
+    }),
+    z.object({ kind: z.literal("all"), conditions: z.array(ConditionSchema).min(1) }),
+  ]),
+);
+
+/**
+ * Something the learner does in a step: an instruction, the condition that shows it is done, and
+ * the comment shown once it is. `example` is a design that completes the task; the app can show it
+ * on request, and the content tests check it really does complete it.
+ */
+export const TaskSchema = z.object({
+  instruction: z.string().min(1),
+  done: ConditionSchema,
+  feedback: z.string().min(1),
+  example: DraftDesignSchema.optional(),
+});
+
+/**
+ * One step of a lesson: an explanation, optionally a design to show (the step's "phase", replacing
+ * what is on the canvas), and optionally a task. A step without a task is read and continued.
+ */
+export const StepSchema = z.object({
+  title: z.string().min(1),
+  body: z.string().min(1),
+  design: DraftDesignSchema.optional(),
+  task: TaskSchema.optional(),
+});
+
+/**
+ * A lesson: a guided walk through one idea, mixing explanation with tasks on the canvas. Text may
+ * mark glossary terms with `[[id]]` and emphasis with `**text**`.
+ */
+export const LessonSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  title: z.string().min(1),
+  /** 1 (first steps) to 10 (advanced). */
+  level: z.number().int().min(1).max(10),
+  summary: z.string().min(1),
+  concepts: z.array(z.string().min(1)).min(1),
+  /** The component kinds the palette offers; every kind when left out. */
+  unlockedComponents: z.array(NodeType).optional(),
+  /** What the canvas shows when the lesson opens; it may be incomplete, such as an empty canvas. */
+  startingDesign: DraftDesignSchema,
+  steps: z.array(StepSchema).min(1),
+});
+
+export type Task = z.infer<typeof TaskSchema>;
+export type Step = z.infer<typeof StepSchema>;
+export type Lesson = z.infer<typeof LessonSchema>;
