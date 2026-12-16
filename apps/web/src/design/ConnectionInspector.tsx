@@ -1,0 +1,91 @@
+import type { Design, Edge } from "@sdi/schema";
+import { useEdgeMetrics } from "../canvas/live-store";
+import { Icon } from "../ui/Icon";
+import { NODE_KIND } from "./node-kinds";
+
+/** What travels along a connection, by the kind of node it leads to. */
+export function connectionCarries(design: Design, edge: Edge): string {
+  const to = design.nodes.find((node) => node.id === edge.to)?.type;
+  if (to === "database") return "Queries: the server asks the database for data, or sends it a change.";
+  if (to === "cache") return "Lookups: the server checks the cache before asking the database.";
+  return "Requests from users, on their way to be processed.";
+}
+
+const perSecond = (value: number) => `${Math.round(value).toLocaleString("en-US")}/s`;
+
+/**
+ * The side panel's view of a selected connection: which nodes it joins, what travels along it, and
+ * how much traffic it carries right now, including the share turned away here or further along.
+ */
+export function ConnectionInspector({
+  design,
+  edge,
+  index,
+  onDelete,
+}: {
+  design: Design;
+  edge: Edge;
+  /** The connection's position in `design.edges`, which its live traffic is listed by. */
+  index: number;
+  onDelete: () => void;
+}) {
+  const traffic = useEdgeMetrics(index);
+  const kind = (id: string) => {
+    const type = design.nodes.find((node) => node.id === id)?.type;
+    return type ? NODE_KIND[type].label.toLowerCase() : "";
+  };
+  const rate = traffic?.requestsPerSecond ?? 0;
+  const rejected = traffic?.rejectedPerSecond ?? 0;
+  return (
+    <section aria-label="Connection">
+      <div className="insp-head">
+        <span className="insp-icon">
+          <Icon name="fit" />
+        </span>
+        <h2 className="heading">
+          {edge.from} → {edge.to}
+        </h2>
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onDelete}
+          aria-label={`Delete the connection from ${edge.from} to ${edge.to}`}
+          title="Remove this connection (Delete)"
+        >
+          <Icon name="trash" />
+        </button>
+        <span className="caption" style={{ gridColumn: "2 / -1" }}>
+          Connection · from the {kind(edge.from)} to the {kind(edge.to)}
+        </span>
+      </div>
+      <div className="section">
+        <span className="caption">What travels here</span>
+        <p className="hint">{connectionCarries(design, edge)}</p>
+      </div>
+      <div className="section" style={{ borderBottom: 0 }}>
+        <span className="caption">Live · last few seconds of simulated time</span>
+        {traffic ? (
+          <div className="live-grid">
+            <div>
+              <div className="live-key">Traffic</div>
+              <div className="live-value">{perSecond(rate)}</div>
+            </div>
+            <div>
+              <div className="live-key">Turned away</div>
+              <div className="live-value">
+                {perSecond(rejected)}
+                {rate > 0 && rejected > 0 && ` · ${Math.round((rejected / rate) * 100)}%`}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <p className="hint">Press play to see the traffic on this connection.</p>
+        )}
+        <p className="hint" style={{ marginTop: 8 }}>
+          Turned away counts requests that travelled this connection and were rejected here or by a component
+          further along.
+        </p>
+      </div>
+    </section>
+  );
+}

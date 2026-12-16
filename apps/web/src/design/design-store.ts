@@ -130,6 +130,9 @@ export interface DesignState {
   /** The node shown in the inspector, if one is selected. */
   selectedId: string | undefined;
   select(nodeId: string | undefined): void;
+  /** The connection shown in the side panel, by its `from->to` key, when no node is selected. */
+  selectedEdge: string | undefined;
+  selectEdge(edgeKey: string | undefined): void;
 }
 
 /** How many edits can be undone. Older ones are dropped. */
@@ -273,6 +276,8 @@ export const useDesignStore = create<DesignState>()(
 
         selectedId: undefined,
         select: (nodeId) => set({ selectedId: nodeId }),
+        selectedEdge: undefined,
+        selectEdge: (edgeKey) => set({ selectedEdge: edgeKey }),
       };
     },
     {

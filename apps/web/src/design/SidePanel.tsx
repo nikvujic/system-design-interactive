@@ -1,6 +1,7 @@
 import { designCost, formatMonthly } from "@sdi/engine";
 import type { Design, Node } from "@sdi/schema";
 import { Icon } from "../ui/Icon";
+import { ConnectionInspector } from "./ConnectionInspector";
 import { Inspector } from "./Inspector";
 
 /**
@@ -12,6 +13,8 @@ import { Inspector } from "./Inspector";
 export function SidePanel({
   design,
   selected,
+  selectedEdge,
+  onDeleteEdge,
   collapsed,
   onCollapse,
   onChange,
@@ -23,7 +26,11 @@ export function SidePanel({
   onCollapse: (collapsed: boolean) => void;
   onChange: (node: Node) => void;
   onDelete: (id: string) => void;
+  /** The selected connection's index in `design.edges`, shown when no node is selected. */
+  selectedEdge?: number;
+  onDeleteEdge: (edgeKey: string) => void;
 }) {
+  const edge = selectedEdge === undefined ? undefined : design.edges[selectedEdge];
   if (collapsed) {
     return (
       <aside className="side side-right collapsed-strip" aria-label="Side panel">
@@ -79,6 +86,13 @@ export function SidePanel({
             fetchesData={design.edges.some((edge) => edge.from === selected.id)}
             onChange={onChange}
             onDelete={() => onDelete(selected.id)}
+          />
+        ) : edge && selectedEdge !== undefined ? (
+          <ConnectionInspector
+            design={design}
+            edge={edge}
+            index={selectedEdge}
+            onDelete={() => onDeleteEdge(`${edge.from}->${edge.to}`)}
           />
         ) : (
           <Overview design={design} />

@@ -30,6 +30,8 @@ export interface DesignEditing {
   remove(nodeIds: readonly string[], edgeKeys: readonly string[]): void;
   /** The single selected node, or `undefined` when none or several are selected. */
   select(nodeId: string | undefined): void;
+  /** The single selected connection when no node is selected, by its `from->to` key. */
+  selectEdge(edgeKey: string | undefined): void;
   /** Replaces a node's settings, from the selected node's toolbar. */
   updateNode(node: Node): void;
   /** Adds a node of this kind at a canvas position, when one is dropped from the palette. */
@@ -159,9 +161,12 @@ export const DesignCanvas = memo(function DesignCanvas({
               removedEdges.map((edge) => edge.id),
             )
           }
-          onSelectionChange={({ nodes: selected }) =>
-            editing.select(selected.length === 1 ? selected[0]?.id : undefined)
-          }
+          onSelectionChange={({ nodes: selectedNodes, edges: selectedEdges }) => {
+            editing.select(selectedNodes.length === 1 ? selectedNodes[0]?.id : undefined);
+            editing.selectEdge(
+              selectedNodes.length === 0 && selectedEdges.length === 1 ? selectedEdges[0]?.id : undefined,
+            );
+          }}
           deleteKeyCode={["Delete", "Backspace"]}
           forceColorMode="dark"
           fitView

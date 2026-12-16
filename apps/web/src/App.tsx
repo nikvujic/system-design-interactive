@@ -37,6 +37,7 @@ const editing: DesignEditing = {
       edgeKeys,
     ),
   select: (nodeId) => useDesignStore.getState().select(nodeId),
+  selectEdge: (edgeKey) => useDesignStore.getState().selectEdge(edgeKey),
   updateNode: (node) => updateNode(node),
   addNode: (kind, position) => useDesignStore.getState().addNode(kind, position),
 };
@@ -60,6 +61,8 @@ export function App() {
   const setDesign = useDesignStore((state) => state.setDesign);
   const loads = useDesignStore((state) => state.loads);
   const selected = useDesignStore((state) => state.design.nodes.find((node) => node.id === state.selectedId));
+  const selectedEdge = useDesignStore((state) => state.selectedEdge);
+  const edgeIndex = design.edges.findIndex((edge) => `${edge.from}->${edge.to}` === selectedEdge);
   const problem = useOpenProblem();
   const choosingProblem = useWorkspaceStore((state) => state.choosingProblem);
   const check = useCheck();
@@ -185,10 +188,12 @@ export function App() {
           <SidePanel
             design={design}
             selected={selected}
+            selectedEdge={edgeIndex >= 0 ? edgeIndex : undefined}
             collapsed={rightCollapsed}
             onCollapse={useLayoutStore.getState().setRightCollapsed}
             onChange={updateNode}
             onDelete={(id) => editing.remove([id], [])}
+            onDeleteEdge={(key) => editing.remove([], [key])}
           />
         </div>
       </div>

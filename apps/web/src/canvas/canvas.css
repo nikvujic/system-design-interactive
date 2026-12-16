@@ -225,3 +225,14 @@
   font: 500 10px / 16px var(--font-sans);
   color: var(--text-muted);
 }
+
+/* A connection under the pointer or selected stands out, so it is easy to follow and pick. */
+.react-flow__edge:hover .react-flow__edge-path {
+  stroke: var(--text-muted);
+  stroke-width: 2.5;
+}
+
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--text);
+  stroke-width: 2.5;
+}
