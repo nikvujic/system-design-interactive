@@ -84,6 +84,10 @@ export const DesignCanvas = memo(function DesignCanvas({
   const instance = useRef<ReactFlowInstance<CanvasNode, CanvasEdge>>(undefined);
   const fitPending = useRef(false);
   const fittedLoads = useRef(loads);
+  // Nodes just added, such as from a click in the palette, which may land outside the view.
+  const shownIds = useRef(new Set(flow.nodes.map((node) => node.id)));
+  const revealPending = useRef<string[]>([]);
+  const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // The design changed: take its nodes and connections, keeping measured sizes (so nothing
     // flickers while React Flow measures again) and the selection. A loaded design is measured
@@ -91,6 +95,8 @@ export const DesignCanvas = memo(function DesignCanvas({
     const loaded = loads !== fittedLoads.current;
     fittedLoads.current = loads;
     if (loaded) fitPending.current = true;
+    else revealPending.current = flow.nodes.filter((n) => !shownIds.current.has(n.id)).map((n) => n.id);
+    shownIds.current = new Set(flow.nodes.map((node) => node.id));
     setNodes((previous) =>
       flow.nodes.map((node) => {
         const before = loaded ? undefined : previous.find((p) => p.id === node.id);
@@ -105,9 +111,33 @@ export const DesignCanvas = memo(function DesignCanvas({
   }, [flow, loads, problem]);
 
   useEffect(() => {
-    if (!fitPending.current || !instance.current || !nodes.every((node) => node.measured)) return;
-    fitPending.current = false;
-    void instance.current.fitView({ padding: 0.06, maxZoom: MAX_FIT_ZOOM, duration: 200 });
+    const view = instance.current;
+    if (!view) return;
+    if (fitPending.current && nodes.every((node) => node.measured)) {
+      fitPending.current = false;
+      void view.fitView({ padding: 0.06, maxZoom: MAX_FIT_ZOOM, duration: 200 });
+      return;
+    }
+    // A new node that is not fully in view brings the whole design into view, so it is never added
+    // out of sight.
+    const added = nodes.filter((node) => revealPending.current.includes(node.id));
+    const bounds = container.current?.getBoundingClientRect();
+    if (added.length === 0 || !bounds || !added.every((node) => node.measured)) return;
+    revealPending.current = [];
+    const outside = added.some((node) => {
+      const topLeft = view.flowToScreenPosition(node.position);
+      const bottomRight = view.flowToScreenPosition({
+        x: node.position.x + (node.measured?.width ?? 0),
+        y: node.position.y + (node.measured?.height ?? 0),
+      });
+      return (
+        topLeft.x < bounds.left ||
+        topLeft.y < bounds.top ||
+        bottomRight.x > bounds.right ||
+        bottomRight.y > bounds.bottom
+      );
+    });
+    if (outside) void view.fitView({ padding: 0.06, maxZoom: MAX_FIT_ZOOM, duration: 200 });
   }, [nodes]);
 
   useEffect(() => {
@@ -133,6 +163,7 @@ export const DesignCanvas = memo(function DesignCanvas({
     <LiveStoreContext value={live}>
       <NodeActionsContext value={actions}>
         <ReactFlow
+          ref={container}
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}

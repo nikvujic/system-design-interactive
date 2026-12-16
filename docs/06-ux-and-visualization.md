@@ -60,7 +60,7 @@ whether the problem is solved.
   arrow keys once it has focus); double-clicking the border restores the default width. Widths are saved
   on the device. During a lesson the panel has a Lesson tab beside Inspect (§6.7).
 - **Canvas:** node cards with an icon, name, kind, a load bar with its percentage, and served and rejected
-  rates. Loading a design fits it into view. The selected node gets a small toolbar above it that steps its
+  rates. Loading a design fits it into view, and so does adding a node that would land outside the view. The selected node gets a small toolbar above it that steps its
   main setting (cores for servers and databases, capacity for caches) and deletes it. Connections thicken under the pointer;
   clicking one selects it, and the side panel shows what travels along it (requests, queries or cache
   lookups), its live traffic and the share turned away, with a button to remove it.
