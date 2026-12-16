@@ -1,6 +1,6 @@
 import { PROBLEMS } from "@sdi/content";
 import type { ClientsNode, Node } from "@sdi/schema";
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect } from "react";
 import { DesignCanvas, type DesignEditing } from "./canvas/DesignCanvas";
 import { LiveStoreContext } from "./canvas/live-store";
 import { ChartsDrawer } from "./charts/Charts";
@@ -19,6 +19,8 @@ import { useCheck } from "./problems/use-check";
 import { findProblem, useOpenProblem, useWorkspaceStore } from "./problems/workspace-store";
 import { useSimulation } from "./simulation/use-simulation";
 import { Icon } from "./ui/Icon";
+import { useLayoutStore } from "./ui/layout-store";
+import { PanelResizer } from "./ui/PanelResizer";
 import "./ui/layout.css";
 
 /**
@@ -75,7 +77,7 @@ export function App() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the check closes when the open problem changes.
   useEffect(() => closeCheck(), [solvingId]);
   const nextProblem = solving ? PROBLEMS[PROBLEMS.findIndex((p) => p.id === solving.id) + 1] : undefined;
-  const [panelCollapsed, setPanelCollapsed] = useState(false);
+  const { leftWidth, rightWidth, rightCollapsed } = useLayoutStore();
   // The simulation runs the design while it is valid, and restarts only when something it
   // simulates changes; moving a node or changing traffic does not restart it.
   const { runnable, problems, rates } = useCheckedDesign(design);
@@ -114,7 +116,12 @@ export function App() {
             }
           />
         )}
-        <div className={panelCollapsed ? "app-body panel-collapsed" : "app-body"}>
+        <div
+          className={rightCollapsed ? "app-body panel-collapsed" : "app-body"}
+          style={{ "--left-w": `${leftWidth}px`, "--inspector-w": `${rightWidth}px` } as CSSProperties}
+        >
+          <PanelResizer side="left" />
+          {!rightCollapsed && <PanelResizer side="right" />}
           {choosingProblem ? (
             <ProblemList />
           ) : problem ? (
@@ -178,8 +185,8 @@ export function App() {
           <SidePanel
             design={design}
             selected={selected}
-            collapsed={panelCollapsed}
-            onCollapse={setPanelCollapsed}
+            collapsed={rightCollapsed}
+            onCollapse={useLayoutStore.getState().setRightCollapsed}
             onChange={updateNode}
             onDelete={(id) => editing.remove([id], [])}
           />

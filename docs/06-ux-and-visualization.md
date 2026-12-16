@@ -56,7 +56,9 @@ whether the problem is solved.
 - **Right panel:** always present, so selecting a node never opens or closes a panel and the canvas never
   shifts. With a node selected it shows the node's live numbers, settings and cost; with nothing selected
   it shows an overview of the design (cost per component and how to work with the canvas). It folds to a
-  narrow strip to give the canvas the full width. A Learn tab is reserved for the learning layer (§6.7).
+  narrow strip to give the canvas the full width. Both side panels can be resized by dragging their inner border (or with the
+  arrow keys once it has focus); double-clicking the border restores the default width. Widths are saved
+  on the device. A Learn tab is reserved for the learning layer (§6.7).
 - **Canvas:** node cards with an icon, name, kind, a load bar with its percentage, and served and rejected
   rates. Loading a design fits it into view. The selected node gets a small toolbar above it that steps its
   main setting (cores for servers and databases, capacity for caches) and deletes it.
