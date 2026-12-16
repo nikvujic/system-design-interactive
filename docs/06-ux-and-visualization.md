@@ -113,6 +113,10 @@ Provide a color-blind-safe palette.
 - Autosave to local storage, with design export/import.
 - **Pattern presets** when connecting nodes (e.g. Server→Cache prompts "Cache-aside / Write-through").
 
+**Implemented so far:** dragging components from the palette, connecting by dragging handles, Delete or
+Backspace to remove, undo and redo (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y), Space to play or pause and R to
+restart, autosave and export/import. Run shortcuts are ignored while a form control has focus.
+
 ## 6.6 Onboarding: the first 3 minutes
 
 1. Landing → "Try it now" without an account (problem 1 runs fully client-side).

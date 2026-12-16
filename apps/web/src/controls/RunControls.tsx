@@ -1,5 +1,5 @@
 import type { ClientsNode } from "@sdi/schema";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { SimulationState } from "../simulation/use-simulation";
 import { Icon } from "../ui/Icon";
 
@@ -22,6 +22,44 @@ export function simClock(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
   const rest = seconds - minutes * 60;
   return `${minutes}:${rest.toFixed(1).padStart(4, "0")}`;
+}
+
+type KeyPress = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey">;
+
+/** Which run action a key press asks for: Space plays or pauses, R restarts. Keys with modifiers do nothing. */
+export function runShortcut(press: KeyPress): "toggle" | "restart" | undefined {
+  if (press.ctrlKey || press.metaKey || press.altKey) return undefined;
+  if (press.key === " ") return "toggle";
+  if (press.key.toLowerCase() === "r") return "restart";
+  return undefined;
+}
+
+/**
+ * Whether a key press belongs to the focused control instead: typing in a field, or Space on a
+ * button or select, which the browser already turns into a click.
+ */
+function belongsToControl(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(target.tagName))
+  );
+}
+
+/** Space and R control the run from anywhere on the page, except inside form controls. */
+export function useRunShortcuts(simulation: SimulationState, running: boolean): void {
+  useEffect(() => {
+    if (!running) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const action = runShortcut(event);
+      if (!action || event.repeat || belongsToControl(event.target)) return;
+      event.preventDefault();
+      if (action === "restart") simulation.restart();
+      else if (simulation.playing) simulation.pause();
+      else simulation.play();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [simulation, running]);
 }
 
 /**
@@ -59,7 +97,7 @@ export function RunDock({
           onClick={simulation.restart}
           disabled={!running}
           aria-label="Restart"
-          title="Restart from time 0"
+          title="Restart from time 0 (R)"
         >
           <Icon name="reset" />
         </button>
@@ -69,7 +107,7 @@ export function RunDock({
           onClick={simulation.playing ? simulation.pause : simulation.play}
           disabled={!running}
           aria-label={simulation.playing ? "Pause" : "Play"}
-          title={simulation.playing ? "Pause" : "Play"}
+          title={simulation.playing ? "Pause (Space)" : "Play (Space)"}
         >
           <Icon name={simulation.playing ? "pause" : "play"} />
         </button>

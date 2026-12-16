@@ -4,7 +4,7 @@ import { DesignCanvas, type DesignEditing } from "./canvas/DesignCanvas";
 import { LiveStoreContext } from "./canvas/live-store";
 import { ChartsDrawer } from "./charts/Charts";
 import { MetricTiles } from "./charts/MetricTiles";
-import { RunDock } from "./controls/RunControls";
+import { RunDock, useRunShortcuts } from "./controls/RunControls";
 import { useDesignStore } from "./design/design-store";
 import { useHistoryShortcuts } from "./design/History";
 import { Palette } from "./design/Palette";
@@ -41,6 +41,7 @@ export function App() {
   // simulates changes; moving a node or changing traffic does not restart it.
   const { runnable, problems, rates } = useCheckedDesign(design);
   const simulation = useSimulation(runnable, rates);
+  useRunShortcuts(simulation, runnable !== undefined);
   const clients = design.nodes.filter((node): node is ClientsNode => node.type === "clients");
 
   return (
