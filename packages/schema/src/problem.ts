@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Design, DesignSchema, type Node, NodeSchema } from "./design";
+import { type Design, DesignSchema, DraftDesignSchema, type Node, NodeSchema } from "./design";
 import { StepSchema } from "./lesson";
 import { ScenarioSchema } from "./scenario";
 import { TargetSchema } from "./targets";
@@ -37,7 +37,8 @@ export const ProblemSchema = z
     unlockedComponents: z.array(NodeType).min(1),
     /** The narrative, in plain text with blank lines between paragraphs. */
     story: z.string().min(1),
-    startingDesign: DesignSchema,
+    /** May be incomplete, such as only the users and a database, for a problem built from scratch. */
+    startingDesign: DraftDesignSchema,
     locks: z.array(LockSchema).default([]),
     visibleScenario: ScenarioSchema,
     hiddenScenarios: z.array(ScenarioSchema).default([]),
@@ -122,4 +123,29 @@ export function ruleViolations(problem: Problem, design: Design): string[] {
     }
   }
   return violations;
+}
+
+/**
+ * Components the problem sets (its locked nodes, other than clients) that requests from the clients
+ * never reach. A solution has to use what the problem gives it, such as a database it fixes, so
+ * Check solution reports these. The editor does not prevent them, since a design is incomplete
+ * while it is being built.
+ */
+export function unreachedNodes(problem: Problem, design: Design): string[] {
+  const reached = new Set(design.nodes.filter((node) => node.type === "clients").map((node) => node.id));
+  const pending = [...reached];
+  for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
+    for (const edge of design.edges) {
+      if (edge.from === id && !reached.has(edge.to)) {
+        reached.add(edge.to);
+        pending.push(edge.to);
+      }
+    }
+  }
+  return problem.locks
+    .map((lock) => design.nodes.find((node) => node.id === lock.node))
+    .filter((node): node is Node => node !== undefined && node.type !== "clients" && !reached.has(node.id))
+    .map(
+      (node) => `${node.id}: is set by the problem, so requests must reach it; connect it into the design`,
+    );
 }

@@ -1,5 +1,5 @@
 import { checkDesign } from "@sdi/engine";
-import { parseScenario, ruleViolations } from "@sdi/schema";
+import { parseDesign, parseScenario, ruleViolations, unreachedNodes } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
 import { GLOSSARY, termsIn } from "../glossary";
 import { testSteps } from "../steps.testing";
@@ -18,8 +18,9 @@ describe.each(PROBLEMS.map((problem) => [problem.id, problem] as const))("%s", (
       expect(parseScenario(scenario, problem.startingDesign)).toMatchObject({ ok: true });
   });
 
-  it("starts with a design that keeps to the rules but misses the targets", () => {
+  it("starts with a design that keeps to the rules but cannot run yet or misses the targets", () => {
     expect(ruleViolations(problem, problem.startingDesign)).toEqual([]);
+    if (!parseDesign(problem.startingDesign).ok) return;
     const result = checkDesign(problem.startingDesign, {
       scenarios: [problem.visibleScenario],
       seeds: problem.seeds,
@@ -32,6 +33,7 @@ describe.each(PROBLEMS.map((problem) => [problem.id, problem] as const))("%s", (
     "is solved by reference solution %i",
     (_n, design) => {
       expect(ruleViolations(problem, design)).toEqual([]);
+      expect(unreachedNodes(problem, design)).toEqual([]);
       const result = checkDesign(design, { scenarios, seeds: problem.seeds, targets: problem.targets });
       const missed = result.scenarios.flatMap((s) =>
         s.targets.filter((t) => !t.met).map((t) => `${s.name}: ${t.metric} ${t.value} (max ${t.max})`),

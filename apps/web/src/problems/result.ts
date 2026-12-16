@@ -1,5 +1,5 @@
 import { type Bottleneck, type CheckResult, checkDesign } from "@sdi/engine";
-import { type Design, type Problem, parseDesign, ruleViolations } from "@sdi/schema";
+import { type Design, type Problem, parseDesign, ruleViolations, unreachedNodes } from "@sdi/schema";
 import { describeProblems } from "../design/simulation-design";
 import { TARGET_LABEL } from "./targets";
 
@@ -44,12 +44,13 @@ export function describeBottleneck(bottleneck: Bottleneck): string {
 }
 
 /**
- * Checks a design against a problem, as Check solution does: first the problem's rules, then whether
- * the design can run at all, then every scenario with every seed. It can take a second or two, so the
+ * Checks a design against a problem, as Check solution does: first the problem's rules (including
+ * that requests reach every component the problem sets), then whether the design can run at all, then
+ * every scenario with every seed. It can take a second or two, so the
  * app runs it in a worker.
  */
 export function runCheck(problem: Problem, design: Design): CheckOutcome {
-  const violations = ruleViolations(problem, design);
+  const violations = [...ruleViolations(problem, design), ...unreachedNodes(problem, design)];
   if (violations.length > 0) return { kind: "rules", violations };
   const parsed = parseDesign(design);
   if (!parsed.ok) return { kind: "invalid", problems: describeProblems(design, parsed.errors) };

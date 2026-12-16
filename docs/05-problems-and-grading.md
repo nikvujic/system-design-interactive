@@ -169,18 +169,24 @@ Each problem is small, simulatable and teaches one thing. Together they form "th
 Then case-study tracks: URL shortener, Rate limiter, News feed, Chat/messaging, Video streaming,
 Ride sharing (geo), Web crawler, Notification system, Payment system (idempotency focus), Ticket booking (contention).
 
-**Implemented so far:** problems 1 to 5, in `packages/content/src/problems/foundations.ts`. Problem 4 uses
+**Implemented so far:** problems 1 to 6, in `packages/content/src/problems/foundations.ts`. Problem 4 uses
 servers of different sizes rather than uneven request costs, which shows the same weakness of round robin
 more clearly. Each problem's hidden scenarios run 5 to 10% more traffic than the visible one, and its story
 says so.
+
+Problems come in two shapes. Most start from a working design with a flaw to fix. Problem 6 is built from
+scratch: its starting design holds only the users and a database, with nothing between them, so it cannot
+run until the learner builds the rest. A starting design may therefore be incomplete. Components a problem
+sets (its locked nodes) must also be part of the solution: Check solution reports any that requests never
+reach, such as a database left unconnected. The editor does not prevent that while a design is being built.
 
 ## 5.6 Content pipeline & quality gates (CI)
 
 Every problem in `packages/content` must pass automated checks. Implemented so far, as tests in
 `packages/content` that run with the rest of the test suite on every change: problems are TypeScript data
-parsed with `ProblemSchema` (in place of YAML/MDX), the starting design misses its targets in the visible
-scenario, and every reference solution keeps to the rules and meets every target in every scenario with
-every seed. The tests do not yet require a margin below the targets. Because they run on every change, an
+parsed with `ProblemSchema` (in place of YAML/MDX), the starting design cannot run yet or misses its targets
+in the visible scenario, and every reference solution keeps to the rules, reaches every component the
+problem sets, and meets every target in every scenario with every seed. The tests do not yet require a margin below the targets. Because they run on every change, an
 engine change that breaks a problem fails the build (check 6).
 1. Schema-valid YAML/MDX.
 2. **Starting design fails** at least one SLO (otherwise the problem is trivial).
@@ -246,4 +252,4 @@ A problem can carry a `guide`: steps in the lesson format that walk through one 
 for a learner who would rather be taught than keep guessing, so it explains why each change helps instead of
 only showing the answer: it starts by looking at what goes wrong, then makes one change per step. It is
 offered after the hints and opens only when asked for. The same quality gates apply, and every example design
-in a guide must also keep to the problem's rules. Each of problems 1 to 5 has a guide.
+in a guide must also keep to the problem's rules. Every problem so far has a guide.

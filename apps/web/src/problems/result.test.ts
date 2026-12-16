@@ -82,4 +82,16 @@ describe("runCheck", () => {
       violations: ["users: is set by the problem and cannot be removed"],
     });
   });
+
+  it("reports a component the problem sets that requests never reach", () => {
+    const withDatabase = PROBLEMS.find((p) => p.locks.some((lock) => lock.node === "db"))!;
+    const design = {
+      ...withDatabase.startingDesign,
+      edges: withDatabase.startingDesign.edges.filter((edge) => edge.to !== "db"),
+    };
+    expect(runCheck(withDatabase, design)).toEqual({
+      kind: "rules",
+      violations: ["db: is set by the problem, so requests must reach it; connect it into the design"],
+    });
+  });
 });

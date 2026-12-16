@@ -38,7 +38,14 @@ export {
   TaskSchema,
 } from "./lesson";
 export { migrateDesign } from "./migrations";
-export { type Lock, LockSchema, type Problem, ProblemSchema, ruleViolations } from "./problem";
+export {
+  type Lock,
+  LockSchema,
+  type Problem,
+  ProblemSchema,
+  ruleViolations,
+  unreachedNodes,
+} from "./problem";
 export {
   parseScenario,
   type Scenario,

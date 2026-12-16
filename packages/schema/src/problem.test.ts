@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Design } from "./design";
-import { type Problem, ProblemSchema, ruleViolations } from "./problem";
+import { type Problem, ProblemSchema, ruleViolations, unreachedNodes } from "./problem";
 
 const startingDesign = {
   schemaVersion: 2,
@@ -58,6 +58,40 @@ describe("ProblemSchema", () => {
       '"cache" is not in the starting design',
       'db has no setting "replicas"',
     ]);
+  });
+});
+
+describe("ProblemSchema starting designs", () => {
+  it("accepts an incomplete starting design, for a problem built from scratch", () => {
+    const fromScratch = {
+      ...startingDesign,
+      nodes: startingDesign.nodes.filter((node) => node.id !== "api"),
+      edges: [],
+    };
+    const parsed = ProblemSchema.safeParse({ ...problem, startingDesign: fromScratch });
+    expect(parsed.success).toBe(true);
+  });
+});
+
+describe("unreachedNodes", () => {
+  it("accepts a design whose requests reach every component the problem sets", () => {
+    expect(unreachedNodes(problem, problem.startingDesign)).toEqual([]);
+  });
+
+  it("names a component the problem sets that requests never reach", () => {
+    const cutOff = edit((design) => ({ ...design, edges: design.edges.filter((edge) => edge.to !== "db") }));
+    expect(unreachedNodes(problem, cutOff)).toEqual([
+      "db: is set by the problem, so requests must reach it; connect it into the design",
+    ]);
+  });
+
+  it("ignores a component that was removed, which the rules already report", () => {
+    const removed = edit((design) => ({
+      ...design,
+      nodes: design.nodes.filter((node) => node.id !== "db"),
+      edges: design.edges.filter((edge) => edge.to !== "db"),
+    }));
+    expect(unreachedNodes(problem, removed)).toEqual([]);
   });
 });
 
