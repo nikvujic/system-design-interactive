@@ -1,0 +1,189 @@
+/**
+ * Plain-language definitions of the terms the lessons and problems use. Content marks a term with
+ * `[[id]]` (or `[[id|other words]]`), and the app shows its definition on hover. The project assumes
+ * readers know what a server and a database are, but not the system design terms built on them.
+ */
+export interface GlossaryEntry {
+  /** The term as it is usually written. */
+  term: string;
+  /** One or two sentences, in plain words. */
+  definition: string;
+}
+
+export const GLOSSARY = {
+  request: {
+    term: "Request",
+    definition:
+      "One thing a user asks the system to do, such as loading a page or placing an order. The system answers each request, or fails it.",
+  },
+  rps: {
+    term: "Requests per second",
+    definition:
+      "How many requests arrive each second, written rps. It is the usual way to say how much traffic a system gets.",
+  },
+  core: {
+    term: "Core",
+    definition:
+      "One processing unit of a machine. A core works on one request at a time, so a 4-core server handles four requests at once.",
+  },
+  utilization: {
+    term: "Utilization",
+    definition:
+      "The share of time a component's cores are busy, shown as a percentage. In this app a component is Busy from 70% and Saturated from 90%.",
+  },
+  queue: {
+    term: "Queue",
+    definition:
+      "A waiting line for requests that arrive while every core is busy. Each component's queue has a size; when it is full, new requests are turned away.",
+  },
+  latency: {
+    term: "Latency",
+    definition:
+      "How long one request takes, from the moment it is sent until its answer arrives. It includes any time spent waiting in queues.",
+  },
+  percentile: {
+    term: "Percentile",
+    definition:
+      "A way to describe many measurements with one number: the 99th percentile is the value that 99% of the measurements stay below.",
+  },
+  p50: {
+    term: "p50",
+    definition:
+      "The typical latency: half of requests finish faster than this and half slower. Also called the median.",
+  },
+  p99: {
+    term: "p99",
+    definition:
+      "The latency that 99% of requests stay below; only the slowest 1% take longer. It shows what your unluckiest users wait for.",
+  },
+  throughput: {
+    term: "Throughput",
+    definition:
+      "How many requests the system completes per second. It can never be more than the capacity of its busiest component.",
+  },
+  errorRate: {
+    term: "Error rate",
+    definition:
+      "The share of requests that fail. In this app a request fails when a component has no room left for it.",
+  },
+  capacity: {
+    term: "Capacity",
+    definition:
+      "The most requests per second a component can finish. It depends on how many cores it has and how long each request takes.",
+  },
+  bottleneck: {
+    term: "Bottleneck",
+    definition:
+      "The component that limits the whole system: the first to run out of capacity. Improving anything else does not help until it is fixed.",
+  },
+  loadBalancer: {
+    term: "Load balancer",
+    definition:
+      "A component that receives every request and passes each one to one of several servers, so the servers share the work.",
+  },
+  roundRobin: {
+    term: "Round robin",
+    definition:
+      "A load balancing rule that sends each request to the next server in turn, whatever their size or load.",
+  },
+  leastConnections: {
+    term: "Least connections",
+    definition:
+      "A load balancing rule that sends each request to the server with the fewest requests in progress, so a server that falls behind gets fewer.",
+  },
+  scalingOut: {
+    term: "Scaling out",
+    definition:
+      "Adding more machines that share the work, also called horizontal scaling. It needs something, such as a load balancer, to spread the requests.",
+  },
+  scalingUp: {
+    term: "Scaling up",
+    definition:
+      "Giving one machine more capacity, such as more cores, also called vertical scaling. Simple, but every machine has a largest size.",
+  },
+  singlePointOfFailure: {
+    term: "Single point of failure",
+    definition: "A part whose failure takes the whole system down, because nothing else can do its job.",
+  },
+  cache: {
+    term: "Cache",
+    definition:
+      "A fast store that keeps copies of data that is read often, so it does not have to be fetched from the slower database every time.",
+  },
+  cacheHit: {
+    term: "Cache hit",
+    definition:
+      "A lookup that finds its data in the cache. A cache miss does not, and the data has to come from the database.",
+  },
+  hitRate: {
+    term: "Hit rate",
+    definition:
+      "The share of cache lookups that are hits. The higher it is, the less work reaches the database.",
+  },
+  cacheAside: {
+    term: "Cache-aside",
+    definition:
+      "A common way to use a cache: the server checks the cache first and, on a miss, reads the database and stores the answer in the cache for next time.",
+  },
+  readReplica: {
+    term: "Read replica",
+    definition:
+      "A copy of a database that answers reads. All writes still go to the main database (the primary), which passes every change on to its replicas.",
+  },
+  replicationLag: {
+    term: "Replication lag",
+    definition:
+      "How far a read replica is behind the primary: the time before it has applied the latest changes.",
+  },
+  staleRead: {
+    term: "Stale read",
+    definition:
+      "A read that returns old data, because the replica it went to has not applied a recent change yet.",
+  },
+  warmup: {
+    term: "Warm-up",
+    definition:
+      "The first seconds of a run, left out of the results while the system fills up: queues build and caches load.",
+  },
+  seed: {
+    term: "Seed",
+    definition:
+      "A number that fixes the simulation's random choices. The same design and seed always give the same result; another seed gives another plausible run.",
+  },
+} as const satisfies Record<string, GlossaryEntry>;
+
+export type GlossaryId = keyof typeof GLOSSARY;
+
+/** A piece of text with glossary terms and emphasis marked, split for display. */
+export type RichTextPart =
+  | { kind: "text"; text: string }
+  | { kind: "strong"; text: string }
+  | { kind: "term"; text: string; id: string };
+
+/**
+ * Splits content text into plain text, `**emphasis**` and `[[term]]` or `[[term|shown words]]`
+ * references. Term ids are not checked here; the content tests check that every id exists.
+ */
+export function parseRichText(text: string): RichTextPart[] {
+  const parts: RichTextPart[] = [];
+  const pattern = /\[\[([A-Za-z0-9]+)(?:\|([^\]]+))?\]\]|\*\*([^*]+)\*\*/g;
+  let last = 0;
+  for (const match of text.matchAll(pattern)) {
+    if (match.index > last) parts.push({ kind: "text", text: text.slice(last, match.index) });
+    if (match[3] !== undefined) {
+      parts.push({ kind: "strong", text: match[3] });
+    } else {
+      const id = match[1]!;
+      const entry = (GLOSSARY as Record<string, GlossaryEntry>)[id];
+      parts.push({ kind: "term", id, text: match[2] ?? entry?.term.toLowerCase() ?? id });
+    }
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) parts.push({ kind: "text", text: text.slice(last) });
+  return parts;
+}
+
+/** Every term id a piece of text refers to. */
+export function termsIn(text: string): string[] {
+  return parseRichText(text).flatMap((part) => (part.kind === "term" ? [part.id] : []));
+}

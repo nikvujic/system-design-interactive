@@ -42,7 +42,7 @@ export const FOUNDATIONS: Problem[] = [
     unlockedComponents: ["server", "load_balancer"],
     story: `Your app was mentioned in a popular newsletter, and traffic jumped to about 2,000 requests per second. Everything still runs on the single server you started with, and users are seeing errors.
 
-Get the error rate under 0.1% and keep the slowest requests fast, within a budget of $300 a month. Traffic may run up to 10% higher than today, and your design will be checked against that too.`,
+Get the [[errorRate|error rate]] under 0.1% and keep the slowest requests fast, within a budget of $300 a month. Traffic may run up to 10% higher than today, and your design will be checked against that too.`,
     startingDesign: single(2000, 4),
     locks: [{ node: "users" }],
     visibleScenario: steady("Today's traffic"),
@@ -55,12 +55,12 @@ Get the error rate under 0.1% and keep the slowest requests fast, within a budge
     hints: [
       "Press play and look at the server. How busy is it, and what happens to requests when its queue is full?",
       "One machine has a limit. Could the work be shared between more than one?",
-      "A load balancer can send each request to the next server in turn.",
+      "A [[loadBalancer|load balancer]] can send each request to the next server in turn.",
     ],
     referenceSolutions: [balanced(2000, [server("api-1", 4), server("api-2", 4)]), single(2000, 8)],
-    debrief: `A server can only finish so many requests per second. Once requests arrive faster than that, they wait in its queue, and when the queue is full the rest are turned away as errors.
+    debrief: `A server can only finish so many requests per second: its [[capacity]]. Once requests arrive faster than that, they wait in its [[queue]], and when the queue is full the rest are turned away as errors.
 
-You fixed it either by adding servers behind a load balancer (scaling out) or by giving the server more cores (scaling up). Real services usually scale out, because a fleet of servers can keep growing and survives losing one of them. The next problem compares the two more closely.`,
+You fixed it either by adding servers behind a load balancer ([[scalingOut|scaling out]]) or by giving the server more cores ([[scalingUp|scaling up]]). Real services usually scale out, because a fleet of servers can keep growing and survives losing one of them. The next problem compares the two more closely.`,
   },
   {
     id: "found-02-bigger-or-more",
@@ -72,7 +72,7 @@ You fixed it either by adding servers behind a load balancer (scaling out) or by
     unlockedComponents: ["server", "load_balancer"],
     story: `Traffic is now about 3,000 requests per second, spread over two 4-core servers. Nothing fails, but the slowest requests are getting slow, and finance has capped the bill at $300 a month.
 
-Get the p99 latency under 12 ms without errors and within the budget. A third server would push the bill over it, so think about how the work is shared. Expect traffic up to 5% higher in the check.`,
+Get the [[p99]] latency under 12 ms without errors and within the budget. A third server would push the bill over it, so think about how the work is shared. Expect traffic up to 5% higher in the check.`,
     startingDesign: balanced(3000, [server("api-1", 4), server("api-2", 4)]),
     locks: [{ node: "users" }],
     visibleScenario: steady("Today's traffic"),
@@ -90,7 +90,7 @@ Get the p99 latency under 12 ms without errors and within the budget. A third se
     referenceSolutions: [single(3000, 9)],
     debrief: `Two 4-core servers and one 8-core server have the same number of cores, but they do not behave the same. With two servers, a request can wait in one queue while a core on the other server sits idle. With one server, any free core takes the next request. Pooling the cores keeps queues shorter, so the slowest requests get faster. Dropping the load balancer also frees enough budget for a ninth core.
 
-The catch is that one big machine has a ceiling and is a single point of failure: if it goes down, everything does. Real systems weigh that against the efficiency, and usually keep at least two servers for that reason.`,
+The catch is that one big machine has a ceiling and is a [[singlePointOfFailure|single point of failure]]: if it goes down, everything does. Real systems weigh that against the efficiency, and usually keep at least two servers for that reason.`,
   },
   {
     id: "found-03-busy-is-slow",
@@ -102,7 +102,7 @@ The catch is that one big machine has a ceiling and is a single point of failure
     unlockedComponents: ["server", "load_balancer"],
     story: `Your two servers are about 85% busy. Nothing is failing, and there seems to be spare room, yet the slowest 1% of requests take noticeably longer than a request needs to be processed.
 
-Bring the p99 latency under 10 ms, with no errors and a budget of $400 a month. The check also runs with about 5% more traffic.`,
+Bring the [[p99]] latency under 10 ms, with no errors and a budget of $400 a month. The check also runs with about 5% more traffic.`,
     startingDesign: balanced(2850, [server("api-1", 4), server("api-2", 4)]),
     locks: [{ node: "users" }],
     visibleScenario: steady("Today's traffic"),
@@ -113,7 +113,7 @@ Bring the p99 latency under 10 ms, with no errors and a budget of $400 a month. 
       { metric: "monthlyCost", max: 400 },
     ],
     hints: [
-      "Open the charts and compare latency with how busy the servers are.",
+      "Open the charts and compare [[latency]] with how busy the servers are ([[utilization]]).",
       "At 85% busy, how often does a new request find every core taken?",
       "Lower the load on each server: more servers, or more cores per server.",
     ],
@@ -151,9 +151,9 @@ The servers are what they are, and the budget is spent, so you cannot add or res
       "Select the load balancer and look at its algorithm.",
     ],
     referenceSolutions: [balanced(2000, [server("small", 2), server("large", 6)], "least_connections")],
-    debrief: `Round robin sends each server the next request in turn, so both servers got half the traffic. Half was more than the small server could finish, while the large one sat mostly idle.
+    debrief: `[[roundRobin|Round robin]] sends each server the next request in turn, so both servers got half the traffic. Half was more than the small server could finish, while the large one sat mostly idle.
 
-Least connections sends each request to the server with the fewest requests in progress. A server that falls behind builds up requests in progress, so it automatically gets fewer new ones. Real load balancers offer the same choice, plus weighted versions that also account for each server's size.`,
+[[leastConnections|Least connections]] sends each request to the server with the fewest requests in progress. A server that falls behind builds up requests in progress, so it automatically gets fewer new ones. Real load balancers offer the same choice, plus weighted versions that also account for each server's size.`,
   },
   {
     id: "found-05-database",
@@ -183,6 +183,6 @@ Nine in ten requests only read data. Get the error rate under 0.1% and the p99 l
     referenceSolutions: [withDatabase(4000, 3)],
     debrief: `The servers had room, but every request needed the database, and it could not answer them all. Adding servers would only have sent it more queries.
 
-Read replicas are copies of the database that answer reads, while the primary keeps taking the writes and copies each change to them. Because every replica also applies every write, a single replica can even make things worse; it takes several to spread the reads enough. The price is a short delay before a replica sees a new write, so a read can return data that just changed. A cache is often a cheaper way to take reads off a database, which is the next idea in the track.`,
+[[readReplica|Read replicas]] are copies of the database that answer reads, while the primary keeps taking the writes and copies each change to them. Because every replica also applies every write, a single replica can even make things worse; it takes several to spread the reads enough. The price is a short delay before a replica sees a new write, so a read can return data that just changed. A [[cache]] is often a cheaper way to take reads off a database, which is the next idea in the track.`,
   },
 ].map((problem) => ProblemSchema.parse(problem));

@@ -70,8 +70,10 @@ Why this split:
   reference solution must pass, and its starting design must fail. See doc 05).
 
 **Implemented so far:** `apps/web`, `apps/cli`, `packages/engine`, `packages/schema` and `packages/content`.
-`content` holds the explanation of each metric (what it measures and what it tells you) as typed data,
-with tests that check every entry's shape and length. Problems and learn cards are added there later.
+`content` holds learning content as typed data: the problems, the explanation of each metric, and a
+glossary. Content text marks glossary terms with `[[id]]` (or `[[id|other words]]`) and emphasis with
+`**text**`; the web app shows a marked term with a dotted underline and its definition on hover or keyboard
+focus. Tests check each entry's shape and that every marked term exists in the glossary.
 The catalog and UI packages do not exist yet: component definitions live in the schema and the web app.
 
 ---

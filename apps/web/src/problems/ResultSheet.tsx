@@ -2,6 +2,7 @@ import type { ScenarioCheck } from "@sdi/engine";
 import type { Problem } from "@sdi/schema";
 import { useEffect, useState } from "react";
 import { Icon } from "../ui/Icon";
+import { RichText } from "../ui/RichText";
 import { type CheckOutcome, describeBottleneck, resultHeadline } from "./result";
 import { formatLimit, formatTargetValue, TARGET_LABEL } from "./targets";
 
@@ -102,19 +103,14 @@ export function ResultSheet({
             </div>
           )}
 
-          {passed &&
-            problem.debrief.split("\n\n").map((paragraph) => (
-              <p key={paragraph} className="brief-text">
-                {paragraph}
-              </p>
-            ))}
+          {passed && <RichText text={problem.debrief} />}
 
           {!passed &&
             problem.hints.slice(0, hints).map((hint, i) => (
               <p key={hint} className="brief-hint">
                 <Icon name="hint" small />
                 <span>
-                  <b>Hint {i + 1}.</b> {hint}
+                  <b>Hint {i + 1}.</b> <RichText text={hint} className="inline" />
                 </span>
               </p>
             ))}

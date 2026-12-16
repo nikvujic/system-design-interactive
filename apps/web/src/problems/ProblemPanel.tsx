@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { NodeKind } from "../design/design-store";
 import { ComponentList, PriceNote } from "../design/Palette";
 import { Icon } from "../ui/Icon";
+import { RichText } from "../ui/RichText";
 import { checkDescription, formatLimit, TARGET_LABEL } from "./targets";
 import { useWorkspaceStore } from "./workspace-store";
 
@@ -102,11 +103,7 @@ function Brief({ problem, onAllProblems }: { problem: Problem; onAllProblems: ()
           Foundations · {number} of {PROBLEMS.length} · all problems
         </button>
         <h2 className="brief-title">{problem.title}</h2>
-        {problem.story.split("\n\n").map((paragraph) => (
-          <p key={paragraph} className="brief-text">
-            {paragraph}
-          </p>
-        ))}
+        <RichText text={problem.story} />
       </div>
       <div className="section">
         <span className="caption">Targets · measured at the clients, after the warm-up</span>
@@ -126,7 +123,7 @@ function Brief({ problem, onAllProblems }: { problem: Problem; onAllProblems: ()
           <p key={hint} className="brief-hint">
             <Icon name="hint" small />{" "}
             <span>
-              <b>Hint {i + 1}.</b> {hint}
+              <b>Hint {i + 1}.</b> <RichText text={hint} className="inline" />
             </span>
           </p>
         ))}

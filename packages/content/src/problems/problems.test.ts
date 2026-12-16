@@ -1,6 +1,7 @@
 import { checkDesign } from "@sdi/engine";
 import { parseScenario, ruleViolations } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
+import { GLOSSARY, termsIn } from "../glossary";
 import { PROBLEMS } from "./index";
 
 /**
@@ -40,6 +41,14 @@ describe.each(PROBLEMS.map((problem) => [problem.id, problem] as const))("%s", (
 });
 
 describe("PROBLEMS", () => {
+  it("only refers to glossary terms that exist", () => {
+    for (const problem of PROBLEMS) {
+      for (const text of [problem.story, problem.debrief, ...problem.hints]) {
+        for (const id of termsIn(text)) expect(GLOSSARY, `${problem.id}: [[${id}]]`).toHaveProperty(id);
+      }
+    }
+  });
+
   it("gives every problem its own id", () => {
     const ids = PROBLEMS.map((problem) => problem.id);
     expect(new Set(ids).size).toBe(ids.length);
