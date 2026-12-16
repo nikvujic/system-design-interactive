@@ -551,8 +551,9 @@ export function parseDesign(input: unknown): ParseResult {
   };
 }
 
-function formatPath(path: readonly PropertyKey[]): string {
-  if (path.length === 0) return "(design)";
+/** An error location such as `nodes[2].serviceTime.p99Ms`; `whole` names the top level. */
+export function formatPath(path: readonly PropertyKey[], whole = "(design)"): string {
+  if (path.length === 0) return whole;
   return path
     .map((part, i) => (typeof part === "number" ? `[${part}]` : `${i === 0 ? "" : "."}${String(part)}`))
     .join("");

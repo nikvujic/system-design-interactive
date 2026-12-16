@@ -93,6 +93,39 @@ describe("sim run", () => {
   });
 });
 
+describe("sim run --scenario", () => {
+  const files = {
+    "/work/two-servers.json": example("two-servers.json"),
+    "/work/spike.json": example("scenarios/traffic-spike.json"),
+  };
+
+  it("runs the scenario's duration and warm-up and names it in the report", () => {
+    const result = cli(["run", "two-servers.json", "--scenario", "spike.json"], files);
+    expect(result.code).toBe(EXIT_OK);
+    expect(result.stdout).toContain("Scenario    Traffic spike (2 traffic changes)");
+    expect(result.stdout).toContain("Run         60 s simulated, first 5 s excluded as warm-up");
+  });
+
+  it("refuses --duration or --warmup next to a scenario", () => {
+    const result = cli(["run", "two-servers.json", "--scenario", "spike.json", "--duration", "10"], files);
+    expect(result.code).toBe(EXIT_USAGE);
+    expect(result.stderr).toContain("come from the scenario");
+  });
+
+  it("lists what is wrong with a scenario that does not fit the design", () => {
+    const result = cli(["run", "two-servers.json", "--scenario", "typo.json"], {
+      ...files,
+      "/work/typo.json": JSON.stringify({
+        name: "Typo",
+        durationSeconds: 30,
+        events: [{ atSeconds: 5, clients: "api-1", requestsPerSecond: 100 }],
+      }),
+    });
+    expect(result.code).toBe(EXIT_FAILED);
+    expect(result.stderr).toContain('events[0].clients: "api-1" is not a clients node of the design');
+  });
+});
+
 describe("examples/", () => {
   const files = readdirSync(EXAMPLES_DIR).filter((name) => name.endsWith(".json"));
 

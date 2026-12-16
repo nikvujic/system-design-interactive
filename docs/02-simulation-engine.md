@@ -331,6 +331,16 @@ events:
 Problems ship with a **visible scenario** (what the user runs) and **hidden scenarios** (used in grading,
 like hidden test cases). See [Problems & grading](05-problems-and-grading.md).
 
+**Implemented so far:** scenarios with traffic events, as JSON (`ScenarioSchema` in `@sdi/schema`):
+`name`, `durationSeconds`, `warmupSeconds` and `events`, each event with `atSeconds`, `requestsPerSecond`,
+an optional `clients` node id (every clients node when left out) and an optional `rampSeconds`. The design's
+own rates apply until the first event. Before a run, the engine turns the events into a fixed list of rate
+changes (`trafficSchedule`): a ramp moves the rate in a straight line, in 0.1-second steps, from the rate
+in effect when it starts, and a later event for the same node replaces what an earlier one had planned
+from its moment on. A changed rate draws the next arrival gap at the new rate, which is exact for Poisson
+traffic. Failure and recovery events come with the chaos work in Phase 4. `pnpm sim run <design>
+--scenario <file>` runs a scenario; `examples/scenarios/` holds an example.
+
 ---
 
 ## 2.10 Validation against analytical results

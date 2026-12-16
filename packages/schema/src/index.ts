@@ -28,3 +28,11 @@ export {
   type ServiceTimeSpec,
 } from "./design";
 export { migrateDesign } from "./migrations";
+export {
+  parseScenario,
+  type Scenario,
+  type ScenarioParseResult,
+  ScenarioSchema,
+  type TrafficEvent,
+  TrafficEventSchema,
+} from "./scenario";

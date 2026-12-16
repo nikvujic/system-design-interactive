@@ -1,9 +1,10 @@
-import type { Design, Node } from "@sdi/schema";
+import type { Design, Node, Scenario, TrafficEvent } from "@sdi/schema";
 import { buildDesign } from "./build-design";
 import { Histogram } from "./histogram";
 import type { SimRequest } from "./server";
 import { Simulation } from "./simulation";
 import { MICROS_PER_MS, seconds } from "./time";
+import { trafficSchedule } from "./traffic";
 
 export interface RunOptions {
   /** Simulated time to run, in seconds. */
@@ -15,6 +16,8 @@ export interface RunOptions {
    * so an empty system filling up doesn't distort them. Default 0.
    */
   warmupSeconds?: number;
+  /** How the clients' traffic changes during the run (a scenario's events). Default: none. */
+  traffic?: readonly TrafficEvent[];
 }
 
 export interface LatencySummary {
@@ -60,6 +63,16 @@ export interface RunResult {
   eventsProcessed: number;
 }
 
+/** Runs a design through a scenario: its duration, warm-up and traffic changes. */
+export function runScenario(design: Design, scenario: Scenario, seed: number): RunResult {
+  return runDesign(design, {
+    durationSeconds: scenario.durationSeconds,
+    warmupSeconds: scenario.warmupSeconds,
+    seed,
+    traffic: scenario.events,
+  });
+}
+
 /**
  * Builds the simulation described by a validated design, runs it and summarizes the results.
  * The design must come from `parseDesign`; graph rules (no loops, valid connections) are assumed.
@@ -85,7 +98,10 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     }
   };
 
-  const { servers, caches, replications } = buildDesign(sim, design, options.seed, record);
+  const { servers, caches, replications, sources } = buildDesign(sim, design, options.seed, record);
+  for (const step of trafficSchedule(design, options.traffic ?? [])) {
+    sim.schedule(step.atMicros, () => sources.get(step.clients)?.setRate(step.requestsPerSecond));
+  }
 
   sim.run(seconds(options.durationSeconds));
 

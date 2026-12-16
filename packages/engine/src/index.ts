@@ -23,6 +23,7 @@ export {
   type RunOptions,
   type RunResult,
   runDesign,
+  runScenario,
   summarizeLatency,
 } from "./run-design";
 export { type Outcome, Server, type ServerConfig, type ServerStats, type SimRequest } from "./server";
@@ -35,6 +36,7 @@ export {
 export { type EventHandler, Simulation } from "./simulation";
 export { type PoissonSource, startPoissonSource } from "./source";
 export { MICROS_PER_MS, MICROS_PER_SECOND, type Micros, ms, seconds } from "./time";
+export { RAMP_STEP, type TrafficStep, trafficSchedule } from "./traffic";
 
 /** Design format versions this engine can run. */
 export const SUPPORTED_SCHEMA_VERSIONS: readonly number[] = [DESIGN_SCHEMA_VERSION];

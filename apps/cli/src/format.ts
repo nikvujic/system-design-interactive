@@ -1,9 +1,11 @@
 import { designCost, formatMonthly, type RunResult } from "@sdi/engine";
-import type { Design } from "@sdi/schema";
+import type { Design, Scenario } from "@sdi/schema";
 
 interface Report {
   file: string;
   design: Design;
+  /** The scenario the run followed, if any. */
+  scenario?: Scenario;
   run: RunResult;
   seed: number;
   wallMs: number;
@@ -15,9 +17,13 @@ const decimal = (n: number, digits: number) =>
 const latency = (msValue: number) => `${decimal(msValue, 1)} ms`;
 
 /** Renders a run as a plain-text report for the terminal. */
-export function formatResult({ file, design, run, seed, wallMs }: Report): string {
+export function formatResult({ file, design, scenario, run, seed, wallMs }: Report): string {
   const lines: string[] = [];
   lines.push(`Design      ${file} (${design.nodes.length} nodes, ${design.edges.length} connections)`);
+  if (scenario) {
+    const changes = scenario.events.length;
+    lines.push(`Scenario    ${scenario.name} (${changes} traffic ${changes === 1 ? "change" : "changes"})`);
+  }
   lines.push(
     `Run         ${run.durationSeconds} s simulated, first ${run.warmupSeconds} s excluded as warm-up, ` +
       `seed ${seed}, ${integer(wallMs)} ms wall time`,

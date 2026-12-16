@@ -20,3 +20,17 @@ with a cache adds about $27 a month, with three read replicas about $360.
 | `database-bottleneck.json` | Three servers sharing one 2-core database at 4,000 requests/second. The servers have capacity to spare, but the database is saturated and refuses over a third of the traffic. Giving the database 4 cores fixes it; adding servers does not. |
 | `read-replicas.json` | The bottleneck design with three read replicas instead of a cache. The primary does only the writes (about 45% busy); each replica applies every write as well and answers a third of the reads (about 83% busy). No errors, and about 1.5% of reads return data that a recent write has already changed. With one replica, errors rise above the no-replica case, because that replica does all the writes and all the reads. |
 | `database-with-cache.json` | The same overloaded design with a cache that holds 10,000 of the 100,000 data items. Because some items are much more popular than others, it answers about 65% of lookups, and the 2-core database copes with no errors, though at about 85% busy: the writes still all reach it. With no writes, the hit rate is about 73% and the database is about 35% busy. |
+
+## Scenarios
+
+`scenarios/` holds scenario files: a run's duration, warm-up and how the traffic changes over time. Run one
+with a design:
+
+```bash
+pnpm sim run examples/two-servers.json --scenario examples/scenarios/traffic-spike.json
+```
+
+| File | What it shows |
+|---|---|
+| `scenarios/traffic-spike.json` | 60 seconds: traffic ramps from the design's rate to 3,500 requests/second at 20 s and back to 2,000 at 40 s, 5 seconds each way. On `two-servers.json` the peak is just above what the two servers can finish, so about 2% of requests fail. |
+

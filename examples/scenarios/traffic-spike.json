@@ -1,0 +1,9 @@
+{
+  "name": "Traffic spike",
+  "durationSeconds": 60,
+  "warmupSeconds": 5,
+  "events": [
+    { "atSeconds": 20, "requestsPerSecond": 3500, "rampSeconds": 5 },
+    { "atSeconds": 40, "requestsPerSecond": 2000, "rampSeconds": 5 }
+  ]
+}
