@@ -61,6 +61,61 @@ Get the [[errorRate|error rate]] under 0.1% and keep the slowest requests fast, 
     debrief: `A server can only finish so many requests per second: its [[capacity]]. Once requests arrive faster than that, they wait in its [[queue]], and when the queue is full the rest are turned away as errors.
 
 You fixed it either by adding servers behind a load balancer ([[scalingOut|scaling out]]) or by giving the server more cores ([[scalingUp|scaling up]]). Real services usually scale out, because a fleet of servers can keep growing and survives losing one of them. The next problem compares the two more closely.`,
+    guide: [
+      {
+        title: "Find out what is wrong",
+        body: `Before changing anything, see where the problem is. Press play and look at each component and at the tiles under the canvas.`,
+        task: {
+          instruction: "Press play and let the simulation run for a few seconds.",
+          done: { kind: "runFor", seconds: 5 },
+          feedback: `The server is at 100% and about 16% of requests fail. Its 4 cores can finish about 1,670 requests per second; of the 2,000 arriving each second, the rest are turned away once its [[queue]] is full. The p99 is near 70 ms because the requests that do get in wait in a full queue.`,
+        },
+      },
+      {
+        title: "Two ways to add capacity",
+        body: `You can give the server more cores ([[scalingUp|scaling up]]) or add servers that share the traffic ([[scalingOut|scaling out]]). Both fit the budget here.
+
+This walkthrough scales out, which is how most services grow: a fleet of servers can keep growing and survives losing a machine. Sharing traffic takes a [[loadBalancer|load balancer]] in front of the servers.`,
+        task: {
+          instruction: "Add a load balancer from the Components tab.",
+          done: { kind: "node", type: "load_balancer" },
+          feedback: `The load balancer is on the canvas, but requests only travel along connections, so nothing goes through it yet.`,
+        },
+      },
+      {
+        title: "Put it in front",
+        body: `Users can send to only one place. The connection from users to the server has to make way for one to the load balancer.`,
+        task: {
+          instruction:
+            "Delete the connection from users to the server, connect users to the load balancer, and connect the load balancer to the server.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "connection", from: "clients", to: "load_balancer" },
+              { kind: "connection", from: "load_balancer", to: "server" },
+            ],
+          },
+          feedback: `Requests now pass through the load balancer. With one server behind it nothing has changed yet: that server still gets every request.`,
+        },
+      },
+      {
+        title: "Share the work",
+        body: `With a second server behind it, the load balancer sends each request to the next server in turn.`,
+        task: {
+          instruction: "Add a second server and connect the load balancer to it.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "node", type: "server", min: 2 },
+              { kind: "metric", metric: "errorRate", below: 0.001 },
+              { kind: "metric", metric: "latencyP99Ms", below: 20 },
+            ],
+          },
+          feedback: `Each server now gets about 1,000 requests per second and is about 60% busy. The errors are gone and the p99 is around 8 ms, for $260 a month. Press **Check solution** to run the design against both scenarios, including the one with 10% more traffic.`,
+          example: balanced(2000, [server("api", 4), server("api-2", 4)]),
+        },
+      },
+    ],
   },
   {
     id: "found-02-bigger-or-more",
@@ -91,6 +146,50 @@ Get the [[p99]] latency under 12 ms without errors and within the budget. A thir
     debrief: `Two 4-core servers and one 8-core server have the same number of cores, but they do not behave the same. With two servers, a request can wait in one queue while a core on the other server sits idle. With one server, any free core takes the next request. Pooling the cores keeps queues shorter, so the slowest requests get faster. Dropping the load balancer also frees enough budget for a ninth core.
 
 The catch is that one big machine has a ceiling and is a [[singlePointOfFailure|single point of failure]]: if it goes down, everything does. Real systems weigh that against the efficiency, and usually keep at least two servers for that reason.`,
+    guide: [
+      {
+        title: "Find out what is wrong",
+        body: `Before changing anything, see where the problem is. Press play and look at each component and at the tiles under the canvas.`,
+        task: {
+          instruction: "Press play and let the simulation run for a few seconds.",
+          done: { kind: "runFor", seconds: 5 },
+          feedback: `Nothing fails, but both servers are about 90% busy and the p99 is around 13.5 ms. At that level a request often arrives while all 4 cores of its server are taken, and it waits, even when the other server has a core free.`,
+        },
+      },
+      {
+        title: "Pool the cores",
+        body: `Round robin picks a server for each request without knowing whether that server is free. One server with all 8 cores avoids that: whichever core is free takes the next request.`,
+        task: {
+          instruction:
+            "Replace the two servers with a single 8-core server that the users connect to directly. The load balancer can go too.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "server", field: "cores", atLeast: 8 },
+              { kind: "connection", from: "clients", to: "server" },
+            ],
+          },
+          feedback: `The same 8 cores and the same traffic, yet the p99 drops to about 11 ms, because no request waits while a core sits free elsewhere. Removing the load balancer saves $20 a month as well.`,
+          example: single(3000, 8),
+        },
+      },
+      {
+        title: "Spend the savings",
+        body: `11 ms leaves little room under the 12 ms target, and the check also runs with 5% more traffic. The money saved pays for one more core.`,
+        task: {
+          instruction: "Give the server a ninth core.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "server", field: "cores", atLeast: 9 },
+              { kind: "metric", metric: "latencyP99Ms", below: 10 },
+            ],
+          },
+          feedback: `At 9 cores the server is about 80% busy and the p99 is under 9 ms, for $270 a month. Press **Check solution**. Keep the trade-off in mind: one machine is a [[singlePointOfFailure|single point of failure]].`,
+          example: single(3000, 9),
+        },
+      },
+    ],
   },
   {
     id: "found-03-busy-is-slow",
@@ -124,6 +223,34 @@ Bring the [[p99]] latency under 10 ms, with no errors and a budget of $400 a mon
     debrief: `Requests do not arrive evenly; they come in random clumps. The busier a server is, the more often a clump finds every core taken, and those requests wait. Waiting grows slowly at first and then very quickly as a server approaches full, which is why latency suffers long before 100%.
 
 That is why real services plan for headroom and usually aim to keep servers well below full during normal traffic. The cost of that headroom is the price of fast, predictable responses.`,
+    guide: [
+      {
+        title: "Find out what is wrong",
+        body: `Before changing anything, see where the problem is. Press play and look at each component and at the tiles under the canvas.`,
+        task: {
+          instruction: "Press play and let the simulation run for a few seconds.",
+          done: { kind: "runFor", seconds: 5 },
+          feedback: `Both servers are about 85% busy and the p99 is just over 10 ms, while a typical request (the [[p50]]) takes about 3 ms. Nothing fails, but the slowest requests spend more time waiting than being processed.`,
+        },
+      },
+      {
+        title: "Make room",
+        body: `Waiting grows quickly as a server gets close to full. To bring the p99 down, make each server less busy: add a server, or add cores. Both fit the $400 budget; this walkthrough adds a server.`,
+        task: {
+          instruction: "Add a third server and connect the load balancer to it.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "node", type: "server", min: 3 },
+              { kind: "metric", metric: "latencyP99Ms", below: 10 },
+              { kind: "metric", metric: "errorRate", below: 0.001 },
+            ],
+          },
+          feedback: `Each server is now under 60% busy and the p99 is about 8 ms, close to what processing alone takes. That headroom costs $120 a month more, $380 in total. Press **Check solution**.`,
+          example: balanced(2850, [server("api-1", 4), server("api-2", 4), server("api-3", 4)]),
+        },
+      },
+    ],
   },
   {
     id: "found-04-round-robin",
@@ -154,6 +281,33 @@ The servers are what they are, and the budget is spent, so you cannot add or res
     debrief: `[[roundRobin|Round robin]] sends each server the next request in turn, so both servers got half the traffic. Half was more than the small server could finish, while the large one sat mostly idle.
 
 [[leastConnections|Least connections]] sends each request to the server with the fewest requests in progress. A server that falls behind builds up requests in progress, so it automatically gets fewer new ones. Real load balancers offer the same choice, plus weighted versions that also account for each server's size.`,
+    guide: [
+      {
+        title: "Find out what is wrong",
+        body: `Before changing anything, see where the problem is. Press play and look at each component and at the tiles under the canvas.`,
+        task: {
+          instruction: "Press play and let the simulation run for a few seconds.",
+          done: { kind: "runFor", seconds: 5 },
+          feedback: `The small server is at 100% and turns requests away, while the large one is under 40% busy. [[roundRobin|Round robin]] gives each server half the traffic, 1,000 requests per second, but the small server can finish only about 840.`,
+        },
+      },
+      {
+        title: "Share by how busy, not in turn",
+        body: `A load balancer can also pick the server with the fewest requests in progress: [[leastConnections|least connections]]. A server that falls behind has more requests in progress, so it gets fewer new ones.`,
+        task: {
+          instruction: "Select the load balancer and change its algorithm to least connections.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "load_balancer", field: "algorithm", equals: "least_connections" },
+              { kind: "metric", metric: "errorRate", below: 0.001 },
+            ],
+          },
+          feedback: `The small server still works hard, but it now gets only about as many requests as it can finish, and the large one takes the rest. The errors are gone without spending anything. Press **Check solution**.`,
+          example: balanced(2000, [server("small", 2), server("large", 6)], "least_connections"),
+        },
+      },
+    ],
   },
   {
     id: "found-05-database",
@@ -184,5 +338,50 @@ Nine in ten requests only read data. Get the error rate under 0.1% and the p99 l
     debrief: `The servers had room, but every request needed the database, and it could not answer them all. Adding servers would only have sent it more queries.
 
 [[readReplica|Read replicas]] are copies of the database that answer reads, while the primary keeps taking the writes and copies each change to them. Because every replica also applies every write, a single replica can even make things worse; it takes several to spread the reads enough. The price is a short delay before a replica sees a new write, so a read can return data that just changed. A [[cache]] is often a cheaper way to take reads off a database, which is the next idea in the track.`,
+    guide: [
+      {
+        title: "Find out what is wrong",
+        body: `Before changing anything, see where the problem is. Press play and look at each component and at the tiles under the canvas.`,
+        task: {
+          instruction: "Press play and let the simulation run for a few seconds.",
+          done: { kind: "runFor", seconds: 5 },
+          feedback: `The servers are about 80% busy, but the database is at 100% and refuses queries, so over a third of requests fail. The database is the [[bottleneck]]; more servers would only send it more queries.`,
+        },
+      },
+      {
+        title: "Copies for reading",
+        body: `Nine in ten requests only read. A [[readReplica|read replica]] is a copy of the database that answers reads, while the primary keeps taking every write and passes each change on to the replicas.`,
+        task: {
+          instruction:
+            "Select the database, set its read replicas to 1, and watch the error rate for a few seconds.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "database", field: "readReplicas", atLeast: 1 },
+              { kind: "runFor", seconds: 8 },
+            ],
+          },
+          feedback: `It got worse: almost half of requests fail. The one replica takes every read and also applies every write, which is more work than the primary did alone.`,
+          example: withDatabase(4000, 1),
+        },
+      },
+      {
+        title: "Enough copies",
+        body: `Replicas share the reads between them, but each still applies every write. More replicas means less reading for each.`,
+        task: {
+          instruction: "Add replicas until the errors stop.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "database", field: "readReplicas", atLeast: 2 },
+              { kind: "metric", metric: "errorRate", below: 0.001 },
+              { kind: "metric", metric: "latencyP99Ms", below: 25 },
+            ],
+          },
+          feedback: `With three replicas the errors are gone and the p99 is about 15 ms, for $860 a month. A small share of reads returns data a write has just changed, a [[staleRead|stale read]]; the check does not count those as errors. Press **Check solution**.`,
+          example: withDatabase(4000, 3),
+        },
+      },
+    ],
   },
 ].map((problem) => ProblemSchema.parse(problem));

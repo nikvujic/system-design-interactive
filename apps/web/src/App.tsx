@@ -12,8 +12,8 @@ import { Palette } from "./design/Palette";
 import { SidePanel, type SideTab } from "./design/SidePanel";
 import { useCheckedDesign } from "./design/simulation-design";
 import { TopBar } from "./design/TopBar";
-import { LessonGuide, LessonList, LessonSidebar, TaskBanner } from "./lessons/LessonPanel";
-import { useLessonStep } from "./lessons/use-lesson-step";
+import { LessonList, LessonSidebar, lessonFinish, StepGuide, TaskBanner } from "./lessons/LessonPanel";
+import { useCurrentStep } from "./lessons/use-lesson-step";
 import { keepsLocks, nodeLock } from "./problems/locks";
 import { ProblemList, ProblemPanel } from "./problems/ProblemPanel";
 import { ResultSheet } from "./problems/ResultSheet";
@@ -90,17 +90,20 @@ export function App() {
   const { runnable, problems, rates } = useCheckedDesign(design);
   const simulation = useSimulation(runnable, rates);
   useRunShortcuts(simulation, runnable !== undefined);
-  const lessonStep = useLessonStep(learning, design, simulation.metrics);
-  const [sideTab, setSideTab] = useState<SideTab>("lesson");
+  // A lesson's steps, or the open problem's guide once the learner asks for it.
+  const walkthrough = learning ?? (solving && { id: solving.id, steps: solving.guide });
+  const current = useCurrentStep(walkthrough, design, simulation.metrics);
+  const guideLabel = learning ? "Lesson" : "Guide";
+  const [sideTab, setSideTab] = useState<SideTab>("guide");
   // The right panel follows what the learner does: selecting something shows it in Inspect, and a
   // new step or a finished task brings the lesson back into view.
   const selectionKey = selected?.id ?? selectedEdge;
   useEffect(() => {
     if (selectionKey !== undefined) setSideTab("inspect");
   }, [selectionKey]);
-  const stepKey = lessonStep ? `${lessonStep.lesson.id}:${lessonStep.index}:${lessonStep.done}` : undefined;
+  const stepKey = current ? `${current.walkthrough.id}:${current.index}:${current.done}` : undefined;
   useEffect(() => {
-    if (stepKey !== undefined) setSideTab("lesson");
+    if (stepKey !== undefined) setSideTab("guide");
   }, [stepKey]);
   const clients = design.nodes.filter((node): node is ClientsNode => node.type === "clients");
 
@@ -161,23 +164,14 @@ export function App() {
                 live={simulation.live}
                 editing={editing}
               />
-              {lessonStep && <TaskBanner current={lessonStep} />}
-              {solving && (
-                <span className="canvas-tag">
-                  <Icon name="lock" small /> Practice run · nodes marked "Set by problem" stay as they are
-                </span>
-              )}
-              {design.nodes.length === 0 ? (
-                <section className="canvas-empty">
-                  <h2 className="heading">Start a design</h2>
-                  <p className="hint">
-                    {solving
-                      ? "Drag components from the Components tab onto the canvas and connect them, or go back to the problem's starting design from the top bar."
-                      : "Drag Clients from the list on the left onto the canvas, then a Server, and drag from the right edge of one to the left edge of the other to connect them. Or load an example from the top bar."}
-                  </p>
-                </section>
-              ) : (
-                problems.length > 0 && (
+              <div className="canvas-overlays">
+                {solving && (
+                  <span className="canvas-tag">
+                    <Icon name="lock" small /> Practice run · nodes marked "Set by problem" stay as they are
+                  </span>
+                )}
+                {current && <TaskBanner current={current} tab={guideLabel} />}
+                {design.nodes.length > 0 && problems.length > 0 && (
                   <section role="alert" className="canvas-banner hint">
                     <strong style={{ color: "var(--warn)", display: "flex", gap: 6, alignItems: "center" }}>
                       <Icon name="warn" small />
@@ -189,7 +183,17 @@ export function App() {
                       ))}
                     </ul>
                   </section>
-                )
+                )}
+              </div>
+              {design.nodes.length === 0 && (
+                <section className="canvas-empty">
+                  <h2 className="heading">Start a design</h2>
+                  <p className="hint">
+                    {solving
+                      ? "Drag components from the Components tab onto the canvas and connect them, or go back to the problem's starting design from the top bar."
+                      : "Drag Clients from the list on the left onto the canvas, then a Server, and drag from the right edge of one to the left edge of the other to connect them. Or load an example from the top bar."}
+                  </p>
+                </section>
               )}
             </div>
             <RunDock
@@ -215,7 +219,25 @@ export function App() {
             onChange={updateNode}
             onDelete={(id) => editing.remove([id], [])}
             onDeleteEdge={(key) => editing.remove([], [key])}
-            lesson={lessonStep && <LessonGuide current={lessonStep} onLoad={setDesign} />}
+            guide={
+              current && {
+                label: guideLabel,
+                content: (
+                  <StepGuide
+                    current={current}
+                    onLoad={setDesign}
+                    finish={
+                      learning
+                        ? lessonFinish(learning)
+                        : { label: "Check solution", action: () => solving && check.start(solving, design) }
+                    }
+                    onClose={
+                      solving && (() => useWorkspaceStore.getState().closeGuide(current.walkthrough.id))
+                    }
+                  />
+                ),
+              }
+            }
             tab={sideTab}
             onTab={setSideTab}
           />

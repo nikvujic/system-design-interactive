@@ -2,6 +2,7 @@ import { checkDesign } from "@sdi/engine";
 import { parseScenario, ruleViolations } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
 import { GLOSSARY, termsIn } from "../glossary";
+import { testSteps } from "../steps.testing";
 import { PROBLEMS } from "./index";
 
 /**
@@ -38,6 +39,12 @@ describe.each(PROBLEMS.map((problem) => [problem.id, problem] as const))("%s", (
       expect(missed).toEqual([]);
     },
   );
+});
+
+describe.each(
+  PROBLEMS.filter((problem) => problem.guide.length > 0).map((problem) => [problem.id, problem] as const),
+)("%s guide", (_id, problem) => {
+  testSteps(problem.startingDesign, problem.guide, (design) => ruleViolations(problem, design));
 });
 
 describe("PROBLEMS", () => {

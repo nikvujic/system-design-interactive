@@ -15,7 +15,7 @@ beforeEach(() => {
     choosing: undefined,
     drafts: {},
     solved: [],
-    lessons: {},
+    progress: {},
     finished: [],
   });
   designs().replaceDesign(twoServers);
@@ -110,7 +110,9 @@ describe("lessons", () => {
     workspace().showStep(lesson.id, 2);
     workspace().markStepDone(lesson.id, 1);
     workspace().markStepDone(lesson.id, 1);
-    expect(workspace().lessons[lesson.id]).toEqual({ step: 2, done: [1] });
+    expect(workspace().progress[lesson.id]).toEqual({ step: 2, reached: 2, done: [1] });
+    workspace().showStep(lesson.id, 1);
+    expect(workspace().progress[lesson.id]).toMatchObject({ step: 1, reached: 2 });
   });
 
   it("starts a lesson over from its first step and starting design", () => {
@@ -119,7 +121,7 @@ describe("lessons", () => {
     workspace().showStep(lesson.id, 2);
     workspace().markStepDone(lesson.id, 0);
     workspace().restartLesson(lesson.id);
-    expect(workspace().lessons[lesson.id]).toEqual({ step: 0, done: [] });
+    expect(workspace().progress[lesson.id]).toEqual({ step: 0, reached: 0, done: [] });
     expect(designs().design).toBe(lesson.startingDesign);
   });
 
@@ -128,6 +130,13 @@ describe("lessons", () => {
     workspace().chooseLesson();
     expect(workspace().choosing).toBe("lesson");
     expect(workspace().open).toBe(lessonSlot(lesson.id));
+  });
+
+  it("starts a problem's guide when its first step is shown, and forgets it when closed", () => {
+    workspace().showStep(first.id, 0);
+    expect(workspace().progress[first.id]).toEqual({ step: 0, reached: 0, done: [] });
+    workspace().closeGuide(first.id);
+    expect(workspace().progress[first.id]).toBeUndefined();
   });
 
   it("keeps any restored design for a lesson, which has no rules", () => {

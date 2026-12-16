@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { type Design, DesignSchema, type Node, NodeSchema } from "./design";
+import { StepSchema } from "./lesson";
 import { ScenarioSchema } from "./scenario";
 import { TargetSchema } from "./targets";
 
@@ -49,6 +50,11 @@ export const ProblemSchema = z
     referenceSolutions: z.array(DesignSchema).min(1),
     /** Shown after solving: what the problem taught and how it applies to real systems. */
     debrief: z.string().min(1),
+    /**
+     * A walk through one way to solve the problem, in the steps lessons use, for a learner who asks
+     * for it. It explains why each change helps rather than only showing the answer.
+     */
+    guide: z.array(StepSchema).default([]),
   })
   .superRefine((problem, ctx) => {
     problem.locks.forEach((lock, i) => {

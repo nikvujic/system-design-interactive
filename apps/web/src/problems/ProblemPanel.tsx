@@ -119,6 +119,7 @@ function Brief({ problem, onAllProblems }: { problem: Problem; onAllProblems: ()
         <p className="hint">{checkDescription(problem)}</p>
       </div>
       <div className="section" style={{ borderBottom: 0 }}>
+        {problem.guide.length > 0 && <GuideButton problemId={problem.id} />}
         {problem.hints.slice(0, hintsShown).map((hint, i) => (
           <p key={hint} className="brief-hint">
             <Icon name="hint" small />{" "}
@@ -138,5 +139,25 @@ function Brief({ problem, onAllProblems }: { problem: Problem; onAllProblems: ()
         </p>
       </div>
     </>
+  );
+}
+
+/**
+ * Opens the problem's guide in the right panel: a walk through one solution that explains each change.
+ * It is offered after the hints, for a learner who would rather be taught than keep guessing.
+ */
+function GuideButton({ problemId }: { problemId: string }) {
+  const started = useWorkspaceStore((state) => state.progress[problemId] !== undefined);
+  if (started) return <p className="hint">The guide is open in the right panel.</p>;
+  return (
+    <button
+      type="button"
+      className="btn lesson-start"
+      onClick={() => useWorkspaceStore.getState().showStep(problemId, 0)}
+      title="Walk through one way to solve this problem, step by step"
+    >
+      <Icon name="book" small />
+      Walk me through it
+    </button>
   );
 }

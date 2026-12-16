@@ -5,7 +5,7 @@ import { ComponentList, PriceNote } from "../design/Palette";
 import { useWorkspaceStore } from "../problems/workspace-store";
 import { Icon } from "../ui/Icon";
 import { RichText } from "../ui/RichText";
-import type { LessonStep } from "./use-lesson-step";
+import type { CurrentStep } from "./use-lesson-step";
 
 const conceptList = (lesson: Lesson) => lesson.concepts.map((c) => c.replaceAll("-", " ")).join(" · ");
 
@@ -77,35 +77,53 @@ export function LessonSidebar({ lesson, onAdd }: { lesson: Lesson; onAdd: (kind:
   );
 }
 
+/** Finishes a lesson and opens the next one, or the lesson list after the last. */
+export function lessonFinish(lesson: Lesson): { label: string; action: () => void } {
+  const next = LESSONS[LESSONS.findIndex((l) => l.id === lesson.id) + 1];
+  return {
+    label: next ? "Finish · next lesson" : "Finish lesson",
+    action: () => {
+      const { markFinished, openLesson, chooseLesson } = useWorkspaceStore.getState();
+      markFinished(lesson.id);
+      if (next) openLesson(next.id);
+      else chooseLesson();
+    },
+  };
+}
+
 /**
- * The lesson tab of the right panel: the current step's explanation, its task and whether it is
- * done, the comment that follows, and moving between steps. Next waits for the task. A step that
- * comes with its own design loads it when the learner moves on to it.
+ * The right panel's tab for a lesson or a problem's guide: the current step's explanation, its task
+ * and whether it is done, the comment that follows, and moving between steps. Next waits for the
+ * task, and the last step ends with `finish`. A step that comes with its own design loads it the
+ * first time the learner reaches it.
  */
-export function LessonGuide({ current, onLoad }: { current: LessonStep; onLoad: (design: Design) => void }) {
-  const { lesson, index, step, done } = current;
-  const { showStep, markFinished, openLesson, chooseLesson } = useWorkspaceStore.getState();
-  const last = index === lesson.steps.length - 1;
-  const nextLesson = LESSONS[LESSONS.findIndex((l) => l.id === lesson.id) + 1];
+export function StepGuide({
+  current,
+  onLoad,
+  finish,
+  onClose,
+}: {
+  current: CurrentStep;
+  onLoad: (design: Design) => void;
+  finish: { label: string; action: () => void };
+  /** Shown as a way to leave the walkthrough, for guides. */
+  onClose?: () => void;
+}) {
+  const { walkthrough, index, step, done } = current;
+  const last = index === walkthrough.steps.length - 1;
 
   const goTo = (target: number) => {
-    // A step's own design loads the first time the learner reaches it, not when coming back to it.
-    const design = lesson.steps[target]?.design;
-    const reached = useWorkspaceStore.getState().lessons[lesson.id]?.done.includes(target);
-    showStep(lesson.id, target);
-    if (target > index && design && !reached) onLoad(design);
-  };
-  const finish = () => {
-    markFinished(lesson.id);
-    if (nextLesson) openLesson(nextLesson.id);
-    else chooseLesson();
+    const design = walkthrough.steps[target]?.design;
+    const reached = useWorkspaceStore.getState().progress[walkthrough.id]?.reached ?? 0;
+    useWorkspaceStore.getState().showStep(walkthrough.id, target);
+    if (target > reached && design) onLoad(design);
   };
 
   return (
     <section aria-label="Lesson step" className="lesson-guide">
       <div className="section">
         <div className="lesson-progress">
-          {lesson.steps.map((s, i) => (
+          {walkthrough.steps.map((s, i) => (
             <span
               key={s.title}
               aria-hidden="true"
@@ -113,8 +131,16 @@ export function LessonGuide({ current, onLoad }: { current: LessonStep; onLoad: 
             />
           ))}
           <span className="caption">
-            Step {index + 1} of {lesson.steps.length}
+            Step {index + 1} of {walkthrough.steps.length}
           </span>
+          {onClose && (
+            <>
+              <span className="spacer" />
+              <button type="button" className="link-button caption" onClick={onClose}>
+                Close guide
+              </button>
+            </>
+          )}
         </div>
         <h2 className="brief-title">{step.title}</h2>
         {step.design && (
@@ -169,8 +195,8 @@ export function LessonGuide({ current, onLoad }: { current: LessonStep; onLoad: 
         </button>
         <span className="spacer" />
         {last ? (
-          <button type="button" className="btn btn-primary" disabled={!done} onClick={finish}>
-            {nextLesson ? "Finish · next lesson" : "Finish lesson"}
+          <button type="button" className="btn btn-primary" disabled={!done} onClick={finish.action}>
+            {finish.label}
           </button>
         ) : (
           <button
@@ -189,7 +215,7 @@ export function LessonGuide({ current, onLoad }: { current: LessonStep; onLoad: 
 }
 
 /** The current task on the canvas, so it stays in view while the right panel shows something else. */
-export function TaskBanner({ current }: { current: LessonStep }) {
+export function TaskBanner({ current, tab }: { current: CurrentStep; tab: string }) {
   const task = current.step.task;
   if (!task) return null;
   return (
@@ -198,7 +224,7 @@ export function TaskBanner({ current }: { current: LessonStep }) {
         {current.done ? <Icon name="check" small /> : current.index + 1}
       </span>
       <span>
-        {current.done ? "Done. Read what happened in the Lesson tab, then go on." : task.instruction}
+        {current.done ? `Done. Read what happened in the ${tab} tab, then go on.` : task.instruction}
       </span>
     </div>
   );

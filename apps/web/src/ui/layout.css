@@ -250,11 +250,25 @@
 }
 
 /* ---------- canvas overlays ---------- */
-.canvas-banner {
+/* Notes over the top-left of the canvas, stacked so they never cover one another. */
+.canvas-overlays {
   position: absolute;
   left: var(--space-3);
+  right: var(--space-3);
   top: var(--space-3);
-  z-index: 5;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.canvas-overlays > * {
+  pointer-events: auto;
+}
+
+.canvas-banner {
   max-width: 460px;
   padding: 8px 12px;
   border: 1px solid var(--warn);
@@ -721,10 +735,6 @@
 }
 
 .canvas-tag {
-  position: absolute;
-  left: var(--space-3);
-  top: var(--space-3);
-  z-index: 5;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -983,15 +993,10 @@
 }
 
 .task-banner {
-  position: absolute;
-  top: var(--space-3);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 6;
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  max-width: min(520px, calc(100% - 2 * var(--space-3)));
+  max-width: 520px;
   padding: 8px 12px;
   border: 1px solid var(--learn);
   border-radius: var(--radius-md);
@@ -1019,4 +1024,8 @@
 .task-banner.done .task-banner-mark {
   background: var(--ok-soft);
   color: var(--ok);
+}
+
+.lesson-start {
+  margin-bottom: var(--space-3);
 }

@@ -11,13 +11,17 @@ export const SANDBOX = "sandbox:";
 /** A lesson's slot in `drafts` and in `open`. */
 export const lessonSlot = (id: string) => `lesson:${id}`;
 
-/** How far a learner got in one lesson. */
-export interface LessonProgress {
+/** How far a learner got in one lesson or problem guide. */
+export interface StepProgress {
   /** The step shown, counted from 0. */
   step: number;
+  /** The furthest step shown so far. */
+  reached: number;
   /** Steps whose task is done, which stay done. */
   done: number[];
 }
+
+const FIRST_STEP: StepProgress = { step: 0, reached: 0, done: [] };
 
 export interface WorkspaceState {
   /** What is open: the sandbox, a problem by id, or a lesson by its slot. */
@@ -28,8 +32,8 @@ export interface WorkspaceState {
   drafts: Record<string, Design>;
   /** Problems whose check passed, by id. */
   solved: string[];
-  /** Progress in each lesson started, by lesson id. */
-  lessons: Record<string, LessonProgress>;
+  /** Progress in each lesson and problem guide started, by lesson or problem id. */
+  progress: Record<string, StepProgress>;
   /** Lessons finished, by id. */
   finished: string[];
   /** Saves the open design and opens the sandbox's draft. */
@@ -45,8 +49,11 @@ export interface WorkspaceState {
   openLesson(id: string): void;
   /** Starts a lesson again from its first step and starting design. */
   restartLesson(id: string): void;
-  showStep(lessonId: string, step: number): void;
-  markStepDone(lessonId: string, step: number): void;
+  /** Shows a step of a lesson or problem guide; for a guide not started yet, this starts it. */
+  showStep(id: string, step: number): void;
+  markStepDone(id: string, step: number): void;
+  /** Closes a problem's guide, forgetting how far it got. */
+  closeGuide(problemId: string): void;
   markFinished(lessonId: string): void;
 }
 
@@ -108,17 +115,17 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         set({ open: next, choosing: undefined, drafts: saved });
         useDesignStore.getState().replaceDesign(restoreDraft(saved[next]) ?? fallback);
       };
-      /** Changes one lesson's progress. */
-      const progress = (id: string, change: (current: LessonProgress) => LessonProgress) => {
-        const current = get().lessons[id] ?? { step: 0, done: [] };
-        set({ lessons: { ...get().lessons, [id]: change(current) } });
+      /** Changes the progress of one lesson or guide. */
+      const update = (id: string, change: (current: StepProgress) => StepProgress) => {
+        const current = get().progress[id] ?? FIRST_STEP;
+        set({ progress: { ...get().progress, [id]: change(current) } });
       };
       return {
         open: SANDBOX,
         choosing: undefined,
         drafts: {},
         solved: [],
-        lessons: {},
+        progress: {},
         finished: [],
         openSandbox: () => {
           if (get().open === SANDBOX) {
@@ -145,6 +152,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           const slot = lessonSlot(id);
           const lesson = findLesson(slot);
           if (!lesson) return;
+          if (!get().progress[id]) update(id, () => FIRST_STEP);
           if (get().open === slot) {
             set({ choosing: undefined });
             return;
@@ -155,16 +163,21 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           const slot = lessonSlot(id);
           const lesson = findLesson(slot);
           if (!lesson) return;
-          progress(id, () => ({ step: 0, done: [] }));
+          update(id, () => FIRST_STEP);
           const { [slot]: _dropped, ...drafts } = get().drafts;
           set({ drafts });
           if (get().open === slot) useDesignStore.getState().replaceDesign(lesson.startingDesign);
         },
-        showStep: (lessonId, step) => progress(lessonId, (current) => ({ ...current, step })),
-        markStepDone: (lessonId, step) =>
-          progress(lessonId, (current) =>
+        showStep: (id, step) =>
+          update(id, (current) => ({ ...current, step, reached: Math.max(current.reached ?? 0, step) })),
+        markStepDone: (id, step) =>
+          update(id, (current) =>
             current.done.includes(step) ? current : { ...current, done: [...current.done, step] },
           ),
+        closeGuide: (problemId) => {
+          const { [problemId]: _closed, ...rest } = get().progress;
+          set({ progress: rest });
+        },
         markFinished: (id) => {
           if (!get().finished.includes(id)) set({ finished: [...get().finished, id] });
         },
@@ -173,11 +186,11 @@ export const useWorkspaceStore = create<WorkspaceState>()(
     {
       name: WORKSPACE_STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ open, drafts, solved, lessons, finished }) => ({
+      partialize: ({ open, drafts, solved, progress, finished }) => ({
         open,
         drafts,
         solved,
-        lessons,
+        progress,
         finished,
       }),
       // A problem or lesson that no longer exists falls back to the sandbox.
