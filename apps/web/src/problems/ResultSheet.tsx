@@ -24,11 +24,14 @@ export function ResultSheet({
 }) {
   const [hints, setHints] = useState(0);
   useEffect(() => {
+    // Caught first, before the editor's own shortcuts: while the sheet is open, keys must not change
+    // the design behind it (undo, Delete, play). Escape closes it; Tab and Enter work inside it.
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
+      if (event.key !== "Tab" && event.key !== "Enter") event.stopImmediatePropagation();
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [onClose]);
 
   const passed = outcome.kind === "checked" && outcome.result.passed;
@@ -62,14 +65,21 @@ export function ResultSheet({
               ? "The design changes something the problem sets"
               : outcome.kind === "invalid"
                 ? "The design can't run yet"
-                : resultHeadline(outcome.result)}
+                : outcome.kind === "failed"
+                  ? "The check could not finish"
+                  : resultHeadline(outcome.result)}
           </h2>
         </header>
 
         <div className="sheet-body">
           {outcome.kind !== "checked" ? (
             <ul className="hint" style={{ paddingLeft: 16, margin: 0 }}>
-              {(outcome.kind === "rules" ? outcome.violations : outcome.problems).map((line) => (
+              {(outcome.kind === "rules"
+                ? outcome.violations
+                : outcome.kind === "invalid"
+                  ? outcome.problems
+                  : [outcome.message]
+              ).map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>

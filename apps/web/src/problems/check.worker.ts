@@ -16,7 +16,16 @@ interface WorkerScope {
 // The app's TypeScript settings describe a page (DOM), not a worker, so `self` is typed by hand.
 const scope = self as unknown as WorkerScope;
 
+// Every request gets an answer, so the page never waits for one that will not come.
 scope.onmessage = (event) => {
   const problem = PROBLEMS.find((p) => p.id === event.data.problemId);
-  if (problem) scope.postMessage(runCheck(problem, event.data.design));
+  if (!problem) {
+    scope.postMessage({ kind: "failed", message: `There is no problem "${event.data.problemId}".` });
+    return;
+  }
+  try {
+    scope.postMessage(runCheck(problem, event.data.design));
+  } catch (error) {
+    scope.postMessage({ kind: "failed", message: error instanceof Error ? error.message : String(error) });
+  }
 };

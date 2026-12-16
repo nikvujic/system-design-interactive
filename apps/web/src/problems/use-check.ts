@@ -5,12 +5,14 @@ import type { CheckOutcome } from "./result";
 
 export type CheckState =
   | { status: "idle" }
-  | { status: "running" }
-  | { status: "done"; outcome: CheckOutcome };
+  | { status: "running"; problem: Problem }
+  /** `problem` is the one that was checked, which stays attached to its result. */
+  | { status: "done"; problem: Problem; outcome: CheckOutcome };
 
 /**
  * Runs Check solution in its own worker, so the page and the practice run stay responsive while every
- * scenario runs. Starting a new check, or leaving, stops one in progress.
+ * scenario runs. Starting a new check, closing, or leaving stops one in progress. A worker that fails
+ * reports the failure as the outcome, so the button never stays stuck on "Checking…".
  */
 export function useCheck(): {
   state: CheckState;
@@ -36,13 +38,20 @@ export function useCheck(): {
     start: (problem, design) => {
       stop();
       const instance = new Worker(new URL("./check.worker.ts", import.meta.url), { type: "module" });
-      instance.onmessage = (event: MessageEvent<CheckOutcome>) => {
-        setState({ status: "done", outcome: event.data });
+      const finish = (outcome: CheckOutcome) => {
+        setState({ status: "done", problem, outcome });
         stop();
       };
+      instance.onmessage = (event: MessageEvent<CheckOutcome>) => finish(event.data);
+      instance.onerror = (event) => {
+        event.preventDefault();
+        finish({ kind: "failed", message: event.message || "The check stopped unexpectedly." });
+      };
+      instance.onmessageerror = () =>
+        finish({ kind: "failed", message: "The check's result could not be read." });
       instance.postMessage({ problemId: problem.id, design } satisfies CheckRequest);
       worker.current = instance;
-      setState({ status: "running" });
+      setState({ status: "running", problem });
     },
     close: () => {
       stop();

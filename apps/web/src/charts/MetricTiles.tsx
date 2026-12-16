@@ -127,7 +127,12 @@ export function MetricTiles({
         unit="%"
         note={metrics ? `${number(rejectedPerSecond)} rejected per second` : "no requests yet"}
         spark={columns.rejectedPerSecond}
-        target={targetFor("errorRate", metrics?.errorRate)}
+        target={targetFor(
+          "errorRate",
+          metrics && metrics.requests.completed + metrics.requests.rejected > 0
+            ? metrics.errorRate
+            : undefined,
+        )}
       />
       <Tile
         metric="throughput"

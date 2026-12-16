@@ -62,13 +62,18 @@ export function App() {
   const choosingProblem = useWorkspaceStore((state) => state.choosingProblem);
   const check = useCheck();
   const solving = problem && !choosingProblem ? problem : undefined;
-  const outcome = check.state.status === "done" ? check.state.outcome : undefined;
-  // A passed check marks the problem solved, once, when its result arrives.
+  const done = check.state.status === "done" ? check.state : undefined;
+  // A passed check marks the problem it checked as solved, once, when its result arrives.
   useEffect(() => {
-    if (solving && outcome?.kind === "checked" && outcome.result.passed) {
-      useWorkspaceStore.getState().markSolved(solving.id);
+    if (done?.outcome.kind === "checked" && done.outcome.result.passed) {
+      useWorkspaceStore.getState().markSolved(done.problem.id);
     }
-  }, [outcome, solving]);
+  }, [done]);
+  // Opening another problem, or the sandbox, drops a check of the previous one.
+  const { close: closeCheck } = check;
+  const solvingId = solving?.id;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the check closes when the open problem changes.
+  useEffect(() => closeCheck(), [solvingId]);
   const nextProblem = solving ? PROBLEMS[PROBLEMS.findIndex((p) => p.id === solving.id) + 1] : undefined;
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   // The simulation runs the design while it is valid, and restarts only when something it
@@ -81,7 +86,7 @@ export function App() {
   return (
     <LiveStoreContext value={simulation.live}>
       <div className="app">
-        <TopBar design={design} problem={solving} onLoad={setDesign}>
+        <TopBar design={design} problem={problem} onLoad={setDesign}>
           {solving && (
             <button
               type="button"
@@ -95,10 +100,10 @@ export function App() {
             </button>
           )}
         </TopBar>
-        {solving && outcome && (
+        {done && done.problem.id === solving?.id && (
           <ResultSheet
-            problem={solving}
-            outcome={outcome}
+            problem={done.problem}
+            outcome={done.outcome}
             onClose={check.close}
             onNext={
               nextProblem &&
@@ -135,9 +140,9 @@ export function App() {
                 <section className="canvas-empty">
                   <h2 className="heading">Start a design</h2>
                   <p className="hint">
-                    Drag Clients from the list on the left onto the canvas, then a Server, and drag from the
-                    right edge of one to the left edge of the other to connect them. Or load an example from
-                    the top bar.
+                    {solving
+                      ? "Drag components from the Components tab onto the canvas and connect them, or go back to the problem's starting design from the top bar."
+                      : "Drag Clients from the list on the left onto the canvas, then a Server, and drag from the right edge of one to the left edge of the other to connect them. Or load an example from the top bar."}
                   </p>
                 </section>
               ) : (

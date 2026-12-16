@@ -1,8 +1,9 @@
 import { PROBLEMS } from "@sdi/content";
-import { type Design, type Problem, parseDraftDesign } from "@sdi/schema";
+import { type Design, type Problem, parseDraftDesign, ruleViolations } from "@sdi/schema";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { useDesignStore } from "../design/design-store";
+import { twoServers } from "../examples";
 
 /** The free-form editor's slot in `drafts`. Problem ids never contain a colon. */
 export const SANDBOX = "sandbox:";
@@ -39,6 +40,28 @@ function restoreDraft(saved: unknown): Design | undefined {
   return parsed.ok ? parsed.design : undefined;
 }
 
+/**
+ * The design to show for the open slot after loading from the device, or `undefined` when the restored
+ * design already fits it. The open design and the open slot are saved separately, so they can disagree:
+ * a problem that no longer exists falls back to the sandbox while its design is still the open one, and
+ * a design that failed to restore is replaced by a default. A problem's design fits when it keeps the
+ * problem's rules, which the editor never lets it break.
+ */
+export function designForSlot(
+  open: string,
+  design: Design,
+  drafts: Record<string, Design>,
+  fellBackToSandbox: boolean,
+): Design | undefined {
+  if (open === SANDBOX) return fellBackToSandbox ? (restoreDraft(drafts[SANDBOX]) ?? twoServers) : undefined;
+  const problem = findProblem(open);
+  if (!problem || ruleViolations(problem, design).length === 0) return undefined;
+  return restoreDraft(drafts[open]) ?? problem.startingDesign;
+}
+
+/** Set while loading when the saved open problem no longer exists. */
+let fellBackToSandbox = false;
+
 export const useWorkspaceStore = create<WorkspaceState>()(
   persist(
     (set, get) => {
@@ -60,7 +83,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
             set({ choosingProblem: false });
             return;
           }
-          switchTo(SANDBOX, useDesignStore.getState().design);
+          switchTo(SANDBOX, twoServers);
         },
         chooseProblem: () => set({ choosingProblem: true }),
         openProblem: (id) => {
@@ -84,7 +107,20 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       // A problem that no longer exists falls back to the sandbox.
       merge: (saved, current) => {
         const state = { ...current, ...(saved as Partial<WorkspaceState>) };
-        return state.open === SANDBOX || findProblem(state.open) ? state : { ...state, open: SANDBOX };
+        if (state.open === SANDBOX || findProblem(state.open)) return state;
+        fellBackToSandbox = true;
+        return { ...state, open: SANDBOX };
+      },
+      // The design store loads first (this store imports it); make sure it shows the open slot's design.
+      onRehydrateStorage: () => (state) => {
+        if (!state) return;
+        const replacement = designForSlot(
+          state.open,
+          useDesignStore.getState().design,
+          state.drafts,
+          fellBackToSandbox,
+        );
+        if (replacement) useDesignStore.getState().replaceDesign(replacement);
       },
     },
   ),

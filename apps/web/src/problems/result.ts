@@ -10,7 +10,9 @@ import { TARGET_LABEL } from "./targets";
 export type CheckOutcome =
   | { kind: "rules"; violations: string[] }
   | { kind: "invalid"; problems: string[] }
-  | { kind: "checked"; result: CheckResult };
+  | { kind: "checked"; result: CheckResult }
+  /** The check itself could not finish, such as a worker that failed to load. */
+  | { kind: "failed"; message: string };
 
 /** The result's headline: which targets missed, and in which scenarios. */
 export function resultHeadline(result: CheckResult): string {
