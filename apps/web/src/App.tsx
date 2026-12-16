@@ -181,7 +181,7 @@ export function App() {
                   </section>
                 )}
               </div>
-              {design.nodes.length === 0 && (
+              {design.nodes.length === 0 && !learning && (
                 <section className="canvas-empty">
                   <h2 className="heading">Start a design</h2>
                   <p className="hint">

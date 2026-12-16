@@ -229,14 +229,16 @@ Done conditions are data, combined with `all`:
 Each step starts with a fresh practice run, so conditions about the run only hold for what happens during
 that step.
 
-**Quality gates.** Tests in `packages/content` run each task in the simulator with a fixed seed. No task may
-already hold before anything has run. A task with an example asks for a change: the example must complete it,
+**Quality gates.** Tests in `packages/content` run each task in the simulator with a fixed seed (a design still
+being built, which cannot run yet, is judged on the design alone). No task may already hold before anything
+has run. A task with an example asks for a change: the example must complete it,
 and running the design the learner starts the step with must not. A task without an example that only
 concerns the run asks the learner to watch, so running the starting design must complete it. The numbers
 quoted in lesson text come from these runs.
 
-**Implemented so far:** six Foundations lessons in `packages/content/src/lessons/foundations.ts`: requests and
-capacity, latency and percentiles, load balancing, bottlenecks, caching, and read replicas.
+**Implemented so far:** seven Foundations lessons in `packages/content/src/lessons/foundations.ts`: a first
+design built on an empty canvas, requests and capacity, latency and percentiles, load balancing, bottlenecks,
+caching, and read replicas.
 
 ### Problem guides
 

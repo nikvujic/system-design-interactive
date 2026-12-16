@@ -1,5 +1,5 @@
 import { LiveRun, seconds } from "@sdi/engine";
-import { type Condition, type Design, parseDesign, type Step } from "@sdi/schema";
+import { type Condition, type Design, parseDesign, parseDraftDesign, type Step } from "@sdi/schema";
 import { expect, it } from "vitest";
 import { GLOSSARY, termsIn } from "./glossary";
 import { conditionMet, type LessonMetrics } from "./lessons/conditions";
@@ -11,10 +11,17 @@ function runForSeconds(condition: Condition): number {
   return 0;
 }
 
-/** Runs a design the way the practice run would, and returns its design and latest metrics window. */
-function practiceRun(draft: Design, condition: Condition) {
+/**
+ * Runs a design the way the practice run would, and returns its design and latest metrics window. A
+ * design that cannot run yet, such as one still being built, has no metrics.
+ */
+function practiceRun(draft: Design, condition: Condition): { design: Design; metrics?: LessonMetrics } {
   const parsed = parseDesign(draft);
-  if (!parsed.ok) throw new Error(parsed.errors.join("; "));
+  if (!parsed.ok) {
+    const partial = parseDraftDesign(draft);
+    if (!partial.ok) throw new Error(partial.errors.join("; "));
+    return { design: partial.design };
+  }
   const run = new LiveRun(parsed.design, { seed: 1 });
   run.advance(seconds(Math.max(15, runForSeconds(condition) + 1)));
   return { design: parsed.design, metrics: run.metrics(5) as LessonMetrics };
@@ -49,8 +56,8 @@ export function testSteps(
   });
 
   it.each(cases)("'%s' is not done before anything has run", (_title, { task, before }) => {
-    const parsed = parseDesign(before);
-    if (parsed.ok) expect(conditionMet(task.done, parsed.design, undefined)).toBe(false);
+    const { design } = practiceRun(before, task.done);
+    expect(conditionMet(task.done, design, undefined)).toBe(false);
   });
 
   it.each(cases)("'%s' can be completed from where the step starts", (_title, { task, before }) => {
@@ -61,8 +68,8 @@ export function testSteps(
       const start = practiceRun(before, task.done);
       expect(conditionMet(task.done, start.design, start.metrics), "starting design").toBe(false);
     } else if (asksForChange(task.done)) {
-      const parsed = parseDesign(before);
-      if (parsed.ok) expect(conditionMet(task.done, parsed.design, undefined)).toBe(false);
+      const { design } = practiceRun(before, task.done);
+      expect(conditionMet(task.done, design, undefined)).toBe(false);
     } else {
       const start = practiceRun(before, task.done);
       expect(conditionMet(task.done, start.design, start.metrics)).toBe(true);
