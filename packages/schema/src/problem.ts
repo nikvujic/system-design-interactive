@@ -1,0 +1,116 @@
+import { z } from "zod";
+import { type Design, DesignSchema, type Node } from "./design";
+import { ScenarioSchema } from "./scenario";
+import { TargetSchema } from "./targets";
+
+const NodeType = z.enum(["clients", "load_balancer", "server", "database", "cache"]);
+
+/**
+ * A part of the starting design the user may not change. Without `fields` the whole node is fixed:
+ * it cannot be removed and none of its settings change. With `fields`, only those settings are fixed
+ * (for example a database's cores), and the rest of the node stays editable.
+ */
+export const LockSchema = z.object({
+  node: z.string().min(1),
+  fields: z.array(z.string().min(1)).min(1).optional(),
+});
+
+/**
+ * One problem: a story, a starting design that misses its targets, the scenarios a solution is checked
+ * with, and the targets it must meet. The visible scenario is the one the user runs; the hidden ones
+ * also count when checking, and the story must say honestly what they test.
+ */
+export const ProblemSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9-]+$/),
+    version: z.number().int().positive(),
+    title: z.string().min(1),
+    track: z.string().min(1),
+    /** 1 (first steps) to 10. */
+    difficulty: z.number().int().min(1).max(10),
+    concepts: z.array(z.string().min(1)).min(1),
+    /** The component kinds the user can add. */
+    unlockedComponents: z.array(NodeType).min(1),
+    /** The narrative, in plain text with blank lines between paragraphs. */
+    story: z.string().min(1),
+    startingDesign: DesignSchema,
+    locks: z.array(LockSchema).default([]),
+    visibleScenario: ScenarioSchema,
+    hiddenScenarios: z.array(ScenarioSchema).default([]),
+    /** Seeds every scenario runs with when checking; the worst result counts. */
+    seeds: z.array(z.number().int()).min(1).default([1, 2, 3]),
+    targets: z.array(TargetSchema).min(1),
+    /** From a gentle nudge to nearly the answer. */
+    hints: z.array(z.string().min(1)).default([]),
+    /** Designs known to pass; checked in tests, never shown before solving. */
+    referenceSolutions: z.array(DesignSchema).min(1),
+    /** Shown after solving: what the problem taught and how it applies to real systems. */
+    debrief: z.string().min(1),
+  })
+  .superRefine((problem, ctx) => {
+    problem.locks.forEach((lock, i) => {
+      const node = problem.startingDesign.nodes.find((n) => n.id === lock.node);
+      if (!node) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["locks", i, "node"],
+          message: `"${lock.node}" is not in the starting design`,
+        });
+        return;
+      }
+      for (const field of lock.fields ?? []) {
+        if (!(field in node)) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["locks", i, "fields"],
+            message: `${lock.node} has no setting "${field}"`,
+          });
+        }
+      }
+    });
+  });
+
+export type Lock = z.infer<typeof LockSchema>;
+export type Problem = z.infer<typeof ProblemSchema>;
+
+/** What a node's settings are, without where it sits on the canvas. */
+function settings(node: Node): Record<string, unknown> {
+  const { position: _position, ...rest } = node;
+  return rest;
+}
+
+/**
+ * The problem's rules a design breaks, in plain words: components the problem has not unlocked, and
+ * locked nodes or settings that were removed or changed from the starting design. Empty when it keeps
+ * to the rules.
+ */
+export function ruleViolations(problem: Problem, design: Design): string[] {
+  const violations: string[] = [];
+  const unlocked = new Set<string>(problem.unlockedComponents);
+  const starting = new Map(problem.startingDesign.nodes.map((node) => [node.id, node]));
+  for (const node of design.nodes) {
+    if (!unlocked.has(node.type) && !starting.has(node.id)) {
+      violations.push(`${node.id}: this problem does not use the ${node.type.replace("_", " ")} component`);
+    }
+  }
+  for (const lock of problem.locks) {
+    const before = starting.get(lock.node);
+    const after = design.nodes.find((node) => node.id === lock.node);
+    if (!before) continue;
+    if (!after) {
+      violations.push(`${lock.node}: is set by the problem and cannot be removed`);
+      continue;
+    }
+    const was = settings(before);
+    const now = settings(after);
+    const changed = (lock.fields ?? Object.keys(was)).filter(
+      (field) => JSON.stringify(was[field]) !== JSON.stringify(now[field]),
+    );
+    if (changed.length > 0) {
+      violations.push(
+        `${lock.node}: ${changed.join(", ")} ${changed.length === 1 ? "is" : "are"} set by the problem`,
+      );
+    }
+  }
+  return violations;
+}

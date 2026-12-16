@@ -52,6 +52,19 @@ referenceSolutions: [./solutions/two-servers-lb.design.json]
 postSolveReading: ./learn/load-balancing.mdx   # deeper explanation, unlocked after solving
 ```
 
+**Implemented so far:** `ProblemSchema` in `@sdi/schema`, with these differences from the sketch above:
+
+- Designs and scenarios are inline JSON rather than file references, and the story is plain text.
+- `targets` replaces `slos`, in the form `{ metric, max }` (see §5.3).
+- `locks` replaces `lockedNodes`: a lock fixes a whole node (it cannot be removed and none of its settings
+  change), or, with `fields`, only some settings, such as a database's cores, so the rest of that node stays
+  editable.
+- `seeds` lists the seeds each scenario runs with (default 1, 2 and 3).
+- `debrief` holds the text shown after solving; `scoring` and percentiles wait for the backend phase.
+
+`ruleViolations` lists what a design does against the problem's rules: components the problem has not
+unlocked, and locked nodes or settings that were removed or changed. Moving nodes is always allowed.
+
 ## 5.3 Grading model
 
 ### Principle: judge outcomes, not shapes

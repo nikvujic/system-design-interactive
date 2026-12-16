@@ -28,6 +28,7 @@ export {
   type ServiceTimeSpec,
 } from "./design";
 export { migrateDesign } from "./migrations";
+export { type Lock, LockSchema, type Problem, ProblemSchema, ruleViolations } from "./problem";
 export {
   parseScenario,
   type Scenario,
