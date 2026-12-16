@@ -13,8 +13,26 @@ export function rateLabel(requestsPerSecond: number): string {
 }
 
 /**
+ * A point on a connection drawn left to right: React Flow's bezier, whose control points sit half the
+ * horizontal distance in from each end, evaluated at `t` from 0 (source) to 1 (target).
+ */
+export function pointOnConnection(
+  source: { x: number; y: number },
+  target: { x: number; y: number },
+  t: number,
+): { x: number; y: number } {
+  const half = (target.x - source.x) / 2;
+  const c1 = { x: source.x + half, y: source.y };
+  const c2 = { x: target.x - half, y: target.y };
+  const u = 1 - t;
+  const at = (p0: number, p1: number, p2: number, p3: number) =>
+    u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
+  return { x: at(source.x, c1.x, c2.x, target.x), y: at(source.y, c1.y, c2.y, target.y) };
+}
+
+/**
  * A connection that shows whether traffic flows on it: a plain line when idle, moving dashes while
- * requests travel it (paused with the simulation). The label in the middle carries the numbers.
+ * requests travel it (paused with the simulation). A label on it carries the numbers.
  */
 export function TrafficEdge({
   id,
@@ -29,7 +47,7 @@ export function TrafficEdge({
 }: EdgeProps<CanvasEdge>) {
   const traffic = useEdgeMetrics(data?.index ?? -1);
   const playing = usePlaying();
-  const [path, labelX, labelY] = getBezierPath({
+  const [path, centerX, centerY] = getBezierPath({
     sourceX,
     sourceY,
     sourcePosition,
@@ -37,6 +55,11 @@ export function TrafficEdge({
     targetY,
     targetPosition,
   });
+  // Connections that run backwards (target left of source) curve differently; their label stays centered.
+  const label =
+    targetX > sourceX
+      ? pointOnConnection({ x: sourceX, y: sourceY }, { x: targetX, y: targetY }, data?.labelAt ?? 0.5)
+      : { x: centerX, y: centerY };
   const rate = traffic?.requestsPerSecond ?? 0;
   const flowing = rate >= IDLE_RATE;
   const rejectedShare = flowing ? (traffic?.rejectedPerSecond ?? 0) / rate : 0;
@@ -53,12 +76,10 @@ export function TrafficEdge({
         <EdgeLabelRenderer>
           <div
             className="edge-label nodrag nopan"
-            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
+            style={{ transform: `translate(-50%, -50%) translate(${label.x}px, ${label.y}px)` }}
           >
             {rateLabel(rate)}
-            {rejectedShare >= 0.005 && (
-              <span className="bad"> · {Math.round(rejectedShare * 100)}% rejected</span>
-            )}
+            {rejectedShare >= 0.005 && <span className="bad"> · {Math.round(rejectedShare * 100)}% rej</span>}
           </div>
         </EdgeLabelRenderer>
       )}

@@ -44,7 +44,7 @@ Left panel collapses to a story/problem tab in Problem mode.
 
 | Signal | Encoding |
 |---|---|
-| Traffic | A connection with traffic is a thin animated dashed line; an idle one is a plain line. Dashes stop while paused. A label on the connection shows its requests per second. See [ADR 0002](adr/0002-traffic-shown-on-connections.md). |
+| Traffic | A connection with traffic is a thin animated dashed line; an idle one is a plain line. Dashes stop while paused. A label on the connection shows its requests per second; where several connections share an end, their labels move toward the other end so they do not stack. See [ADR 0002](adr/0002-traffic-shown-on-connections.md). |
 | Failures | Shown as numbers: the connection label adds the share of its traffic that was rejected, there or further along. How labels and node boxes show traffic state visually is still open. |
 | Following one request | Later, with traces: a sampled request's trip through the system, colored by outcome (in flight, success returning, slow, error, retry). |
 | Node load | Node border/fill heat from utilization: calm → amber at 70% → red at 90%+ |

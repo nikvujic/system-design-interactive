@@ -5,7 +5,7 @@ export interface Point {
   y: number;
 }
 
-export const COLUMN_WIDTH = 280;
+export const COLUMN_WIDTH = 310;
 export const ROW_HEIGHT = 180;
 
 /**

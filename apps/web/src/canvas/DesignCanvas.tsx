@@ -95,7 +95,7 @@ export const DesignCanvas = memo(function DesignCanvas({
   useEffect(() => {
     if (!fitPending.current || !instance.current || !nodes.every((node) => node.measured)) return;
     fitPending.current = false;
-    void instance.current.fitView({ padding: 0.15, duration: 200 });
+    void instance.current.fitView({ padding: 0.06, duration: 200 });
   }, [nodes]);
 
   useEffect(() => {
@@ -157,7 +157,7 @@ export const DesignCanvas = memo(function DesignCanvas({
           deleteKeyCode={["Delete", "Backspace"]}
           forceColorMode="dark"
           fitView
-          fitViewOptions={{ padding: 0.15 }}
+          fitViewOptions={{ padding: 0.06 }}
         >
           <Background variant={BackgroundVariant.Dots} gap={32} size={1.2} />
           <Controls showInteractive={false} />
