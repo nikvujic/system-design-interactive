@@ -831,3 +831,28 @@
   border-radius: var(--radius-md);
   background: var(--bg-raised);
 }
+
+/* A problem's target on a tile: a top line, an icon and a word, never color alone. */
+.tile.met .tile-note {
+  color: var(--ok);
+}
+
+.tile.missed .tile-value,
+.tile.missed .tile-note {
+  color: var(--danger);
+}
+
+.tile.met::before,
+.tile.missed::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: var(--ok);
+}
+
+.tile.missed::before {
+  background: var(--danger);
+}

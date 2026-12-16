@@ -1,7 +1,9 @@
 import { METRICS, type MetricId } from "@sdi/content";
 import { designCost, type LiveMetrics } from "@sdi/engine";
-import type { Design } from "@sdi/schema";
+import type { Design, Target, TargetMetric } from "@sdi/schema";
+import { formatLimit } from "../problems/targets";
 import { Explain } from "../ui/Explain";
+import { Icon } from "../ui/Icon";
 import type { Column, MetricsHistory } from "./metrics-history";
 
 /** Samples a sparkline shows: the last half minute or so of real time. */
@@ -40,16 +42,20 @@ function Tile({
   unit,
   note,
   spark,
+  target,
 }: {
   metric: MetricId;
   value: string;
   unit: string;
   note: string;
   spark?: Column;
+  /** A problem's target for this number and whether the run meets it now (`undefined`: nothing measured yet). */
+  target?: { limit: string; met: boolean | undefined };
 }) {
   const path = spark ? sparkPath(spark) : "";
+  const status = target?.met === undefined ? "" : target.met ? " met" : " missed";
   return (
-    <div className="tile">
+    <div className={`tile${status}`}>
       <span className="tile-key">
         {METRICS[metric].term}
         <Explain metric={metric} />
@@ -58,7 +64,15 @@ function Tile({
         {value}
         <small>{unit}</small>
       </span>
-      <span className="tile-note">{note}</span>
+      {target ? (
+        <span className="tile-note">
+          {target.met !== undefined && <Icon name={target.met ? "check" : "x"} small />}
+          target {target.limit}
+          {target.met === false && " · missed"}
+        </span>
+      ) : (
+        <span className="tile-note">{note}</span>
+      )}
       {path && (
         <svg className="spark" viewBox="0 0 72 22" aria-hidden="true">
           <path d={path} />
@@ -76,11 +90,21 @@ export function MetricTiles({
   design,
   metrics,
   history,
+  targets = [],
 }: {
   design: Design;
   metrics: LiveMetrics | undefined;
   history: MetricsHistory;
+  /** In a problem: its targets, shown on the matching tiles with whether the run meets them now. */
+  targets?: readonly Target[];
 }) {
+  /** The tile view of a problem's target for a metric, if the problem has one. */
+  const targetFor = (metric: TargetMetric, value: number | undefined) => {
+    const target = targets.find((t) => t.metric === metric);
+    return (
+      target && { limit: formatLimit(target), met: value === undefined ? undefined : value < target.max }
+    );
+  };
   const columns = history.current();
   const sent = metrics?.nodes.reduce((sum, node) => sum + (node.requestsPerSecond ?? 0), 0) ?? 0;
   const rejectedPerSecond =
@@ -95,6 +119,7 @@ export function MetricTiles({
         unit="ms"
         note={latency ? `p50 ${number(latency.p50Ms, 1)} ms · slowest 1% above p99` : "no requests yet"}
         spark={columns.p99Ms}
+        target={targetFor("latencyP99Ms", latency?.p99Ms)}
       />
       <Tile
         metric="errorRate"
@@ -102,6 +127,7 @@ export function MetricTiles({
         unit="%"
         note={metrics ? `${number(rejectedPerSecond)} rejected per second` : "no requests yet"}
         spark={columns.rejectedPerSecond}
+        target={targetFor("errorRate", metrics?.errorRate)}
       />
       <Tile
         metric="throughput"
@@ -110,7 +136,13 @@ export function MetricTiles({
         note={metrics ? `of ${number(sent)} sent per second` : "no requests yet"}
         spark={columns.completedPerSecond}
       />
-      <Tile metric="cost" value={`$${number(designCost(design).monthly)}`} unit="/mo" note="machines only" />
+      <Tile
+        metric="cost"
+        value={`$${number(designCost(design).monthly)}`}
+        unit="/mo"
+        note="machines only"
+        target={targetFor("monthlyCost", designCost(design).monthly)}
+      />
     </section>
   );
 }

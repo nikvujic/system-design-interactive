@@ -38,6 +38,11 @@ sheet lists each scenario with its worst values over the seeds next to the targe
 bottleneck of its worst run in a sentence and offers the problem's hints one at a time; a passed check shows
 the debrief, records the problem as solved and offers the next problem.
 
+During the practice run, the metric tiles show the problem's targets: each tile with a target gets a top
+line, an icon and the words "target < …" in cyan while the latest metrics window meets it, or in vermillion
+with "missed" while it does not. These live values come from the practice run; only Check solution decides
+whether the problem is solved.
+
 **Implemented so far (Sandbox):**
 
 - **Top bar:** undo and redo, New, an example list, Import and Export.

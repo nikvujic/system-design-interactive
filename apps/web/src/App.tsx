@@ -162,7 +162,12 @@ export function App() {
               simulation={simulation}
               onRateChange={(node, requestsPerSecond) => updateNode({ ...node, requestsPerSecond })}
             />
-            <MetricTiles design={design} metrics={simulation.metrics} history={simulation.history} />
+            <MetricTiles
+              design={design}
+              metrics={simulation.metrics}
+              history={simulation.history}
+              targets={solving?.targets}
+            />
             <ChartsDrawer history={simulation.history} />
           </main>
           <SidePanel
