@@ -2,7 +2,7 @@
   "name": "@sdi/content",
   "version": "0.0.0",
   "private": true,
-  "description": "Learning content as data: explanations of metrics, later problems and learn cards.",
+  "description": "Learning content as data: problems and explanations of metrics, later learn cards.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

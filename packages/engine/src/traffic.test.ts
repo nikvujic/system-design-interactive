@@ -54,6 +54,18 @@ describe("trafficSchedule", () => {
     ]);
   });
 
+  it("starts a ramp from the rate an event at the same moment set", () => {
+    const steps = trafficSchedule(twoClients, [
+      { atSeconds: 1, clients: "web", requestsPerSecond: 5000, rampSeconds: 0 },
+      { atSeconds: 1, clients: "web", requestsPerSecond: 3000, rampSeconds: 0.2 },
+    ]);
+    expect(steps).toEqual([
+      { atMicros: 1_000_000, clients: "web", requestsPerSecond: 5000 },
+      { atMicros: 1_100_000, clients: "web", requestsPerSecond: 4000 },
+      { atMicros: 1_200_000, clients: "web", requestsPerSecond: 3000 },
+    ]);
+  });
+
   it("lets a later event cut short an earlier ramp, continuing from where the ramp had got to", () => {
     const steps = trafficSchedule(twoClients, [
       { atSeconds: 0, clients: "mobile", requestsPerSecond: 1500, rampSeconds: 1 },

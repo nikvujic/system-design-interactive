@@ -77,6 +77,12 @@ describe("checkDesign", () => {
     });
   });
 
+  it("refuses to check without a scenario or a seed, rather than passing everything", () => {
+    const targets = [{ metric: "errorRate" as const, max: 0.001 }];
+    expect(() => checkDesign(oneServer(1), { scenarios: [], seeds: [1], targets })).toThrow(RangeError);
+    expect(() => checkDesign(oneServer(1), { scenarios: [steady], seeds: [], targets })).toThrow(RangeError);
+  });
+
   it("treats a run where no request finished as missing a latency target", () => {
     const result = checkDesign(oneServer(1), {
       scenarios: [

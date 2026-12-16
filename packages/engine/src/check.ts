@@ -47,6 +47,10 @@ function measure(metric: TargetMetric, run: RunResult, design: Design): number |
  * design that only passes with a lucky seed has no headroom. The design passes when every scenario does.
  */
 export function checkDesign(design: Design, spec: CheckSpec): CheckResult {
+  // With nothing to run, every target would hold trivially; that must not read as a pass.
+  if (spec.scenarios.length === 0 || spec.seeds.length === 0) {
+    throw new RangeError("checkDesign needs at least one scenario and one seed");
+  }
   const scenarios = spec.scenarios.map((scenario): ScenarioCheck => {
     const runs = spec.seeds.map((seed) => runScenario(design, scenario, seed));
     const targets = spec.targets.map((target): TargetResult => {

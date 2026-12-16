@@ -92,8 +92,8 @@ Submit ─► validate design (schema, unlocked components, locked nodes untouch
 `monthlyCost`) and a `max` the value must stay below. The check runs the design through each scenario with
 each seed, measures at the clients after the warm-up, and keeps each target's worst value over the seeds. A
 scenario passes when every target holds; the design passes when every scenario does. A latency target with
-no finished requests counts as missed. Locked nodes, unlocked components and hidden scenarios come with the
-problem format.
+no finished requests counts as missed. A problem's rules (locks and unlocked components) are checked
+separately with `ruleViolations` (§5.2).
 
 ### Why multiple seeds and hidden scenarios
 
@@ -121,8 +121,9 @@ highest error source) is a high-value feature. It's what turns a simulator into 
 window. The node that turned away the most requests is the bottleneck ("rejecting"); without rejections, the
 busiest node at 90% of its cores or more ("saturated"), then at 70% or more ("busy"). A database's read
 replicas count as part of the database. A failed scenario in a check reports the bottleneck of its worst run
-(most errors, then slowest). Not yet covered: when a node saturated, and tracing slow requests back through
-the nodes waiting on each other.
+(most errors, then slowest). The node totals include the warm-up, while the targets do not, so a node that
+only struggled while the system filled up can still be named. Not yet covered: when a node saturated, and
+tracing slow requests back through the nodes waiting on each other.
 
 ### Anti-cheese rules
 
@@ -175,8 +176,12 @@ says so.
 
 ## 5.6 Content pipeline & quality gates (CI)
 
-Every problem in `packages/content` must pass automated checks (checks 1 to 3 and 6 are implemented as
-tests in `packages/content`, which run with the rest of the test suite on every change):
+Every problem in `packages/content` must pass automated checks. Implemented so far, as tests in
+`packages/content` that run with the rest of the test suite on every change: problems are TypeScript data
+parsed with `ProblemSchema` (in place of YAML/MDX), the starting design misses its targets in the visible
+scenario, and every reference solution keeps to the rules and meets every target in every scenario with
+every seed. The tests do not yet require a margin below the targets. Because they run on every change, an
+engine change that breaks a problem fails the build (check 6).
 1. Schema-valid YAML/MDX.
 2. **Starting design fails** at least one SLO (otherwise the problem is trivial).
 3. **Every reference solution passes** all hidden scenarios across all grading seeds, with margin.

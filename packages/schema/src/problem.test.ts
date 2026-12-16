@@ -100,6 +100,24 @@ describe("ruleViolations", () => {
     expect(ruleViolations(problem, changed)).toEqual(["users: requestsPerSecond is set by the problem"]);
   });
 
+  it("names a new node that reuses a starting node's id with a kind the problem has not unlocked", () => {
+    const changed = edit((design) => ({
+      ...design,
+      nodes: design.nodes.map((node) =>
+        node.id === "db"
+          ? {
+              id: "db",
+              type: "cache",
+              capacityItems: 1000,
+              maxConnections: 1000,
+              lookupTime: { kind: "constant", ms: 0.01 },
+            }
+          : node,
+      ),
+    }));
+    expect(ruleViolations(problem, changed)).toContain("db: this problem does not use the cache component");
+  });
+
   it("names components the problem has not unlocked", () => {
     const changed = edit((design) => ({
       ...design,

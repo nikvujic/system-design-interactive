@@ -1,9 +1,12 @@
 import { z } from "zod";
-import { type Design, DesignSchema, type Node } from "./design";
+import { type Design, DesignSchema, type Node, NodeSchema } from "./design";
 import { ScenarioSchema } from "./scenario";
 import { TargetSchema } from "./targets";
 
-const NodeType = z.enum(["clients", "load_balancer", "server", "database", "cache"]);
+/** Every node type, taken from the node schema so a new component is accepted here too. */
+const NodeType = z.enum(
+  NodeSchema.options.map((option) => option.shape.type.value) as [Node["type"], ...Node["type"][]],
+);
 
 /**
  * A part of the starting design the user may not change. Without `fields` the whole node is fixed:
@@ -89,7 +92,8 @@ export function ruleViolations(problem: Problem, design: Design): string[] {
   const unlocked = new Set<string>(problem.unlockedComponents);
   const starting = new Map(problem.startingDesign.nodes.map((node) => [node.id, node]));
   for (const node of design.nodes) {
-    if (!unlocked.has(node.type) && !starting.has(node.id)) {
+    // A starting node may stay even if its kind is not unlocked, but not a new node reusing its id.
+    if (!unlocked.has(node.type) && starting.get(node.id)?.type !== node.type) {
       violations.push(`${node.id}: this problem does not use the ${node.type.replace("_", " ")} component`);
     }
   }
@@ -103,9 +107,8 @@ export function ruleViolations(problem: Problem, design: Design): string[] {
     }
     const was = settings(before);
     const now = settings(after);
-    const changed = (lock.fields ?? Object.keys(was)).filter(
-      (field) => JSON.stringify(was[field]) !== JSON.stringify(now[field]),
-    );
+    const fields = lock.fields ?? [...new Set([...Object.keys(was), ...Object.keys(now)])];
+    const changed = fields.filter((field) => JSON.stringify(was[field]) !== JSON.stringify(now[field]));
     if (changed.length > 0) {
       violations.push(
         `${lock.node}: ${changed.join(", ")} ${changed.length === 1 ? "is" : "are"} set by the problem`,

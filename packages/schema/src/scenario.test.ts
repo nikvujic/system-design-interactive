@@ -102,3 +102,17 @@ describe("parseScenario errors", () => {
     });
   });
 });
+
+describe("ramps", () => {
+  it("must finish by the end of the scenario", () => {
+    const result = parseScenario(
+      {
+        name: "Long ramp",
+        durationSeconds: 60,
+        events: [{ atSeconds: 0, requestsPerSecond: 100, rampSeconds: 1e9 }],
+      },
+      design,
+    );
+    expect(result.ok).toBe(false);
+  });
+});

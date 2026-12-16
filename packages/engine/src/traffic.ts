@@ -15,7 +15,8 @@ export interface TrafficStep {
  * Turns a scenario's traffic events into the rate changes they cause, in time order. Each clients
  * node starts at its rate in the design. An event changes the rate at once, or ramps it in a straight
  * line, in `RAMP_STEP` steps, from the rate in effect when the ramp starts. A later event for the
- * same node replaces whatever an earlier one had planned from its moment on, so a ramp can be cut short.
+ * same node replaces whatever an earlier one had planned from its moment on, so a ramp can be cut
+ * short; a ramp listed after an event at the same moment starts from that event's rate.
  */
 export function trafficSchedule(design: Design, events: readonly TrafficEvent[]): TrafficStep[] {
   const clients = design.nodes.filter((node) => node.type === "clients");
@@ -27,7 +28,10 @@ export function trafficSchedule(design: Design, events: readonly TrafficEvent[])
     for (const id of event.clients === undefined ? designRate.keys() : [event.clients]) {
       const planned = steps.get(id);
       if (!planned) continue;
-      const kept = planned.filter((step) => step.atMicros < start);
+      // An event replaces what was planned from its moment on. A ramp keeps a change planned for the
+      // same moment, so events listed together (a jump, then a ramp) build on each other.
+      const ramps = event.rampSeconds > 0;
+      const kept = planned.filter((step) => step.atMicros < start || (ramps && step.atMicros === start));
       const from = kept.at(-1)?.requestsPerSecond ?? designRate.get(id)!;
       if (event.rampSeconds === 0) {
         kept.push({ atMicros: start, clients: id, requestsPerSecond: event.requestsPerSecond });

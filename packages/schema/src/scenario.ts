@@ -11,7 +11,7 @@ export const TrafficEventSchema = z.object({
   /** The clients node whose traffic changes; every clients node when left out. */
   clients: z.string().min(1).optional(),
   requestsPerSecond: z.number().min(0).max(1_000_000),
-  rampSeconds: z.number().min(0).default(0),
+  rampSeconds: z.number().min(0).max(3600).default(0),
 });
 
 /**
@@ -35,6 +35,13 @@ export const ScenarioSchema = z
       });
     }
     scenario.events.forEach((event, i) => {
+      if (event.rampSeconds > 0 && event.atSeconds + event.rampSeconds > scenario.durationSeconds) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["events", i, "rampSeconds"],
+          message: "A ramp must finish by the end of the scenario",
+        });
+      }
       if (event.atSeconds >= scenario.durationSeconds) {
         ctx.addIssue({
           code: "custom",

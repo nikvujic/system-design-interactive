@@ -337,7 +337,8 @@ an optional `clients` node id (every clients node when left out) and an optional
 own rates apply until the first event. Before a run, the engine turns the events into a fixed list of rate
 changes (`trafficSchedule`): a ramp moves the rate in a straight line, in 0.1-second steps, from the rate
 in effect when it starts, and a later event for the same node replaces what an earlier one had planned
-from its moment on. A changed rate draws the next arrival gap at the new rate, which is exact for Poisson
+from its moment on; a ramp listed after a change at the same moment starts from that change's rate. A ramp
+must finish by the end of the scenario. A changed rate draws the next arrival gap at the new rate, which is exact for Poisson
 traffic. Failure and recovery events come with the chaos work in Phase 4. `pnpm sim run <design>
 --scenario <file>` runs a scenario; `examples/scenarios/` holds an example.
 
