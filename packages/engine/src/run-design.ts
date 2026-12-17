@@ -65,6 +65,11 @@ export interface RunResult {
   latency: LatencySummary | undefined;
   /** Per-node view over the whole run, including the warm-up. */
   nodes: NodeResult[];
+  /**
+   * With queues: the longest any job waited for a worker after the warm-up, counting jobs still
+   * waiting at the end, in milliseconds. 0 without queues.
+   */
+  longestJobWaitMs: number;
   /** Simulation work done; useful for performance reporting. */
   eventsProcessed: number;
 }
@@ -105,6 +110,9 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
   };
 
   const { servers, caches, replications, queues, sources } = buildDesign(sim, design, options.seed, record);
+  sim.schedule(warmupEnd, () => {
+    for (const queue of queues.values()) queue.resetLongestWait();
+  });
   for (const step of trafficSchedule(design, options.traffic ?? [])) {
     sim.schedule(step.atMicros, () => sources.get(step.clients)?.setRate(step.requestsPerSecond));
   }
@@ -158,6 +166,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
           }),
       };
     }),
+    longestJobWaitMs: Math.max(0, ...[...queues.values()].map((q) => q.longestWait / MICROS_PER_MS)),
     eventsProcessed: sim.eventsProcessed,
   };
 }

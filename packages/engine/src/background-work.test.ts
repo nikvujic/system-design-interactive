@@ -1,5 +1,6 @@
 import { type Design, parseDesign } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
+import { checkDesign } from "./check";
 import { LiveRun } from "./live-run";
 import { runDesign } from "./run-design";
 import { seconds } from "./time";
@@ -129,6 +130,39 @@ describe("background work through a queue", () => {
     expect(queue?.jobsWaitingAtEnd).toBeGreaterThan(800);
     expect(queue?.oldestJobAgeMs).toBeGreaterThan(5000);
     expect(result.errorRate).toBe(0);
+  });
+
+  it("reports how long jobs waited for a worker after the warm-up", () => {
+    // Keeping up, a job rarely waits more than a few job times; falling behind, the wait grows all run.
+    const keepingUp = runDesign(backgroundWork({ requestsPerSecond: 50 }), {
+      durationSeconds: 20,
+      warmupSeconds: 5,
+      seed: 1,
+    });
+    const behind = runDesign(backgroundWork({ requestsPerSecond: 150 }), {
+      durationSeconds: 20,
+      warmupSeconds: 5,
+      seed: 1,
+    });
+    expect(keepingUp.longestJobWaitMs).toBeLessThan(200);
+    expect(behind.longestJobWaitMs).toBeGreaterThan(5000);
+  });
+
+  it("checks a target on how long jobs wait", () => {
+    const scenario = { name: "Steady", durationSeconds: 20, warmupSeconds: 5, events: [] };
+    const targets = [{ metric: "jobWaitMs" as const, max: 1000 }];
+    const pass = checkDesign(backgroundWork({ requestsPerSecond: 50 }), {
+      scenarios: [scenario],
+      seeds: [1],
+      targets,
+    });
+    const fail = checkDesign(backgroundWork({ requestsPerSecond: 150 }), {
+      scenarios: [scenario],
+      seeds: [1],
+      targets,
+    });
+    expect(pass.passed).toBe(true);
+    expect(fail.passed).toBe(false);
   });
 
   it("gives the same results for the same seed", () => {

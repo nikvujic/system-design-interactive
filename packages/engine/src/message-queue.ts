@@ -29,6 +29,8 @@ export class MessageQueue {
   private next = 0;
   private accepted = 0;
   private rejected = 0;
+  /** The longest any job has waited before a worker took it, since the last reset. */
+  private longestWaitSoFar: Micros = 0;
 
   constructor(
     private readonly sim: Simulation,
@@ -48,6 +50,16 @@ export class MessageQueue {
   get oldestAge(): Micros {
     const oldest = this.waiting.peek();
     return oldest === undefined ? 0 : this.sim.now - oldest.since;
+  }
+
+  /** The longest wait of a job taken by a worker since the last reset, or of the oldest still waiting. */
+  get longestWait(): Micros {
+    return Math.max(this.longestWaitSoFar, this.oldestAge);
+  }
+
+  /** Starts measuring the longest wait afresh, such as at the end of a warm-up. */
+  resetLongestWait(): void {
+    this.longestWaitSoFar = 0;
   }
 
   get stats(): QueueStats {
@@ -74,7 +86,9 @@ export class MessageQueue {
   /** A consumer's worker has a free core: give it the oldest waiting job, if any. */
   pull(consumer: Consumer): void {
     const oldest = this.waiting.shift();
-    if (oldest) consumer.send(oldest.job);
+    if (!oldest) return;
+    this.longestWaitSoFar = Math.max(this.longestWaitSoFar, this.sim.now - oldest.since);
+    consumer.send(oldest.job);
   }
 
   private freeConsumer(): Consumer | undefined {
