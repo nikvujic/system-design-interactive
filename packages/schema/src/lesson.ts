@@ -115,7 +115,14 @@ export const QuestionSchema = z
  * Interactive diagrams a step can show in the side panel, by name. Each is built into the app and
  * computes what it shows, for ideas that need to be played with rather than simulated as traffic.
  */
-export const WIDGETS = ["quorum", "consistentHashing", "shardKeys", "retries", "lostUpdate"] as const;
+export const WIDGETS = [
+  "quorum",
+  "consistentHashing",
+  "shardKeys",
+  "retries",
+  "lostUpdate",
+  "rateLimit",
+] as const;
 export type Widget = (typeof WIDGETS)[number];
 
 /**

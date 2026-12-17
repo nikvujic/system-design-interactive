@@ -161,6 +161,16 @@ export const GLOSSARY = {
     definition:
       "A limit on retries as a share of requests, such as 10%. Once it is used up, failures are returned at once instead of retried, which caps the extra load.",
   },
+  rateLimiting: {
+    term: "Rate limiting",
+    definition:
+      "Capping how many requests a client may make in a period, rejecting the rest, so one client cannot overload a service or use more than its share.",
+  },
+  tokenBucket: {
+    term: "Token bucket",
+    definition:
+      "A rate limiter that holds up to a fixed number of tokens, refilled at a steady rate, and spends one per request, rejecting requests when none are left. It allows short bursts but caps the sustained rate.",
+  },
   idempotency: {
     term: "Idempotency",
     definition:

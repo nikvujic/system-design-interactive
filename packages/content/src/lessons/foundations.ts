@@ -1722,6 +1722,107 @@ Start with the simplest policy: retry after 100 ms.`,
     ],
   },
   {
+    id: "lesson-21-rate-limiting",
+    title: "Rate limiting with a token bucket",
+    level: 7,
+    summary: "Protecting a service from clients that send too much, while still allowing normal bursts.",
+    concepts: ["rate-limiting", "token-bucket", "distributed-limits"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Too many requests",
+        body: `A buggy script, an eager customer or an attacker can send far more requests than a service should take from one client. [[rateLimiting|Rate limiting]] caps each client, and a common way is a [[tokenBucket|token bucket]]: the bucket holds up to a fixed number of tokens and refills at a steady rate. Each request spends one token; when none is left, the request is rejected straight away, usually with HTTP status 429, "too many requests".
+
+The diagram limits one client that normally sends 10 requests a second, with a burst of 40 at 3 seconds and a busy spell of 30 a second from 6 to 8 seconds.`,
+        widget: "rateLimit",
+        question: {
+          prompt:
+            "With a bucket of 10 tokens refilled at 10 a second, what happens to the burst of 40 at 3 seconds?",
+          options: [
+            {
+              text: "About 10 pass at once, the tokens in the full bucket, and the rest are rejected.",
+              correct: true,
+              explanation:
+                "The steady traffic uses tokens exactly as fast as they refill, so the bucket is full when the burst arrives. Its 10 tokens let 10 requests through; the others find it empty.",
+            },
+            {
+              text: "All 40 pass, because the average stays near 10 a second.",
+              correct: false,
+              explanation:
+                "The bucket only knows its tokens: at most 10 can be spent at once, whatever the average is.",
+            },
+            {
+              text: "None pass, because the burst is over the limit.",
+              correct: false,
+              explanation: "Requests are allowed one by one while tokens last, so the first 10 get through.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Size and rate",
+        body: `The two settings do different jobs: the bucket's size is the biggest burst allowed at once, and the refill rate is the most allowed over time. Try a bigger bucket and then a faster refill.`,
+        widget: "rateLimit",
+        question: {
+          prompt:
+            "A mobile app syncs by sending about 30 requests at once each minute, and averages well under one request a second. Which limit suits it?",
+          options: [
+            {
+              text: "A bucket of about 30 to 40 tokens, refilled at about 1 a second.",
+              correct: true,
+              explanation:
+                "The bucket lets each sync burst through at once, and by the next minute it has refilled. A client that tried to keep sending 30 a second would be held to about 1.",
+            },
+            {
+              text: "A bucket of 1 token, refilled at 30 a second.",
+              correct: false,
+              explanation:
+                "Each burst would be cut to one request at a time, while a client sending a steady 30 a second, far more than this app needs, would get through.",
+            },
+            {
+              text: "No limit, since the average is low.",
+              correct: false,
+              explanation:
+                "The limit is there for clients that misbehave, such as a bug that loops; well-behaved ones never notice a well-chosen limit.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Many servers, one limit",
+        body: `In a real deployment, the API runs on many servers behind a load balancer, and the question is where each user's bucket lives.`,
+        question: {
+          prompt:
+            "An API runs on 10 servers, and each keeps its own bucket allowing a user 100 requests a minute. The load balancer spreads each user's requests over all of them. What limit does a user actually get?",
+          options: [
+            {
+              text: "Up to about 1,000 a minute, since each of the 10 servers allows 100; a shared count, such as in a fast cache, gives one real limit.",
+              correct: true,
+              explanation:
+                "Each server only sees a tenth of the user's requests. Keeping the counts in one shared store, or routing each user to the same server, makes the limit apply once. Many systems accept a small error from local counts in exchange for speed.",
+            },
+            {
+              text: "Exactly 100 a minute, as configured.",
+              correct: false,
+              explanation:
+                "Each server counts only the requests it sees, so the user's requests are counted ten times over, a tenth at a time.",
+            },
+            {
+              text: "10 a minute, because the limit is divided between the servers.",
+              correct: false,
+              explanation: "Nothing divides the limit; each server applies its own full 100.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Clients on the other side",
+        body: `A rejected request should tell the client when to come back, for example with a Retry-After header, and well-behaved clients back off with jitter instead of retrying at once, as the retries lesson showed. Rate limits usually sit at the edge of a system, in an API gateway or load balancer, so rejected requests cost almost nothing to turn away.`,
+      },
+    ],
+  },
+  {
     id: "lesson-18-estimates",
     title: "Back-of-the-envelope estimates",
     level: 8,

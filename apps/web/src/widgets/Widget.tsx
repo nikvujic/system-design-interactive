@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ConsistentHashingWidget } from "./ConsistentHashingWidget";
 import { LostUpdateWidget } from "./LostUpdateWidget";
 import { QuorumWidget } from "./QuorumWidget";
+import { RateLimitWidget } from "./RateLimitWidget";
 import { RetriesWidget } from "./RetriesWidget";
 import { ShardKeysWidget } from "./ShardKeysWidget";
 
@@ -19,5 +20,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <RetriesWidget />;
     case "lostUpdate":
       return <LostUpdateWidget />;
+    case "rateLimit":
+      return <RateLimitWidget />;
   }
 }

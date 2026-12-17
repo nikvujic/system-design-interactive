@@ -1404,3 +1404,7 @@
   text-transform: uppercase;
   outline: none;
 }
+
+.limit-rejected {
+  fill: var(--danger);
+}
