@@ -116,6 +116,11 @@ export const GLOSSARY = {
     definition:
       "Switching to a replacement when a component fails, such as promoting a replica to primary when the primary goes down.",
   },
+  backOfTheEnvelope: {
+    term: "Back-of-the-envelope estimate",
+    definition:
+      "A quick calculation with rounded numbers to find the rough size of something, such as requests per second or storage per year, good enough to choose a design.",
+  },
   transaction: {
     term: "Transaction",
     definition:
