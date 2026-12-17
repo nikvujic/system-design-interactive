@@ -976,4 +976,112 @@ So quorums make old reads unlikely and give a clear dial between consistency and
       },
     ],
   },
+  {
+    id: "lesson-12-consistent-hashing",
+    title: "Sharding and consistent hashing",
+    level: 6,
+    summary: "Splitting data across machines by key, and adding a machine without moving most of the data.",
+    concepts: ["sharding", "consistent-hashing", "virtual-nodes", "rebalancing"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Too much for one database",
+        body: `Replicas help with reads, but every replica holds all of the data and takes every write. When the data or the writes outgrow one machine, the data has to be split: [[sharding]]. Each shard is a database holding part of the data, and a [[shardKey|shard key]], such as a user id, decides which shard a record lives on.
+
+The simplest rule hashes the key, turning it into a number that looks random, and takes it modulo the number of shards: with 4 shards, a key whose hash is 4,000,007 goes to shard 3.`,
+      },
+      {
+        title: "The trouble with hash mod N",
+        body: `Hash mod N spreads keys evenly. The trouble comes when N changes. The diagram places 10,000 keys; its last line shows how many would change shard if one more were added.`,
+        widget: "consistentHashing",
+        question: {
+          prompt:
+            "Four shards hold 1 TB each, placed by hash mod N. You add a fifth shard. About how much data has to move?",
+          options: [
+            {
+              text: "About 0.8 TB, a fifth of the data, moved onto the new shard.",
+              correct: false,
+              explanation:
+                "That is what the new shard should end up with, but hash mod 5 sends most keys somewhere different from hash mod 4, not only to the new shard.",
+            },
+            {
+              text: "About 3.2 TB, four fifths of the data.",
+              correct: true,
+              explanation:
+                "A key stays put only when its hash gives the same remainder for 4 and 5, about 1 key in 5. The rest, 3.2 of 4 TB, moves, while the system is serving traffic.",
+            },
+            {
+              text: "Nothing: existing data stays where it is, and only new keys go to the fifth shard.",
+              correct: false,
+              explanation:
+                "Then reads would look for existing keys on the shard hash mod 5 points to, and not find them there.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A ring instead",
+        body: `[[consistentHashing|Consistent hashing]] puts the hash values on a ring. Each server sits at a position on it, and each key belongs to the first server at or after the key's own position, going round. A new server takes over only the keys just before its position; every other key stays where it is.
+
+In the diagram, the marks on the ring are the servers and the longer marks are where the next one would go.`,
+        widget: "consistentHashing",
+        question: {
+          prompt: "On a hash ring, which keys move when a server is added?",
+          options: [
+            {
+              text: "Only the keys between the new server's position and the position before it, all of them to the new server.",
+              correct: true,
+              explanation:
+                "Those keys now meet the new server first going round the ring. For every other key, the next server along has not changed.",
+            },
+            {
+              text: "An equal share of keys from every server, so all servers stay balanced.",
+              correct: false,
+              explanation:
+                "With one position per server, the new server takes keys only from its one neighbour. Spreading the take across all servers needs virtual nodes, the next step.",
+            },
+            {
+              text: "Every key, because the ring has more servers on it now.",
+              correct: false,
+              explanation:
+                "That is the hash mod N problem. On the ring, a key's server changes only if the new server lands right before it.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Virtual nodes",
+        body: `With one position each, servers land at random spots, so some cover a much longer stretch of the ring than others; the bars show it. Turn on virtual nodes: each server gets 100 positions spread around the ring.`,
+        widget: "consistentHashing",
+        question: {
+          prompt: "What do many positions per server (virtual nodes) improve?",
+          options: [
+            {
+              text: "Each server's share evens out, and a new or removed server takes or gives keys to all the others, not only one neighbour.",
+              correct: true,
+              explanation:
+                "Many short stretches average out, so shares come close to equal. And since a server's positions are spread out, the keys it takes over come from every other server.",
+            },
+            {
+              text: "Fewer keys move when a server is added.",
+              correct: false,
+              explanation:
+                "On average about 1 key in N + 1 moves either way. With one position, the number depends on where the new server happens to land, which can be far from average; with many positions it stays close to that average. Mostly, virtual nodes change where the moved keys come from.",
+            },
+            {
+              text: "Keys no longer need to be hashed.",
+              correct: false,
+              explanation:
+                "Keys are still hashed to find their place on the ring; virtual nodes only change where servers sit.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Where this is used",
+        body: `Many distributed databases and caches place data with a hash ring and virtual nodes, so machines can be added or replaced while most data stays put. Even so, adding a machine still copies its fair share of data over the network, and the busiest single key still lives on one shard however the ring is drawn. Choosing the shard key well matters as much as the placement scheme.`,
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));

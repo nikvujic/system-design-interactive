@@ -61,6 +61,21 @@ export const GLOSSARY = {
     definition:
       "The number of replicas that must take part for an operation to count: W replicas confirm a write, and a read asks R replicas and keeps the newest answer.",
   },
+  sharding: {
+    term: "Sharding",
+    definition:
+      "Splitting data across several databases, called shards, so each holds and serves only part of it. Replicas copy all of the data; shards divide it.",
+  },
+  shardKey: {
+    term: "Shard key",
+    definition:
+      "The field that decides which shard a record lives on, such as a user id. Every query that knows the key goes to one shard; queries that do not must ask them all.",
+  },
+  consistentHashing: {
+    term: "Consistent hashing",
+    definition:
+      "Placing servers and keys at positions on a ring of hash values, with each key going to the next server along. Adding or removing a server moves only the keys next to it.",
+  },
   connectionPool: {
     term: "Connection pool",
     definition:
