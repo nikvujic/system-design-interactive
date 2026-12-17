@@ -19,6 +19,8 @@ export const PRICES = {
   cacheItemKb: 10,
   /** A managed load balancer, at a flat price. */
   loadBalancer: 20,
+  /** A managed message queue, at a flat price; real ones also charge per message, which is not modeled. */
+  queue: 10,
 } as const;
 
 export interface NodeCost {
@@ -46,7 +48,10 @@ export function nodeCost(node: Node): NodeCost {
       return { id, monthly: 0, explanation: "the users; not part of the bill" };
     case "load_balancer":
       return { id, monthly: PRICES.loadBalancer, explanation: `flat ${dollars(PRICES.loadBalancer)}` };
+    case "queue":
+      return { id, monthly: PRICES.queue, explanation: `flat ${dollars(PRICES.queue)}` };
     case "server":
+    case "worker":
       return {
         id,
         monthly: node.cores * PRICES.serverPerCore,

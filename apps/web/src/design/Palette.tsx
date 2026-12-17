@@ -11,12 +11,11 @@ const GROUPS: { title: string; kinds: NodeKind[] }[] = [
   { title: "Edge", kinds: ["load_balancer"] },
   { title: "Compute", kinds: ["server"] },
   { title: "Data", kinds: ["cache", "database"] },
+  { title: "Background work", kinds: ["queue", "worker"] },
 ];
 
 /** Components planned for later waves of the catalog, shown so the palette's growth is visible. */
 const LATER: { icon: IconName; label: string }[] = [
-  { icon: "queue", label: "Queue" },
-  { icon: "worker", label: "Worker" },
   { icon: "cdn", label: "CDN" },
   { icon: "storage", label: "Object storage" },
   { icon: "gateway", label: "API gateway" },

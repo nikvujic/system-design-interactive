@@ -27,6 +27,38 @@ const cache = (id: string) => ({
   lookupTime: { kind: "constant", ms: 0.01 },
 });
 
+const queue = (id: string) => ({ id, type: "queue", maxDepth: 10_000 });
+
+const worker = (id: string) => ({
+  id,
+  type: "worker",
+  cores: 2,
+  serviceTime: { kind: "constant", ms: 20 },
+});
+
+/** Users -> server, which hands slow work to a queue that two workers take it from, writing to a database. */
+function backgroundWork() {
+  return {
+    schemaVersion: 2,
+    nodes: [
+      { id: "users", type: "clients", requestsPerSecond: 500, writeShare: 0 },
+      server("api"),
+      queue("jobs"),
+      worker("worker-1"),
+      worker("worker-2"),
+      database("db"),
+    ],
+    edges: [
+      { from: "users", to: "api" },
+      { from: "api", to: "jobs" },
+      { from: "jobs", to: "worker-1" },
+      { from: "jobs", to: "worker-2" },
+      { from: "worker-1", to: "db" },
+      { from: "worker-2", to: "db" },
+    ],
+  };
+}
+
 /** Users -> load balancer -> two servers: the example from the docs. */
 function validDesign() {
   return {
@@ -73,7 +105,7 @@ describe("parseDesign", () => {
 
   it("rejects an unknown component type", () => {
     const design = validDesign();
-    design.nodes.push({ id: "q", type: "queue" } as never);
+    design.nodes.push({ id: "x", type: "mainframe" } as never);
     expect(errorsOf(design)[0]).toMatch(/^nodes\[4\]\.type: /);
   });
 
@@ -180,6 +212,54 @@ describe("parseDesign", () => {
       design.edges.push({ from: "lb", to: "ghost" }, { from: "api-1", to: "users" });
       expect(errorsOf(design).length).toBeGreaterThanOrEqual(3);
     });
+  });
+});
+
+describe("parseDesign with background work", () => {
+  it("accepts a server handing work to a queue that workers take it from", () => {
+    expect(parseDesign(backgroundWork()).ok).toBe(true);
+  });
+
+  it("allows queues only after servers, and workers only after queues", () => {
+    expect(canSendTo("server", "queue")).toBe(true);
+    expect(canSendTo("queue", "worker")).toBe(true);
+    expect(canSendTo("worker", "database")).toBe(true);
+    expect(canSendTo("clients", "queue")).toBe(false);
+    expect(canSendTo("load_balancer", "worker")).toBe(false);
+    expect(canSendTo("queue", "server")).toBe(false);
+    expect(canSendTo("worker", "queue")).toBe(false);
+  });
+
+  it("needs a worker for every queue and a queue for every worker", () => {
+    const design = backgroundWork();
+    const noWorkers = { ...design, edges: design.edges.filter((edge) => edge.from !== "jobs") };
+    expect(errorsOf(noWorkers)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('Queue "jobs" needs at least one worker'),
+        expect.stringContaining('Worker "worker-1" needs a queue to take work from'),
+      ]),
+    );
+  });
+
+  it("lets a worker take work from only one queue and a server hand work to only one", () => {
+    const design = backgroundWork();
+    design.nodes.push(queue("more"));
+    design.edges.push({ from: "api", to: "more" }, { from: "more", to: "worker-1" });
+    expect(errorsOf(design)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('Server "api" can connect to only one queue for now'),
+        expect.stringContaining('Worker "worker-1" can take work from only one queue'),
+      ]),
+    );
+  });
+
+  it("lets a worker write to only one database", () => {
+    const design = backgroundWork();
+    design.nodes.push(database("db-2"));
+    design.edges.push({ from: "worker-1", to: "db-2" });
+    expect(errorsOf(design)).toEqual([
+      expect.stringContaining('Worker "worker-1" can connect to only one database'),
+    ]);
   });
 });
 

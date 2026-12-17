@@ -1,5 +1,6 @@
 import type { Design, Node, ServiceTimeSpec } from "@sdi/schema";
 import { LruCache } from "./lru-cache";
+import { type Consumer, MessageQueue } from "./message-queue";
 import type { ParticleSampler } from "./particles";
 import { zipfPicker } from "./popularity";
 import { createStream } from "./random";
@@ -23,6 +24,8 @@ export interface BuiltDesign {
   caches: Map<string, LruCache>;
   /** The read replicas of each database that has them. */
   replications: Map<string, Replication>;
+  /** Message queues, by node id. Their workers are in `servers`. */
+  queues: Map<string, MessageQueue>;
   sources: Map<string, PoissonSource>;
 }
 
@@ -76,9 +79,14 @@ export function buildDesign(
     0,
     ...design.nodes.map((node) => (node.type === "clients" ? node.dataItems : 0)),
   );
+  // Queues too, so workers can be attached to them whatever order the nodes come in.
+  const queues = new Map<string, MessageQueue>();
   for (const node of design.nodes) {
     if (node.type === "cache") caches.set(node.id, new LruCache(node.capacityItems, itemCount));
+    if (node.type === "queue") queues.set(node.id, new MessageQueue(sim, node.maxDepth));
   }
+  /** Jobs get their own ids, below zero, so they never share one with a client's request. */
+  let lastJobId = 0;
   /** The connection from `id` to a node of this type, if it has one. */
   const edgeTo = (id: string, type: Node["type"]) =>
     edgesFrom(id).find((index) => design.nodes.find((n) => n.id === design.edges[index]!.to)?.type === type);
@@ -95,6 +103,22 @@ export function buildDesign(
    * removing are not simulated as work: a real server does them without making the client wait.
    */
   const callFrom = (id: string): ServerConfig["call"] => {
+    const data = dataCallFrom(id);
+    const queueEdge = edgeTo(id, "queue");
+    if (queueEdge === undefined) return data;
+    // A server with a queue hands each request's remaining work to it as a job, then answers the
+    // client without waiting for the job; a refused job fails the request.
+    const publish = (request: SimRequest, reply: (outcome: Outcome) => void) => {
+      const job: SimRequest = { id: --lastJobId, createdAt: sim.now, write: true };
+      if (request.item !== undefined) job.item = request.item;
+      ask(queueEdge, job, reply);
+    };
+    if (!data) return publish;
+    return (request, reply) =>
+      data(request, (outcome) => (outcome === "ok" ? publish(request, reply) : reply(outcome)));
+  };
+  /** The database and cache calls a server or worker makes, following cache-aside with a cache. */
+  const dataCallFrom = (id: string): ServerConfig["call"] => {
     const databaseEdge = edgeTo(id, "database");
     const cacheEdge = edgeTo(id, "cache");
     if (databaseEdge === undefined) return undefined;
@@ -186,6 +210,36 @@ export function buildDesign(
         );
         break;
       }
+      case "queue": {
+        const queue = queues.get(node.id)!;
+        receivers.set(node.id, (job) => job.reply!(queue.publish(job)));
+        break;
+      }
+      case "worker": {
+        const queueEdge = design.edges.findIndex((edge) => edge.to === node.id && queues.has(edge.from));
+        const queue = queues.get(design.edges[queueEdge]!.from)!;
+        const consumer: Consumer = {
+          worker: new Server(
+            sim,
+            {
+              cores: node.cores,
+              // Jobs wait in the queue, not in the worker.
+              queueCapacity: 0,
+              serviceTime: toServiceTime(node.serviceTime),
+              call: dataCallFrom(node.id),
+              holdCoreWhileCalling: true,
+              onCoreFree: () => queue.pull(consumer),
+            },
+            createStream(seed, node.id),
+            () => {},
+          ),
+          send: (job) => deliver(queueEdge, job),
+        };
+        queue.addConsumer(consumer);
+        servers.set(node.id, consumer.worker);
+        receivers.set(node.id, (job) => consumer.worker.receive(job));
+        break;
+      }
       case "cache": {
         const lookups = new Server(
           sim,
@@ -260,5 +314,5 @@ export function buildDesign(
       }
     }
   }
-  return { servers, caches, replications, sources };
+  return { servers, caches, replications, queues, sources };
 }

@@ -27,6 +27,7 @@ export function quickSetting(node: Node): QuickSetting | undefined {
   switch (node.type) {
     case "server":
     case "database":
+    case "worker":
       return {
         field: "cores",
         value: node.cores,

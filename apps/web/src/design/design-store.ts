@@ -36,6 +36,13 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     readTime: { kind: "lognormal", medianMs: 0.5, p99Ms: 2.5 },
     writeTime: { kind: "lognormal", medianMs: 2, p99Ms: 6 },
   }),
+  queue: (id) => ({ id, type: "queue", maxDepth: 100_000 }),
+  worker: (id) => ({
+    id,
+    type: "worker",
+    cores: 2,
+    serviceTime: { kind: "lognormal", medianMs: 20, p99Ms: 80 },
+  }),
   cache: (id) => ({
     id,
     type: "cache",
@@ -61,6 +68,8 @@ const ID_PREFIX: Record<NodeKind, string> = {
   server: "server",
   database: "db",
   cache: "cache",
+  queue: "queue",
+  worker: "worker",
 };
 
 /** The first free id like `server-3` for a new node of this kind. */

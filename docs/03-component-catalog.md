@@ -111,6 +111,11 @@ Per-invocation billing, near-unlimited concurrency, **cold starts** (100 ms-1 s+
 ### Worker (Queue Consumer)
 Like a server, but pulls from a queue at its own pace. Configured with concurrency and handlers.
 
+**Implemented so far:** cores (default 2) and job time (default median 20 ms, p99 80 ms). A worker takes jobs from
+exactly one queue, one per core at a time, and may write to one database. A job keeps its core until it is
+completely done, including the database write, as a worker thread blocked on a query does (servers, by
+contrast, free the core while waiting). See [ADR 0003](adr/0003-background-work-through-queues.md).
+
 ---
 
 ## 3.5 Data stores
@@ -175,6 +180,13 @@ Elasticsearch-like: expensive queries, indexing lag.
 Key metrics: **queue depth, consumer lag (oldest message age)**, end-to-end processing time.
 Teaches: absorbing spikes, decoupling, and the fact that a queue hides overload until it doesn't.
 
+**Implemented so far:** max depth (default 100,000 jobs). A server connected to a queue hands it one job per
+request, after its own work (and any cache or database call) succeeds, and answers the client without waiting
+for the job. A job goes straight to a worker with a free core, otherwise waits, oldest first; a full queue
+refuses the job, and the request that tried to add it fails. Several workers can take jobs from one queue.
+Live metrics: jobs waiting (depth), the oldest job's age (consumer lag), and jobs taken in and refused per
+second. Delivery is exactly once with no visibility timeout or dead-letter queue yet.
+
 ### Log / Stream (Kafka-like) (later)
 Partitions, consumer groups, ordering per partition, retention, throughput per partition. Teaches partition count as a parallelism cap.
 
@@ -223,6 +235,8 @@ Displayed as "$/month at this traffic level". Cost is part of every problem's sc
 | Server | $30 per core |
 | Database | $60 per core, for the primary and for each read replica |
 | Cache | $25, plus $15 per GB of memory, estimated at 10 KB per item |
+| Worker | $30 per core, like a server |
+| Queue | $10 flat; per-message charges are not modeled |
 | Load balancer | $20 |
 | Clients | none (they are the users) |
 

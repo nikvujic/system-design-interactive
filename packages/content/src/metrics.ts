@@ -65,6 +65,13 @@ export const METRICS = {
     consequence:
       "While a replica lags, reads sent to it can return data that a recent write has already changed.",
   },
+  jobAge: {
+    term: "Oldest job",
+    definition:
+      "How long the oldest job in the queue has waited for a worker: how far behind the workers are.",
+    consequence:
+      "Users do not wait for queued jobs, so a growing backlog shows up here first, not in errors or latency. If it keeps climbing, the workers cannot keep up.",
+  },
   staleReads: {
     term: "Stale reads",
     definition:

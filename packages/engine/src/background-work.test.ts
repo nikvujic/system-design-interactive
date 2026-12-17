@@ -1,0 +1,133 @@
+import { type Design, parseDesign } from "@sdi/schema";
+import { describe, expect, it } from "vitest";
+import { LiveRun } from "./live-run";
+import { runDesign } from "./run-design";
+import { seconds } from "./time";
+
+function design(input: unknown): Design {
+  const result = parseDesign(input);
+  if (!result.ok) throw new Error(result.errors.join("\n"));
+  return result.design;
+}
+
+/**
+ * Users -> a fast server, which hands each request's slow part to a queue. Workers take the jobs:
+ * each worker core does one 20 ms job at a time, so one 2-core worker finishes at most 100 jobs per
+ * second. The server itself needs 1 ms per request, far below its limit at these rates.
+ */
+function backgroundWork(options: {
+  requestsPerSecond: number;
+  maxDepth?: number;
+  workers?: number;
+  database?: boolean;
+}): Design {
+  const workers = Array.from({ length: options.workers ?? 1 }, (_, i) => `worker-${i + 1}`);
+  return design({
+    schemaVersion: 2,
+    nodes: [
+      { id: "users", type: "clients", requestsPerSecond: options.requestsPerSecond, writeShare: 0 },
+      {
+        id: "api",
+        type: "server",
+        cores: 4,
+        queueCapacity: 100,
+        serviceTime: { kind: "constant", ms: 1 },
+      },
+      { id: "jobs", type: "queue", maxDepth: options.maxDepth ?? 1_000_000 },
+      ...workers.map((id) => ({ id, type: "worker", cores: 2, serviceTime: { kind: "constant", ms: 20 } })),
+      ...(options.database
+        ? [
+            {
+              id: "db",
+              type: "database",
+              cores: 4,
+              maxConnections: 100,
+              readTime: { kind: "constant", ms: 1 },
+              writeTime: { kind: "constant", ms: 10 },
+            },
+          ]
+        : []),
+    ],
+    edges: [
+      { from: "users", to: "api" },
+      { from: "api", to: "jobs" },
+      ...workers.map((id) => ({ from: "jobs", to: id })),
+      ...(options.database ? workers.map((id) => ({ from: id, to: "db" })) : []),
+    ],
+  });
+}
+
+function run(input: Design, runSeconds: number) {
+  const live = new LiveRun(input, { seed: 1 });
+  live.advance(seconds(runSeconds));
+  const metrics = live.metrics(5);
+  const node = (id: string) => metrics.nodes.find((n) => n.id === id)!;
+  return { metrics, node };
+}
+
+describe("background work through a queue", () => {
+  it("answers clients without waiting for the job", () => {
+    const { metrics, node } = run(backgroundWork({ requestsPerSecond: 50 }), 10);
+    // The server's 1 ms is all a client waits for; the 20 ms job happens afterwards.
+    expect(metrics.latency?.p99Ms).toBeLessThan(3);
+    expect(metrics.errorRate).toBe(0);
+    expect(node("worker-1").completedPerSecond).toBeCloseTo(50, -1);
+  });
+
+  it("keeps the queue short while workers keep up", () => {
+    const { node } = run(backgroundWork({ requestsPerSecond: 50 }), 10);
+    expect(node("worker-1").utilization).toBeCloseTo(0.5, 1);
+    expect(node("jobs").queueLength).toBeLessThan(10);
+    expect(node("jobs").oldestJobAgeMs).toBeLessThan(100);
+  });
+
+  it("lets the queue grow by the difference when jobs arrive faster than workers finish them", () => {
+    const { metrics, node } = run(backgroundWork({ requestsPerSecond: 150 }), 20);
+    // 150 jobs a second in, 100 out: about 50 more wait every second, about 1,000 after 20 seconds.
+    expect(node("jobs").queueLength).toBeGreaterThan(800);
+    expect(node("jobs").queueLength).toBeLessThan(1200);
+    // The oldest job has waited about a third of the run: 1,000 jobs ahead at 100 a second.
+    expect(node("jobs").oldestJobAgeMs).toBeGreaterThan(5000);
+    expect(node("worker-1").utilization).toBeCloseTo(1, 1);
+    // Clients still get fast answers: the backlog is hidden from them.
+    expect(metrics.errorRate).toBe(0);
+    expect(metrics.latency?.p99Ms).toBeLessThan(3);
+  });
+
+  it("fails the requests whose jobs a full queue refuses", () => {
+    const { metrics, node } = run(backgroundWork({ requestsPerSecond: 150, maxDepth: 100 }), 20);
+    // Workers take 100 jobs a second and the queue stays full, so about 50 of 150 are refused.
+    expect(metrics.errorRate).toBeCloseTo(1 / 3, 1);
+    expect(node("jobs").rejectedPerSecond).toBeCloseTo(50, -1);
+    expect(node("jobs").queueLength).toBeLessThanOrEqual(100);
+  });
+
+  it("shares one queue's jobs between several workers", () => {
+    const { node } = run(backgroundWork({ requestsPerSecond: 150, workers: 2 }), 20);
+    // Two workers finish up to 200 jobs a second, so 150 leaves each about 75% busy.
+    expect(node("worker-1").completedPerSecond).toBeCloseTo(75, -1);
+    expect(node("worker-2").completedPerSecond).toBeCloseTo(75, -1);
+    expect(node("jobs").queueLength).toBeLessThan(20);
+  });
+
+  it("keeps a job's core while it writes to the database", () => {
+    const { node } = run(backgroundWork({ requestsPerSecond: 50, database: true }), 10);
+    // 20 ms of work plus a 10 ms write hold a core for 30 ms: 50 jobs a second keep 1.5 of 2 cores busy.
+    expect(node("worker-1").utilization).toBeCloseTo(0.75, 1);
+    expect(node("db").completedPerSecond).toBeCloseTo(50, -1);
+  });
+
+  it("reports the backlog left at the end of a scenario run", () => {
+    const result = runDesign(backgroundWork({ requestsPerSecond: 150 }), { durationSeconds: 20, seed: 1 });
+    const queue = result.nodes.find((n) => n.id === "jobs");
+    expect(queue?.jobsWaitingAtEnd).toBeGreaterThan(800);
+    expect(queue?.oldestJobAgeMs).toBeGreaterThan(5000);
+    expect(result.errorRate).toBe(0);
+  });
+
+  it("gives the same results for the same seed", () => {
+    const a = run(backgroundWork({ requestsPerSecond: 150, maxDepth: 300 }), 15).metrics;
+    const b = run(backgroundWork({ requestsPerSecond: 150, maxDepth: 300 }), 15).metrics;
+    expect(a).toEqual(b);
+  });
+});

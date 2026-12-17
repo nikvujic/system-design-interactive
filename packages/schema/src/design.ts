@@ -295,21 +295,75 @@ export const CacheNodeSchema = z.object({
   ),
 });
 
+/**
+ * A message queue: servers hand it work to do later, and workers take that work from it, oldest
+ * first. Handing work over and taking it are instant; a full queue refuses new work.
+ */
+export const QueueNodeSchema = z.object({
+  ...NodeBase,
+  type: z.literal("queue"),
+  /** Jobs it can hold waiting for a worker; beyond this, new jobs are refused. */
+  maxDepth: z
+    .number()
+    .int()
+    .min(1)
+    .max(10_000_000)
+    .meta(
+      field({
+        title: "Max depth",
+        unit: "jobs",
+        description:
+          "Jobs that can wait for a worker. When the queue is full, new jobs are refused, and so are the requests that tried to add them.",
+      }),
+    ),
+});
+
+/**
+ * A worker: takes jobs from a queue and does them, one per core at a time. A job keeps its core
+ * until it is completely done, including a write to the database, as a worker thread does.
+ */
+export const WorkerNodeSchema = z.object({
+  ...NodeBase,
+  type: z.literal("worker"),
+  cores: z
+    .number()
+    .int()
+    .min(1)
+    .max(256)
+    .meta(
+      field({
+        title: "Cores",
+        description: "Jobs done at the same time, one per core. A job holds its core until it is finished.",
+      }),
+    ),
+  serviceTime: ServiceTimeSchema.meta(
+    field({
+      title: "Job time",
+      description:
+        "How long one job takes to process, not counting waiting in the queue or for the database.",
+    }),
+  ),
+});
+
 export const NodeSchema = z.discriminatedUnion("type", [
   ClientsNodeSchema,
   LoadBalancerNodeSchema,
   ServerNodeSchema,
   DatabaseNodeSchema,
   CacheNodeSchema,
+  QueueNodeSchema,
+  WorkerNodeSchema,
 ]);
 
 /** Which node types each node type can send requests to. */
 const SENDS_TO: Record<Node["type"], readonly Node["type"][]> = {
   clients: ["load_balancer", "server"],
   load_balancer: ["load_balancer", "server"],
-  server: ["cache", "database"],
+  server: ["cache", "database", "queue"],
   database: [],
   cache: [],
+  queue: ["worker"],
+  worker: ["database"],
 };
 
 /** Whether a connection between these node types is allowed. Used by validation and the editor. */
@@ -323,6 +377,8 @@ const TYPE_NAME: Record<Node["type"], string> = {
   server: "server",
   database: "database",
   cache: "cache",
+  queue: "queue",
+  worker: "worker",
 };
 
 export const EdgeSchema = z.object({ from: NodeId, to: NodeId });
@@ -445,12 +501,46 @@ export const DesignSchema = z
           path,
         });
       }
+      if (node.type === "queue" && count === 0) {
+        ctx.addIssue({
+          code: "custom",
+          message: `Queue "${node.id}" needs at least one worker to take its jobs`,
+          path,
+        });
+      }
+      if (node.type === "worker") {
+        const queues = design.edges.filter(
+          (edge) => edge.to === node.id && design.nodes.find((n) => n.id === edge.from)?.type === "queue",
+        ).length;
+        if (queues === 0) {
+          ctx.addIssue({
+            code: "custom",
+            message: `Worker "${node.id}" needs a queue to take work from`,
+            path,
+          });
+        }
+        if (queues > 1) {
+          ctx.addIssue({
+            code: "custom",
+            message: `Worker "${node.id}" can take work from only one queue for now`,
+            path,
+          });
+        }
+        if (callsTo(node.id, "database") > 1) {
+          ctx.addIssue({
+            code: "custom",
+            message: `Worker "${node.id}" can connect to only one database for now`,
+            path,
+          });
+        }
+      }
       if (node.type === "server") {
         const databases = callsTo(node.id, "database");
         const caches = callsTo(node.id, "cache");
         for (const [type, calls] of [
           ["database", databases],
           ["cache", caches],
+          ["queue", callsTo(node.id, "queue")],
         ] as const) {
           if (calls > 1) {
             ctx.addIssue({
@@ -516,6 +606,8 @@ export type LoadBalancerNode = z.infer<typeof LoadBalancerNodeSchema>;
 export type ServerNode = z.infer<typeof ServerNodeSchema>;
 export type DatabaseNode = z.infer<typeof DatabaseNodeSchema>;
 export type CacheNode = z.infer<typeof CacheNodeSchema>;
+export type QueueNode = z.infer<typeof QueueNodeSchema>;
+export type WorkerNode = z.infer<typeof WorkerNodeSchema>;
 export type Node = z.infer<typeof NodeSchema>;
 export type Edge = z.infer<typeof EdgeSchema>;
 export type Design = z.infer<typeof DesignSchema>;
@@ -567,6 +659,8 @@ export function nodeJsonSchema(type: Node["type"]): JsonSchema {
     server: ServerNodeSchema,
     database: DatabaseNodeSchema,
     cache: CacheNodeSchema,
+    queue: QueueNodeSchema,
+    worker: WorkerNodeSchema,
   }[type];
   return z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as JsonSchema;
 }

@@ -50,6 +50,24 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
         );
       return figures;
     }
+    case "queue":
+      return [
+        [
+          "Waiting",
+          `${(m.queueLength ?? 0).toLocaleString("en-US")} / ${node.maxDepth.toLocaleString("en-US")}`,
+        ],
+        ["Oldest job", (m.queueLength ?? 0) === 0 ? "none waiting" : lag(m.oldestJobAgeMs ?? 0)],
+        ["Taken in", perSecond(m.completedPerSecond)],
+        ["Refused", perSecond(m.rejectedPerSecond)],
+      ];
+    case "worker": {
+      const figures: [string, string][] = [
+        ["Busy", percent(m.utilization)],
+        ["Jobs done", perSecond(m.completedPerSecond)],
+      ];
+      if (fetchesData) figures.push(["Failed by data", perSecond(m.failedPerSecond)]);
+      return figures;
+    }
     case "cache":
       return [
         ["Hit rate", percent(m.hitRate)],
@@ -68,6 +86,8 @@ const EXPLAINED: Partial<Record<string, MetricId>> = {
   Busy: "utilization",
   "Replicas busy": "utilization",
   Queue: "queue",
+  Waiting: "queue",
+  "Oldest job": "jobAge",
   "Hit rate": "hitRate",
   "Replication lag": "replicationLag",
   "Stale reads": "staleReads",

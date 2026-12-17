@@ -2,6 +2,7 @@ import type { Design, Node } from "@sdi/schema";
 import { buildDesign } from "./build-design";
 import { Histogram } from "./histogram";
 import type { LruCache } from "./lru-cache";
+import type { MessageQueue } from "./message-queue";
 import { type Particle, ParticleSampler } from "./particles";
 import { createStream } from "./random";
 import type { ReplicaTotals, Replication } from "./replication";
@@ -25,7 +26,7 @@ export interface LiveNodeMetrics {
   /** Servers, databases and caches, over the window: requests answered and turned away per second. */
   completedPerSecond?: number;
   rejectedPerSecond?: number;
-  /** Servers only, over the window: requests per second that failed because the cache or database refused them. */
+  /** Servers and workers, over the window: requests or jobs per second that failed because the cache or database refused them. */
   failedPerSecond?: number;
   /** Servers, databases and caches, over the window: average share of busy cores, from 0 to 1. */
   utilization?: number;
@@ -46,6 +47,12 @@ export interface LiveNodeMetrics {
   hitRate?: number;
   /** Caches only, right now: items stored. */
   storedItems?: number;
+  /**
+   * Queues only. Over the window, `completedPerSecond` and `rejectedPerSecond` count jobs taken in
+   * and refused. Right now, `queueLength` is the jobs waiting for a worker and this is how long the
+   * oldest of them has waited, in milliseconds (0 with none waiting).
+   */
+  oldestJobAgeMs?: number;
 }
 
 /** Traffic on one connection over the window. */
@@ -79,7 +86,7 @@ export interface LiveMetrics {
   eventsProcessed: number;
 }
 
-/** Running totals of one server, database or cache, read at the start of a bucket. */
+/** Running totals of one server, database, cache, worker or queue, read at the start of a bucket. */
 interface ServerReading {
   completed: number;
   rejected: number;
@@ -116,6 +123,7 @@ export class LiveRun {
   private readonly servers: Map<string, Server>;
   private readonly caches: Map<string, LruCache>;
   private readonly replications: Map<string, Replication>;
+  private readonly queues: Map<string, MessageQueue>;
   private readonly sources: Map<string, PoissonSource>;
   private readonly buckets: Bucket[] = [];
   private readonly particles: ParticleSampler;
@@ -143,6 +151,7 @@ export class LiveRun {
     this.servers = built.servers;
     this.caches = built.caches;
     this.replications = built.replications;
+    this.queues = built.queues;
     this.sources = built.sources;
     this.startBucket();
     const tick = (sim: Simulation) => {
@@ -233,6 +242,19 @@ export class LiveRun {
             requestsPerSecond: this.sources.get(node.id)!.ratePerSecond,
           };
         }
+        const queue = this.queues.get(node.id);
+        if (queue) {
+          const { accepted, rejected } = queue.stats;
+          const start = first.servers.get(node.id)!;
+          return {
+            id: node.id,
+            type: node.type,
+            completedPerSecond: perSecond(accepted - start.completed),
+            rejectedPerSecond: perSecond(rejected - start.rejected),
+            queueLength: queue.depth,
+            oldestJobAgeMs: queue.oldestAge / MICROS_PER_MS,
+          };
+        }
         const server = this.servers.get(node.id);
         if (node.type === "load_balancer" || !server) return { id: node.id, type: node.type };
         const stats = server.stats;
@@ -259,9 +281,9 @@ export class LiveRun {
               : (stats.busyCoreMicros - start.busyCoreMicros) / (now - first.start) / server.cores,
           inService: server.inService,
           queueLength: server.queueLength,
-          ...(node.type === "server" && {
+          ...(node.type === "server" && { waitingOnCalls: server.waitingOnCalls }),
+          ...((node.type === "server" || node.type === "worker") && {
             failedPerSecond: perSecond(stats.failed - start.failed),
-            waitingOnCalls: server.waitingOnCalls,
           }),
           ...(replication &&
             replicas && {
@@ -317,6 +339,10 @@ export class LiveRun {
       const misses = cache?.misses ?? 0;
       const replicas = this.replications.get(id)?.totals;
       servers.set(id, { completed, rejected, failed, busyCoreMicros, hits, misses, replicas });
+    }
+    for (const [id, queue] of this.queues) {
+      const { accepted, rejected } = queue.stats;
+      servers.set(id, { completed: accepted, rejected, failed: 0, busyCoreMicros: 0, hits: 0, misses: 0 });
     }
     this.buckets.push({
       start: this.sim.now,

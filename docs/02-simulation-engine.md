@@ -177,7 +177,10 @@ core and then:
 - without a database, responds;
 - with a database, sends one query and waits for the answer before it responds;
 - with a cache and a database, follows cache-aside: a read looks the item up in the cache, and on a miss queries
-  the database and stores the item; a write goes to the database and then removes the item from the cache.
+  the database and stores the item; a write goes to the database and then removes the item from the cache;
+- with a queue, after the steps above succeed, hands the queue one job and responds without waiting for it. A
+  refused job fails the request. Workers take jobs from the queue and, with a database, write once per job
+  ([ADR 0003](adr/0003-background-work-through-queues.md)).
   Storing and removing cost no simulated time. A lookup the cache refuses fails the request.
 
 Configurable handlers and a choice of presets are not implemented yet.

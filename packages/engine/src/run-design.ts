@@ -44,6 +44,12 @@ export interface NodeResult {
    */
   replicas?: { count: number; completed: number; rejected: number; utilization: number };
   staleReadShare?: number;
+  /**
+   * Queues only: `completed` and `rejected` count jobs taken in and refused; these are the jobs still
+   * waiting at the end of the run and how long the oldest of them had waited, in milliseconds.
+   */
+  jobsWaitingAtEnd?: number;
+  oldestJobAgeMs?: number;
 }
 
 export interface RunResult {
@@ -98,7 +104,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     }
   };
 
-  const { servers, caches, replications, sources } = buildDesign(sim, design, options.seed, record);
+  const { servers, caches, replications, queues, sources } = buildDesign(sim, design, options.seed, record);
   for (const step of trafficSchedule(design, options.traffic ?? [])) {
     sim.schedule(step.atMicros, () => sources.get(step.clients)?.setRate(step.requestsPerSecond));
   }
@@ -114,7 +120,18 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     errorRate: finished === 0 ? 0 : rejected / finished,
     throughputPerSecond: completed / measuredSeconds,
     latency: summarizeLatency(latencies),
-    nodes: design.nodes.map((node) => {
+    nodes: design.nodes.map((node): NodeResult => {
+      const queue = queues.get(node.id);
+      if (queue) {
+        return {
+          id: node.id,
+          type: node.type,
+          completed: queue.stats.accepted,
+          rejected: queue.stats.rejected,
+          jobsWaitingAtEnd: queue.depth,
+          oldestJobAgeMs: queue.oldestAge / MICROS_PER_MS,
+        };
+      }
       const server = servers.get(node.id);
       if (!server) return { id: node.id, type: node.type };
       const stats = server.stats;

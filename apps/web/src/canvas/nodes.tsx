@@ -217,6 +217,72 @@ function CacheNode({ data, id }: Props) {
   );
 }
 
+/**
+ * How a queue is doing: full is saturated, and a job that has waited over a second means the
+ * workers are falling behind. Users do not wait for queued jobs, so this is where trouble shows first.
+ */
+function queueHeat(m: LiveNodeMetrics | undefined, maxDepth: number): Heat {
+  if (m?.queueLength === undefined) return "idle";
+  if (m.queueLength >= maxDepth) return "saturated";
+  return (m.oldestJobAgeMs ?? 0) > 1000 ? "busy" : "ok";
+}
+
+function QueueNode({ data, id }: Props) {
+  const m = useNodeMetrics(id);
+  const { node } = data;
+  if (node.type !== "queue") return null;
+  const waiting = m?.queueLength ?? 0;
+  const refused = m?.rejectedPerSecond ?? 0;
+  return (
+    <Card
+      node={node}
+      detail={`up to ${node.maxDepth.toLocaleString("en-US")} jobs`}
+      heat={queueHeat(m, node.maxDepth)}
+      inputs
+      outputs
+    >
+      {m?.queueLength === undefined ? (
+        <Figures left="not running" />
+      ) : (
+        <>
+          <Bar
+            value={waiting / node.maxDepth}
+            label={`${waiting.toLocaleString("en-US")} waiting`}
+            className="queue"
+          />
+          <Figures
+            left={waiting === 0 ? "no backlog" : `oldest waited ${lag(m.oldestJobAgeMs ?? 0)}`}
+            right={refused > 0 ? `${perSecond(refused)} refused` : undefined}
+            rightBad
+          />
+        </>
+      )}
+    </Card>
+  );
+}
+
+function WorkerNode({ data, id }: Props) {
+  const m = useNodeMetrics(id);
+  const { node } = data;
+  if (node.type !== "worker") return null;
+  return (
+    <Card node={node} detail={cores(node.cores)} heat={heat(m?.utilization)} inputs outputs>
+      {m?.utilization === undefined ? (
+        <Figures left="not running" />
+      ) : (
+        <>
+          <Bar value={m.utilization} label={`${Math.round(m.utilization * 100)}%`} className="load" />
+          <Figures
+            left={`${perSecond(m.completedPerSecond)} jobs done`}
+            right={(m.failedPerSecond ?? 0) > 0 ? `${perSecond(m.failedPerSecond)} failed` : undefined}
+            rightBad
+          />
+        </>
+      )}
+    </Card>
+  );
+}
+
 /** One component per design node type. React Flow picks the component by the node's `type`. */
 export const nodeTypes = {
   clients: ClientsNode,
@@ -224,4 +290,6 @@ export const nodeTypes = {
   server: ServerNode,
   database: DatabaseNode,
   cache: CacheNode,
+  queue: QueueNode,
+  worker: WorkerNode,
 } satisfies NodeTypes;

@@ -44,6 +44,13 @@ export interface ServerConfig {
    * Without it, a request is answered as soon as it is processed.
    */
   call?: (request: SimRequest, reply: (outcome: Outcome) => void) => void;
+  /**
+   * With `call`, keep the request's core until the called node answers, as a worker thread blocked
+   * on a database write does. By default the core is freed for the next request while waiting.
+   */
+  holdCoreWhileCalling?: boolean;
+  /** Called when a core becomes free and nothing is waiting for it, so work can be handed over. */
+  onCoreFree?: () => void;
 }
 
 /** First-in, first-out queue. Avoids `Array.shift()`, which copies the whole array each time. */
@@ -190,30 +197,49 @@ export class Server {
 
   private finish(request: SimRequest): void {
     this.accumulate();
+    const { call } = this.config;
+    if (call && !request.background && this.config.holdCoreWhileCalling) {
+      call(request, (outcome) => {
+        this.accumulate();
+        this.busyCores--;
+        this.settle(request, outcome);
+        this.startNext();
+      });
+      return;
+    }
     this.busyCores--;
     if (request.background) {
       this.onDone(request, "ok");
-    } else if (this.config.call) {
+    } else if (call) {
       this.calling++;
-      this.config.call(request, (outcome) => this.answer(request, outcome));
+      call(request, (outcome) => {
+        this.accumulate();
+        this.calling--;
+        this.settle(request, outcome);
+      });
     } else {
       this.completed++;
       this.onDone(request, "ok");
     }
+    this.startNext();
+  }
+
+  /** The called node answered: the request leaves the server with that outcome. */
+  private settle(request: SimRequest, outcome: Outcome): void {
+    if (outcome === "ok") this.completed++;
+    else this.failed++;
+    this.onDone(request, outcome);
+  }
+
+  /** A core has become free: give it the next waiting request, or say it is free. */
+  private startNext(): void {
     const next = this.waiting.shift();
     if (next !== undefined) {
       if (next.background) this.waitingBackground--;
       this.start(next);
+    } else {
+      this.config.onCoreFree?.();
     }
-  }
-
-  /** The called node answered: the request leaves the server with that outcome. */
-  private answer(request: SimRequest, outcome: Outcome): void {
-    this.accumulate();
-    this.calling--;
-    if (outcome === "ok") this.completed++;
-    else this.failed++;
-    this.onDone(request, outcome);
   }
 
   private get inFlight(): number {

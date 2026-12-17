@@ -7,4 +7,6 @@ export const NODE_KIND: Record<Node["type"], { label: string; description: strin
   server: { label: "Server", description: "Runs request handlers" },
   cache: { label: "Cache", description: "Fast memory for hot data" },
   database: { label: "Database", description: "Stores the data" },
+  queue: { label: "Queue", description: "Holds jobs for later" },
+  worker: { label: "Worker", description: "Does queued jobs" },
 };

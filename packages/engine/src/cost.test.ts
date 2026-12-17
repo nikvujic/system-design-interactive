@@ -21,6 +21,16 @@ const database = (readReplicas: number): Node => ({
 });
 
 describe("cost", () => {
+  it("prices a worker like a server, per core, and a queue at a flat rate", () => {
+    expect(
+      nodeCost({ id: "w", type: "worker", cores: 3, serviceTime: { kind: "constant", ms: 20 } }).monthly,
+    ).toBe(3 * PRICES.serverPerCore);
+    expect(nodeCost({ id: "q", type: "queue", maxDepth: 1000 })).toMatchObject({
+      monthly: PRICES.queue,
+      explanation: expect.stringContaining("flat"),
+    });
+  });
+
   it("prices servers by their cores", () => {
     expect(nodeCost(server("api", 4))).toEqual({ id: "api", monthly: 120, explanation: "4 cores × $30" });
   });

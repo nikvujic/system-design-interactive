@@ -81,7 +81,9 @@ five people remains.
 
 ## Phase 4: Depth (ongoing)
 
-- Wave 2-3 components: Queue, Worker, CDN, Object storage, API Gateway, Regions/AZs, Autoscaling.
+- Wave 2-3 components: CDN, Object storage, API Gateway, Regions/AZs, Autoscaling. (Queue and Worker were
+  brought forward into Phase 2 so lessons can teach background work; see
+  [ADR 0003](adr/0003-background-work-through-queues.md).)
 - Chaos events and failure scenarios.
 - Reliability mechanics: retries, circuit breakers, health checks.
 - Traces + waterfall view.

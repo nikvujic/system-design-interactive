@@ -1,4 +1,5 @@
 import { type Design, parseDesign } from "@sdi/schema";
+import backgroundJobs from "../../../examples/background-jobs.json";
 import databaseBottleneck from "../../../examples/database-bottleneck.json";
 import databaseWithCache from "../../../examples/database-with-cache.json";
 import oneServerOverloaded from "../../../examples/one-server-overloaded.json";
@@ -27,6 +28,7 @@ export const EXAMPLES: readonly Example[] = [
   { file: "database-bottleneck.json", title: "Servers sharing a busy database", json: databaseBottleneck },
   { file: "database-with-cache.json", title: "Database with a cache", json: databaseWithCache },
   { file: "read-replicas.json", title: "Database with read replicas", json: readReplicas },
+  { file: "background-jobs.json", title: "Background jobs through a queue", json: backgroundJobs },
 ].map(({ file, title, json }) => ({ file, title, design: load(file, json) }));
 
 /** The design the Sandbox starts with on a first visit. */
