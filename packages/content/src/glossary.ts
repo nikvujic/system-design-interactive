@@ -36,6 +36,11 @@ export const GLOSSARY = {
     definition:
       "A waiting line for requests that arrive while every core is busy. Each component's queue has a size; when it is full, new requests are turned away.",
   },
+  loadShedding: {
+    term: "Load shedding",
+    definition:
+      "Turning some requests away on purpose, and quickly, when a component has more work than it can do, so the requests it accepts stay fast instead of every request waiting.",
+  },
   latency: {
     term: "Latency",
     definition:
