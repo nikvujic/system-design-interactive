@@ -71,6 +71,11 @@ export const GLOSSARY = {
     definition:
       "The field that decides which shard a record lives on, such as a user id. Every query that knows the key goes to one shard; queries that do not must ask them all.",
   },
+  hotKey: {
+    term: "Hot key",
+    definition:
+      "A single key value that gets a large share of the traffic, such as a celebrity's account. All of it lands on the one shard holding that key.",
+  },
   consistentHashing: {
     term: "Consistent hashing",
     definition:

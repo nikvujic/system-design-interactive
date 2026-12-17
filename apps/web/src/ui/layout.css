@@ -1291,3 +1291,26 @@
   align-items: center;
   gap: 6px;
 }
+
+.widget-choices {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+}
+
+.shard-col {
+  fill: var(--text-faint);
+}
+
+.shard-col.hot {
+  fill: var(--text);
+}
+
+.shard-fair {
+  stroke: var(--learn);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
