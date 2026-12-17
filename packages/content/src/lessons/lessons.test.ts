@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { clients, edge, server } from "../problems/parts";
 import { testSteps } from "../steps.testing";
 import { CACHE_CURVE_SIZES, LATENCY_CURVE_RATES } from "./foundations";
-import { LESSONS } from "./index";
+import { LESSON_LEVELS, LESSONS } from "./index";
 
 describe.each(LESSONS.map((lesson) => [lesson.id, lesson] as const))("%s", (_id, lesson) => {
   testSteps(lesson.startingDesign, lesson.steps);
@@ -26,6 +26,12 @@ function measure(draft: Design, seed: number, runSeconds: number) {
 }
 
 describe("LESSONS", () => {
+  it("lists lessons from the lowest level up, each level with a name", () => {
+    const levels = LESSONS.map((lesson) => lesson.level);
+    expect(levels).toEqual([...levels].sort((a, b) => a - b));
+    for (const level of levels) expect(LESSON_LEVELS, `level ${level}`).toHaveProperty(String(level));
+  });
+
   it("gives every lesson its own id", () => {
     const ids = LESSONS.map((lesson) => lesson.id);
     expect(new Set(ids).size).toBe(ids.length);

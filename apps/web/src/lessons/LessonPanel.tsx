@@ -1,4 +1,4 @@
-import { LESSONS } from "@sdi/content";
+import { LESSON_LEVELS, LESSONS } from "@sdi/content";
 import type { Design, Lesson } from "@sdi/schema";
 import type { NodeKind } from "../design/design-store";
 import { ComponentList, PriceNote } from "../design/Palette";
@@ -10,9 +10,13 @@ import type { CurrentStep } from "./use-lesson-step";
 
 const conceptList = (lesson: Lesson) => lesson.concepts.map((c) => c.replaceAll("-", " ")).join(" · ");
 
-/** Every lesson in order, with which ones are finished; choosing one opens it where it was left. */
+/**
+ * Every lesson in order, grouped by level, with which ones are finished and how far a started one
+ * got; choosing one opens it where it was left.
+ */
 export function LessonList() {
   const finished = useWorkspaceStore((state) => state.finished);
+  const progress = useWorkspaceStore((state) => state.progress);
   const openLesson = useWorkspaceStore((state) => state.openLesson);
   return (
     <aside className="side side-left" aria-label="Lessons">
@@ -27,8 +31,15 @@ export function LessonList() {
         <ol className="problem-list">
           {LESSONS.map((lesson, i) => {
             const done = finished.includes(lesson.id);
+            const started = progress[lesson.id];
+            const firstOfLevel = LESSONS[i - 1]?.level !== lesson.level;
             return (
               <li key={lesson.id}>
+                {firstOfLevel && (
+                  <h3 className="caption lesson-level">
+                    Level {lesson.level} · {LESSON_LEVELS[lesson.level]}
+                  </h3>
+                )}
                 <button type="button" className="problem-item" onClick={() => openLesson(lesson.id)}>
                   <span className={done ? "problem-number done" : "problem-number"}>
                     {done ? <Icon name="check" small /> : i + 1}
@@ -37,7 +48,12 @@ export function LessonList() {
                     <span className="pal-name" style={{ display: "block" }}>
                       {lesson.title}
                     </span>
-                    <span className="pal-desc">{conceptList(lesson)}</span>
+                    <span className="pal-desc">
+                      {!done && started && started.step > 0
+                        ? `Step ${started.step + 1} of ${lesson.steps.length} · `
+                        : ""}
+                      {conceptList(lesson)}
+                    </span>
                   </span>
                 </button>
               </li>

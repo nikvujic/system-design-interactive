@@ -154,7 +154,8 @@ restart, autosave and export/import. Run shortcuts are ignored while a form cont
 ## 6.7 Learning layer
 
 - **Lessons** (format in [Problems & grading §5.8](05-problems-and-grading.md)): the mode switch in the top
-  bar has Sandbox, Lessons and Problems. Lessons mode lists the lessons with which ones are finished; an
+  bar has Sandbox, Lessons and Problems. Lessons mode lists the lessons grouped by level, with which ones are
+  finished and how far a started one got; an
   open lesson shows its title, summary and the components it uses on the left, and its current step in the
   right panel's Lesson tab: the explanation, the task, a "Show me" button that puts a design completing the
   task on the canvas (as one edit, so it can be undone), and Back and Next. Next waits until the task is

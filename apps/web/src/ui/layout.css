@@ -1114,3 +1114,7 @@
   font: 500 9px var(--font-sans);
   fill: var(--text-muted);
 }
+
+.lesson-level {
+  margin: var(--space-3) 6px var(--space-1);
+}
