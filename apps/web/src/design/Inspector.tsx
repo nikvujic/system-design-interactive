@@ -1,7 +1,7 @@
 import type { MetricId } from "@sdi/content";
 import { formatMonthly, type LiveNodeMetrics, nodeCost } from "@sdi/engine";
 import { type JsonSchema, type Node, nodeJsonSchema } from "@sdi/schema";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useNodeMetrics } from "../canvas/live-store";
 import { lag } from "../canvas/nodes";
 import { isSettingLocked, nodeLock } from "../problems/locks";
@@ -302,6 +302,11 @@ function NumberField(props: {
     const value = Number(text);
     if (text.trim() !== "" && value !== props.value) props.onCommit(value);
   };
+  // The field can disappear while it still has focus, such as when a click on the canvas closes the
+  // inspector, and then it never loses focus. Applying the typed value on the way out keeps it.
+  const latest = useRef(commit);
+  latest.current = commit;
+  useEffect(() => () => latest.current(), []);
   return (
     <label className="field">
       <Label field={field} name={props.name} locked={props.locked} />
