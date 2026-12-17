@@ -176,6 +176,60 @@ export const GLOSSARY = {
     definition:
       "An operation is idempotent when doing it twice has the same effect as once. Retries are only safe for idempotent operations, or ones made so with an idempotency key.",
   },
+  writeThrough: {
+    term: "Write-through",
+    definition:
+      "A caching approach where every write updates the cache and the database together, so the cache never holds data the database lacks.",
+  },
+  writeBack: {
+    term: "Write-back",
+    definition:
+      "A caching approach where writes go to the cache first and reach the database later, in the background. Writes are fast, but the cache can lose them if it fails first.",
+  },
+  ttl: {
+    term: "TTL",
+    definition:
+      "Time to live: how long a cached item may be kept before it expires and the next read fetches it again.",
+  },
+  atLeastOnce: {
+    term: "At-least-once delivery",
+    definition:
+      "A queue's promise that every job is delivered until a worker confirms it, so none is lost, though a job can be delivered more than once.",
+  },
+  deadLetterQueue: {
+    term: "Dead-letter queue",
+    definition:
+      "A separate queue for jobs that keep failing, so they stop being retried and someone can look at them later.",
+  },
+  networkPartition: {
+    term: "Network partition",
+    definition:
+      "A failure that splits machines into groups that cannot reach each other, although each group keeps running, such as two data centres losing the link between them.",
+  },
+  cap: {
+    term: "CAP theorem",
+    definition:
+      "During a network partition, a replicated system must choose between consistency (refusing requests it cannot answer with up-to-date data) and availability (answering anyway, possibly with stale or conflicting data).",
+  },
+  timeout: {
+    term: "Timeout",
+    definition: "A limit on how long to wait for an answer, after which the call is treated as failed.",
+  },
+  circuitBreaker: {
+    term: "Circuit breaker",
+    definition:
+      "A guard around calls to a dependency that, after many failures, stops calling it for a while and fails at once instead, then tries again carefully.",
+  },
+  cascadingFailure: {
+    term: "Cascading failure",
+    definition:
+      "A failure that spreads: one slow or broken component makes the components that call it fail too, and so on up the chain.",
+  },
+  gracefulDegradation: {
+    term: "Graceful degradation",
+    definition:
+      "Keeping the main function working when a part fails, by leaving out or simplifying what depends on it.",
+  },
   connectionPool: {
     term: "Connection pool",
     definition:

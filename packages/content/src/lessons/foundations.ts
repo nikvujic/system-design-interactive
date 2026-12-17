@@ -686,6 +686,127 @@ Going from 1,000 to 10,000 items adds over 25 points of hit rate; going from 10,
     ],
   },
   {
+    id: "lesson-22-cache-writes",
+    title: "Caching writes and expiry",
+    level: 4,
+    summary:
+      "Write-through, write-back and cache-aside, why caches delete instead of update, and what expiry is for.",
+    concepts: ["write-through", "write-back", "ttl", "cache-stampede"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Three ways to handle writes",
+        body: `The caching lessons used [[cacheAside|cache-aside]]: the application reads from the cache first, and on a write it updates the database and removes the item from the cache. Two other approaches are common. With [[writeThrough|write-through]], each write updates the cache and the database together. With [[writeBack|write-back]], a write goes only to the cache, which passes it to the database later in the background.`,
+        question: {
+          prompt: "Which approach can lose recent writes if the cache crashes?",
+          options: [
+            {
+              text: "Write-back",
+              correct: true,
+              explanation:
+                "Writes waiting in the cache have not reached the database yet, so a crash loses them. In exchange, writes are as fast as the cache, and repeated writes to one item reach the database once.",
+            },
+            {
+              text: "Write-through",
+              correct: false,
+              explanation:
+                "Each write reaches the database before it counts, so a cache crash only loses copies.",
+            },
+            {
+              text: "Cache-aside",
+              correct: false,
+              explanation:
+                "Writes go to the database; the cache only ever holds copies, which can be read again.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Delete, don't update",
+        body: `On a write, cache-aside removes the cached item instead of writing the new value into the cache. That looks wasteful: the next read has to fetch it again.`,
+        question: {
+          prompt: "Why delete the cached item rather than update it?",
+          options: [
+            {
+              text: "Two writes at once can update the database and the cache in different orders, leaving the old value in the cache; deleting cannot leave a wrong value behind.",
+              correct: true,
+              explanation:
+                "If write A reaches the database before B, but B updates the cache before A, the cache keeps A's older value indefinitely. A deleted item is simply missing, and the next read loads whatever the database holds.",
+            },
+            {
+              text: "Caches cannot change an item once it is stored.",
+              correct: false,
+              explanation:
+                "Caches can overwrite items freely; the reason is the ordering of concurrent writes.",
+            },
+            {
+              text: "Deleting is faster than writing.",
+              correct: false,
+              explanation:
+                "The two cost about the same. Deleting is chosen because it stays correct when writes overlap.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Expiry as a safety net",
+        body: `Cached items usually also get a [[ttl|TTL]]: after a set time, such as five minutes, they expire on their own.`,
+        question: {
+          prompt:
+            "A team deletes a product's cached price on every update and also gives it a 5-minute TTL. Why both?",
+          options: [
+            {
+              text: "If a delete is ever missed, for example when a server crashes between updating the database and deleting the item, the stale price lasts at most five minutes.",
+              correct: true,
+              explanation:
+                "Deleting keeps the cache fresh in the normal case; the TTL bounds how long any mistake can last. It also clears out items nobody reads any more.",
+            },
+            {
+              text: "The TTL is what keeps the price up to date; the delete is extra.",
+              correct: false,
+              explanation:
+                "With only the TTL, every update would be invisible for up to five minutes. The delete makes updates visible at once.",
+            },
+            {
+              text: "Caches require a TTL on every item.",
+              correct: false,
+              explanation: "Most caches allow items without one; the TTL is a deliberate safety net.",
+            },
+          ],
+        },
+      },
+      {
+        title: "When a popular item expires",
+        body: `Expiry has its own danger: an item that thousands of requests read every second disappears at one instant.`,
+        question: {
+          prompt:
+            "A very popular cached item expires, and thousands of requests miss at the same moment. What should be done?",
+          options: [
+            {
+              text: "Let one request reload the item while the others wait for it or keep using the old copy, or refresh popular items shortly before they expire.",
+              correct: true,
+              explanation:
+                "Otherwise every one of those requests queries the database for the same item at once, a [[thunderingHerd|thundering herd]] often called a cache stampede, which can overload it.",
+            },
+            {
+              text: "Nothing: the database answers each miss once.",
+              correct: false,
+              explanation:
+                "Each of the thousands of missing requests asks the database separately, all at the same moment.",
+            },
+            {
+              text: "Remove the TTL from all items.",
+              correct: false,
+              explanation:
+                "That gives up the safety net for every item to protect a few popular ones; coalescing the reloads protects them without that cost.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
     id: "lesson-08-queues",
     title: "Queues: waiting or failing",
     level: 4,
@@ -879,6 +1000,125 @@ Here the server now does only the quick part, about 2 ms, and a 4-core worker is
       {
         title: "A queue needs a limit",
         body: `A queue's **max depth** caps how many jobs can wait. A queue without a real limit can hide hours of backlog, and the work in it may be useless by the time it is done. When a queue is full, it refuses new jobs and the request that tried to add one fails, so the user hears about the problem at once instead of waiting forever. Choosing the limit is choosing how far behind you are willing to fall.`,
+      },
+    ],
+  },
+  {
+    id: "lesson-23-delivery-guarantees",
+    title: "Delivery guarantees",
+    level: 5,
+    summary:
+      "Why queued jobs can arrive twice, how to make that harmless, and what to do with jobs that always fail.",
+    concepts: ["at-least-once", "idempotency", "dead-letter-queues"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "A worker crashes",
+        body: `A worker takes a job, does it, then tells the queue the job is done (it **acknowledges** it). If the worker crashes before acknowledging, the queue cannot tell whether the job was done, so most queues give it to another worker. This is [[atLeastOnce|at-least-once delivery]]: no job is lost, but some arrive twice.`,
+        question: {
+          prompt:
+            "A worker sends a welcome email, then crashes before acknowledging the job. What happens next?",
+          options: [
+            {
+              text: "Another worker gets the job and sends the email again.",
+              correct: true,
+              explanation:
+                "The queue never heard the job was done, so it delivers it again, and the user gets two welcome emails.",
+            },
+            {
+              text: "The job is lost, and the email was sent once.",
+              correct: false,
+              explanation:
+                "With at-least-once delivery, an unacknowledged job is never dropped; it is delivered again.",
+            },
+            {
+              text: "The queue knows the email was sent and skips it.",
+              correct: false,
+              explanation:
+                "The queue only knows what workers acknowledge, and this one crashed before saying anything.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Make duplicates harmless",
+        body: `Since duplicates will happen, workers are written so that processing a job twice has the same effect as once: they are [[idempotency|idempotent]].`,
+        question: {
+          prompt: "How can the welcome-email worker be made safe under at-least-once delivery?",
+          options: [
+            {
+              text: "Record each job's id when it is done, and skip jobs whose id is already recorded.",
+              correct: true,
+              explanation:
+                "A duplicate finds its id recorded and does nothing. The record and the work should be saved together where possible, or a crash between them leaves the same small gap.",
+            },
+            {
+              text: "Acknowledge the job before sending the email.",
+              correct: false,
+              explanation:
+                "Then a crash after acknowledging but before sending loses the email entirely: that is at-most-once delivery.",
+            },
+            {
+              text: "Use a faster worker, so crashes are less likely.",
+              correct: false,
+              explanation:
+                "Crashes, restarts and network drops happen regardless; the worker has to cope with duplicates, not hope to avoid them.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Exactly once?",
+        body: `Some systems advertise exactly-once delivery. Across a network, a message cannot be guaranteed to arrive exactly once, because a lost acknowledgement looks the same as a lost message. What systems provide in practice is **effectively once**: at-least-once delivery plus duplicate detection, so each job's effect happens once.`,
+        question: {
+          prompt: "Why do most queues default to at-least-once rather than at-most-once delivery?",
+          options: [
+            {
+              text: "For most work, doing a job twice is easier to make harmless than never doing it at all.",
+              correct: true,
+              explanation:
+                "A duplicate can be detected and skipped; a lost job is simply gone. At-most-once suits work where a loss does not matter, such as some metrics.",
+            },
+            {
+              text: "At-most-once is impossible to build.",
+              correct: false,
+              explanation:
+                "It is easy: acknowledge before processing. It just loses jobs when a worker crashes.",
+            },
+            {
+              text: "At-least-once never produces duplicates in practice.",
+              correct: false,
+              explanation: "Duplicates are its known cost; that is why workers need idempotency.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Jobs that always fail",
+        body: `Some jobs fail every time, for example because their data is malformed. Redelivered forever, they keep a worker busy and can hold up the jobs behind them.`,
+        question: {
+          prompt: "What stops a job that always fails from being retried forever?",
+          options: [
+            {
+              text: "A retry limit, after which the job is moved to a dead-letter queue for someone to inspect.",
+              correct: true,
+              explanation:
+                "The [[deadLetterQueue|dead-letter queue]] keeps the job and its error for later, and normal jobs flow again. Teams watch its size, since a sudden rise usually means a bug.",
+            },
+            {
+              text: "Deleting jobs that fail once.",
+              correct: false,
+              explanation:
+                "Many failures are temporary, such as a database restarting; deleting at the first failure loses jobs that a retry would complete.",
+            },
+            {
+              text: "Adding more workers.",
+              correct: false,
+              explanation: "More workers just fail the same job more often.",
+            },
+          ],
+        },
       },
     ],
   },
@@ -1570,6 +1810,99 @@ The strictest level, **serializable**, makes transactions behave as if they ran 
     ],
   },
   {
+    id: "lesson-24-partitions-and-cap",
+    title: "Network partitions and CAP",
+    level: 6,
+    summary: "What a replicated system must give up when its machines cannot reach each other.",
+    concepts: ["network-partitions", "cap", "consistency", "availability"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "When the network splits",
+        body: `Replicas talk over a network, and networks fail in a nasty way: a [[networkPartition|network partition]] splits machines into groups that cannot reach each other, while every machine keeps running. Each side cannot tell whether the other side is down or merely unreachable.`,
+        question: {
+          prompt:
+            "Two data centres hold copies of the same accounts and lose the link between them. A user on each side tries to update the same account. A system that puts consistency first will…",
+          options: [
+            {
+              text: "Refuse the update on at least one side until the link is back, so the two copies cannot diverge.",
+              correct: true,
+              explanation:
+                "Only a side that can be sure it holds the authoritative copy, such as the one with a majority of replicas, may accept the write. The other side returns errors: it chooses consistency over availability.",
+            },
+            {
+              text: "Accept both updates and merge them later.",
+              correct: false,
+              explanation:
+                "That keeps both sides available, but for a while the copies disagree; that is the availability choice.",
+            },
+            {
+              text: "Carry on as usual: partitions do not affect a well-built system.",
+              correct: false,
+              explanation:
+                "No design avoids the choice. While the sides cannot talk, each must either refuse some requests or risk disagreeing.",
+            },
+          ],
+        },
+      },
+      {
+        title: "The choice",
+        body: `The [[cap|CAP theorem]] says that during a partition a replicated system must choose: refuse some requests to stay consistent, or answer all of them and accept that copies may disagree. Which is right depends on what a wrong answer costs.`,
+        question: {
+          prompt:
+            "Which of these is best kept available during a partition, accepting that copies may briefly disagree?",
+          options: [
+            {
+              text: "A shopping cart",
+              correct: true,
+              explanation:
+                "Letting people keep adding items is worth more than a perfectly consistent cart; if two sides disagree, merging the carts is easy and the user checks the cart before paying.",
+            },
+            {
+              text: "A bank account's balance during transfers",
+              correct: false,
+              explanation:
+                "Two sides each allowing a withdrawal could spend the same money twice; refusing some requests is safer.",
+            },
+            {
+              text: "The last seat on a flight",
+              correct: false,
+              explanation: "Both sides could sell it, and only one passenger can sit there.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Not two out of three",
+        body: `CAP is often summed up as "choose two of consistency, availability and partition tolerance". That framing misleads.`,
+        question: {
+          prompt: "What does the choice in CAP actually apply to?",
+          options: [
+            {
+              text: "Only to what happens during a partition; the rest of the time a system can be both consistent and available, though consistency still costs some speed.",
+              correct: true,
+              explanation:
+                "Partitions are not optional for a system spread over a network, so the real question is how it behaves when one happens. Without a partition, the trade-off is subtler: keeping replicas in step makes requests wait longer.",
+            },
+            {
+              text: "To every request, all the time.",
+              correct: false,
+              explanation:
+                "When the network is healthy, nothing forces a system to give up consistency or availability.",
+            },
+            {
+              text: "Systems can drop partition tolerance to get both of the others.",
+              correct: false,
+              explanation:
+                "That only works on one machine; once data is on several, the network between them can fail, and the system must decide what to do then.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
     id: "lesson-14-retries",
     title: "Retries without a storm",
     level: 7,
@@ -1819,6 +2152,122 @@ The diagram limits one client that normally sends 10 requests a second, with a b
       {
         title: "Clients on the other side",
         body: `A rejected request should tell the client when to come back, for example with a Retry-After header, and well-behaved clients back off with jitter instead of retrying at once, as the retries lesson showed. Rate limits usually sit at the edge of a system, in an API gateway or load balancer, so rejected requests cost almost nothing to turn away.`,
+      },
+    ],
+  },
+  {
+    id: "lesson-25-timeouts-and-breakers",
+    title: "Timeouts and circuit breakers",
+    level: 7,
+    summary: "Keeping one slow dependency from taking everything down with it.",
+    concepts: ["timeouts", "circuit-breakers", "cascading-failures", "graceful-degradation"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Waiting forever",
+        body: `Services call other services. A dependency that fails quickly is easy to handle; one that hangs, answering nothing, is far worse. A [[timeout]] limits how long a caller waits.`,
+        question: {
+          prompt:
+            "A checkout service calls a fraud-check service that starts hanging, with no timeout set. What happens to checkout?",
+          options: [
+            {
+              text: "Its requests pile up waiting, it runs out of threads or connections, and it stops answering too, even for work unrelated to fraud checks.",
+              correct: true,
+              explanation:
+                "Every waiting request holds resources. Once they are all taken, checkout fails as well, and services calling checkout start failing next: a [[cascadingFailure|cascading failure]].",
+            },
+            {
+              text: "Checkout slows down a little but keeps working.",
+              correct: false,
+              explanation:
+                "Without a timeout, waiting requests never give up, so they accumulate until nothing is left to serve new ones.",
+            },
+            {
+              text: "The fraud-check service recovers because nobody else can call it.",
+              correct: false,
+              explanation:
+                "Nothing about checkout's waiting helps the fraud service; it only drags checkout down with it.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Stop calling for a while",
+        body: `A timeout still waits the full timeout on every call. A [[circuitBreaker|circuit breaker]] goes further: after enough failures it opens, and calls fail immediately without trying the dependency. After a pause it lets a few calls through to test, and closes again if they succeed.`,
+        question: {
+          prompt: "What does an open circuit breaker achieve?",
+          options: [
+            {
+              text: "The caller answers quickly instead of waiting on a dependency known to be failing, and the dependency gets breathing room to recover.",
+              correct: true,
+              explanation:
+                "Fast failures keep the caller's resources free, and not sending traffic to a struggling service avoids keeping it overloaded, much as retry budgets do.",
+            },
+            {
+              text: "It repairs the dependency.",
+              correct: false,
+              explanation: "It only stops sending it requests; recovery happens in the dependency itself.",
+            },
+            {
+              text: "It retries each failed call until it succeeds.",
+              correct: false,
+              explanation: "That is the opposite: an open breaker sends fewer calls, not more.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Fail softly",
+        body: `When a call fails fast, the caller still has to decide what to show. Often a part of the page can simply be left out.`,
+        question: {
+          prompt: "A product page's recommendations service is down. What should the page do?",
+          options: [
+            {
+              text: "Show the product without recommendations, or with a simple list of best sellers.",
+              correct: true,
+              explanation:
+                "Buying the product is what matters; recommendations are extra. [[gracefulDegradation|Graceful degradation]] keeps the main function working while a part is missing.",
+            },
+            {
+              text: "Show an error page until recommendations are back.",
+              correct: false,
+              explanation: "That turns a broken extra into a broken store.",
+            },
+            {
+              text: "Wait until the recommendations service answers.",
+              correct: false,
+              explanation:
+                "That is the hanging call again: the whole page waits on its least important part.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Separate compartments",
+        body: `Ships are divided into watertight compartments, or bulkheads, so one leak does not sink the ship. Services do the same with their resources.`,
+        question: {
+          prompt: "Why give calls to each dependency their own limited pool of connections or threads?",
+          options: [
+            {
+              text: "A slow dependency can then only use up its own pool, while calls to every other dependency keep working.",
+              correct: true,
+              explanation:
+                "With one shared pool, a single slow dependency can hold every connection. Separate pools are called bulkheads, after the ship compartments.",
+            },
+            {
+              text: "It makes each call faster.",
+              correct: false,
+              explanation: "Calls are no faster; the point is that one dependency's trouble stays contained.",
+            },
+            {
+              text: "It removes the need for timeouts.",
+              correct: false,
+              explanation:
+                "Timeouts are still needed so the calls inside each pool give up; bulkheads limit how much a slow dependency can take.",
+            },
+          ],
+        },
       },
     ],
   },
