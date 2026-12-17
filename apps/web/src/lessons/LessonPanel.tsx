@@ -10,6 +10,12 @@ import { FigureChart } from "./FigureChart";
 import { QuestionCard } from "./QuestionCard";
 import type { CurrentStep } from "./use-lesson-step";
 
+/** How many of a level's lessons are finished, as "2 of 4". */
+function levelProgress(level: number, finished: readonly string[]): string {
+  const lessons = LESSONS.filter((lesson) => lesson.level === level);
+  return `${lessons.filter((lesson) => finished.includes(lesson.id)).length} of ${lessons.length}`;
+}
+
 const conceptList = (lesson: Lesson) => lesson.concepts.map((c) => c.replaceAll("-", " ")).join(" · ");
 
 /**
@@ -39,7 +45,10 @@ export function LessonList() {
               <li key={lesson.id}>
                 {firstOfLevel && (
                   <h3 className="caption lesson-level">
-                    Level {lesson.level} · {LESSON_LEVELS[lesson.level]}
+                    <span>
+                      Level {lesson.level} · {LESSON_LEVELS[lesson.level]}
+                    </span>
+                    <span className="faint">{levelProgress(lesson.level, finished)}</span>
                   </h3>
                 )}
                 <button type="button" className="problem-item" onClick={() => openLesson(lesson.id)}>

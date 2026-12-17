@@ -1412,3 +1412,30 @@
 .fanout-rows li {
   grid-template-columns: 110px 1fr 40px;
 }
+
+.sheet-head .input[type="search"] {
+  width: 100%;
+  margin-top: var(--space-2);
+}
+
+.glossary-list {
+  margin: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.glossary-list dt {
+  font: 600 13px / 18px var(--font-sans);
+}
+
+.glossary-list dd {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.lesson-level {
+  display: flex;
+  justify-content: space-between;
+}

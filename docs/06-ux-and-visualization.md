@@ -158,7 +158,8 @@ restart, autosave and export/import. Run shortcuts are ignored while a form cont
 ## 6.7 Learning layer
 
 - **Lessons** (format in [Problems & grading §5.8](05-problems-and-grading.md)): the mode switch in the top
-  bar has Sandbox, Lessons and Problems. Lessons mode lists the lessons grouped by level, with which ones are
+  bar has Sandbox, Lessons and Problems. Lessons mode lists the lessons grouped by level (each level showing how
+  many of its lessons are finished), with which ones are
   finished and how far a started one got; an
   open lesson shows its title, summary and the components it uses on the left, and its current step in the
   right panel's Lesson tab: the explanation, the task, a "Show me" button that puts a design completing the
@@ -194,6 +195,8 @@ restart, autosave and export/import. Run shortcuts are ignored while a form cont
 - **Guidance levels:** explanation content is stored as data, separate from UI components, and rendered
   according to a guidance level (full / minimal / off). Problems can set the level, so a future challenge mode
   can hide help without changes to the editor.
+- **Glossary:** a Glossary button in the top bar opens every term used in lessons and problems, with a search
+  over terms and definitions; terms whose names match come first.
 - **Explain this number:** hover any metric ("p99") → tooltip definition plus a link to the glossary.
   Implemented for the metric tiles and the side panel's load, queue, hit-rate and replica figures: an
   "i" beside the number shows what it measures and what it tells you, on hover or keyboard focus. The

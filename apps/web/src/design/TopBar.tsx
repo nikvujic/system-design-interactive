@@ -2,6 +2,7 @@ import type { Design, Lesson, Problem } from "@sdi/schema";
 import { DESIGN_SCHEMA_VERSION } from "@sdi/schema";
 import { type ReactNode, useRef, useState } from "react";
 import { EXAMPLES } from "../examples";
+import { GlossarySheet } from "../learn/GlossarySheet";
 import { SANDBOX, useWorkspaceStore } from "../problems/workspace-store";
 import { Icon } from "../ui/Icon";
 import { useDesignStore } from "./design-store";
@@ -35,6 +36,7 @@ export function TopBar({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [errors, setErrors] = useState<string[]>([]);
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
   const canUndo = useDesignStore((state) => state.past.length > 0);
   const canRedo = useDesignStore((state) => state.future.length > 0);
   const { undo, redo } = useDesignStore.getState();
@@ -74,6 +76,16 @@ export function TopBar({
         <span className="faint">· saved on this device</span>
       </span>
       <span className="spacer" />
+      <button
+        type="button"
+        className="btn btn-ghost"
+        onClick={() => setGlossaryOpen(true)}
+        title="Every term used in lessons and problems, with its definition"
+      >
+        <Icon name="book" small />
+        Glossary
+      </button>
+      {glossaryOpen && <GlossarySheet onClose={() => setGlossaryOpen(false)} />}
       <button
         type="button"
         className="icon-btn"
