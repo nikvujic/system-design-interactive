@@ -696,11 +696,11 @@ Here is the same server at normal traffic, 1,300 requests per second, with room 
         title: "Room for bursts",
         body: `The queue should be long enough to ride out the normal clumps, and no longer.`,
         task: {
-          instruction: "Raise the queue size until the errors stop.",
+          instruction: "Raise the queue size to 50 and watch the errors stop.",
           done: {
             kind: "all",
             conditions: [
-              { kind: "setting", type: "server", field: "queueCapacity", atLeast: 30 },
+              { kind: "setting", type: "server", field: "queueCapacity", atLeast: 50 },
               { kind: "metric", metric: "errorRate", below: 0.001 },
             ],
           },
