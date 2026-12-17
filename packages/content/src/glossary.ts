@@ -81,6 +81,41 @@ export const GLOSSARY = {
     definition:
       "Placing servers and keys at positions on a ring of hash values, with each key going to the next server along. Adding or removing a server moves only the keys next to it.",
   },
+  bTree: {
+    term: "B-tree",
+    definition:
+      "A storage structure that keeps data sorted in fixed-size pages arranged as a shallow tree. Lookups read a few pages; updates rewrite the affected page in place.",
+  },
+  lsmTree: {
+    term: "LSM tree",
+    definition:
+      "A log-structured merge tree: writes collect in memory and are flushed to disk as sorted, never-modified files, which background compaction merges. Writes are cheap; reads may check several files.",
+  },
+  compaction: {
+    term: "Compaction",
+    definition:
+      "Background work in an LSM tree that merges sorted files, dropping overwritten and deleted values. It keeps reads fast and saves space, at the cost of rewriting data more than once.",
+  },
+  bloomFilter: {
+    term: "Bloom filter",
+    definition:
+      "A small summary of the keys in a file that can say a key is definitely not there, so a read can skip the file without opening it.",
+  },
+  multiLeaderReplication: {
+    term: "Multi-leader replication",
+    definition:
+      "More than one replica accepts writes, for example one per region, and they exchange changes. Writes are fast everywhere, but two leaders can accept conflicting changes to the same data.",
+  },
+  readYourWrites: {
+    term: "Read-your-writes",
+    definition:
+      "A guarantee that after you change something, your own later reads show the change, even if other users may still briefly see the old value.",
+  },
+  failover: {
+    term: "Failover",
+    definition:
+      "Switching to a replacement when a component fails, such as promoting a replica to primary when the primary goes down.",
+  },
   transaction: {
     term: "Transaction",
     definition:

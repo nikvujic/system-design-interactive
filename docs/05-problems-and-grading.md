@@ -251,12 +251,13 @@ and running the design the learner starts the step with must not. A task without
 concerns the run asks the learner to watch, so running the starting design must complete it. The numbers
 quoted in lesson text come from these runs.
 
-**Implemented so far:** sixteen Foundations lessons in `packages/content/src/lessons/foundations.ts`: a first
+**Implemented so far:** eighteen Foundations lessons in `packages/content/src/lessons/foundations.ts`: a first
 design built on an empty canvas, requests and capacity, latency and percentiles, load balancing, bottlenecks,
 caching, read replicas, what decides a cache's hit rate (size, popularity and writes), and queues (why a
 bigger queue cannot fix overload, failing fast, and room for bursts), connection limits, doing slow work later
 through a message queue and workers, quorums in leaderless replication (R + W > N), and
-sharding with consistent hashing, choosing a shard key, transactions and lost updates, and retries (backoff, jitter, retry budgets and
+sharding with consistent hashing, choosing a shard key, transactions and lost updates, storage engines (B-trees and LSM trees), replication
+modes and lag, and retries (backoff, jitter, retry budgets and
 idempotency). Two steps carry
 figures: latency against utilization, and hit rate against cache size.
 

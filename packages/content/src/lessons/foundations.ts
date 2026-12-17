@@ -1297,6 +1297,258 @@ The strictest level, **serializable**, makes transactions behave as if they ran 
     ],
   },
   {
+    id: "lesson-16-storage-engines",
+    title: "Storage engines: B-trees and LSM trees",
+    level: 6,
+    summary:
+      "How databases lay data out on disk, and why one design favours reads and another favours writes.",
+    concepts: ["storage-engines", "b-trees", "lsm-trees", "write-amplification"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Finding a row without reading everything",
+        body: `A database with millions of rows cannot read them all to find one. It keeps an **index**: a structure that leads straight to the row. How that structure is kept on disk decides how fast reads and writes are, and two families dominate: [[bTree|B-trees]] and [[lsmTree|LSM trees]].`,
+      },
+      {
+        title: "B-trees",
+        body: `A B-tree keeps keys sorted in fixed-size pages, often 4 to 16 KB, arranged as a tree. Each page points to hundreds of pages below it, so even a billion keys are only about four levels deep. A lookup reads one page per level. An update finds the key's page and rewrites that page in place, after first noting the change in a log so a crash cannot leave the page half-written.`,
+        question: {
+          prompt: "Why does a B-tree lookup stay fast even with a billion keys?",
+          options: [
+            {
+              text: "Each page points to hundreds of others, so the tree is only a few levels deep and a lookup reads only a few pages.",
+              correct: true,
+              explanation:
+                "With hundreds of children per page, each level narrows the search a hundredfold or more: four levels of 500 already cover over 60 billion keys.",
+            },
+            {
+              text: "It keeps every key in memory.",
+              correct: false,
+              explanation:
+                "The upper levels are small enough to stay cached, but the tree as a whole lives on disk; it is the shallow shape that makes lookups cheap.",
+            },
+            {
+              text: "It searches all pages at the same time.",
+              correct: false,
+              explanation: "It follows one path from the top page down, reading one page per level.",
+            },
+          ],
+        },
+      },
+      {
+        title: "LSM trees",
+        body: `An LSM tree never changes data in place. Writes go to a sorted table in memory and to an append-only log for safety. When the memory table fills up, it is written to disk in one go as a sorted file that is never modified again. Over time there are many such files, and background [[compaction]] merges them, keeping only the newest value of each key.`,
+        question: {
+          prompt: "Why are writes cheap on an LSM tree?",
+          options: [
+            {
+              text: "A write only touches memory and appends to a log; data reaches disk later in large sequential files.",
+              correct: true,
+              explanation:
+                "Appending and writing big sorted files is the cheapest thing a disk does. There is no page to find, read and rewrite for each individual write.",
+            },
+            {
+              text: "It skips saving data until compaction runs.",
+              correct: false,
+              explanation:
+                "Each write is in the append-only log right away, so it survives a crash; compaction only reorganizes files that are already on disk.",
+            },
+            {
+              text: "It compresses each write very heavily.",
+              correct: false,
+              explanation:
+                "Compression helps both designs. The difference is appending and batching instead of updating pages in place.",
+            },
+          ],
+        },
+      },
+      {
+        title: "The price of cheap writes",
+        body: `The same key can be in the memory table and in several files on disk, from different times. A read has to find the newest value.`,
+        question: {
+          prompt: "Why can reading a key cost more on an LSM tree than on a B-tree?",
+          options: [
+            {
+              text: "The key may be in memory or in any of several files, so a read may check them from newest to oldest; filters let it skip most files.",
+              correct: true,
+              explanation:
+                "A B-tree has one place for each key. An LSM tree keeps a small [[bloomFilter|Bloom filter]] per file to rule files out without opening them, and compaction keeps the number of files down, but reads still do more work, especially for keys that do not exist.",
+            },
+            {
+              text: "LSM files are not sorted.",
+              correct: false,
+              explanation:
+                "Each file is sorted; the extra work comes from having several files that might hold the key.",
+            },
+            {
+              text: "Compaction locks the files while it runs.",
+              correct: false,
+              explanation:
+                "Files are never modified, so reads continue during compaction; it costs disk bandwidth rather than blocking reads.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Choosing",
+        body: `Neither is better in general. B-trees give predictable reads and are what most relational databases use. LSM trees take very high write rates, which is why many stores built for heavy writes use them, but compaction rewrites data several times in the background and can compete with requests for disk.`,
+        question: {
+          prompt:
+            "A monitoring system stores millions of measurements per second and reads them back occasionally, mostly the recent ones. Which storage engine fits?",
+          options: [
+            {
+              text: "An LSM tree.",
+              correct: true,
+              explanation:
+                "Writes dominate by far. Appending them is what an LSM tree does best, and recent data is likely still in memory or in the newest files.",
+            },
+            {
+              text: "A B-tree.",
+              correct: false,
+              explanation:
+                "Each of millions of writes a second would find and rewrite a page somewhere on disk; the reads it would speed up are rare.",
+            },
+            {
+              text: "It makes no difference.",
+              correct: false,
+              explanation:
+                "At millions of writes a second, how a write reaches disk is exactly where the two differ most.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-17-replication-modes",
+    title: "Replication: leaders and lag",
+    level: 6,
+    summary:
+      "Single-leader, multi-leader and leaderless replication, what each gives up, and why users miss their own changes.",
+    concepts: ["replication", "replication-lag", "read-your-writes", "multi-leader", "failover"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Three ways to keep copies",
+        body: `Replication keeps copies of the same data on several machines. The designs differ in who may accept writes:
+
+**Single leader:** one primary takes all writes and passes them to [[readReplica|read replicas]], as in the earlier lessons. **Multi-leader:** several replicas accept writes, for example one per region, and pass changes to each other ([[multiLeaderReplication|multi-leader replication]]). **Leaderless:** clients write to several replicas directly and use [[quorum|quorums]], as in the quorum lesson.`,
+      },
+      {
+        title: "Where's my comment?",
+        body: `With a single leader, writes reach the replicas a moment later ([[replicationLag|replication lag]]). Usually that is a fraction of a second, but under load it can grow to seconds.`,
+        question: {
+          prompt:
+            "A user posts a comment, the page reloads, and their comment is not there. A second reload shows it. What happened?",
+          options: [
+            {
+              text: "The write went to the primary, but the reload read from a replica that had not received it yet.",
+              correct: true,
+              explanation:
+                "The comment was saved. The read just came from a lagging replica, which caught up by the second reload. To the user it looks like the comment vanished.",
+            },
+            {
+              text: "The comment failed to save the first time.",
+              correct: false,
+              explanation:
+                "Then the second reload would not show it either; it was saved and simply not replicated yet.",
+            },
+            {
+              text: "The browser cached the old page.",
+              correct: false,
+              explanation:
+                "Possible in general, but here the app read from a replica, and replicas trail the primary.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Reading your own writes",
+        body: `Other users seeing the comment a moment late is usually fine. The author not seeing it is not. The guarantee to give them is [[readYourWrites|read-your-writes]].`,
+        question: {
+          prompt: "Which fix gives the author read-your-writes without slowing the whole system down?",
+          options: [
+            {
+              text: "For a short time after a user writes, send that user's reads to the primary; everyone else keeps reading from replicas.",
+              correct: true,
+              explanation:
+                "Only the few reads that need the newest data go to the primary. Apps do this by remembering when each user last wrote, or the position of their write in the replication log.",
+            },
+            {
+              text: "Make every write wait until all replicas have it.",
+              correct: false,
+              explanation:
+                "That works, but every write then waits for the slowest replica, and a single unreachable replica stops all writes.",
+            },
+            {
+              text: "Add more replicas.",
+              correct: false,
+              explanation:
+                "More replicas share the reads, but each still trails the primary; a read can still land on one that has not caught up.",
+            },
+          ],
+        },
+      },
+      {
+        title: "More than one leader",
+        body: `A company with users in Europe and America can run a leader in each region, so every user writes to one nearby. Each leader passes its changes to the other.`,
+        question: {
+          prompt:
+            "A user in Europe and one in America rename the same shared document at the same moment. What happens?",
+          options: [
+            {
+              text: "Both leaders accept their rename, and the system has to resolve the conflict, often by keeping the later one and dropping the other.",
+              correct: true,
+              explanation:
+                "Neither leader knew about the other's write when it accepted its own. Systems resolve such conflicts by last-write-wins (losing one rename), by merging, or by keeping both and asking a user.",
+            },
+            {
+              text: "The second rename is refused, just as with one leader.",
+              correct: false,
+              explanation:
+                "Refusing it would need the leaders to check with each other before accepting a write, which is the delay multi-leader is meant to avoid.",
+            },
+            {
+              text: "Both renames are applied one after the other, and everyone sees the same final name immediately.",
+              correct: false,
+              explanation:
+                "Each leader applies its own rename first and learns of the other's later, so for a while the regions disagree.",
+            },
+          ],
+        },
+      },
+      {
+        title: "What each gives up",
+        body: `A single leader gives the simplest reasoning, since one place decides the order of writes, but every write goes to that one machine, possibly far away, and when it fails a replica must be promoted ([[failover]]), during which writes stop. Multi-leader keeps writes fast and available in every region, and gives up a single order: conflicts must be resolved. Leaderless keeps working with some replicas down, and needs quorums and conflict handling of its own.`,
+        question: {
+          prompt: "A team's single primary database fails. What happens until failover finishes?",
+          options: [
+            {
+              text: "Reads can continue from replicas, but writes fail until a replica is promoted to primary.",
+              correct: true,
+              explanation:
+                "Replicas still hold the data, so reads go on. Only the primary takes writes, so they stop until a new one is chosen, usually seconds to a minute when automated.",
+            },
+            {
+              text: "Nothing changes: a replica takes writes automatically the instant the primary fails.",
+              correct: false,
+              explanation:
+                "The failure first has to be detected and a replica chosen and promoted; during that window there is no primary.",
+            },
+            {
+              text: "All data written since the last backup is lost.",
+              correct: false,
+              explanation:
+                "Replicas have nearly everything. With asynchronous replication, the last writes the failed primary had not yet passed on can be lost, which is the price of not waiting for replicas on every write.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
     id: "lesson-14-retries",
     title: "Retries without a storm",
     level: 7,
