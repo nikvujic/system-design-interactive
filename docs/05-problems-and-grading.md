@@ -169,7 +169,8 @@ Each problem is small, simulatable and teaches one thing. Together they form "th
 Then case-study tracks: URL shortener, Rate limiter, News feed, Chat/messaging, Video streaming,
 Ride sharing (geo), Web crawler, Notification system, Payment system (idempotency focus), Ticket booking (contention).
 
-**Implemented so far:** problems 1 to 6, in `packages/content/src/problems/foundations.ts`. Problem 4 uses
+**Implemented so far:** problems 1 to 6 and a seventh on connection limits (from the "Too many
+connections" idea above), in `packages/content/src/problems/foundations.ts`. Problem 4 uses
 servers of different sizes rather than uneven request costs, which shows the same weakness of round robin
 more clearly. Each problem's hidden scenarios run 5 to 10% more traffic than the visible one, and its story
 says so.
