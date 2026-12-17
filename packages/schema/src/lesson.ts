@@ -34,7 +34,7 @@ export type Condition =
   | {
       kind: "nodeMetric";
       type: Node["type"];
-      metric: "utilization" | "hitRate" | "staleReadShare" | "queueLength";
+      metric: "utilization" | "hitRate" | "staleReadShare" | "queueLength" | "oldestJobAgeMs";
       above?: number;
       below?: number;
     }
@@ -63,7 +63,7 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
     z.object({
       kind: z.literal("nodeMetric"),
       type: NodeType,
-      metric: z.enum(["utilization", "hitRate", "staleReadShare", "queueLength"]),
+      metric: z.enum(["utilization", "hitRate", "staleReadShare", "queueLength", "oldestJobAgeMs"]),
       ...Bounds,
     }),
     z.object({ kind: z.literal("all"), conditions: z.array(ConditionSchema).min(1) }),

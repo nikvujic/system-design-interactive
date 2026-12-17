@@ -236,7 +236,7 @@ Done conditions are data, combined with `all`:
 | `runs` | the design passes every rule, so it can run |
 | `runFor` | the practice run has reached this much simulated time |
 | `metric` | the error rate, p99 latency or throughput of the latest window is above or below a value |
-| `nodeMetric` | some node of a kind has a utilization, hit rate, stale-read share or queue length above or below a value |
+| `nodeMetric` | some node of a kind has a utilization, hit rate, stale-read share, queue length or oldest-job age above or below a value |
 
 Each step starts with a fresh practice run, so conditions about the run only hold for what happens during
 that step.
@@ -248,10 +248,11 @@ and running the design the learner starts the step with must not. A task without
 concerns the run asks the learner to watch, so running the starting design must complete it. The numbers
 quoted in lesson text come from these runs.
 
-**Implemented so far:** ten Foundations lessons in `packages/content/src/lessons/foundations.ts`: a first
+**Implemented so far:** eleven Foundations lessons in `packages/content/src/lessons/foundations.ts`: a first
 design built on an empty canvas, requests and capacity, latency and percentiles, load balancing, bottlenecks,
 caching, read replicas, what decides a cache's hit rate (size, popularity and writes), and queues (why a
-bigger queue cannot fix overload, failing fast, and room for bursts), and connection limits. Two steps carry
+bigger queue cannot fix overload, failing fast, and room for bursts), connection limits, and doing slow work later
+through a message queue and workers. Two steps carry
 figures: latency against utilization, and hit rate against cache size.
 
 ### Problem guides

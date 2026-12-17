@@ -36,6 +36,21 @@ export const GLOSSARY = {
     definition:
       "A waiting line for requests that arrive while every core is busy. Each component's queue has a size; when it is full, new requests are turned away.",
   },
+  messageQueue: {
+    term: "Message queue",
+    definition:
+      "A waiting line for work to be done later. Servers put jobs in it and answer the user straight away; workers take jobs out, oldest first, at their own pace.",
+  },
+  worker: {
+    term: "Worker",
+    definition:
+      "A machine that takes jobs from a queue and does them, such as resizing photos or sending email. Users do not wait for it.",
+  },
+  backlog: {
+    term: "Backlog",
+    definition:
+      "The jobs waiting in a queue. If it keeps growing, the workers cannot keep up, and how long the oldest job has waited shows how far behind they are.",
+  },
   connectionPool: {
     term: "Connection pool",
     definition:
