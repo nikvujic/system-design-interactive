@@ -81,6 +81,36 @@ export const GLOSSARY = {
     definition:
       "Placing servers and keys at positions on a ring of hash values, with each key going to the next server along. Adding or removing a server moves only the keys next to it.",
   },
+  retry: {
+    term: "Retry",
+    definition:
+      "Sending a failed request again. It helps with brief, random failures, and makes things worse when many clients retry into a service that is down or overloaded.",
+  },
+  exponentialBackoff: {
+    term: "Exponential backoff",
+    definition:
+      "Waiting longer before each retry, typically doubling the wait each time, so a failing service gets room to recover.",
+  },
+  jitter: {
+    term: "Jitter",
+    definition:
+      "A random part added to a retry's wait, so clients that failed at the same moment do not all come back at the same moment.",
+  },
+  thunderingHerd: {
+    term: "Thundering herd",
+    definition:
+      "Many clients doing the same thing at the same moment, such as retrying together after an outage, and overwhelming a service just as it recovers.",
+  },
+  retryBudget: {
+    term: "Retry budget",
+    definition:
+      "A limit on retries as a share of requests, such as 10%. Once it is used up, failures are returned at once instead of retried, which caps the extra load.",
+  },
+  idempotency: {
+    term: "Idempotency",
+    definition:
+      "An operation is idempotent when doing it twice has the same effect as once. Retries are only safe for idempotent operations, or ones made so with an idempotency key.",
+  },
   connectionPool: {
     term: "Connection pool",
     definition:

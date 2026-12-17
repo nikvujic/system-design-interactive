@@ -1189,4 +1189,156 @@ So a chat app might shard messages by conversation id: there are many conversati
       },
     ],
   },
+  {
+    id: "lesson-14-retries",
+    title: "Retries without a storm",
+    level: 7,
+    summary:
+      "How retrying failed requests can keep a service down, and how backoff, jitter and budgets prevent it.",
+    concepts: ["retries", "exponential-backoff", "jitter", "retry-budgets", "idempotency"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Retry right away?",
+        body: `Requests fail now and then, and trying again is often the right answer: a [[retry]] gets past a brief glitch. The diagram replays a worse moment: a service goes down for 2 seconds and 1,000 requests fail at once. Each client retries up to 8 times. After the outage the service can take 120 attempts per 100 milliseconds.
+
+Start with the simplest policy: retry after 100 ms.`,
+        widget: "retries",
+        question: {
+          prompt: "With a retry every 100 ms, what happens to the 1,000 requests?",
+          options: [
+            {
+              text: "All of them give up before the service is back, after sending 8 times as many attempts.",
+              correct: true,
+              explanation:
+                "Eight attempts 100 ms apart are used up within a second, while the outage lasts two. The retries achieved nothing except 8,000 attempts against a service that was down.",
+            },
+            {
+              text: "They all get through once the service is back.",
+              correct: false,
+              explanation: "By the time it is back, every client has used its 8 attempts.",
+            },
+            {
+              text: "Half get through, because the service recovers halfway.",
+              correct: false,
+              explanation: "No attempt lands after the outage: they are all within its first second.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Back off",
+        body: `[[exponentialBackoff|Exponential backoff]] doubles the wait after each failure: 100 ms, 200 ms, 400 ms and so on. The waits now add up to longer than the outage. Choose it in the diagram.`,
+        widget: "retries",
+        question: {
+          prompt: "With backoff, clients outlast the outage, but most still fail. Why?",
+          options: [
+            {
+              text: "They failed at the same moment and wait the same times, so they return together, far above what the service can take.",
+              correct: true,
+              explanation:
+                "All 1,000 come back in the same 100 ms, over 8 times the capacity. Most fail again, back off again, and return together again: a [[thunderingHerd|thundering herd]].",
+            },
+            {
+              text: "The waits are too long, so clients give up.",
+              correct: false,
+              explanation:
+                "Look at the chart: the attempts arrive in tall spikes after the outage, not too late. They fail because they all arrive at once.",
+            },
+            {
+              text: "The service is still down.",
+              correct: false,
+              explanation:
+                "It is back after 2 seconds. The spikes after that are the clients arriving together.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Add jitter",
+        body: `[[jitter|Jitter]] makes each client wait a random time up to the backoff delay instead of exactly that delay. Choose it.`,
+        widget: "retries",
+        question: {
+          prompt: "What does jitter change?",
+          options: [
+            {
+              text: "Retries spread over time, so after the outage they arrive at a rate the service can serve, and nearly all get through.",
+              correct: true,
+              explanation:
+                "The same clients and the same outage, but the random waits turn spikes into a trickle under the capacity line. Almost every request succeeds.",
+            },
+            {
+              text: "Clients retry fewer times.",
+              correct: false,
+              explanation: "The number of allowed attempts is the same; only when they happen changes.",
+            },
+            {
+              text: "The outage ends sooner.",
+              correct: false,
+              explanation:
+                "The service is down for the same 2 seconds; jitter only changes how clients come back.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A retry budget",
+        body: `Retries multiply load: in the diagram, the service saw up to 8 attempts per request. When a service is overloaded rather than down, that extra load can keep it overloaded. A [[retryBudget|retry budget]] caps it: retries may be at most 20% of requests, and beyond that, failures are returned at once. Turn it on.`,
+        widget: "retries",
+        question: {
+          prompt:
+            "With the budget, no request gets through this 2-second outage. Why would a team want it anyway?",
+          options: [
+            {
+              text: "It caps the extra load at 1.2 times the requests, so retries can never multiply a struggling service's load; short glitches still get retried.",
+              correct: true,
+              explanation:
+                "During a long, total outage no retry policy helps. The budget keeps retries from turning an overload into a collapse, and clients get a fast error instead of waiting through attempts that cannot succeed.",
+            },
+            {
+              text: "It makes more requests succeed.",
+              correct: false,
+              explanation:
+                "Here it makes fewer succeed. Its value is limiting the harm retries can do, not rescuing more requests.",
+            },
+            {
+              text: "It removes the need for backoff.",
+              correct: false,
+              explanation:
+                "They work together: backoff and jitter spread the retries out, and the budget caps how many there are.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Is it safe to retry?",
+        body: `A request can fail after doing its work: the server charged the card, then the answer was lost on the way back. The client only sees a timeout. Retrying is safe only for [[idempotency|idempotent]] operations, where doing it twice changes nothing, such as setting a profile name.`,
+        question: {
+          prompt:
+            'A client times out on "charge $20" and retries. What can go wrong, and how is it prevented?',
+          options: [
+            {
+              text: "The customer can be charged twice; the client sends an idempotency key, and the server remembers keys it has already processed and returns the first result.",
+              correct: true,
+              explanation:
+                "A timeout does not mean the charge failed. With a unique key per payment, the server recognizes the retry and does not charge again.",
+            },
+            {
+              text: "Nothing: the first attempt failed, so retrying is harmless.",
+              correct: false,
+              explanation:
+                "A timeout only says the answer did not arrive. The charge may well have gone through.",
+            },
+            {
+              text: "The retry might be slow, so it should not use backoff.",
+              correct: false,
+              explanation:
+                "Backoff is still right; the danger is doing the charge twice, which only an idempotency key prevents.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));

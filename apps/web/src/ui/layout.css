@@ -1314,3 +1314,7 @@
   stroke-width: 1;
   stroke-dasharray: 4 3;
 }
+
+.retry-outage {
+  fill: var(--danger-soft);
+}

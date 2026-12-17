@@ -173,7 +173,9 @@ restart, autosave and export/import. Run shortcuts are ignored while a form cont
   quorum diagram: steppers for N, W and R, a row of replicas marking which got the latest write and which a
   read asks, and whether R + W > N holds. A consistent-hashing diagram places 10,000 keys on a hash ring, with an
   option for 100 virtual nodes per server, and compares the keys moved by adding a server with hash mod N. A shard-key diagram shows traffic per shard for a
-  key with many values, one with few, and one with a hot value, against a fair-share line.
+  key with many values, one with few, and one with a hot value, against a fair-share line. A retries diagram plays out 1,000 requests
+  failing together in a 2-second outage under a chosen retry policy and an optional retry budget, as attempts
+  per 100 ms against the service's capacity.
 - **Figures:** a step can show a small line chart below its text. Pointing at a point shows its values, and
   "Show the numbers" lists them as a table for anyone who cannot use the chart.
 - **Problem guides:** a problem's brief offers "Walk me through it" after the hints. It opens a Guide tab in
