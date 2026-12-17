@@ -45,3 +45,18 @@ export const steady = (name: string, requestsPerSecond?: number) => ({
   warmupSeconds: 10,
   events: requestsPerSecond === undefined ? [] : [{ atSeconds: 0, requestsPerSecond }],
 });
+
+/**
+ * A minute of steady traffic with one peak: `base` requests per second, then `peakRate` for
+ * `peakSeconds` starting half a minute in, then `base` again.
+ */
+export const peak = (name: string, peakRate: number, peakSeconds: number, base = 1200) => ({
+  name,
+  durationSeconds: 60,
+  warmupSeconds: 10,
+  events: [
+    { atSeconds: 0, requestsPerSecond: base },
+    { atSeconds: 30, requestsPerSecond: peakRate },
+    { atSeconds: 30 + peakSeconds, requestsPerSecond: base },
+  ],
+});
