@@ -89,7 +89,8 @@ Submit ─► validate design (schema, unlocked components, locked nodes untouch
 
 **Implemented so far:** the check itself, in the engine (`checkDesign`). Targets are JSON
 (`TargetSchema` in `@sdi/schema`): a metric (`latencyP99Ms`, `errorRate` as a share from 0 to 1, or
-`monthlyCost`) and a `max` the value must stay below. The check runs the design through each scenario with
+`monthlyCost`, or `jobWaitMs`, the longest a queued job waited for a worker) and a `max` the value must stay
+below. The check runs the design through each scenario with
 each seed, measures at the clients after the warm-up, and keeps each target's worst value over the seeds. A
 scenario passes when every target holds; the design passes when every scenario does. A latency target with
 no finished requests counts as missed. A problem's rules (locks and unlocked components) are checked
