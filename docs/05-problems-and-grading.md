@@ -251,7 +251,7 @@ and running the design the learner starts the step with must not. A task without
 concerns the run asks the learner to watch, so running the starting design must complete it. The numbers
 quoted in lesson text come from these runs.
 
-**Implemented so far:** twenty-six Foundations lessons in `packages/content/src/lessons/foundations.ts`: a first
+**Implemented so far:** twenty-six Foundations lessons in `packages/content/src/lessons/`, one file per level: a first
 design built on an empty canvas, requests and capacity, latency and percentiles, load balancing, bottlenecks,
 caching, read replicas, what decides a cache's hit rate (size, popularity and writes), and queues (why a
 bigger queue cannot fix overload, failing fast, and room for bursts), connection limits, doing slow work later

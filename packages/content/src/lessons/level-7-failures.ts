@@ -1,0 +1,375 @@
+import { type Lesson, LessonSchema } from "@sdi/schema";
+import { design } from "./designs";
+
+/** Level 7: When things fail. */
+export const FAILURES: Lesson[] = [
+  {
+    id: "lesson-14-retries",
+    title: "Retries without a storm",
+    level: 7,
+    summary:
+      "How retrying failed requests can keep a service down, and how backoff, jitter and budgets prevent it.",
+    concepts: ["retries", "exponential-backoff", "jitter", "retry-budgets", "idempotency"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Retry right away?",
+        body: `Requests fail now and then, and trying again is often the right answer: a [[retry]] gets past a brief glitch. The diagram replays a worse moment: a service goes down for 2 seconds and 1,000 requests fail at once. Each client retries up to 8 times. After the outage the service can take 120 attempts per 100 milliseconds.
+
+Start with the simplest policy: retry after 100 ms.`,
+        widget: "retries",
+        question: {
+          prompt: "With a retry every 100 ms, what happens to the 1,000 requests?",
+          options: [
+            {
+              text: "All of them give up before the service is back, after sending 8 times as many attempts.",
+              correct: true,
+              explanation:
+                "Eight attempts 100 ms apart are used up within a second, while the outage lasts two. The retries achieved nothing except 8,000 attempts against a service that was down.",
+            },
+            {
+              text: "They all get through once the service is back.",
+              correct: false,
+              explanation: "By the time it is back, every client has used its 8 attempts.",
+            },
+            {
+              text: "Half get through, because the service recovers halfway.",
+              correct: false,
+              explanation: "No attempt lands after the outage: they are all within its first second.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Back off",
+        body: `[[exponentialBackoff|Exponential backoff]] doubles the wait after each failure: 100 ms, 200 ms, 400 ms and so on. The waits now add up to longer than the outage. Choose it in the diagram.`,
+        widget: "retries",
+        question: {
+          prompt: "With backoff, clients outlast the outage, but most still fail. Why?",
+          options: [
+            {
+              text: "They failed at the same moment and wait the same times, so they return together, far above what the service can take.",
+              correct: true,
+              explanation:
+                "All 1,000 come back in the same 100 ms, over 8 times the capacity. Most fail again, back off again, and return together again: a [[thunderingHerd|thundering herd]].",
+            },
+            {
+              text: "The waits are too long, so clients give up.",
+              correct: false,
+              explanation:
+                "Look at the chart: the attempts arrive in tall spikes after the outage, not too late. They fail because they all arrive at once.",
+            },
+            {
+              text: "The service is still down.",
+              correct: false,
+              explanation:
+                "It is back after 2 seconds. The spikes after that are the clients arriving together.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Add jitter",
+        body: `[[jitter|Jitter]] makes each client wait a random time up to the backoff delay instead of exactly that delay. Choose it.`,
+        widget: "retries",
+        question: {
+          prompt: "What does jitter change?",
+          options: [
+            {
+              text: "Retries spread over time, so after the outage they arrive at a rate the service can serve, and nearly all get through.",
+              correct: true,
+              explanation:
+                "The same clients and the same outage, but the random waits turn spikes into a trickle under the capacity line. Almost every request succeeds.",
+            },
+            {
+              text: "Clients retry fewer times.",
+              correct: false,
+              explanation: "The number of allowed attempts is the same; only when they happen changes.",
+            },
+            {
+              text: "The outage ends sooner.",
+              correct: false,
+              explanation:
+                "The service is down for the same 2 seconds; jitter only changes how clients come back.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A retry budget",
+        body: `Retries multiply load: in the diagram, the service saw up to 8 attempts per request. When a service is overloaded rather than down, that extra load can keep it overloaded. A [[retryBudget|retry budget]] caps it: retries may be at most 20% of requests, and beyond that, failures are returned at once. Turn it on.`,
+        widget: "retries",
+        question: {
+          prompt:
+            "With the budget, no request gets through this 2-second outage. Why would a team want it anyway?",
+          options: [
+            {
+              text: "It caps the extra load at 1.2 times the requests, so retries can never multiply a struggling service's load; short glitches still get retried.",
+              correct: true,
+              explanation:
+                "During a long, total outage no retry policy helps. The budget keeps retries from turning an overload into a collapse, and clients get a fast error instead of waiting through attempts that cannot succeed.",
+            },
+            {
+              text: "It makes more requests succeed.",
+              correct: false,
+              explanation:
+                "Here it makes fewer succeed. Its value is limiting the harm retries can do, not rescuing more requests.",
+            },
+            {
+              text: "It removes the need for backoff.",
+              correct: false,
+              explanation:
+                "They work together: backoff and jitter spread the retries out, and the budget caps how many there are.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Is it safe to retry?",
+        body: `A request can fail after doing its work: the server charged the card, then the answer was lost on the way back. The client only sees a timeout. Retrying is safe only for [[idempotency|idempotent]] operations, where doing it twice changes nothing, such as setting a profile name.`,
+        question: {
+          prompt:
+            'A client times out on "charge $20" and retries. What can go wrong, and how is it prevented?',
+          options: [
+            {
+              text: "The customer can be charged twice; the client sends an idempotency key, and the server remembers keys it has already processed and returns the first result.",
+              correct: true,
+              explanation:
+                "A timeout does not mean the charge failed. With a unique key per payment, the server recognizes the retry and does not charge again.",
+            },
+            {
+              text: "Nothing: the first attempt failed, so retrying is harmless.",
+              correct: false,
+              explanation:
+                "A timeout only says the answer did not arrive. The charge may well have gone through.",
+            },
+            {
+              text: "The retry might be slow, so it should not use backoff.",
+              correct: false,
+              explanation:
+                "Backoff is still right; the danger is doing the charge twice, which only an idempotency key prevents.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-21-rate-limiting",
+    title: "Rate limiting with a token bucket",
+    level: 7,
+    summary: "Protecting a service from clients that send too much, while still allowing normal bursts.",
+    concepts: ["rate-limiting", "token-bucket", "distributed-limits"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Too many requests",
+        body: `A buggy script, an eager customer or an attacker can send far more requests than a service should take from one client. [[rateLimiting|Rate limiting]] caps each client, and a common way is a [[tokenBucket|token bucket]]: the bucket holds up to a fixed number of tokens and refills at a steady rate. Each request spends one token; when none is left, the request is rejected straight away, usually with HTTP status 429, "too many requests".
+
+The diagram limits one client that normally sends 10 requests a second, with a burst of 40 at 3 seconds and a busy spell of 30 a second from 6 to 8 seconds.`,
+        widget: "rateLimit",
+        question: {
+          prompt:
+            "With a bucket of 10 tokens refilled at 10 a second, what happens to the burst of 40 at 3 seconds?",
+          options: [
+            {
+              text: "About 10 pass at once, the tokens in the full bucket, and the rest are rejected.",
+              correct: true,
+              explanation:
+                "The steady traffic uses tokens exactly as fast as they refill, so the bucket is full when the burst arrives. Its 10 tokens let 10 requests through; the others find it empty.",
+            },
+            {
+              text: "All 40 pass, because the average stays near 10 a second.",
+              correct: false,
+              explanation:
+                "The bucket only knows its tokens: at most 10 can be spent at once, whatever the average is.",
+            },
+            {
+              text: "None pass, because the burst is over the limit.",
+              correct: false,
+              explanation: "Requests are allowed one by one while tokens last, so the first 10 get through.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Size and rate",
+        body: `The two settings do different jobs: the bucket's size is the biggest burst allowed at once, and the refill rate is the most allowed over time. Try a bigger bucket and then a faster refill.`,
+        widget: "rateLimit",
+        question: {
+          prompt:
+            "A mobile app syncs by sending about 30 requests at once each minute, and averages well under one request a second. Which limit suits it?",
+          options: [
+            {
+              text: "A bucket of about 30 to 40 tokens, refilled at about 1 a second.",
+              correct: true,
+              explanation:
+                "The bucket lets each sync burst through at once, and by the next minute it has refilled. A client that tried to keep sending 30 a second would be held to about 1.",
+            },
+            {
+              text: "A bucket of 1 token, refilled at 30 a second.",
+              correct: false,
+              explanation:
+                "Each burst would be cut to one request at a time, while a client sending a steady 30 a second, far more than this app needs, would get through.",
+            },
+            {
+              text: "No limit, since the average is low.",
+              correct: false,
+              explanation:
+                "The limit is there for clients that misbehave, such as a bug that loops; well-behaved ones never notice a well-chosen limit.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Many servers, one limit",
+        body: `In a real deployment, the API runs on many servers behind a load balancer, and the question is where each user's bucket lives.`,
+        question: {
+          prompt:
+            "An API runs on 10 servers, and each keeps its own bucket allowing a user 100 requests a minute. The load balancer spreads each user's requests over all of them. What limit does a user actually get?",
+          options: [
+            {
+              text: "Up to about 1,000 a minute, since each of the 10 servers allows 100; a shared count, such as in a fast cache, gives one real limit.",
+              correct: true,
+              explanation:
+                "Each server only sees a tenth of the user's requests. Keeping the counts in one shared store, or routing each user to the same server, makes the limit apply once. Many systems accept a small error from local counts in exchange for speed.",
+            },
+            {
+              text: "Exactly 100 a minute, as configured.",
+              correct: false,
+              explanation:
+                "Each server counts only the requests it sees, so the user's requests are counted ten times over, a tenth at a time.",
+            },
+            {
+              text: "10 a minute, because the limit is divided between the servers.",
+              correct: false,
+              explanation: "Nothing divides the limit; each server applies its own full 100.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Clients on the other side",
+        body: `A rejected request should tell the client when to come back, for example with a Retry-After header, and well-behaved clients back off with jitter instead of retrying at once, as the retries lesson showed. Rate limits usually sit at the edge of a system, in an API gateway or load balancer, so rejected requests cost almost nothing to turn away.`,
+      },
+    ],
+  },
+  {
+    id: "lesson-25-timeouts-and-breakers",
+    title: "Timeouts and circuit breakers",
+    level: 7,
+    summary: "Keeping one slow dependency from taking everything down with it.",
+    concepts: ["timeouts", "circuit-breakers", "cascading-failures", "graceful-degradation"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Waiting forever",
+        body: `Services call other services. A dependency that fails quickly is easy to handle; one that hangs, answering nothing, is far worse. A [[timeout]] limits how long a caller waits.`,
+        question: {
+          prompt:
+            "A checkout service calls a fraud-check service that starts hanging, with no timeout set. What happens to checkout?",
+          options: [
+            {
+              text: "Its requests pile up waiting, it runs out of threads or connections, and it stops answering too, even for work unrelated to fraud checks.",
+              correct: true,
+              explanation:
+                "Every waiting request holds resources. Once they are all taken, checkout fails as well, and services calling checkout start failing next: a [[cascadingFailure|cascading failure]].",
+            },
+            {
+              text: "Checkout slows down a little but keeps working.",
+              correct: false,
+              explanation:
+                "Without a timeout, waiting requests never give up, so they accumulate until nothing is left to serve new ones.",
+            },
+            {
+              text: "The fraud-check service recovers because nobody else can call it.",
+              correct: false,
+              explanation:
+                "Nothing about checkout's waiting helps the fraud service; it only drags checkout down with it.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Stop calling for a while",
+        body: `A timeout still waits the full timeout on every call. A [[circuitBreaker|circuit breaker]] goes further: after enough failures it opens, and calls fail immediately without trying the dependency. After a pause it lets a few calls through to test, and closes again if they succeed.`,
+        question: {
+          prompt: "What does an open circuit breaker achieve?",
+          options: [
+            {
+              text: "The caller answers quickly instead of waiting on a dependency known to be failing, and the dependency gets breathing room to recover.",
+              correct: true,
+              explanation:
+                "Fast failures keep the caller's resources free, and not sending traffic to a struggling service avoids keeping it overloaded, much as retry budgets do.",
+            },
+            {
+              text: "It repairs the dependency.",
+              correct: false,
+              explanation: "It only stops sending it requests; recovery happens in the dependency itself.",
+            },
+            {
+              text: "It retries each failed call until it succeeds.",
+              correct: false,
+              explanation: "That is the opposite: an open breaker sends fewer calls, not more.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Fail softly",
+        body: `When a call fails fast, the caller still has to decide what to show. Often a part of the page can simply be left out.`,
+        question: {
+          prompt: "A product page's recommendations service is down. What should the page do?",
+          options: [
+            {
+              text: "Show the product without recommendations, or with a simple list of best sellers.",
+              correct: true,
+              explanation:
+                "Buying the product is what matters; recommendations are extra. [[gracefulDegradation|Graceful degradation]] keeps the main function working while a part is missing.",
+            },
+            {
+              text: "Show an error page until recommendations are back.",
+              correct: false,
+              explanation: "That turns a broken extra into a broken store.",
+            },
+            {
+              text: "Wait until the recommendations service answers.",
+              correct: false,
+              explanation:
+                "That is the hanging call again: the whole page waits on its least important part.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Separate compartments",
+        body: `Ships are divided into watertight compartments, or bulkheads, so one leak does not sink the ship. Services do the same with their resources.`,
+        question: {
+          prompt: "Why give calls to each dependency their own limited pool of connections or threads?",
+          options: [
+            {
+              text: "A slow dependency can then only use up its own pool, while calls to every other dependency keep working.",
+              correct: true,
+              explanation:
+                "With one shared pool, a single slow dependency can hold every connection. Separate pools are called bulkheads, after the ship compartments.",
+            },
+            {
+              text: "It makes each call faster.",
+              correct: false,
+              explanation: "Calls are no faster; the point is that one dependency's trouble stays contained.",
+            },
+            {
+              text: "It removes the need for timeouts.",
+              correct: false,
+              explanation:
+                "Timeouts are still needed so the calls inside each pool give up; bulkheads limit how much a slow dependency can take.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+].map((lesson) => LessonSchema.parse(lesson));

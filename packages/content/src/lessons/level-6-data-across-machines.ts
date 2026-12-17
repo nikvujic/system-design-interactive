@@ -1,0 +1,786 @@
+import { type Lesson, LessonSchema } from "@sdi/schema";
+import { design } from "./designs";
+
+/** Level 6: Data across machines. */
+export const DATA_ACROSS_MACHINES: Lesson[] = [
+  {
+    id: "lesson-11-quorums",
+    title: "Quorums: when replicas agree",
+    level: 6,
+    summary:
+      "How databases without a primary decide how many copies a write and a read need, and why R + W > N.",
+    concepts: ["leaderless-replication", "quorums", "consistency", "availability"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Copies without a primary",
+        body: `The [[readReplica|read replicas]] earlier had a **primary** that took every write. Some databases work without one: [[leaderlessReplication|leaderless replication]]. Every piece of data is kept on several replicas, usually 3, and a client writes to all of them at once and reads from several at once.
+
+Replicas can be slow or down, so a client does not wait for all of them. A write counts once **W** replicas confirm it; a read asks **R** replicas and keeps the newest value it gets back. W and R are the [[quorum|quorums]], and **N** is the number of replicas.`,
+      },
+      {
+        title: "A write and a read",
+        body: `In the diagram, the latest write (v2) reached the first W replicas; the rest still hold v1. The read asks the last R replicas, the worst case: the ones least likely to have the write. Change N, W and R and watch what the read can get back.`,
+        widget: "quorum",
+        question: {
+          prompt:
+            "N is 3, a write waits for W = 1 confirmation, and a read asks R = 1 replica. A user changes their profile picture and immediately reloads the page. What can happen?",
+          options: [
+            {
+              text: "They always see the new picture.",
+              correct: false,
+              explanation:
+                "The write was confirmed by just one replica, and the read may ask a different one that has not received it yet.",
+            },
+            {
+              text: "They may see the old picture.",
+              correct: true,
+              explanation:
+                "With R + W = 2, not above 3, the replica the read asks can be one the write has not reached yet, so it returns the old value.",
+            },
+            {
+              text: "The write fails because two replicas did not confirm it.",
+              correct: false,
+              explanation: "W = 1 means one confirmation is enough for the write to succeed.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Make them overlap",
+        body: `A read is sure to see the latest write when the replicas it asks must include at least one the write reached. W replicas have the write and R are asked, out of N; if W + R is more than N, the two groups cannot avoid each other. That is the rule **R + W > N**.
+
+Quorums also decide what happens when replicas fail: a write needs W replicas up, a read needs R.`,
+        widget: "quorum",
+        question: {
+          prompt:
+            "With N = 3, which setting makes every read see the latest write and keeps both reads and writes working with one replica down?",
+          options: [
+            {
+              text: "W = 3, R = 1",
+              correct: false,
+              explanation:
+                "Reads see every write, but a write needs all three replicas, so one replica down stops all writes.",
+            },
+            {
+              text: "W = 2, R = 2",
+              correct: true,
+              explanation:
+                "2 + 2 = 4 is above 3, so a read always meets the write, and both need only two of the three replicas, so either survives one being down.",
+            },
+            {
+              text: "W = 2, R = 1",
+              correct: false,
+              explanation: "2 + 1 = 3 is not above 3: the read could ask the one replica the write missed.",
+            },
+            {
+              text: "W = 1, R = 2",
+              correct: false,
+              explanation: "1 + 2 = 3 is not above 3, so a read can miss the replica that has the write.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Trading reads against writes",
+        body: `W and R move work between writes and reads. A higher W makes writes slower and more fragile but lets reads ask fewer replicas; a higher R does the opposite. Many systems pick W = 2, R = 2 with N = 3 as a balance, and adjust for their workload.`,
+        widget: "quorum",
+        question: {
+          prompt:
+            "A configuration store is written a few times a day and read thousands of times a second. Reads must never return old values and should ask as few replicas as possible. Which N = 3 setting fits?",
+          options: [
+            {
+              text: "W = 3, R = 1",
+              correct: true,
+              explanation:
+                "Every write reaches all three replicas, so a single replica answers any read with the latest value. Writes fail while a replica is down, which matters little when they are rare.",
+            },
+            {
+              text: "W = 1, R = 3",
+              correct: false,
+              explanation:
+                "Safe, but every read asks all three replicas: the expensive side is the one done thousands of times a second.",
+            },
+            {
+              text: "W = 1, R = 1",
+              correct: false,
+              explanation: "Cheap for both, but 1 + 1 is not above 3, so reads can return old values.",
+            },
+          ],
+        },
+      },
+      {
+        title: "What the rule does not promise",
+        body: `R + W > N promises that a read reaches a replica holding the latest confirmed write. It does not settle everything. Two clients writing the same item at the same moment can leave replicas disagreeing about which value is newest, and many systems then keep the one with the later timestamp, silently dropping the other. A write that failed on some replicas may still be on others. And some systems, under failures, write to stand-in replicas outside the usual N, which weakens the overlap.
+
+So quorums make old reads unlikely and give a clear dial between consistency and availability, but systems that cannot lose an update still need more, such as transactions.`,
+      },
+    ],
+  },
+  {
+    id: "lesson-12-consistent-hashing",
+    title: "Sharding and consistent hashing",
+    level: 6,
+    summary: "Splitting data across machines by key, and adding a machine without moving most of the data.",
+    concepts: ["sharding", "consistent-hashing", "virtual-nodes", "rebalancing"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Too much for one database",
+        body: `Replicas help with reads, but every replica holds all of the data and takes every write. When the data or the writes outgrow one machine, the data has to be split: [[sharding]]. Each shard is a database holding part of the data, and a [[shardKey|shard key]], such as a user id, decides which shard a record lives on.
+
+The simplest rule hashes the key, turning it into a number that looks random, and takes it modulo the number of shards: with 4 shards, a key whose hash is 4,000,007 goes to shard 3.`,
+      },
+      {
+        title: "The trouble with hash mod N",
+        body: `Hash mod N spreads keys evenly. The trouble comes when N changes. The diagram places 10,000 keys; its last line shows how many would change shard if one more were added.`,
+        widget: "consistentHashing",
+        question: {
+          prompt:
+            "Four shards hold 1 TB each, placed by hash mod N. You add a fifth shard. About how much data has to move?",
+          options: [
+            {
+              text: "About 0.8 TB, a fifth of the data, moved onto the new shard.",
+              correct: false,
+              explanation:
+                "That is what the new shard should end up with, but hash mod 5 sends most keys somewhere different from hash mod 4, not only to the new shard.",
+            },
+            {
+              text: "About 3.2 TB, four fifths of the data.",
+              correct: true,
+              explanation:
+                "A key stays put only when its hash gives the same remainder for 4 and 5, about 1 key in 5. The rest, 3.2 of 4 TB, moves, while the system is serving traffic.",
+            },
+            {
+              text: "Nothing: existing data stays where it is, and only new keys go to the fifth shard.",
+              correct: false,
+              explanation:
+                "Then reads would look for existing keys on the shard hash mod 5 points to, and not find them there.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A ring instead",
+        body: `[[consistentHashing|Consistent hashing]] puts the hash values on a ring. Each server sits at a position on it, and each key belongs to the first server at or after the key's own position, going round. A new server takes over only the keys just before its position; every other key stays where it is.
+
+In the diagram, the marks on the ring are the servers and the longer marks are where the next one would go.`,
+        widget: "consistentHashing",
+        question: {
+          prompt: "On a hash ring, which keys move when a server is added?",
+          options: [
+            {
+              text: "Only the keys between the new server's position and the position before it, all of them to the new server.",
+              correct: true,
+              explanation:
+                "Those keys now meet the new server first going round the ring. For every other key, the next server along has not changed.",
+            },
+            {
+              text: "An equal share of keys from every server, so all servers stay balanced.",
+              correct: false,
+              explanation:
+                "With one position per server, the new server takes keys only from its one neighbour. Spreading the take across all servers needs virtual nodes, the next step.",
+            },
+            {
+              text: "Every key, because the ring has more servers on it now.",
+              correct: false,
+              explanation:
+                "That is the hash mod N problem. On the ring, a key's server changes only if the new server lands right before it.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Virtual nodes",
+        body: `With one position each, servers land at random spots, so some cover a much longer stretch of the ring than others; the bars show it. Turn on virtual nodes: each server gets 100 positions spread around the ring.`,
+        widget: "consistentHashing",
+        question: {
+          prompt: "What do many positions per server (virtual nodes) improve?",
+          options: [
+            {
+              text: "Each server's share evens out, and a new or removed server takes or gives keys to all the others, not only one neighbour.",
+              correct: true,
+              explanation:
+                "Many short stretches average out, so shares come close to equal. And since a server's positions are spread out, the keys it takes over come from every other server.",
+            },
+            {
+              text: "Fewer keys move when a server is added.",
+              correct: false,
+              explanation:
+                "On average about 1 key in N + 1 moves either way. With one position, the number depends on where the new server happens to land, which can be far from average; with many positions it stays close to that average. Mostly, virtual nodes change where the moved keys come from.",
+            },
+            {
+              text: "Keys no longer need to be hashed.",
+              correct: false,
+              explanation:
+                "Keys are still hashed to find their place on the ring; virtual nodes only change where servers sit.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Where this is used",
+        body: `Many distributed databases and caches place data with a hash ring and virtual nodes, so machines can be added or replaced while most data stays put. Even so, adding a machine still copies its fair share of data over the network, and the busiest single key still lives on one shard however the ring is drawn. Choosing the shard key well matters as much as the placement scheme.`,
+      },
+    ],
+  },
+  {
+    id: "lesson-13-shard-keys",
+    title: "Choosing a shard key",
+    level: 6,
+    summary:
+      "Why the shard key matters more than the number of shards, and what the busiest single key does to the worst shard.",
+    concepts: ["shard-keys", "hot-keys", "skew"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "A key with many values",
+        body: `A [[shardKey|shard key]] decides where data lives, and with it where the traffic goes: every request for a key value lands on the shard holding it. The diagram hashes each value of the chosen key to a shard and adds up the traffic each shard gets.
+
+Start with **user id**: 100,000 users, some much more active than others, as on most sites.`,
+        widget: "shardKeys",
+        question: {
+          prompt: "Sharded by user id over 8 shards, how busy is the busiest shard?",
+          options: [
+            {
+              text: "About a fair share: close to an eighth of the traffic.",
+              correct: true,
+              explanation:
+                "With 100,000 users, even the most active one is a tiny part of the traffic, and hashing mixes busy and quiet users on every shard, so the shares even out.",
+            },
+            {
+              text: "About twice a fair share, because some users are much more active.",
+              correct: false,
+              explanation:
+                "Each shard holds about 12,500 users, so the busy ones average out. One user would have to be a big part of all traffic to tip a shard.",
+            },
+            {
+              text: "It depends on which users signed up first.",
+              correct: false,
+              explanation:
+                "Hashing ignores the order of sign-ups; it scatters user ids across shards as if at random.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A key with few values",
+        body: `Now choose **country**. There are only about 60 values, and a few countries have most of the users. Try different numbers of shards.`,
+        widget: "shardKeys",
+        question: {
+          prompt:
+            "Sharded by country, even 32 shards leave one shard with about a quarter of all traffic. Why do more shards not help?",
+          options: [
+            {
+              text: "All of the busiest country's traffic goes to the one shard holding it, and a shard cannot be split below one key value.",
+              correct: true,
+              explanation:
+                "The busiest country alone is about 25% of the traffic, so its shard carries at least that much, however many shards there are. The biggest single key value decides the worst shard.",
+            },
+            {
+              text: "Hashing works badly with country names.",
+              correct: false,
+              explanation:
+                "The hash spreads values fine. The problem is that there are few values and one of them is huge.",
+            },
+            {
+              text: "32 shards are too few; with 100 shards the busiest would get 1%.",
+              correct: false,
+              explanation:
+                "The busiest country's quarter of the traffic still lands on one shard, whatever their number.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Hot keys",
+        body: `Even a good key can have a [[hotKey|hot key]]: choose **product, during a flash sale**. One product gets a third of all traffic for a while.`,
+        widget: "shardKeys",
+        question: {
+          prompt: "During the sale, one product's shard is overwhelmed. What helps that shard?",
+          options: [
+            {
+              text: "Split that product's traffic: serve its reads from a cache, or store it under several keys (product-1#a to product-1#h) on different shards and combine them on read.",
+              correct: true,
+              explanation:
+                "A hot key needs its own treatment. A cache takes the reads off the shard, and spreading one item over several keys spreads its writes, at the cost of combining them when reading.",
+            },
+            {
+              text: "Add more shards.",
+              correct: false,
+              explanation:
+                "The hot product is still one key value on one shard; more shards only make every other shard quieter.",
+            },
+            {
+              text: "Shard by product name instead of product id.",
+              correct: false,
+              explanation:
+                "It is still one product with a third of the traffic, so whatever key identifies it, its shard gets that third.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Choosing well",
+        body: `A good shard key has many values with no single value carrying a large part of the traffic, and it matches how the data is read. Queries that include the key go to one shard; queries that do not have to ask every shard and combine the answers, which gets slower as shards are added.
+
+So a chat app might shard messages by conversation id: there are many conversations, and showing one needs only its own shard. Sharding the same messages by date would put all of today's writes on one shard.`,
+      },
+    ],
+  },
+  {
+    id: "lesson-15-lost-updates",
+    title: "Transactions and lost updates",
+    level: 6,
+    summary:
+      "How two correct transactions running at once can lose an update, and the ways databases prevent it.",
+    concepts: ["transactions", "isolation-levels", "lost-updates", "locking"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Two at once",
+        body: `A [[transaction]] groups reads and writes so they succeed or fail together. Each one can be perfectly correct alone and still go wrong when another runs at the same moment.
+
+In the diagram, transaction A adds 50 to a balance of 100 and B adds 20, at the same time. Each reads the balance, adds its amount, and writes the result. Step through it with **Next step**.`,
+        widget: "lostUpdate",
+        question: {
+          prompt: "The balance ends at 120 instead of 170. What went wrong?",
+          options: [
+            {
+              text: "Both read 100 before either wrote, so B wrote a total computed from a value that A had already changed.",
+              correct: true,
+              explanation:
+                "B's 120 is based on the 100 it read earlier, and overwrites A's 150. A's +50 disappears without any error: a [[lostUpdate|lost update]].",
+            },
+            {
+              text: "A's write failed.",
+              correct: false,
+              explanation: "A's write succeeded and the balance was 150 for a moment, until B overwrote it.",
+            },
+            {
+              text: "The database added the numbers wrongly.",
+              correct: false,
+              explanation:
+                "The database stored exactly what each transaction wrote; the transactions computed from a stale value.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Isolation levels",
+        body: `Databases offer [[isolationLevel|isolation levels]] that decide how much transactions running at once can see of each other. Many use **read committed** by default: a transaction only sees committed data, but that does not stop a read-then-write like the one above from losing an update. Some databases detect lost updates at stricter levels and abort one of the transactions; others do not, so it is worth checking what yours does.
+
+The strictest level, **serializable**, makes transactions behave as if they ran one after another. It prevents this and subtler problems, at the cost of transactions waiting for each other or being aborted and retried.`,
+      },
+      {
+        title: "Ways to keep both updates",
+        body: `Try the other choices in the diagram. An **atomic update** lets the database do the read and write in one step. A **lock** makes the second transaction wait until the first is done. A **version check** lets both proceed, but refuses a write if the row changed since it was read, and the loser starts again.`,
+        widget: "lostUpdate",
+        question: {
+          prompt: 'A "likes" counter is increased thousands of times a second. Which fix fits best?',
+          options: [
+            {
+              text: "An atomic update: SET likes = likes + 1.",
+              correct: true,
+              explanation:
+                "The database adds 1 to whatever the current value is in one step, with no read beforehand to go stale, no waiting for locks, and nothing to retry.",
+            },
+            {
+              text: "Lock the row, read it, write it.",
+              correct: false,
+              explanation:
+                "It is correct, but every increment waits for the one before, so thousands a second queue up behind a single row lock.",
+            },
+            {
+              text: "A version check, retrying when the row changed.",
+              correct: false,
+              explanation:
+                "Also correct, but with thousands of increments a second nearly every write finds the version changed, so most attempts are refused and retried.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Holding a seat",
+        body: `Locks and version checks suit different situations. A lock is held while a transaction works; a version check holds nothing and catches conflicts at the end.`,
+        question: {
+          prompt:
+            "A ticket site shows a seat as free; the user spends two minutes filling in a form, then confirms. How should the site make sure two users cannot both get the seat?",
+          options: [
+            {
+              text: "When the user confirms, write the booking only if the seat is still free, and otherwise tell them it was taken.",
+              correct: true,
+              explanation:
+                "A conditional write, such as UPDATE … WHERE seat is free, holds nothing during the two minutes and lets exactly one confirmation succeed. Many sites also hold a seat for a few minutes on purpose, with an expiry, which is the same idea with a timeout.",
+            },
+            {
+              text: "Lock the seat's row in the database when the form opens, until the user confirms.",
+              correct: false,
+              explanation:
+                "A database lock held for minutes blocks everyone else who touches that row, and users who abandon the form leave it locked until a timeout.",
+            },
+            {
+              text: "Nothing: two users confirming in the same instant is too unlikely to matter.",
+              correct: false,
+              explanation:
+                "Popular events make exactly that likely: thousands of people try the best seats in the first seconds.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Across machines",
+        body: `All of this assumed one database. Once data is spread over [[sharding|shards]] or replicas, keeping concurrent updates safe gets harder: a transaction touching two shards needs both to agree, and replicas that accept writes independently can each take a conflicting update. Many large systems therefore keep the data that must change together on one shard, and use atomic or conditional writes wherever they can.`,
+      },
+    ],
+  },
+  {
+    id: "lesson-16-storage-engines",
+    title: "Storage engines: B-trees and LSM trees",
+    level: 6,
+    summary:
+      "How databases lay data out on disk, and why one design favours reads and another favours writes.",
+    concepts: ["storage-engines", "b-trees", "lsm-trees", "write-amplification"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Finding a row without reading everything",
+        body: `A database with millions of rows cannot read them all to find one. It keeps an **index**: a structure that leads straight to the row. How that structure is kept on disk decides how fast reads and writes are, and two families dominate: [[bTree|B-trees]] and [[lsmTree|LSM trees]].`,
+      },
+      {
+        title: "B-trees",
+        body: `A B-tree keeps keys sorted in fixed-size pages, often 4 to 16 KB, arranged as a tree. Each page points to hundreds of pages below it, so even a billion keys are only about four levels deep. A lookup reads one page per level. An update finds the key's page and rewrites that page in place, after first noting the change in a log so a crash cannot leave the page half-written.`,
+        question: {
+          prompt: "Why does a B-tree lookup stay fast even with a billion keys?",
+          options: [
+            {
+              text: "Each page points to hundreds of others, so the tree is only a few levels deep and a lookup reads only a few pages.",
+              correct: true,
+              explanation:
+                "With hundreds of children per page, each level narrows the search a hundredfold or more: four levels of 500 already cover over 60 billion keys.",
+            },
+            {
+              text: "It keeps every key in memory.",
+              correct: false,
+              explanation:
+                "The upper levels are small enough to stay cached, but the tree as a whole lives on disk; it is the shallow shape that makes lookups cheap.",
+            },
+            {
+              text: "It searches all pages at the same time.",
+              correct: false,
+              explanation: "It follows one path from the top page down, reading one page per level.",
+            },
+          ],
+        },
+      },
+      {
+        title: "LSM trees",
+        body: `An LSM tree never changes data in place. Writes go to a sorted table in memory and to an append-only log for safety. When the memory table fills up, it is written to disk in one go as a sorted file that is never modified again. Over time there are many such files, and background [[compaction]] merges them, keeping only the newest value of each key.`,
+        question: {
+          prompt: "Why are writes cheap on an LSM tree?",
+          options: [
+            {
+              text: "A write only touches memory and appends to a log; data reaches disk later in large sequential files.",
+              correct: true,
+              explanation:
+                "Appending and writing big sorted files is the cheapest thing a disk does. There is no page to find, read and rewrite for each individual write.",
+            },
+            {
+              text: "It skips saving data until compaction runs.",
+              correct: false,
+              explanation:
+                "Each write is in the append-only log right away, so it survives a crash; compaction only reorganizes files that are already on disk.",
+            },
+            {
+              text: "It compresses each write very heavily.",
+              correct: false,
+              explanation:
+                "Compression helps both designs. The difference is appending and batching instead of updating pages in place.",
+            },
+          ],
+        },
+      },
+      {
+        title: "The price of cheap writes",
+        body: `The same key can be in the memory table and in several files on disk, from different times. A read has to find the newest value.`,
+        question: {
+          prompt: "Why can reading a key cost more on an LSM tree than on a B-tree?",
+          options: [
+            {
+              text: "The key may be in memory or in any of several files, so a read may check them from newest to oldest; filters let it skip most files.",
+              correct: true,
+              explanation:
+                "A B-tree has one place for each key. An LSM tree keeps a small [[bloomFilter|Bloom filter]] per file to rule files out without opening them, and compaction keeps the number of files down, but reads still do more work, especially for keys that do not exist.",
+            },
+            {
+              text: "LSM files are not sorted.",
+              correct: false,
+              explanation:
+                "Each file is sorted; the extra work comes from having several files that might hold the key.",
+            },
+            {
+              text: "Compaction locks the files while it runs.",
+              correct: false,
+              explanation:
+                "Files are never modified, so reads continue during compaction; it costs disk bandwidth rather than blocking reads.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Choosing",
+        body: `Neither is better in general. B-trees give predictable reads and are what most relational databases use. LSM trees take very high write rates, which is why many stores built for heavy writes use them, but compaction rewrites data several times in the background and can compete with requests for disk.`,
+        question: {
+          prompt:
+            "A monitoring system stores millions of measurements per second and reads them back occasionally, mostly the recent ones. Which storage engine fits?",
+          options: [
+            {
+              text: "An LSM tree.",
+              correct: true,
+              explanation:
+                "Writes dominate by far. Appending them is what an LSM tree does best, and recent data is likely still in memory or in the newest files.",
+            },
+            {
+              text: "A B-tree.",
+              correct: false,
+              explanation:
+                "Each of millions of writes a second would find and rewrite a page somewhere on disk; the reads it would speed up are rare.",
+            },
+            {
+              text: "It makes no difference.",
+              correct: false,
+              explanation:
+                "At millions of writes a second, how a write reaches disk is exactly where the two differ most.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-17-replication-modes",
+    title: "Replication: leaders and lag",
+    level: 6,
+    summary:
+      "Single-leader, multi-leader and leaderless replication, what each gives up, and why users miss their own changes.",
+    concepts: ["replication", "replication-lag", "read-your-writes", "multi-leader", "failover"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Three ways to keep copies",
+        body: `Replication keeps copies of the same data on several machines. The designs differ in who may accept writes:
+
+**Single leader:** one primary takes all writes and passes them to [[readReplica|read replicas]], as in the earlier lessons. **Multi-leader:** several replicas accept writes, for example one per region, and pass changes to each other ([[multiLeaderReplication|multi-leader replication]]). **Leaderless:** clients write to several replicas directly and use [[quorum|quorums]], as in the quorum lesson.`,
+      },
+      {
+        title: "Where's my comment?",
+        body: `With a single leader, writes reach the replicas a moment later ([[replicationLag|replication lag]]). Usually that is a fraction of a second, but under load it can grow to seconds.`,
+        question: {
+          prompt:
+            "A user posts a comment, the page reloads, and their comment is not there. A second reload shows it. What happened?",
+          options: [
+            {
+              text: "The write went to the primary, but the reload read from a replica that had not received it yet.",
+              correct: true,
+              explanation:
+                "The comment was saved. The read just came from a lagging replica, which caught up by the second reload. To the user it looks like the comment vanished.",
+            },
+            {
+              text: "The comment failed to save the first time.",
+              correct: false,
+              explanation:
+                "Then the second reload would not show it either; it was saved and simply not replicated yet.",
+            },
+            {
+              text: "The browser cached the old page.",
+              correct: false,
+              explanation:
+                "Possible in general, but here the app read from a replica, and replicas trail the primary.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Reading your own writes",
+        body: `Other users seeing the comment a moment late is usually fine. The author not seeing it is not. The guarantee to give them is [[readYourWrites|read-your-writes]].`,
+        question: {
+          prompt: "Which fix gives the author read-your-writes without slowing the whole system down?",
+          options: [
+            {
+              text: "For a short time after a user writes, send that user's reads to the primary; everyone else keeps reading from replicas.",
+              correct: true,
+              explanation:
+                "Only the few reads that need the newest data go to the primary. Apps do this by remembering when each user last wrote, or the position of their write in the replication log.",
+            },
+            {
+              text: "Make every write wait until all replicas have it.",
+              correct: false,
+              explanation:
+                "That works, but every write then waits for the slowest replica, and a single unreachable replica stops all writes.",
+            },
+            {
+              text: "Add more replicas.",
+              correct: false,
+              explanation:
+                "More replicas share the reads, but each still trails the primary; a read can still land on one that has not caught up.",
+            },
+          ],
+        },
+      },
+      {
+        title: "More than one leader",
+        body: `A company with users in Europe and America can run a leader in each region, so every user writes to one nearby. Each leader passes its changes to the other.`,
+        question: {
+          prompt:
+            "A user in Europe and one in America rename the same shared document at the same moment. What happens?",
+          options: [
+            {
+              text: "Both leaders accept their rename, and the system has to resolve the conflict, often by keeping the later one and dropping the other.",
+              correct: true,
+              explanation:
+                "Neither leader knew about the other's write when it accepted its own. Systems resolve such conflicts by last-write-wins (losing one rename), by merging, or by keeping both and asking a user.",
+            },
+            {
+              text: "The second rename is refused, just as with one leader.",
+              correct: false,
+              explanation:
+                "Refusing it would need the leaders to check with each other before accepting a write, which is the delay multi-leader is meant to avoid.",
+            },
+            {
+              text: "Both renames are applied one after the other, and everyone sees the same final name immediately.",
+              correct: false,
+              explanation:
+                "Each leader applies its own rename first and learns of the other's later, so for a while the regions disagree.",
+            },
+          ],
+        },
+      },
+      {
+        title: "What each gives up",
+        body: `A single leader gives the simplest reasoning, since one place decides the order of writes, but every write goes to that one machine, possibly far away, and when it fails a replica must be promoted ([[failover]]), during which writes stop. Multi-leader keeps writes fast and available in every region, and gives up a single order: conflicts must be resolved. Leaderless keeps working with some replicas down, and needs quorums and conflict handling of its own.`,
+        question: {
+          prompt: "A team's single primary database fails. What happens until failover finishes?",
+          options: [
+            {
+              text: "Reads can continue from replicas, but writes fail until a replica is promoted to primary.",
+              correct: true,
+              explanation:
+                "Replicas still hold the data, so reads go on. Only the primary takes writes, so they stop until a new one is chosen, usually seconds to a minute when automated.",
+            },
+            {
+              text: "Nothing changes: a replica takes writes automatically the instant the primary fails.",
+              correct: false,
+              explanation:
+                "The failure first has to be detected and a replica chosen and promoted; during that window there is no primary.",
+            },
+            {
+              text: "All data written since the last backup is lost.",
+              correct: false,
+              explanation:
+                "Replicas have nearly everything. With asynchronous replication, the last writes the failed primary had not yet passed on can be lost, which is the price of not waiting for replicas on every write.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-24-partitions-and-cap",
+    title: "Network partitions and CAP",
+    level: 6,
+    summary: "What a replicated system must give up when its machines cannot reach each other.",
+    concepts: ["network-partitions", "cap", "consistency", "availability"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "When the network splits",
+        body: `Replicas talk over a network, and networks fail in a nasty way: a [[networkPartition|network partition]] splits machines into groups that cannot reach each other, while every machine keeps running. Each side cannot tell whether the other side is down or merely unreachable.`,
+        question: {
+          prompt:
+            "Two data centres hold copies of the same accounts and lose the link between them. A user on each side tries to update the same account. A system that puts consistency first will…",
+          options: [
+            {
+              text: "Refuse the update on at least one side until the link is back, so the two copies cannot diverge.",
+              correct: true,
+              explanation:
+                "Only a side that can be sure it holds the authoritative copy, such as the one with a majority of replicas, may accept the write. The other side returns errors: it chooses consistency over availability.",
+            },
+            {
+              text: "Accept both updates and merge them later.",
+              correct: false,
+              explanation:
+                "That keeps both sides available, but for a while the copies disagree; that is the availability choice.",
+            },
+            {
+              text: "Carry on as usual: partitions do not affect a well-built system.",
+              correct: false,
+              explanation:
+                "No design avoids the choice. While the sides cannot talk, each must either refuse some requests or risk disagreeing.",
+            },
+          ],
+        },
+      },
+      {
+        title: "The choice",
+        body: `The [[cap|CAP theorem]] says that during a partition a replicated system must choose: refuse some requests to stay consistent, or answer all of them and accept that copies may disagree. Which is right depends on what a wrong answer costs.`,
+        question: {
+          prompt:
+            "Which of these is best kept available during a partition, accepting that copies may briefly disagree?",
+          options: [
+            {
+              text: "A shopping cart",
+              correct: true,
+              explanation:
+                "Letting people keep adding items is worth more than a perfectly consistent cart; if two sides disagree, merging the carts is easy and the user checks the cart before paying.",
+            },
+            {
+              text: "A bank account's balance during transfers",
+              correct: false,
+              explanation:
+                "Two sides each allowing a withdrawal could spend the same money twice; refusing some requests is safer.",
+            },
+            {
+              text: "The last seat on a flight",
+              correct: false,
+              explanation: "Both sides could sell it, and only one passenger can sit there.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Not two out of three",
+        body: `CAP is often summed up as "choose two of consistency, availability and partition tolerance". That framing misleads.`,
+        question: {
+          prompt: "What does the choice in CAP actually apply to?",
+          options: [
+            {
+              text: "Only to what happens during a partition; the rest of the time a system can be both consistent and available, though consistency still costs some speed.",
+              correct: true,
+              explanation:
+                "Partitions are not optional for a system spread over a network, so the real question is how it behaves when one happens. Without a partition, the trade-off is subtler: keeping replicas in step makes requests wait longer.",
+            },
+            {
+              text: "To every request, all the time.",
+              correct: false,
+              explanation:
+                "When the network is healthy, nothing forces a system to give up consistency or availability.",
+            },
+            {
+              text: "Systems can drop partition tolerance to get both of the others.",
+              correct: false,
+              explanation:
+                "That only works on one machine; once data is on several, the network between them can fail, and the system must decide what to do then.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+].map((lesson) => LessonSchema.parse(lesson));

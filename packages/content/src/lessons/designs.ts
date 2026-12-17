@@ -1,0 +1,195 @@
+/**
+ * Designs and chart data the lessons share, so each lesson file reads as its steps.
+ */
+import { clients, database, edge, loadBalancer, server } from "../problems/parts";
+
+export const design = (nodes: object[], edges: object[]) => ({ schemaVersion: 2, nodes, edges });
+
+/** Clients sending straight to one server. */
+export const single = (rate: number, cores: number) =>
+  design([clients(rate), server("api", cores)], [edge("users", "api")]);
+
+/** Clients sending straight to one 4-core server with a queue of this size. */
+export const queued = (rate: number, queueCapacity: number) =>
+  design([clients(rate), { ...server("api", 4), queueCapacity }], [edge("users", "api")]);
+
+/** 3,000 requests per second through three servers to a 4-core database allowing this many queries at once. */
+export const limitedDatabase = (maxConnections: number) => {
+  const ids = ["api-1", "api-2", "api-3"];
+  return design(
+    [clients(3000), loadBalancer(), ...ids.map((id) => server(id, 4)), { ...database(4), maxConnections }],
+    [edge("users", "lb"), ...ids.flatMap((id) => [edge("lb", id), edge(id, "db")])],
+  );
+};
+
+/** Photo uploads resized inside the request: one 4-core server doing about 40 ms of work each. */
+export const slowInRequest = (rate: number) =>
+  design(
+    [
+      clients(rate),
+      { ...server("api", 4), serviceTime: { kind: "lognormal" as const, medianMs: 40, p99Ms: 160 } },
+    ],
+    [edge("users", "api")],
+  );
+
+/**
+ * The same uploads with the resizing handed to 4-core workers through a queue; the server keeps
+ * only its 2 ms. Without `connected`, the queue and the first worker are placed but not connected.
+ */
+export const handedOff = (rate: number, workers: number, connected = true) => {
+  const ids = Array.from({ length: workers }, (_, i) => `worker-${i + 1}`);
+  return design(
+    [
+      clients(rate),
+      server("api", 4),
+      { id: "jobs", type: "queue" as const, maxDepth: 100_000 },
+      ...ids.map((id) => ({
+        id,
+        type: "worker" as const,
+        cores: 4,
+        serviceTime: { kind: "lognormal" as const, medianMs: 40, p99Ms: 160 },
+      })),
+    ],
+    [edge("users", "api"), ...(connected ? [edge("api", "jobs"), ...ids.map((id) => edge("jobs", id))] : [])],
+  );
+};
+
+/**
+ * A URL shortener's redirect path: 6,000 redirects a second (1% are new links) over a million links
+ * whose popularity is skewed, through five servers to a 2-core database, optionally with a cache.
+ */
+export const urlShortener = (cacheItems?: number) => {
+  const ids = ["api-1", "api-2", "api-3", "api-4", "api-5"];
+  return design(
+    [
+      { ...clients(6000), dataItems: 1_000_000, popularitySkew: 1.1, writeShare: 0.01 },
+      loadBalancer(),
+      ...ids.map((id) => server(id, 4)),
+      database(2),
+      ...(cacheItems ? [cache(cacheItems)] : []),
+    ],
+    [
+      edge("users", "lb"),
+      ...ids.flatMap((id) => [edge("lb", id), edge(id, "db"), ...(cacheItems ? [edge(id, "cache")] : [])]),
+    ],
+  );
+};
+
+/** Clients -> load balancer -> servers. */
+export const balanced = (rate: number, servers: object[], algorithm?: "round_robin" | "least_connections") =>
+  design(
+    [clients(rate), loadBalancer(algorithm), ...servers],
+    [edge("users", "lb"), ...servers.map((s) => edge("lb", (s as { id: string }).id))],
+  );
+
+export const cache = (capacityItems: number) => ({
+  id: "cache",
+  type: "cache" as const,
+  capacityItems,
+  maxConnections: 10_000,
+  lookupTime: { kind: "constant" as const, ms: 0.01 },
+});
+
+/**
+ * Three servers behind a load balancer sharing one database at 4,000 requests per second: the
+ * database is the bottleneck. `servers` adds servers; `extra` adds nodes and connections.
+ */
+export const sharedDatabase = (options: {
+  databaseCores?: number;
+  replicas?: number;
+  servers?: number;
+  extraNodes?: object[];
+  extraEdges?: object[];
+  /** The clients' popularity skew and write share, when not the usual 1 and 0.1. */
+  popularitySkew?: number;
+  writeShare?: number;
+}) => {
+  const ids = Array.from({ length: options.servers ?? 3 }, (_, i) => `api-${i + 1}`);
+  const users = {
+    ...clients(4000),
+    ...(options.popularitySkew === undefined ? {} : { popularitySkew: options.popularitySkew }),
+    ...(options.writeShare === undefined ? {} : { writeShare: options.writeShare }),
+  };
+  return design(
+    [
+      users,
+      loadBalancer(),
+      ...ids.map((id) => server(id, 4)),
+      database(options.databaseCores ?? 2, options.replicas ?? 0),
+      ...(options.extraNodes ?? []),
+    ],
+    [
+      edge("users", "lb"),
+      ...ids.flatMap((id) => [edge("lb", id), edge(id, "db")]),
+      ...(options.extraEdges ?? []),
+    ],
+  );
+};
+
+/** The shared database with a cache of this size that every server uses. */
+export const cachedDatabase = (
+  capacityItems: number,
+  clientSettings: { popularitySkew?: number; writeShare?: number } = {},
+) =>
+  sharedDatabase({
+    ...clientSettings,
+    extraNodes: [cache(capacityItems)],
+    extraEdges: ["api-1", "api-2", "api-3"].map((id) => edge(id, "cache")),
+  });
+
+/** The cache sizes each point of `HIT_RATE_BY_CACHE_SIZE` was measured with, in items. */
+export const CACHE_CURVE_SIZES = [1000, 2000, 5000, 10_000, 20_000, 50_000];
+
+/**
+ * How a cache's hit rate grows with its size, measured in the simulator: `cachedDatabase` with each
+ * size in `CACHE_CURVE_SIZES`, seed 1, over the last 10 seconds of a 90-second run. The content tests
+ * measure it again.
+ */
+export const HIT_RATE_BY_CACHE_SIZE = {
+  title: "Hit rate as the cache gets bigger",
+  caption:
+    "The design from this lesson, measured in the simulator after 90 seconds of traffic, longer than the practice run here, because a big cache takes a while to fill. The data holds 100,000 items.",
+  x: { label: "Cache size", unit: "thousand items" },
+  y: { label: "Hit rate", unit: "%" },
+  points: [
+    { x: 1, y: 41 },
+    { x: 2, y: 49 },
+    { x: 5, y: 60 },
+    { x: 10, y: 67 },
+    { x: 20, y: 74 },
+    { x: 50, y: 83 },
+  ],
+};
+
+export const withCache = sharedDatabase({
+  extraNodes: [cache(10_000)],
+  extraEdges: ["api-1", "api-2", "api-3"].map((id) => edge(id, "cache")),
+});
+
+/** The traffic each point of `LATENCY_BY_UTILIZATION` was measured at, in requests per second. */
+export const LATENCY_CURVE_RATES = [400, 800, 1000, 1200, 1300, 1400, 1450, 1500, 1550, 1600];
+
+/**
+ * How the p99 of one 4-core server grows as it gets busier, measured in the simulator: clients sending
+ * each rate in `LATENCY_CURVE_RATES` straight to the server, the median of seeds 1, 2 and 3, over the
+ * last 10 seconds of a 40-second run. The content tests measure it again.
+ */
+export const LATENCY_BY_UTILIZATION = {
+  title: "Slowest requests as the server gets busier",
+  caption:
+    "One 4-core server, measured in the simulator at ten traffic levels (the middle result of three runs). How busy it is goes along the bottom; the p99 latency goes up the side.",
+  x: { label: "Server utilization", unit: "%" },
+  y: { label: "p99 latency", unit: "ms" },
+  points: [
+    { x: 24, y: 8.3 },
+    { x: 48, y: 8.1 },
+    { x: 60, y: 8.6 },
+    { x: 72, y: 10.0 },
+    { x: 78, y: 12.6 },
+    { x: 84, y: 15.7 },
+    { x: 87, y: 17.3 },
+    { x: 90, y: 19.6 },
+    { x: 93, y: 23.9 },
+    { x: 96, y: 41.2 },
+  ],
+};

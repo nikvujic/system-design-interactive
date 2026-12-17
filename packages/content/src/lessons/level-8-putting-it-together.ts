@@ -1,0 +1,361 @@
+import { type Lesson, LessonSchema } from "@sdi/schema";
+import { design, urlShortener } from "./designs";
+
+/** Level 8: Putting it together. */
+export const PUTTING_IT_TOGETHER: Lesson[] = [
+  {
+    id: "lesson-18-estimates",
+    title: "Back-of-the-envelope estimates",
+    level: 8,
+    summary: "Turning users into requests per second, servers and storage with quick, rounded arithmetic.",
+    concepts: ["estimation", "capacity-planning", "interviews"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Why estimate",
+        body: `Before drawing a design, it helps to know its size. 50 requests a second fits on one small server; 50,000 needs a fleet and probably a sharded database. A [[backOfTheEnvelope|back-of-the-envelope estimate]] finds which, with rounded numbers and a few minutes of arithmetic. Being within a factor of two or three is good enough: it is the order of magnitude that decides the design.
+
+Two facts do most of the work. A day has 86,400 seconds, about 100,000. So 1 million requests a day is about 12 a second on average.`,
+      },
+      {
+        title: "Users to requests",
+        body: `Start from people and what they do, then divide by the seconds in a day.`,
+        question: {
+          prompt:
+            "An app has 10 million daily active users, each making about 50 requests a day. About how many requests per second does it get on average?",
+          options: [
+            {
+              text: "About 600",
+              correct: false,
+              explanation:
+                "10 million × 50 is 500 million a day; divided by about 86,400 seconds that is nearer 5,800 a second, ten times more.",
+            },
+            {
+              text: "About 5,800",
+              correct: true,
+              explanation:
+                "10 million × 50 = 500 million requests a day, and 500 million ÷ 86,400 ≈ 5,800 a second. With the rounded 100,000 seconds, 5,000: close enough.",
+            },
+            {
+              text: "About 58,000",
+              correct: false,
+              explanation:
+                "That would be 500 requests per user per day. Check the zeros: 500 million ÷ about 100,000 is about 5,000.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Plan for the peak",
+        body: `Traffic is not flat: most apps are busiest in the evening and quietest at night. As a rough rule, peaks are often two to three times the average, and the design has to handle the peak. Servers also need headroom: the latency lesson showed the slowest requests suffer as a server passes about 70 to 80% busy.`,
+        question: {
+          prompt:
+            "The same app peaks at three times its average, about 17,400 requests a second. Each server can handle about 1,600 a second at full use. How many servers should it plan for, keeping each under about 70% busy?",
+          options: [
+            {
+              text: "About 4",
+              correct: false,
+              explanation:
+                "That covers the average, 5,800 a second, at full use; the peak is three times that, and full use leaves no headroom.",
+            },
+            {
+              text: "About 11",
+              correct: false,
+              explanation:
+                "17,400 ÷ 1,600 ≈ 11 runs every server at 100% at the peak, where queues and slow requests pile up.",
+            },
+            {
+              text: "About 16",
+              correct: true,
+              explanation:
+                "At 70%, each server takes about 1,600 × 0.7 ≈ 1,100 a second, and 17,400 ÷ 1,100 ≈ 16. Teams usually add a little more so the system survives losing a server or two.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Storage",
+        body: `Storage estimates multiply how much is added per day by how long it is kept, and then by the number of copies kept for safety, often three.`,
+        question: {
+          prompt:
+            "10 million users each upload 2 photos a day of about 200 KB. How much new photo storage is that per day, before copies?",
+          options: [
+            {
+              text: "About 4 GB",
+              correct: false,
+              explanation:
+                "20 million photos × 200 KB is 4 billion KB, which is 4 TB, a thousand times more.",
+            },
+            {
+              text: "About 4 TB",
+              correct: true,
+              explanation:
+                "10 million × 2 × 200 KB = 4,000,000,000 KB = 4 TB a day. Over a year that is about 1.5 PB, and with three copies about 4.4 PB: far beyond one machine, so the photos belong in object storage built for that.",
+            },
+            {
+              text: "About 40 TB",
+              correct: false,
+              explanation: "Recount the zeros: 20 million × 200 KB = 4 billion KB = 4 TB.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Numbers worth knowing",
+        body: `A few approximate figures make estimates faster; exact values depend on hardware, so treat them as orders of magnitude. Reading from memory takes about 100 nanoseconds. A random read from an SSD takes about 100 microseconds, a thousand times longer. A round trip between machines in one data centre takes about half a millisecond, and between continents about 100 milliseconds or more.
+
+So a request that makes ten database calls in sequence across a data centre spends about 5 ms just waiting on the network, and a user on another continent waits at least 100 ms for any answer, which is why services put copies of data near their users.`,
+      },
+    ],
+  },
+  {
+    id: "lesson-19-interview-approach",
+    title: "Approaching a design interview",
+    level: 8,
+    summary:
+      "A way through an open-ended design question: requirements, estimates, a simple design, then its bottlenecks.",
+    concepts: ["interviews", "requirements", "trade-offs"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "An open question",
+        body: `Design interviews start with something like "design a URL shortener" and leave nearly everything open. The interviewer is less interested in one right answer than in how you reason: what you ask, what you assume, how you size the problem, and how you weigh trade-offs.
+
+A common shape for the conversation: clarify requirements, estimate the scale, sketch the interface and data, draw a simple design that works, then find its bottlenecks and improve them, explaining each trade-off.`,
+      },
+      {
+        title: "Start with questions",
+        body: `Requirements come in two kinds. **Functional** ones say what the system does: shorten a link, redirect to it, maybe expire links or count clicks. **Non-functional** ones say how well: how many users, how fast redirects must be, whether a redirect can ever fail.`,
+        question: {
+          prompt: 'The interviewer says: "Design a URL shortener." What is the best first move?',
+          options: [
+            {
+              text: "Ask how many links are created and followed per day, whether links expire or are custom, and how fast and available redirects must be.",
+              correct: true,
+              explanation:
+                "These answers decide the design: a few thousand redirects a day fit one server, billions need caching and sharding. Asking also shows you design for requirements, not for a favourite architecture.",
+            },
+            {
+              text: "Start drawing load balancers, caches and a sharded database right away.",
+              correct: false,
+              explanation:
+                "Without knowing the scale, you might build far too much or too little, and the interviewer cannot see why you chose any of it.",
+            },
+            {
+              text: "Choose the database product first.",
+              correct: false,
+              explanation:
+                "The product follows from the requirements: read and write rates, data size and consistency needs come first.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A simple design first",
+        body: `Once the scale is known, draw the simplest design that meets the requirements, then improve it. Starting simple gives a working baseline to reason from, and every addition then has a reason you can state.`,
+        question: {
+          prompt:
+            "Redirects for a URL shortener are read about 100 times for every link created, and some links are far more popular than others. Which improvement should come first, once the basic design is drawn?",
+          options: [
+            {
+              text: "A cache in front of the database for redirects, since reads dominate and popular links repeat.",
+              correct: true,
+              explanation:
+                "Reads outnumber writes 100 to 1 and popularity is skewed, which is exactly what a cache serves well. It cuts database load and redirect latency cheaply, as the caching lessons showed.",
+            },
+            {
+              text: "Sharding the database by link id.",
+              correct: false,
+              explanation:
+                "Sharding may come later for very large data, but it is costly; a cache solves the read load first.",
+            },
+            {
+              text: "Multi-leader replication across regions.",
+              correct: false,
+              explanation:
+                "It speeds up writes far from the leader at the cost of conflicts, and writes are the rare operation here.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Talk about trade-offs",
+        body: `Every choice gives something up, and naming what is the heart of a good answer: a cache adds staleness and a new failure mode; replicas add replication lag; sharding makes queries across shards harder. Saying "I would do X, which costs Y; if the requirement were Z, I would choose W instead" shows judgement.
+
+The problems in this app follow the same path: each starts with a story and targets, and the check plays the role of the interviewer's follow-up questions with traffic that is a bit higher than the story's.`,
+        question: {
+          prompt:
+            "You add read replicas to take load off the database. What is the most important trade-off to mention?",
+          options: [
+            {
+              text: "Replicas trail the primary, so a user may not see their own change right away unless reads after a write go to the primary.",
+              correct: true,
+              explanation:
+                "Replication lag is the core cost of replicas. Naming it, and how to handle read-your-writes, is what turns a list of components into a reasoned design.",
+            },
+            {
+              text: "Replicas make writes faster.",
+              correct: false,
+              explanation:
+                "Writes still all go to the primary, and each replica must apply every one of them; replicas help reads, not writes.",
+            },
+            {
+              text: "Replicas remove the need for backups.",
+              correct: false,
+              explanation:
+                "A replica copies mistakes too: a bad delete reaches every replica within moments. Backups protect against that; replicas do not.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-20-url-shortener",
+    title: "Case study: a URL shortener",
+    level: 8,
+    summary:
+      "A classic interview question worked end to end: requirements, estimates, short codes, caching and analytics.",
+    concepts: ["case-study", "estimation", "caching", "interviews"],
+    unlockedComponents: ["clients", "server", "load_balancer", "database", "cache", "queue", "worker"],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "The question and its scale",
+        body: `"Design a URL shortener": a service that turns a long link into a short code of a few characters, and redirects anyone who opens the short link. After asking about scale, suppose the answers are: 100 million new links a month, 10 billion redirects a month, links kept for 10 years, and redirects must be fast and almost never fail.
+
+A month has about 2.6 million seconds.`,
+        question: {
+          prompt: "10 billion redirects a month is roughly how many per second on average?",
+          options: [
+            {
+              text: "About 400",
+              correct: false,
+              explanation: "10 billion ÷ 2.6 million seconds is about 3,900, ten times more.",
+            },
+            {
+              text: "About 3,900",
+              correct: true,
+              explanation:
+                "10,000,000,000 ÷ 2,600,000 ≈ 3,850 a second. With peaks perhaps one and a half times that, plan for around 6,000. Creating links is 100 times rarer: about 40 a second.",
+            },
+            {
+              text: "About 39,000",
+              correct: false,
+              explanation: "Recheck the division: 10 billion ÷ 2.6 million is about 3,850.",
+            },
+          ],
+        },
+      },
+      {
+        title: "How short can the code be?",
+        body: `Each link needs a unique code. Using letters and digits (a–z, A–Z, 0–9) gives 62 choices per character, so 6 characters allow 62⁶, about 57 billion codes.`,
+        question: {
+          prompt: "Over 10 years at 100 million links a month, how many characters does the code need?",
+          options: [
+            {
+              text: "5",
+              correct: false,
+              explanation: "62⁵ is about 916 million codes, used up in under a year at 100 million a month.",
+            },
+            {
+              text: "6",
+              correct: true,
+              explanation:
+                "10 years × 12 months × 100 million = 12 billion links, and 62⁶ ≈ 57 billion codes leaves plenty of room. Codes can come from a counter turned into base 62, or from a hash of the link, which then has to handle the rare collision.",
+            },
+            {
+              text: "10",
+              correct: false,
+              explanation:
+                "It works, but 62¹⁰ is far more than needed, and the point of the service is short links.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A first design",
+        body: `Redirects are a read: look up the code and send the user on. Here is a first design: a load balancer, five 4-core servers and a 2-core database holding the million links. The users send 6,000 requests a second, 1% of them new links.`,
+        design: urlShortener(),
+        task: {
+          instruction: "Press play and find the bottleneck.",
+          done: { kind: "runFor", seconds: 5 },
+          feedback: `The servers are about 70% busy, but the database is saturated and about half the redirects fail. Every redirect reads it, and 6,000 reads a second is more than 2 cores can answer.`,
+        },
+      },
+      {
+        title: "Fix the read path",
+        body: `Redirects outnumber new links 100 to 1, and a small share of links gets most of the clicks. Both point to the same fix.`,
+        task: {
+          instruction: "Add a cache, give it room for 20,000 links, and connect every server to it.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "connection", from: "server", to: "cache", every: true },
+              { kind: "metric", metric: "errorRate", below: 0.001 },
+              { kind: "metric", metric: "latencyP99Ms", below: 15 },
+            ],
+          },
+          feedback: `The cache holds only 2% of the links, yet answers almost 80% of redirects, because popular links repeat. The database drops to under half busy, the errors are gone and the slowest redirects take under 10 ms, for about $28 a month more. In an interview, this is the moment to mention that a cached link can briefly outlive a deleted one.`,
+          example: urlShortener(20_000),
+        },
+      },
+      {
+        title: "A viral link",
+        body: `Interviewers often follow up with an extreme case.`,
+        question: {
+          prompt:
+            "A celebrity shares one short link, and it suddenly gets 20% of all redirects. What happens to this design?",
+          options: [
+            {
+              text: "Very little: one very popular link is the easiest case for the cache, which answers it from memory every time.",
+              correct: true,
+              explanation:
+                "A hot key hurts when it all lands on one shard of a database. Here the link stays in the cache, so the database never sees those redirects. If even one cache node could not keep up, the link could be copied to several caches or kept in each server's memory.",
+            },
+            {
+              text: "The database is overloaded by that one link.",
+              correct: false,
+              explanation:
+                "After the first redirect the link is in the cache, so later redirects for it never reach the database.",
+            },
+            {
+              text: "Redirects for every other link slow down, because the cache fills with copies of the viral one.",
+              correct: false,
+              explanation: "The cache stores each link once, however often it is read.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Counting clicks",
+        body: `A last common follow-up: the product team wants click counts per link.`,
+        question: {
+          prompt: "Where should clicks be counted?",
+          options: [
+            {
+              text: "Each redirect puts a click event on a queue; workers add them up and write totals to the database in batches.",
+              correct: true,
+              explanation:
+                "The redirect stays as fast as before, the counting happens in the background, and batching turns thousands of tiny writes into a few larger ones. Counts appear a few seconds late, which is fine for analytics.",
+            },
+            {
+              text: "Each redirect also writes +1 to the link's row in the database before answering.",
+              correct: false,
+              explanation:
+                "That adds 6,000 writes a second to the database that the cache just protected, and every redirect waits for its write. Popular links would also see many writes to the same row at once.",
+            },
+            {
+              text: "Count clicks in the cache only.",
+              correct: false,
+              explanation:
+                "Caches can drop items at any time to make room, so counts kept only there would be lost.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+].map((lesson) => LessonSchema.parse(lesson));

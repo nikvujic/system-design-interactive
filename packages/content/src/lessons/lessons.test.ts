@@ -3,7 +3,7 @@ import { type Design, type Figure, parseDesign } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
 import { clients, edge, server } from "../problems/parts";
 import { testSteps } from "../steps.testing";
-import { CACHE_CURVE_SIZES, LATENCY_CURVE_RATES } from "./foundations";
+import { CACHE_CURVE_SIZES, LATENCY_CURVE_RATES } from "./designs";
 import { LESSON_LEVELS, LESSONS } from "./index";
 
 describe.each(LESSONS.map((lesson) => [lesson.id, lesson] as const))("%s", (_id, lesson) => {
