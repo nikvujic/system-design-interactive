@@ -111,7 +111,12 @@ export function buildDesign(
     const publish = (request: SimRequest, reply: (outcome: Outcome) => void) => {
       const job: SimRequest = { id: --lastJobId, createdAt: sim.now, write: true };
       if (request.item !== undefined) job.item = request.item;
-      ask(queueEdge, job, reply);
+      ask(queueEdge, job, (outcome) => {
+        // The job's own route holds the connection to the queue; a refused job fails the request
+        // there, so live runs count it on that connection too.
+        if (outcome !== "ok" && job.route) request.route = [...(request.route ?? []), ...job.route];
+        reply(outcome);
+      });
     };
     if (!data) return publish;
     return (request, reply) =>

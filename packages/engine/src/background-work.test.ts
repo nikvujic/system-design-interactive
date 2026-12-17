@@ -102,6 +102,12 @@ describe("background work through a queue", () => {
     expect(node("jobs").queueLength).toBeLessThanOrEqual(100);
   });
 
+  it("shows refused jobs on the connection to the queue, where they fail", () => {
+    const { metrics } = run(backgroundWork({ requestsPerSecond: 150, maxDepth: 100 }), 20);
+    const toQueue = metrics.edges.find((edge) => edge.from === "api" && edge.to === "jobs")!;
+    expect(toQueue.rejectedPerSecond).toBeCloseTo(50, -1);
+  });
+
   it("shares one queue's jobs between several workers", () => {
     const { node } = run(backgroundWork({ requestsPerSecond: 150, workers: 2 }), 20);
     // Two workers finish up to 200 jobs a second, so 150 leaves each about 75% busy.
