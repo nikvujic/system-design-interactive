@@ -483,4 +483,153 @@ The first approach precomputes feeds: when someone posts, the post is copied int
       },
     ],
   },
+  {
+    id: "lesson-29-chat",
+    title: "Case study: a chat system",
+    level: 8,
+    summary: "Delivering messages instantly, across servers, in order, and to people who are offline.",
+    concepts: ["case-study", "websockets", "ordering", "sharding", "interviews"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Instant delivery",
+        body: `"Design a chat app" with one-to-one and group chats, message history, and messages that appear instantly. Suppose 50 million daily users send 40 messages each: 2 billion a day, about 23,000 a second on average.
+
+The first question is how a message reaches the recipient's app the moment it is sent.`,
+        question: {
+          prompt: "How should the recipient's app learn about new messages?",
+          options: [
+            {
+              text: "Keep a connection open to a chat server, such as a WebSocket, and let the server send messages down it as they arrive.",
+              correct: true,
+              explanation:
+                "With a [[webSocket|WebSocket]], the server pushes each message the moment it has it. Millions of mostly idle open connections are the cost, which chat servers are built to hold.",
+            },
+            {
+              text: "Have every app ask the server for new messages every second.",
+              correct: false,
+              explanation:
+                'With 50 million users that is tens of millions of requests a second, nearly all answered "nothing new", and messages still arrive up to a second late.',
+            },
+            {
+              text: "Send messages directly between phones.",
+              correct: false,
+              explanation:
+                "Phones go offline, change networks and sit behind firewalls; a server in the middle is what makes delivery and history reliable.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Across servers",
+        body: `One chat server holds perhaps tens of thousands of connections, so millions of users are spread over many servers. The sender and the recipient are usually connected to different ones.`,
+        question: {
+          prompt:
+            "Alice's app is connected to chat server 1 and Bob's to server 7. How does Alice's message reach Bob?",
+          options: [
+            {
+              text: "A shared registry records which server holds each user's connection; server 1 looks Bob up and passes the message to server 7, which sends it down Bob's connection.",
+              correct: true,
+              explanation:
+                "The registry, often kept in a fast in-memory store, maps users to servers, and servers forward messages to each other, directly or through a publish-subscribe system.",
+            },
+            {
+              text: "Server 1 sends the message to every chat server, and the one holding Bob delivers it.",
+              correct: false,
+              explanation:
+                "It works for a handful of servers, but with hundreds, every message would be sent hundreds of times.",
+            },
+            {
+              text: "Bob's app reconnects to server 1 to receive it.",
+              correct: false,
+              explanation:
+                "Apps would be constantly reconnecting to whichever server each sender happened to use.",
+            },
+          ],
+        },
+      },
+      {
+        title: "In order",
+        body: `In a group chat, everyone should see messages in the same order, even when several people send at once.`,
+        question: {
+          prompt: "How should the order of a group's messages be decided?",
+          options: [
+            {
+              text: "Give each message the next number in its conversation at one place that handles that conversation, and sort by that number.",
+              correct: true,
+              explanation:
+                "One place per conversation, such as the shard or server responsible for it, gives a single agreed order. Different conversations can still be handled in parallel.",
+            },
+            {
+              text: "Sort by the time on each sender's phone.",
+              correct: false,
+              explanation:
+                "Phone clocks differ by seconds or more, so replies could appear before the messages they answer.",
+            },
+            {
+              text: "Sort by the time each message reached its chat server.",
+              correct: false,
+              explanation:
+                "Different servers have slightly different clocks, so two servers can disagree about which of two messages came first.",
+            },
+          ],
+        },
+      },
+      {
+        title: "When the recipient is offline",
+        body: `Many recipients are not connected when a message is sent.`,
+        question: {
+          prompt: "What happens to a message for someone who is offline?",
+          options: [
+            {
+              text: "It is stored first, in any case; the app fetches everything after its last received message when it reconnects, and a push notification tells the person something arrived.",
+              correct: true,
+              explanation:
+                "Storing every message before delivering it means nothing is lost if a server or connection fails, and reconnecting apps catch up from where they stopped.",
+            },
+            {
+              text: "It is dropped, since nobody was connected to receive it.",
+              correct: false,
+              explanation:
+                "Chat apps promise delivery; losing messages to someone briefly offline would break that.",
+            },
+            {
+              text: "The sender's app keeps retrying until the recipient comes online.",
+              correct: false,
+              explanation:
+                "The sender may go offline too; the server is what holds the message until it can be delivered.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Storing billions of messages",
+        body: `At 2 billion messages a day, history outgrows one database quickly.`,
+        question: {
+          prompt: "What is a good shard key for messages?",
+          options: [
+            {
+              text: "The conversation id.",
+              correct: true,
+              explanation:
+                "Opening a chat reads one conversation's recent messages, which then sit on one shard, and there are so many conversations that load spreads evenly, as the shard key lesson showed.",
+            },
+            {
+              text: "The date the message was sent.",
+              correct: false,
+              explanation:
+                "All of today's writes would land on one shard, and reading a conversation would touch a shard per day.",
+            },
+            {
+              text: "The sender's country.",
+              correct: false,
+              explanation:
+                "A few countries would carry most traffic, and a conversation between countries would be split across shards.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));

@@ -126,6 +126,36 @@ export const GLOSSARY = {
     definition:
       "Spreading one event to many places, such as copying a new post into each follower's feed (fan-out on write) or gathering posts from many accounts when a feed loads (fan-out on read).",
   },
+  splitBrain: {
+    term: "Split brain",
+    definition:
+      "Two nodes both acting as leader at once, usually after a network partition, each accepting writes the other does not know about.",
+  },
+  majority: {
+    term: "Majority",
+    definition:
+      "More than half of a cluster's nodes, such as 3 of 5. Any two majorities share a node, which is why decisions that need one cannot be made twice on opposite sides of a partition.",
+  },
+  fencingToken: {
+    term: "Fencing token",
+    definition:
+      "A number that grows with each new leader, sent with every write, so storage can reject writes from an old leader that still thinks it is in charge.",
+  },
+  index: {
+    term: "Index",
+    definition:
+      "A separate structure a database keeps, sorted by one or more columns, that leads straight to matching rows instead of reading the whole table. Every index must also be updated on each write.",
+  },
+  denormalization: {
+    term: "Denormalization",
+    definition:
+      "Storing a copy of data where it is read, such as an author's name with each post, so reads need no join, at the cost of updating every copy when it changes.",
+  },
+  webSocket: {
+    term: "WebSocket",
+    definition:
+      "A connection between an app and a server that stays open, so either side can send messages at any time without a new request.",
+  },
   transaction: {
     term: "Transaction",
     definition:

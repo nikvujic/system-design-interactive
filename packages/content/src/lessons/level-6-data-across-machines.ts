@@ -783,4 +783,250 @@ The strictest level, **serializable**, makes transactions behave as if they ran 
       },
     ],
   },
+  {
+    id: "lesson-27-leader-election",
+    title: "Leader election and split brain",
+    level: 6,
+    summary:
+      "How a cluster agrees on one leader, why majorities and odd sizes matter, and how to stop an old leader.",
+    concepts: ["leader-election", "majorities", "split-brain", "fencing"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Exactly one leader",
+        body: `Single-leader replication needs exactly one leader at a time. When it fails, the others must notice and pick a new one, and that is harder than it sounds, because a leader that has stopped answering may not have stopped running.`,
+        question: {
+          prompt:
+            "A leader is cut off from its followers by a network partition but keeps running and serving some clients. The followers elect a new leader. What is the danger?",
+          options: [
+            {
+              text: "Two leaders accept writes at the same time, and their data diverges.",
+              correct: true,
+              explanation:
+                "This is [[splitBrain|split brain]]: each leader believes it is in charge, takes writes the other never sees, and reconciling them later can mean losing some.",
+            },
+            {
+              text: "No leader is left, so all writes stop.",
+              correct: false,
+              explanation:
+                "The opposite: there are now two, the old one still running on its side of the partition.",
+            },
+            {
+              text: "The new leader is missing the old one's data forever.",
+              correct: false,
+              explanation:
+                "Missing the last few writes is possible, but the bigger danger is two leaders accepting writes at once.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Majorities",
+        body: `Clusters avoid split brain by requiring a [[majority]] for every election: a candidate becomes leader only with votes from more than half of the nodes. Any two majorities share at least one node, and a node votes for one candidate per term, so two leaders cannot both win.`,
+        question: {
+          prompt:
+            "A 5-node cluster splits into a group of 2 and a group of 3. Which side can elect a leader and keep accepting writes?",
+          options: [
+            {
+              text: "Only the group of 3.",
+              correct: true,
+              explanation:
+                "3 of 5 is a majority; 2 of 5 is not. The smaller side stops accepting writes until the partition heals, so the data cannot diverge.",
+            },
+            {
+              text: "Both, each electing its own leader.",
+              correct: false,
+              explanation:
+                "That is the split brain majorities prevent: the group of 2 cannot gather 3 votes.",
+            },
+            {
+              text: "Neither, until all 5 nodes can talk again.",
+              correct: false,
+              explanation:
+                "Needing all nodes would make one failure stop the cluster; a majority is enough, and only one side can have it.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Odd sizes",
+        body: `Clusters that elect leaders usually have 3, 5 or 7 nodes, rarely 4 or 6.`,
+        question: {
+          prompt: "Why is a 4-node cluster no better than a 3-node one at surviving failures?",
+          options: [
+            {
+              text: "A majority of 4 is 3, so it still survives only one failed node, like a cluster of 3, while costing a node more.",
+              correct: true,
+              explanation:
+                "3 nodes need 2 for a majority and survive 1 failure; 4 need 3 and also survive 1. Five survive 2. Even sizes add a machine without adding tolerance, and a 2–2 split leaves neither side with a majority.",
+            },
+            {
+              text: "Even numbers make votes slower to count.",
+              correct: false,
+              explanation:
+                "Counting is trivial; what matters is how many nodes can fail while a majority remains.",
+            },
+            {
+              text: "It is better: more nodes always survive more failures.",
+              correct: false,
+              explanation:
+                "Going from 3 to 4 raises the majority from 2 to 3, so the number of failures survived stays at one.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Stopping the old leader",
+        body: `An old leader can be paused instead of dead, for example by a long garbage-collection pause, then wake up still believing it leads and send writes. Each election therefore gets a number that only grows, and the leader includes it with every write: a [[fencingToken|fencing token]].`,
+        question: {
+          prompt: "How does a fencing token protect the data from an old leader that wakes up?",
+          options: [
+            {
+              text: "Storage remembers the highest token it has seen and rejects writes carrying a lower one, so the old leader's writes fail.",
+              correct: true,
+              explanation:
+                "The new leader's writes carry a higher number, so once storage has seen them, anything from the old leader is refused even if the old leader never learns it was replaced.",
+            },
+            {
+              text: "The old leader checks the token and steps down on its own.",
+              correct: false,
+              explanation:
+                "A paused node cannot be relied on to notice in time; the protection has to sit with the storage that accepts the writes.",
+            },
+            {
+              text: "The token encrypts writes so only the leader can make them.",
+              correct: false,
+              explanation:
+                "It is a counter, not a key; its job is ordering leaders, not authenticating them.",
+            },
+          ],
+        },
+      },
+      {
+        title: "In practice",
+        body: `Getting this right is subtle, so few teams build it themselves. Consensus algorithms such as Raft and Paxos implement elections and agreement correctly, and coordination services built on them offer leader election and locks that applications can use.`,
+      },
+    ],
+  },
+  {
+    id: "lesson-28-indexes-and-models",
+    title: "Indexes and data models",
+    level: 6,
+    summary:
+      "What indexes cost, when a key-value or document store fits better than a relational database, and why large systems copy data.",
+    concepts: ["indexes", "relational-databases", "key-value-stores", "denormalization"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "A slow query",
+        body: `Without help, a database answers "find all orders of customer 42" by reading every row. An [[index]] is a sorted structure, often a B-tree, that leads straight to the matching rows.`,
+        question: {
+          prompt:
+            "A query finds orders by customer id in a table of 50 million rows and takes seconds. What is the usual fix?",
+          options: [
+            {
+              text: "Add an index on the customer id column.",
+              correct: true,
+              explanation:
+                "The database then reads a few pages of the index and the matching rows, instead of all 50 million rows.",
+            },
+            {
+              text: "Add read replicas.",
+              correct: false,
+              explanation:
+                "Each replica would still read all 50 million rows for this query; replicas share load, they do not make a query cheaper.",
+            },
+            {
+              text: "Cache the whole table.",
+              correct: false,
+              explanation:
+                "Scanning 50 million rows in memory is faster than on disk, but still far slower than an index lookup.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Not every column",
+        body: `If indexes make reads fast, why not index everything?`,
+        question: {
+          prompt: "Why not add an index on every column?",
+          options: [
+            {
+              text: "Every write must update every index, so writes slow down and storage grows; indexes are worth it only for queries that run often.",
+              correct: true,
+              explanation:
+                "Indexes trade write speed and space for read speed. Unused indexes are pure cost.",
+            },
+            {
+              text: "Databases allow only one index per table.",
+              correct: false,
+              explanation: "Tables commonly have several; the limit is the cost each one adds to writes.",
+            },
+            {
+              text: "Indexes can return wrong results.",
+              correct: false,
+              explanation:
+                "The database keeps indexes exactly in step with the table; the cost is work, not correctness.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Choosing a model",
+        body: `Relational databases store data in tables with relationships, support joins, flexible queries and transactions across tables. Key-value and document stores keep each item, such as a user's profile, together under one key, and spread easily across many machines, but offer fewer ways to query and combine data.`,
+        question: {
+          prompt:
+            "An app keeps user profiles that are always read and written whole, by user id, at very large scale, with no queries across users. Which fits best?",
+          options: [
+            {
+              text: "A key-value or document store, sharded by user id.",
+              correct: true,
+              explanation:
+                "Every access is one item by its key, which these stores do very well and spread over many machines easily. The relational features would go unused.",
+            },
+            {
+              text: "A relational database with a table for every profile field.",
+              correct: false,
+              explanation:
+                "It works, but every read would join tables to rebuild a profile that is always used whole.",
+            },
+            {
+              text: "A search engine.",
+              correct: false,
+              explanation:
+                "Search engines are for finding items by their contents, not for fetching one item by its id.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Copying on purpose",
+        body: `Showing a post with its author's name means combining two records. On one database that is a join; once posts and users live on different shards, it means a second request for every post.`,
+        question: {
+          prompt: "How do large systems usually show each post's author name cheaply?",
+          options: [
+            {
+              text: "Store a copy of the author's name with each post, and update the copies when an author renames, which is rare.",
+              correct: true,
+              explanation:
+                "This [[denormalization]] makes the common read one lookup, at the cost of updating many copies on a rare write and accepting that they may briefly disagree.",
+            },
+            {
+              text: "Join the posts and users tables across shards on every read.",
+              correct: false,
+              explanation:
+                "A join across shards means extra network requests on the hottest path, the reading of posts.",
+            },
+            {
+              text: "Show the author's id instead of their name.",
+              correct: false,
+              explanation: "It avoids the problem by making the product worse; users expect names.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));
