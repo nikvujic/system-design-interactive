@@ -6,7 +6,7 @@ simulation** to see whether the design meets its targets: latency, error rate, a
 
 > Status: early development. The simulation engine (Phase 0) and the Sandbox (Phase 1) are built: a browser
 > editor with clients, load balancers, servers, databases (with read replicas), caches, queues and workers, running a live
-> simulation. Phase 2, problem mode, is in progress: fifteen interactive lessons teach the basics step by step,
+> simulation. Phase 2, problem mode, is in progress: sixteen interactive lessons teach the basics step by step,
 > and the first eight Foundations problems can be solved and checked in the browser. See the [Roadmap](docs/07-roadmap.md).
 
 ## Getting started

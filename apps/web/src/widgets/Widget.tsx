@@ -1,11 +1,12 @@
 import type { Widget } from "@sdi/schema";
 import type { ReactNode } from "react";
 import { ConsistentHashingWidget } from "./ConsistentHashingWidget";
+import { LostUpdateWidget } from "./LostUpdateWidget";
 import { QuorumWidget } from "./QuorumWidget";
 import { RetriesWidget } from "./RetriesWidget";
 import { ShardKeysWidget } from "./ShardKeysWidget";
 
-/** The interactive diagram a lesson step names; kinds not built yet show nothing. */
+/** The interactive diagram a lesson step names. */
 export function StepWidget({ widget }: { widget: Widget }): ReactNode {
   switch (widget) {
     case "quorum":
@@ -16,7 +17,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <ShardKeysWidget />;
     case "retries":
       return <RetriesWidget />;
-    default:
-      return null;
+    case "lostUpdate":
+      return <LostUpdateWidget />;
   }
 }

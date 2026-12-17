@@ -81,6 +81,21 @@ export const GLOSSARY = {
     definition:
       "Placing servers and keys at positions on a ring of hash values, with each key going to the next server along. Adding or removing a server moves only the keys next to it.",
   },
+  transaction: {
+    term: "Transaction",
+    definition:
+      "A group of database reads and writes that succeed or fail as a whole. How much transactions running at the same time can see of each other depends on the isolation level.",
+  },
+  isolationLevel: {
+    term: "Isolation level",
+    definition:
+      "How strictly a database keeps transactions running at the same time from affecting each other, from read committed (common as a default) to serializable (as if they ran one after another).",
+  },
+  lostUpdate: {
+    term: "Lost update",
+    definition:
+      "Two transactions read the same value, each changes it, and the later write silently overwrites the earlier one, as if it never happened.",
+  },
   retry: {
     term: "Retry",
     definition:

@@ -1190,6 +1190,113 @@ So a chat app might shard messages by conversation id: there are many conversati
     ],
   },
   {
+    id: "lesson-15-lost-updates",
+    title: "Transactions and lost updates",
+    level: 6,
+    summary:
+      "How two correct transactions running at once can lose an update, and the ways databases prevent it.",
+    concepts: ["transactions", "isolation-levels", "lost-updates", "locking"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Two at once",
+        body: `A [[transaction]] groups reads and writes so they succeed or fail together. Each one can be perfectly correct alone and still go wrong when another runs at the same moment.
+
+In the diagram, transaction A adds 50 to a balance of 100 and B adds 20, at the same time. Each reads the balance, adds its amount, and writes the result. Step through it with **Next step**.`,
+        widget: "lostUpdate",
+        question: {
+          prompt: "The balance ends at 120 instead of 170. What went wrong?",
+          options: [
+            {
+              text: "Both read 100 before either wrote, so B wrote a total computed from a value that A had already changed.",
+              correct: true,
+              explanation:
+                "B's 120 is based on the 100 it read earlier, and overwrites A's 150. A's +50 disappears without any error: a [[lostUpdate|lost update]].",
+            },
+            {
+              text: "A's write failed.",
+              correct: false,
+              explanation: "A's write succeeded and the balance was 150 for a moment, until B overwrote it.",
+            },
+            {
+              text: "The database added the numbers wrongly.",
+              correct: false,
+              explanation:
+                "The database stored exactly what each transaction wrote; the transactions computed from a stale value.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Isolation levels",
+        body: `Databases offer [[isolationLevel|isolation levels]] that decide how much transactions running at once can see of each other. Many use **read committed** by default: a transaction only sees committed data, but that does not stop a read-then-write like the one above from losing an update. Some databases detect lost updates at stricter levels and abort one of the transactions; others do not, so it is worth checking what yours does.
+
+The strictest level, **serializable**, makes transactions behave as if they ran one after another. It prevents this and subtler problems, at the cost of transactions waiting for each other or being aborted and retried.`,
+      },
+      {
+        title: "Ways to keep both updates",
+        body: `Try the other choices in the diagram. An **atomic update** lets the database do the read and write in one step. A **lock** makes the second transaction wait until the first is done. A **version check** lets both proceed, but refuses a write if the row changed since it was read, and the loser starts again.`,
+        widget: "lostUpdate",
+        question: {
+          prompt: 'A "likes" counter is increased thousands of times a second. Which fix fits best?',
+          options: [
+            {
+              text: "An atomic update: SET likes = likes + 1.",
+              correct: true,
+              explanation:
+                "The database adds 1 to whatever the current value is in one step, with no read beforehand to go stale, no waiting for locks, and nothing to retry.",
+            },
+            {
+              text: "Lock the row, read it, write it.",
+              correct: false,
+              explanation:
+                "It is correct, but every increment waits for the one before, so thousands a second queue up behind a single row lock.",
+            },
+            {
+              text: "A version check, retrying when the row changed.",
+              correct: false,
+              explanation:
+                "Also correct, but with thousands of increments a second nearly every write finds the version changed, so most attempts are refused and retried.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Holding a seat",
+        body: `Locks and version checks suit different situations. A lock is held while a transaction works; a version check holds nothing and catches conflicts at the end.`,
+        question: {
+          prompt:
+            "A ticket site shows a seat as free; the user spends two minutes filling in a form, then confirms. How should the site make sure two users cannot both get the seat?",
+          options: [
+            {
+              text: "When the user confirms, write the booking only if the seat is still free, and otherwise tell them it was taken.",
+              correct: true,
+              explanation:
+                "A conditional write, such as UPDATE … WHERE seat is free, holds nothing during the two minutes and lets exactly one confirmation succeed. Many sites also hold a seat for a few minutes on purpose, with an expiry, which is the same idea with a timeout.",
+            },
+            {
+              text: "Lock the seat's row in the database when the form opens, until the user confirms.",
+              correct: false,
+              explanation:
+                "A database lock held for minutes blocks everyone else who touches that row, and users who abandon the form leave it locked until a timeout.",
+            },
+            {
+              text: "Nothing: two users confirming in the same instant is too unlikely to matter.",
+              correct: false,
+              explanation:
+                "Popular events make exactly that likely: thousands of people try the best seats in the first seconds.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Across machines",
+        body: `All of this assumed one database. Once data is spread over [[sharding|shards]] or replicas, keeping concurrent updates safe gets harder: a transaction touching two shards needs both to agree, and replicas that accept writes independently can each take a conflicting update. Many large systems therefore keep the data that must change together on one shard, and use atomic or conditional writes wherever they can.`,
+      },
+    ],
+  },
+  {
     id: "lesson-14-retries",
     title: "Retries without a storm",
     level: 7,

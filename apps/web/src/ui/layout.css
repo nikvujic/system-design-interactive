@@ -1318,3 +1318,40 @@
 .retry-outage {
   fill: var(--danger-soft);
 }
+
+.txn-timeline {
+  list-style: none;
+  margin: var(--space-2) 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.txn-event {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  gap: 8px;
+  align-items: start;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+}
+
+.txn-who {
+  font: 600 11px / 17px var(--font-mono);
+  text-align: center;
+  border-radius: var(--radius-sm);
+  background: var(--bg-hover);
+}
+
+.txn-event.by-b .txn-who {
+  color: var(--learn);
+}
+
+.txn-note {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+}
