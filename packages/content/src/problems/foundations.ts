@@ -609,7 +609,8 @@ A much bigger queue would have kept every request, but the ones that arrived dur
         title: "Size for the peak",
         body: `The server needs to keep up with the peak itself: 2,200 requests a second in the longer one, which is a little over 5 cores of work. Leave some room on top, or the slowest requests will still wait.`,
         task: {
-          instruction: "Give the server more cores until the errors stop at 2,000 requests per second.",
+          instruction:
+            "Give the server 6 cores: enough for the longer peak at 2,200 with a little room. The errors stop at 2,000 requests per second.",
           done: {
             kind: "all",
             conditions: [
