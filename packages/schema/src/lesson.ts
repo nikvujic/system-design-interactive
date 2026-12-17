@@ -83,6 +83,19 @@ export const TaskSchema = z.object({
 });
 
 /**
+ * A chart shown with a step, for an idea a design on the canvas cannot show by itself, such as how
+ * latency grows with load. One series of points, read from left to right; numbers in it should come
+ * from the simulator, and the caption says how they were measured.
+ */
+export const FigureSchema = z.object({
+  title: z.string().min(1),
+  caption: z.string().min(1),
+  x: z.object({ label: z.string().min(1), unit: z.string() }),
+  y: z.object({ label: z.string().min(1), unit: z.string() }),
+  points: z.array(z.object({ x: z.number(), y: z.number() })).min(2),
+});
+
+/**
  * One step of a lesson: an explanation, optionally a design to show (the step's "phase", replacing
  * what is on the canvas the first time the learner reaches it), and optionally a task. A step
  * without a task is read and continued. The first step shows the lesson's starting design instead.
@@ -91,6 +104,7 @@ export const StepSchema = z.object({
   title: z.string().min(1),
   body: z.string().min(1),
   design: DraftDesignSchema.optional(),
+  figure: FigureSchema.optional(),
   task: TaskSchema.optional(),
 });
 
@@ -113,5 +127,6 @@ export const LessonSchema = z.object({
 });
 
 export type Task = z.infer<typeof TaskSchema>;
+export type Figure = z.infer<typeof FigureSchema>;
 export type Step = z.infer<typeof StepSchema>;
 export type Lesson = z.infer<typeof LessonSchema>;

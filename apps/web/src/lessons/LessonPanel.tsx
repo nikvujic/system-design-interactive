@@ -5,6 +5,7 @@ import { ComponentList, PriceNote } from "../design/Palette";
 import { useWorkspaceStore } from "../problems/workspace-store";
 import { Icon } from "../ui/Icon";
 import { RichText } from "../ui/RichText";
+import { FigureChart } from "./FigureChart";
 import type { CurrentStep } from "./use-lesson-step";
 
 const conceptList = (lesson: Lesson) => lesson.concepts.map((c) => c.replaceAll("-", " ")).join(" · ");
@@ -149,6 +150,7 @@ export function StepGuide({
           </p>
         )}
         <RichText text={step.body} />
+        {step.figure && <FigureChart figure={step.figure} />}
       </div>
       {step.task && (
         <div className="section">

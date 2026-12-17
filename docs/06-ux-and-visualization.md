@@ -164,6 +164,8 @@ restart, autosave and export/import. Run shortcuts are ignored while a form cont
   Inspect, and a new step or a completed task switches back to Lesson. A step can bring its own design
   (a "phase", such as a system with a flaw to fix), loaded the first time the learner reaches it. Each
   lesson keeps its own design and progress on the device, and can be started over.
+- **Figures:** a step can show a small line chart below its text. Pointing at a point shows its values, and
+  "Show the numbers" lists them as a table for anyone who cannot use the chart.
 - **Problem guides:** a problem's brief offers "Walk me through it" after the hints. It opens a Guide tab in
   the right panel that works like a lesson's steps, on the problem's own canvas, and ends with Check
   solution. The guide can be closed at any time.

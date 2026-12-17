@@ -55,6 +55,34 @@ const withCache = sharedDatabase({
   extraEdges: ["api-1", "api-2", "api-3"].map((id) => edge(id, "cache")),
 });
 
+/** The traffic each point of `LATENCY_BY_UTILIZATION` was measured at, in requests per second. */
+export const LATENCY_CURVE_RATES = [400, 800, 1000, 1200, 1300, 1400, 1450, 1500, 1550, 1600];
+
+/**
+ * How the p99 of one 4-core server grows as it gets busier, measured in the simulator: clients sending
+ * each rate in `LATENCY_CURVE_RATES` straight to the server, the median of seeds 1, 2 and 3, over the
+ * last 10 seconds of a 40-second run. The content tests measure it again.
+ */
+const LATENCY_BY_UTILIZATION = {
+  title: "Slowest requests as the server gets busier",
+  caption:
+    "One 4-core server, measured in the simulator at ten traffic levels (the middle result of three runs). How busy it is goes along the bottom; the p99 latency goes up the side.",
+  x: { label: "Server utilization", unit: "%" },
+  y: { label: "p99 latency", unit: "ms" },
+  points: [
+    { x: 24, y: 8.3 },
+    { x: 48, y: 8.1 },
+    { x: 60, y: 8.6 },
+    { x: 72, y: 10.0 },
+    { x: 78, y: 12.6 },
+    { x: 84, y: 15.7 },
+    { x: 87, y: 17.3 },
+    { x: 90, y: 19.6 },
+    { x: 93, y: 23.9 },
+    { x: 96, y: 41.2 },
+  ],
+};
+
 /**
  * The first lessons, from what a request is to read replicas. Each assumes readers know what a server
  * and a database are, and defines everything built on them. The numbers in the text were measured in
@@ -221,7 +249,10 @@ Requests do not all take the same time, so one average hides a lot. Instead we u
       },
       {
         title: "Headroom",
-        body: `To keep the slowest requests fast, a server needs room to spare, or **headroom**, so that a burst of requests rarely finds every core busy. Many teams aim to keep servers well below full during normal traffic.`,
+        body: `To keep the slowest requests fast, a server needs room to spare, or **headroom**, so that a burst of requests rarely finds every core busy. Many teams aim to keep servers well below full during normal traffic.
+
+The chart shows why. Up to about 60% busy, the p99 barely moves. After that it climbs faster and faster: it doubles between 60% and 87%, and doubles again before 96%.`,
+        figure: LATENCY_BY_UTILIZATION,
         task: {
           instruction: "Without lowering the traffic, add cores until the p99 is below 10 ms again.",
           done: {

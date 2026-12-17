@@ -1029,3 +1029,83 @@
 .lesson-start {
   margin-bottom: var(--space-3);
 }
+
+/* A step's chart: thin marks, a recessive grid, text in text colors. */
+.figure {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.figure-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.figure-readout {
+  font: 500 11px / 16px var(--font-mono);
+  color: var(--text-muted);
+}
+
+.figure-plot {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 4px 0;
+}
+
+.figure-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.figure-tick {
+  font: 400 9px var(--font-mono);
+  fill: var(--text-faint);
+}
+
+.figure-line {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.figure-dot {
+  fill: var(--text);
+  stroke: var(--bg-panel);
+  stroke-width: 2;
+}
+
+.figure-dot.active {
+  fill: var(--learn);
+}
+
+.figure-hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+.figure-caption {
+  margin: 0 0 4px;
+}
+
+.figure-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 400 11px / 18px var(--font-mono);
+}
+
+.figure-table th,
+.figure-table td {
+  text-align: right;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.figure-table th {
+  font: 500 11px / 16px var(--font-sans);
+  color: var(--text-muted);
+}

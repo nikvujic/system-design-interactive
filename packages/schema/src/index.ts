@@ -30,6 +30,8 @@ export {
 export {
   type Condition,
   ConditionSchema,
+  type Figure,
+  FigureSchema,
   type Lesson,
   LessonSchema,
   type Step,

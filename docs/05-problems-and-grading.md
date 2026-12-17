@@ -216,8 +216,11 @@ Lessons assume the reader knows what a server and a database are, and define eve
 
 **Format** (`LessonSchema` in `packages/schema`): an id, title, level (1 to 10), summary, the components the
 palette offers, a starting design, and steps. A step has a title and body, an optional design that replaces
-the canvas when the step opens (for example, to show a broken system before the learner fixes it), and an
-optional task. A task has an instruction, a done condition, feedback, and optionally an example design that
+the canvas when the step opens (for example, to show a broken system before the learner fixes it), an
+optional figure, and an optional task. A figure is a chart for an idea the canvas cannot show by itself, such
+as how latency grows as a server gets busier: one series of points, with a caption saying how the numbers were
+measured. Figure numbers come from the simulator, and a content test measures them again, so a chart cannot
+drift from what the engine does. A task has an instruction, a done condition, feedback, and optionally an example design that
 completes it, which the app can show on request.
 
 Done conditions are data, combined with `all`:
