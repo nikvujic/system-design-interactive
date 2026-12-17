@@ -2,13 +2,14 @@ import type { Figure } from "@sdi/schema";
 import { useState } from "react";
 
 const WIDTH = 280;
-const HEIGHT = 150;
-const PAD = { left: 30, right: 16, top: 8, bottom: 22 };
+const HEIGHT = 170;
+const PAD = { left: 30, right: 16, top: 18, bottom: 34 };
 
-/** A round upper bound for an axis, so its ticks fall on even numbers. */
+/** The smallest axis top of five round steps (1, 2 or 5 times a power of ten) that fits `value`. */
 function axisMax(value: number): number {
-  const step = 10 ** Math.floor(Math.log10(value));
-  return Math.ceil(value / step) * step;
+  const power = 10 ** Math.floor(Math.log10(value / 5));
+  const step = [1, 2, 5, 10].map((m) => m * power).find((candidate) => candidate * 5 >= value) ?? 10 * power;
+  return step * 5;
 }
 
 /**
@@ -21,7 +22,6 @@ export function FigureChart({ figure }: { figure: Figure }) {
   const yMax = axisMax(Math.max(...figure.points.map((p) => p.y)));
   const sx = (x: number) => PAD.left + (x / xMax) * (WIDTH - PAD.left - PAD.right);
   const sy = (y: number) => HEIGHT - PAD.bottom - (y / yMax) * (HEIGHT - PAD.top - PAD.bottom);
-  // Five steps up to a round maximum land on round numbers (0, 20, … 100 or 0, 10, … 50).
   const ticks = (max: number) => [0, 1, 2, 3, 4, 5].map((i) => (i * max) / 5);
   const format = (value: number, unit: string) => `${value}${unit === "%" ? "%" : ` ${unit}`}`;
   const shown = active === undefined ? undefined : figure.points[active];
@@ -51,10 +51,22 @@ export function FigureChart({ figure }: { figure: Figure }) {
           </g>
         ))}
         {ticks(xMax).map((x) => (
-          <text key={`x${x}`} x={sx(x)} y={HEIGHT - 8} textAnchor="middle" className="figure-tick">
-            {format(x, figure.x.unit)}
+          <text
+            key={`x${x}`}
+            x={sx(x)}
+            y={HEIGHT - PAD.bottom + 12}
+            textAnchor="middle"
+            className="figure-tick"
+          >
+            {x}
           </text>
         ))}
+        <text x={PAD.left - 4} y={PAD.top - 8} className="figure-axis">
+          {figure.y.label} ({figure.y.unit})
+        </text>
+        <text x={WIDTH - PAD.right} y={HEIGHT - 4} textAnchor="end" className="figure-axis">
+          {figure.x.label} ({figure.x.unit})
+        </text>
         <polyline
           className="figure-line"
           points={figure.points.map((p) => `${sx(p.x)},${sy(p.y)}`).join(" ")}
