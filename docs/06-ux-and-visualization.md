@@ -180,7 +180,8 @@ restart, autosave and export/import. Run shortcuts are ignored while a form cont
   failing together in a 2-second outage under a chosen retry policy and an optional retry budget, as attempts
   per 100 ms against the service's capacity. A lost-update diagram steps through two transactions adding to one
   balance under no protection, an atomic update, a row lock or a version check. A rate-limit diagram runs a token
-  bucket with adjustable size and refill rate over traffic with a burst and a busy spell.
+  bucket with adjustable size and refill rate over traffic with a burst and a busy spell. A fan-out diagram
+  compares the feed writes and reads per second of fan-out on write, on read and a hybrid, on a logarithmic scale.
 - **Figures:** a step can show a small line chart below its text. Pointing at a point shows its values, and
   "Show the numbers" lists them as a table for anyone who cannot use the chart.
 - **Problem guides:** a problem's brief offers "Walk me through it" after the hints. It opens a Guide tab in

@@ -1,6 +1,7 @@
 import type { Widget } from "@sdi/schema";
 import type { ReactNode } from "react";
 import { ConsistentHashingWidget } from "./ConsistentHashingWidget";
+import { FanoutWidget } from "./FanoutWidget";
 import { LostUpdateWidget } from "./LostUpdateWidget";
 import { QuorumWidget } from "./QuorumWidget";
 import { RateLimitWidget } from "./RateLimitWidget";
@@ -22,5 +23,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <LostUpdateWidget />;
     case "rateLimit":
       return <RateLimitWidget />;
+    case "fanout":
+      return <FanoutWidget />;
   }
 }

@@ -121,6 +121,11 @@ export const GLOSSARY = {
     definition:
       "A quick calculation with rounded numbers to find the rough size of something, such as requests per second or storage per year, good enough to choose a design.",
   },
+  fanout: {
+    term: "Fan-out",
+    definition:
+      "Spreading one event to many places, such as copying a new post into each follower's feed (fan-out on write) or gathering posts from many accounts when a feed loads (fan-out on read).",
+  },
   transaction: {
     term: "Transaction",
     definition:

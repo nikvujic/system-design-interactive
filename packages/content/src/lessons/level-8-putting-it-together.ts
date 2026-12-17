@@ -358,4 +358,129 @@ A month has about 2.6 million seconds.`,
       },
     ],
   },
+  {
+    id: "lesson-26-news-feed",
+    title: "Case study: a news feed",
+    level: 8,
+    summary: "Building every user's feed from the people they follow, and the celebrity problem.",
+    concepts: ["case-study", "fan-out", "caching", "interviews"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Copy on write",
+        body: `"Design a news feed": each user sees recent posts from the accounts they follow. The diagram sizes one app: 10 million users following 200 accounts each, posting twice and loading their feed 20 times a day.
+
+The first approach precomputes feeds: when someone posts, the post is copied into the stored feed of each follower ([[fanout|fan-out]] on write). Loading a feed is then one read.`,
+        widget: "fanout",
+        question: {
+          prompt: "With fan-out on write, what happens when a celebrity with 5 million followers posts?",
+          options: [
+            {
+              text: "One post triggers 5 million feed writes, which take a while to finish, so some followers see it minutes later and the system gets a sudden burst of work.",
+              correct: true,
+              explanation:
+                "Average costs look fine, around 46,000 feed writes a second, but celebrities make the work very uneven: one post equals a day of posting by thousands of ordinary users.",
+            },
+            {
+              text: "Nothing special: each post costs the same.",
+              correct: false,
+              explanation:
+                "Each post costs one write per follower, so a post by someone with 5 million followers costs 5 million writes.",
+            },
+            {
+              text: "The celebrity's followers have to load their feed twice.",
+              correct: false,
+              explanation: "Feed loads stay one read; the cost is on the writing side.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Gather on read",
+        body: `The opposite approach stores each post once and builds a feed when it is loaded, by fetching recent posts from every followed account and merging them. Choose it in the diagram.`,
+        widget: "fanout",
+        question: {
+          prompt: "Why is pure fan-out on read expensive for this app?",
+          options: [
+            {
+              text: "Feed loads are ten times more frequent than posts, and each one fetches from 200 accounts, so the most common operation became the most expensive.",
+              correct: true,
+              explanation:
+                "About 2,300 loads a second × 200 accounts is over 460,000 lookups a second, all on the path a user is waiting for. Posting became cheap, but posting is the rarer operation.",
+            },
+            {
+              text: "Posts have to be written to every follower.",
+              correct: false,
+              explanation: "That is fan-out on write; with fan-out on read, a post is written once.",
+            },
+            {
+              text: "It cannot show celebrity posts.",
+              correct: false,
+              explanation: "It shows them fine: a celebrity is just one of the 200 accounts fetched.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Both, depending on the account",
+        body: `Most large feeds combine the two. Choose the hybrid.`,
+        widget: "fanout",
+        question: {
+          prompt: "How does the hybrid keep both costs down?",
+          options: [
+            {
+              text: "Ordinary accounts' posts are pushed into followers' feeds; the few celebrities' posts are fetched at load time and merged in.",
+              correct: true,
+              explanation:
+                "Ordinary posts have few followers, so pushing them is cheap and loads stay one read. Celebrities are few, so merging their posts at load time adds only a handful of lookups, and a celebrity post costs one write.",
+            },
+            {
+              text: "It pushes during the day and pulls at night.",
+              correct: false,
+              explanation:
+                "The split is by account, not by time: whether pushing a post is cheap depends on how many followers its author has.",
+            },
+            {
+              text: "It stops showing celebrity posts.",
+              correct: false,
+              explanation:
+                "They are still shown; they are just added when the feed is loaded instead of copied in advance.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Where feeds live",
+        body: `Precomputed feeds are read constantly, so where they are stored matters.`,
+        question: {
+          prompt: "Where should each user's precomputed feed be kept?",
+          options: [
+            {
+              text: "In a fast in-memory store keyed by user, keeping only the most recent few hundred entries; older posts are fetched from the database when someone scrolls that far.",
+              correct: true,
+              explanation:
+                "Almost all loads want the newest posts, so a short list per user covers them from memory. Users who stop visiting can have their feed dropped and rebuilt when they return.",
+            },
+            {
+              text: "As rows in the main database, one row per feed entry, kept forever.",
+              correct: false,
+              explanation:
+                "Tens of thousands of writes a second and the most frequent reads would all land on the database, mostly for old entries nobody looks at.",
+            },
+            {
+              text: "On each user's phone only.",
+              correct: false,
+              explanation:
+                "A phone can cache a feed, but the posts still have to be gathered on the server; and users switch devices.",
+            },
+          ],
+        },
+      },
+      {
+        title: "In the interview",
+        body: `A strong answer to this question walks the same path: estimate posts and loads per second, show that loads dominate, propose fan-out on write, spot the celebrity problem, and move to the hybrid. Follow-ups often cover ranking (ordering by relevance rather than time), pagination, and what happens to a feed when someone unfollows an account.`,
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));
