@@ -40,6 +40,8 @@ export {
   StepSchema,
   type Task,
   TaskSchema,
+  WIDGETS,
+  type Widget,
 } from "./lesson";
 export { migrateDesign } from "./migrations";
 export {

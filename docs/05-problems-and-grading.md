@@ -220,7 +220,8 @@ Lessons assume the reader knows what a server and a database are, and define eve
 **Format** (`LessonSchema` in `packages/schema`): an id, title, level (1 to 10), summary, the components the
 palette offers, a starting design, and steps. A step has a title and body, an optional design that replaces
 the canvas when the step opens (for example, to show a broken system before the learner fixes it), an
-optional figure, and either an optional task or an optional question. A question is multiple choice, for ideas a
+optional figure, an optional interactive diagram (a widget built into the app, named by the step, such as a
+quorum calculator), and either an optional task or an optional question. A question is multiple choice, for ideas a
 simulation cannot show (such as how a storage engine lays out data): every option explains why it is right or
 wrong, so a wrong answer still teaches, and the step is done once a correct option is chosen. A figure is a chart for an idea the canvas cannot show by itself, such
 as how latency grows as a server gets busier: one series of points, with a caption saying how the numbers were
@@ -250,11 +251,11 @@ and running the design the learner starts the step with must not. A task without
 concerns the run asks the learner to watch, so running the starting design must complete it. The numbers
 quoted in lesson text come from these runs.
 
-**Implemented so far:** eleven Foundations lessons in `packages/content/src/lessons/foundations.ts`: a first
+**Implemented so far:** twelve Foundations lessons in `packages/content/src/lessons/foundations.ts`: a first
 design built on an empty canvas, requests and capacity, latency and percentiles, load balancing, bottlenecks,
 caching, read replicas, what decides a cache's hit rate (size, popularity and writes), and queues (why a
-bigger queue cannot fix overload, failing fast, and room for bursts), connection limits, and doing slow work later
-through a message queue and workers. Two steps carry
+bigger queue cannot fix overload, failing fast, and room for bursts), connection limits, doing slow work later
+through a message queue and workers, and quorums in leaderless replication (R + W > N). Two steps carry
 figures: latency against utilization, and hit rate against cache size.
 
 ### Problem guides

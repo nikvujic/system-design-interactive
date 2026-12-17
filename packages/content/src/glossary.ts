@@ -51,6 +51,16 @@ export const GLOSSARY = {
     definition:
       "The jobs waiting in a queue. If it keeps growing, the workers cannot keep up, and how long the oldest job has waited shows how far behind they are.",
   },
+  leaderlessReplication: {
+    term: "Leaderless replication",
+    definition:
+      "Keeping copies of data on several replicas with no primary: clients write to and read from several replicas at once, and the replicas sort out which value is newest.",
+  },
+  quorum: {
+    term: "Quorum",
+    definition:
+      "The number of replicas that must take part for an operation to count: W replicas confirm a write, and a read asks R replicas and keeps the newest answer.",
+  },
   connectionPool: {
     term: "Connection pool",
     definition:

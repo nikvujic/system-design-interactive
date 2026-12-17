@@ -168,6 +168,10 @@ restart, autosave and export/import. Run shortcuts are ignored while a form cont
   lesson keeps its own design and progress on the device, and can be started over.
 - **Questions:** a step can ask a multiple-choice question instead of a canvas task. Choosing an option shows
   why it is right or wrong; a wrong one can be followed by another try, and a right one completes the step.
+- **Interactive diagrams:** a step can show a widget for ideas that are better played with than simulated as
+  traffic. Each computes what it shows from a small tested model in `apps/web/src/widgets`. The first is a
+  quorum diagram: steppers for N, W and R, a row of replicas marking which got the latest write and which a
+  read asks, and whether R + W > N holds.
 - **Figures:** a step can show a small line chart below its text. Pointing at a point shows its values, and
   "Show the numbers" lists them as a table for anyone who cannot use the chart.
 - **Problem guides:** a problem's brief offers "Walk me through it" after the hints. It opens a Guide tab in

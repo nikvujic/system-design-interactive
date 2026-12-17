@@ -5,6 +5,7 @@ import { ComponentList, PriceNote } from "../design/Palette";
 import { useWorkspaceStore } from "../problems/workspace-store";
 import { Icon } from "../ui/Icon";
 import { RichText } from "../ui/RichText";
+import { StepWidget } from "../widgets/Widget";
 import { FigureChart } from "./FigureChart";
 import { QuestionCard } from "./QuestionCard";
 import type { CurrentStep } from "./use-lesson-step";
@@ -168,6 +169,7 @@ export function StepGuide({
         )}
         <RichText text={step.body} />
         {step.figure && <FigureChart figure={step.figure} />}
+        {step.widget && <StepWidget widget={step.widget} />}
       </div>
       {step.question && (
         <div className="section">

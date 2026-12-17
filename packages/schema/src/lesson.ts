@@ -112,6 +112,13 @@ export const QuestionSchema = z
   });
 
 /**
+ * Interactive diagrams a step can show in the side panel, by name. Each is built into the app and
+ * computes what it shows, for ideas that need to be played with rather than simulated as traffic.
+ */
+export const WIDGETS = ["quorum", "consistentHashing", "shardKeys", "retries", "lostUpdate"] as const;
+export type Widget = (typeof WIDGETS)[number];
+
+/**
  * One step of a lesson: an explanation, optionally a design to show (the step's "phase", replacing
  * what is on the canvas the first time the learner reaches it), and optionally a task. A step
  * without a task is read and continued. The first step shows the lesson's starting design instead.
@@ -123,6 +130,7 @@ export const StepSchema = z
     body: z.string().min(1),
     design: DraftDesignSchema.optional(),
     figure: FigureSchema.optional(),
+    widget: z.enum(WIDGETS).optional(),
     task: TaskSchema.optional(),
     question: QuestionSchema.optional(),
   })

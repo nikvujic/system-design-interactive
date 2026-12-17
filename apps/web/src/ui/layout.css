@@ -1166,3 +1166,78 @@
 .question-why.wrong b {
   color: var(--danger);
 }
+
+/* Interactive diagrams in lesson steps. */
+.widget {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.widget-controls {
+  display: grid;
+  gap: 4px;
+}
+
+.widget-stepper {
+  display: grid;
+  grid-template-columns: 1fr auto 28px auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.widget-stepper-value {
+  text-align: center;
+  font: 500 13px / 1 var(--font-mono);
+}
+
+.widget-verdict {
+  margin: var(--space-2) 0 4px;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.widget-verdict.ok {
+  color: var(--ok);
+}
+
+.widget-verdict.bad {
+  color: var(--danger);
+}
+
+.quorum-row {
+  list-style: none;
+  display: flex;
+  gap: 6px;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+}
+
+.quorum-replica {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 0 4px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-sm);
+  font: 500 12px / 1 var(--font-mono);
+  color: var(--text-muted);
+}
+
+.quorum-replica.written {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+
+.quorum-replica.read {
+  border-color: var(--learn);
+  border-width: 2px;
+}
+
+.quorum-replica small {
+  font: 500 9px / 12px var(--font-sans);
+  color: var(--learn);
+  min-height: 12px;
+}
