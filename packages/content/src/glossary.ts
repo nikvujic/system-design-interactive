@@ -36,6 +36,11 @@ export const GLOSSARY = {
     definition:
       "A waiting line for requests that arrive while every core is busy. Each component's queue has a size; when it is full, new requests are turned away.",
   },
+  connectionPool: {
+    term: "Connection pool",
+    definition:
+      "A small set of database connections that a server opens once and reuses for query after query, instead of opening a new one each time. It also caps how many queries one server can send at once.",
+  },
   loadShedding: {
     term: "Load shedding",
     definition:
