@@ -216,7 +216,12 @@ export const DesignCanvas = memo(function DesignCanvas({
               selectedNodes.length === 0 && selectedEdges.length === 1 ? selectedEdges[0]?.id : undefined,
             );
           }}
-          onNodeClick={() => editing.inspect()}
+          // Notes and boundaries have nothing to inspect, so clicking one leaves the side panel as it is.
+          onNodeClick={(_event, node) => {
+            if (node.type !== "note" && node.type !== "boundary") editing.inspect();
+          }}
+          // Selection must not lift a boundary above the components drawn inside it.
+          elevateNodesOnSelect={false}
           onEdgeClick={() => editing.inspect()}
           deleteKeyCode={["Delete", "Backspace"]}
           forceColorMode="dark"

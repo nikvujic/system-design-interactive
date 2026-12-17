@@ -67,6 +67,22 @@ function hasEdge(design: Design, key: string | undefined): boolean {
 /** About how much room a component's card takes on the canvas, for placing annotations around it. */
 const CARD = { width: 220, height: 100 };
 
+/** The sizes a saved design allows for a boundary (see `AnnotationSchema`). */
+export const BOUNDARY_SIZE = { minWidth: 60, minHeight: 40, max: 10_000 } as const;
+
+/** A boundary with its size brought within what a saved design allows; notes are unchanged. */
+function withinLimits(annotation: Annotation): Annotation {
+  if (annotation.kind !== "boundary") return annotation;
+  const clamp = (value: number, min: number) => Math.round(Math.min(BOUNDARY_SIZE.max, Math.max(min, value)));
+  return {
+    ...annotation,
+    size: {
+      width: clamp(annotation.size.width, BOUNDARY_SIZE.minWidth),
+      height: clamp(annotation.size.height, BOUNDARY_SIZE.minHeight),
+    },
+  };
+}
+
 /**
  * A new note or boundary. At `position` if given; otherwise a boundary surrounds the whole design (the
  * usual intent: "these components are one region") and a note goes below it, under any earlier notes.
@@ -84,14 +100,23 @@ function newAnnotation(
   const bottom = Math.max(CARD.height, ...placed.map((p) => p.y + CARD.height));
   const at = (x: number, y: number) => ({ x: Math.round(x), y: Math.round(y) });
   if (kind === "boundary") {
+    // Dropped somewhere: a modest box there. Otherwise: around the whole design.
+    if (position)
+      return {
+        id,
+        kind,
+        label: "Boundary",
+        position: at(position.x, position.y),
+        size: { width: 320, height: 200 },
+      };
     const pad = 40;
-    return {
+    return withinLimits({
       id,
       kind,
       label: "Boundary",
-      position: position ? at(position.x, position.y) : at(left - pad, top - pad - 20),
-      size: { width: Math.round(right - left + 2 * pad), height: Math.round(bottom - top + 2 * pad + 20) },
-    };
+      position: at(left - pad, top - pad - 20),
+      size: { width: right - left + 2 * pad, height: bottom - top + 2 * pad + 20 },
+    });
   }
   if (position) return { id, kind, text: "", position: at(position.x, position.y) };
   let y = bottom + 80;
@@ -319,8 +344,12 @@ export const useDesignStore = create<DesignState>()(
           return annotation.id;
         },
 
-        updateAnnotation: (updated) => {
+        updateAnnotation: (edited) => {
           const { design } = get();
+          const current = design.annotations.find((a) => a.id === edited.id);
+          const updated = withinLimits(edited);
+          // An edit that changes nothing (or arrives for a removed annotation) adds no undo step.
+          if (!current || JSON.stringify(current) === JSON.stringify(updated)) return;
           commit({
             ...design,
             annotations: design.annotations.map((a) => (a.id === updated.id ? updated : a)),

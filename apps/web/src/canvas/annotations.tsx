@@ -1,5 +1,6 @@
 import { type NodeProps, NodeResizer, type NodeTypes } from "@xyflow/react";
 import { useContext, useEffect, useRef, useState } from "react";
+import { BOUNDARY_SIZE } from "../design/design-store";
 import { NodeActionsContext } from "./QuickActions";
 import type { AnnotationNode } from "./to-flow";
 
@@ -12,21 +13,37 @@ function saveIfChanged({ text, saved, save }: { text: string; saved: string; sav
 /**
  * Text that is edited in place and saved when the field loses focus, or when it disappears while it
  * still has focus (as when the annotation is deleted or the canvas reloads), so typing is never lost.
+ * When the saved text changes from outside, such as by undo, the field shows it unless it is being
+ * edited.
  */
 function useSavedText(saved: string, save: (text: string) => void) {
   const [text, setText] = useState(saved);
+  const editing = useRef(false);
   const latest = useRef({ text, saved, save });
   latest.current = { text, saved, save };
-  const commit = () => saveIfChanged(latest.current);
+  useEffect(() => {
+    if (!editing.current) setText(saved);
+  }, [saved]);
   useEffect(() => () => saveIfChanged(latest.current), []);
-  return { text, setText, commit };
+  const field = {
+    value: text,
+    onChange: (event: { target: { value: string } }) => setText(event.target.value),
+    onFocus: () => {
+      editing.current = true;
+    },
+    onBlur: () => {
+      editing.current = false;
+      saveIfChanged(latest.current);
+    },
+  };
+  return field;
 }
 
 function NoteNode({ data, selected }: Props) {
   const actions = useContext(NodeActionsContext);
   const { annotation } = data;
   const note = annotation.kind === "note" ? annotation : undefined;
-  const { text, setText, commit } = useSavedText(note?.text ?? "", (next) => {
+  const field = useSavedText(note?.text ?? "", (next) => {
     if (note) actions?.updateAnnotation({ ...note, text: next });
   });
   if (!note) return null;
@@ -36,10 +53,8 @@ function NoteNode({ data, selected }: Props) {
         className="nodrag nopan"
         aria-label="Note"
         placeholder="Write a note…"
-        value={text}
         maxLength={1000}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={commit}
+        {...field}
       />
     </div>
   );
@@ -49,7 +64,7 @@ function BoundaryNode({ data, selected }: Props) {
   const actions = useContext(NodeActionsContext);
   const { annotation } = data;
   const boundary = annotation.kind === "boundary" ? annotation : undefined;
-  const { text, setText, commit } = useSavedText(boundary?.label ?? "", (label) => {
+  const field = useSavedText(boundary?.label ?? "", (label) => {
     if (boundary) actions?.updateAnnotation({ ...boundary, label });
   });
   if (!boundary) return null;
@@ -59,6 +74,8 @@ function BoundaryNode({ data, selected }: Props) {
         isVisible={selected}
         minWidth={120}
         minHeight={80}
+        maxWidth={BOUNDARY_SIZE.max}
+        maxHeight={BOUNDARY_SIZE.max}
         onResizeEnd={(_event, size) =>
           actions?.updateAnnotation({
             ...boundary,
@@ -70,10 +87,8 @@ function BoundaryNode({ data, selected }: Props) {
       <input
         className="nodrag annotation-label"
         aria-label="Boundary label"
-        value={text}
         maxLength={100}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={commit}
+        {...field}
         onKeyDown={(event) => {
           if (event.key === "Enter") event.currentTarget.blur();
         }}

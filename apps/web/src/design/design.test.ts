@@ -97,6 +97,30 @@ describe("annotations", () => {
     expect(store().design.annotations).toEqual([]);
   });
 
+  it("adds no undo step for an annotation edit that changes nothing", () => {
+    const id = store().addAnnotation("note", { x: 0, y: 0 });
+    const pastBefore = store().past.length;
+    store().updateAnnotation({ ...store().design.annotations[0]! });
+    store().updateAnnotation({ id: "missing", kind: "note", text: "x", position: { x: 0, y: 0 } });
+    expect(store().past).toHaveLength(pastBefore);
+    expect(store().design.annotations.map((a) => a.id)).toEqual([id]);
+  });
+
+  it("gives a dropped boundary a modest size of its own", () => {
+    store().addAnnotation("boundary", { x: 900, y: 50 });
+    const boundary = store().design.annotations[0]!;
+    expect(boundary.kind === "boundary" && boundary.size).toEqual({ width: 320, height: 200 });
+  });
+
+  it("keeps a boundary within the sizes a saved design allows", () => {
+    store().addAnnotation("boundary", { x: 0, y: 0 });
+    const boundary = store().design.annotations[0]!;
+    if (boundary.kind !== "boundary") throw new Error("expected a boundary");
+    store().updateAnnotation({ ...boundary, size: { width: 50_000, height: 10 } });
+    const after = store().design.annotations[0]!;
+    expect(after.kind === "boundary" && after.size).toEqual({ width: 10_000, height: 40 });
+  });
+
   it("does not restart the simulation when only annotations change", () => {
     const before = simulationKey(store().design);
     store().addAnnotation("note");

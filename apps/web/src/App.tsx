@@ -66,6 +66,8 @@ export function App() {
   const setDesign = useDesignStore((state) => state.setDesign);
   const loads = useDesignStore((state) => state.loads);
   const selected = useDesignStore((state) => state.design.nodes.find((node) => node.id === state.selectedId));
+  // What the canvas has selected, which can also be an annotation; the inspector shows components only.
+  const selectedId = useDesignStore((state) => state.selectedId);
   const selectedEdge = useDesignStore((state) => state.selectedEdge);
   const edgeIndex = design.edges.findIndex((edge) => `${edge.from}->${edge.to}` === selectedEdge);
   const problem = useOpenProblem();
@@ -157,7 +159,7 @@ export function App() {
             <div className="canvas-area">
               <DesignCanvas
                 design={design}
-                selectedId={selected?.id}
+                selectedId={selectedId}
                 loads={loads}
                 live={simulation.live}
                 editing={editing}
@@ -183,7 +185,7 @@ export function App() {
                   </section>
                 )}
               </div>
-              {design.nodes.length === 0 && !learning && (
+              {design.nodes.length === 0 && design.annotations.length === 0 && !learning && (
                 <section className="canvas-empty">
                   <h2 className="heading">Start a design</h2>
                   <p className="hint">
