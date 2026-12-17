@@ -815,16 +815,16 @@ The cap has to fit the traffic, though. Too low, and the database turns work awa
 Here the server now does only the quick part, about 2 ms, and a 4-core worker is ready for the resizing. They are not connected yet.`,
         design: handedOff(60, 1, false),
         task: {
-          instruction: "Connect the server to the queue, and the queue to the worker.",
+          instruction: "Connect the server to the queue and the queue to the worker, then press play.",
           done: {
             kind: "all",
             conditions: [
               { kind: "connection", from: "server", to: "queue" },
               { kind: "connection", from: "queue", to: "worker" },
-              { kind: "runs" },
+              { kind: "runFor", seconds: 3 },
             ],
           },
-          feedback: `Press play: uploads now take about 2 ms, and the slowest about 10 ms. The worker is about 85% busy doing the resizing, and each photo's thumbnails are ready a fraction of a second later. The user never waits for them.`,
+          feedback: `Uploads now take about 2 ms, and the slowest about 10 ms. The worker is about 85% busy doing the resizing, and each photo's thumbnails are ready a fraction of a second later. The user never waits for them.`,
           example: handedOff(60, 1),
         },
       },
