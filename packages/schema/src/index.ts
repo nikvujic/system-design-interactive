@@ -34,6 +34,8 @@ export {
   FigureSchema,
   type Lesson,
   LessonSchema,
+  type Question,
+  QuestionSchema,
   type Step,
   StepSchema,
   type Task,

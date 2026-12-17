@@ -38,6 +38,24 @@ describe("LessonSchema", () => {
     expect(LessonSchema.safeParse(lesson).success).toBe(true);
   });
 
+  it("accepts a question step and refuses one with no correct option or with a task too", () => {
+    const question = {
+      prompt: "Which is faster to write to?",
+      options: [
+        { text: "An LSM tree", correct: true, explanation: "It appends." },
+        { text: "A B-tree", correct: false, explanation: "It updates pages in place." },
+      ],
+    };
+    const step = { title: "Ask", body: "Text.", question };
+    expect(LessonSchema.safeParse({ ...lesson, steps: [step] }).success).toBe(true);
+    const noneCorrect = { ...question, options: question.options.map((o) => ({ ...o, correct: false })) };
+    expect(LessonSchema.safeParse({ ...lesson, steps: [{ ...step, question: noneCorrect }] }).success).toBe(
+      false,
+    );
+    const task = { instruction: "Run it.", done: { kind: "runFor", seconds: 1 }, feedback: "Done." };
+    expect(LessonSchema.safeParse({ ...lesson, steps: [{ ...step, task }] }).success).toBe(false);
+  });
+
   it("rejects a lesson without steps or with a level out of range", () => {
     expect(LessonSchema.safeParse({ ...lesson, steps: [] }).success).toBe(false);
     expect(LessonSchema.safeParse({ ...lesson, level: 11 }).success).toBe(false);

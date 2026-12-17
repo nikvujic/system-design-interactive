@@ -19,7 +19,29 @@ const watch: Step = {
 const read: Step = { title: "Read", body: "Just text." };
 const walkthrough = { id: "guide", steps: [watch, read] };
 
+const ask: Step = {
+  title: "Ask",
+  body: "Which is it?",
+  question: {
+    prompt: "Pick one.",
+    options: [
+      { text: "Right", correct: true, explanation: "Yes." },
+      { text: "Wrong", correct: false, explanation: "No." },
+    ],
+  },
+};
+
 describe("currentStep", () => {
+  it("leaves a question undone until a correct answer is recorded", () => {
+    const quiz = { id: "quiz", steps: [ask] };
+    expect(currentStep(quiz, { step: 0, reached: 0, done: [] }, twoServers, ran)).toMatchObject({
+      done: false,
+    });
+    expect(currentStep(quiz, { step: 0, reached: 0, done: [0] }, twoServers, ran)).toMatchObject({
+      done: true,
+    });
+  });
+
   it("has no step, and completes nothing, before the walkthrough is started", () => {
     expect(currentStep(walkthrough, undefined, twoServers, ran)).toBeUndefined();
   });

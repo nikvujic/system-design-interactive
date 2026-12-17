@@ -15,7 +15,7 @@ export interface CurrentStep {
   /** The step shown, counted from 0. */
   index: number;
   step: Step;
-  /** Whether the step's task is done, or the step has no task. Once done, a task stays done. */
+  /** Whether the step's task or question is done, or it has neither. Once done, it stays done. */
   done: boolean;
   /** Whether the task has just been completed and is not yet recorded as done. */
   justDone: boolean;
@@ -38,7 +38,8 @@ export function currentStep(
   if (!step) return undefined;
   const recorded = progress.done.includes(index);
   const justDone = !recorded && step.task !== undefined && conditionMet(step.task.done, design, metrics);
-  return { walkthrough, index, step, done: !step.task || recorded || justDone, justDone };
+  const asks = step.task !== undefined || step.question !== undefined;
+  return { walkthrough, index, step, done: !asks || recorded || justDone, justDone };
 }
 
 /**

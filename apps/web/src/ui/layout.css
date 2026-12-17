@@ -1118,3 +1118,51 @@
 .lesson-level {
   margin: var(--space-3) 6px var(--space-1);
 }
+
+/* A step's question: options as full-width buttons, each followed by its explanation once chosen. */
+.question-options {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.question-option {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  color: var(--text);
+  font: 400 12px / 17px var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.question-option:hover {
+  background: var(--bg-hover);
+}
+
+.question-option.right {
+  border-color: var(--ok);
+}
+
+.question-option.wrong {
+  border-color: var(--danger);
+  color: var(--text-muted);
+}
+
+.question-why {
+  margin: 4px 2px 2px;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.question-why.right b {
+  color: var(--ok);
+}
+
+.question-why.wrong b {
+  color: var(--danger);
+}

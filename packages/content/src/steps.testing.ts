@@ -84,6 +84,9 @@ export function testSteps(
     const texts = steps.flatMap((step) => [
       step.body,
       ...(step.task ? [step.task.instruction, step.task.feedback] : []),
+      ...(step.question
+        ? [step.question.prompt, ...step.question.options.flatMap((o) => [o.text, o.explanation])]
+        : []),
     ]);
     for (const text of texts)
       for (const id of termsIn(text)) expect(GLOSSARY, `[[${id}]]`).toHaveProperty(id);

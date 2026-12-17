@@ -96,17 +96,39 @@ export const FigureSchema = z.object({
 });
 
 /**
+ * A multiple-choice question, for ideas a simulation cannot show. Every option explains why it is
+ * right or wrong, so a wrong answer still teaches; the step is done once a correct option is chosen.
+ */
+export const QuestionSchema = z
+  .object({
+    prompt: z.string().min(1),
+    options: z
+      .array(z.object({ text: z.string().min(1), correct: z.boolean(), explanation: z.string().min(1) }))
+      .min(2),
+  })
+  .refine((question) => question.options.some((option) => option.correct), {
+    message: "A question needs at least one correct option",
+    path: ["options"],
+  });
+
+/**
  * One step of a lesson: an explanation, optionally a design to show (the step's "phase", replacing
  * what is on the canvas the first time the learner reaches it), and optionally a task. A step
  * without a task is read and continued. The first step shows the lesson's starting design instead.
+ * A step asks either a task on the canvas or a question, not both.
  */
-export const StepSchema = z.object({
-  title: z.string().min(1),
-  body: z.string().min(1),
-  design: DraftDesignSchema.optional(),
-  figure: FigureSchema.optional(),
-  task: TaskSchema.optional(),
-});
+export const StepSchema = z
+  .object({
+    title: z.string().min(1),
+    body: z.string().min(1),
+    design: DraftDesignSchema.optional(),
+    figure: FigureSchema.optional(),
+    task: TaskSchema.optional(),
+    question: QuestionSchema.optional(),
+  })
+  .refine((step) => !(step.task && step.question), {
+    message: "A step asks either a task or a question, not both",
+  });
 
 /**
  * A lesson: a guided walk through one idea, mixing explanation with tasks on the canvas. Text may
@@ -128,5 +150,6 @@ export const LessonSchema = z.object({
 
 export type Task = z.infer<typeof TaskSchema>;
 export type Figure = z.infer<typeof FigureSchema>;
+export type Question = z.infer<typeof QuestionSchema>;
 export type Step = z.infer<typeof StepSchema>;
 export type Lesson = z.infer<typeof LessonSchema>;

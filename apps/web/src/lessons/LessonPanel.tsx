@@ -6,6 +6,7 @@ import { useWorkspaceStore } from "../problems/workspace-store";
 import { Icon } from "../ui/Icon";
 import { RichText } from "../ui/RichText";
 import { FigureChart } from "./FigureChart";
+import { QuestionCard } from "./QuestionCard";
 import type { CurrentStep } from "./use-lesson-step";
 
 const conceptList = (lesson: Lesson) => lesson.concepts.map((c) => c.replaceAll("-", " ")).join(" · ");
@@ -168,6 +169,16 @@ export function StepGuide({
         <RichText text={step.body} />
         {step.figure && <FigureChart figure={step.figure} />}
       </div>
+      {step.question && (
+        <div className="section">
+          <QuestionCard
+            key={`${walkthrough.id}:${index}`}
+            question={step.question}
+            done={done}
+            onCorrect={() => useWorkspaceStore.getState().markStepDone(walkthrough.id, index)}
+          />
+        </div>
+      )}
       {step.task && (
         <div className="section">
           <div className={done ? "lesson-task done" : "lesson-task"}>
@@ -234,8 +245,8 @@ export function StepGuide({
 
 /** The current task on the canvas, so it stays in view while the right panel shows something else. */
 export function TaskBanner({ current, tab }: { current: CurrentStep; tab: string }) {
-  const task = current.step.task;
-  if (!task) return null;
+  const { task, question } = current.step;
+  if (!task && !question) return null;
   return (
     <div className={current.done ? "task-banner done" : "task-banner"} role="status">
       <span className="task-banner-mark">
@@ -244,8 +255,10 @@ export function TaskBanner({ current, tab }: { current: CurrentStep; tab: string
       <span>
         {current.done ? (
           `Done. Read what happened in the ${tab} tab, then go on.`
-        ) : (
+        ) : task ? (
           <RichText text={task.instruction} inline />
+        ) : (
+          `Answer the question in the ${tab} tab.`
         )}
       </span>
     </div>
