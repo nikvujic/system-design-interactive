@@ -1,5 +1,6 @@
 import { parseDesign } from "@sdi/schema";
 import { beforeEach, describe, expect, it } from "vitest";
+import { layoutDesign } from "../canvas/layout";
 import { twoServers } from "../examples";
 import { canConnect, HISTORY_LIMIT, nextNodeId, restoreDesign, useDesignStore } from "./design-store";
 import { describeProblems, simulationKey, trafficRates } from "./simulation-design";
@@ -56,6 +57,53 @@ describe("design store", () => {
   });
 });
 
+describe("annotations", () => {
+  it("adds a note and a boundary with their own ids, which undo removes", () => {
+    const note = store().addAnnotation("note", { x: 10, y: 20 });
+    const boundary = store().addAnnotation("boundary");
+    expect(note).toBe("note-1");
+    expect(boundary).toBe("boundary-1");
+    expect(store().design.annotations.map((a) => a.kind)).toEqual(["note", "boundary"]);
+    store().undo();
+    expect(store().design.annotations.map((a) => a.id)).toEqual(["note-1"]);
+  });
+
+  it("places a new boundary around the whole design, and new notes below it without stacking", () => {
+    const positions = layoutDesign(store().design);
+    store().addAnnotation("boundary");
+    const boundary = store().design.annotations[0]!;
+    if (boundary.kind !== "boundary") throw new Error("expected a boundary");
+    for (const { x, y } of positions.values()) {
+      expect(x).toBeGreaterThan(boundary.position.x);
+      expect(y).toBeGreaterThan(boundary.position.y);
+      expect(x).toBeLessThan(boundary.position.x + boundary.size.width);
+      expect(y).toBeLessThan(boundary.position.y + boundary.size.height);
+    }
+    store().addAnnotation("note");
+    store().addAnnotation("note");
+    const [first, second] = store().design.annotations.filter((a) => a.kind === "note");
+    expect(first!.position.y).toBeGreaterThan(Math.max(...[...positions.values()].map((p) => p.y)));
+    expect(second!.position).not.toEqual(first!.position);
+  });
+
+  it("moves, edits and removes an annotation like a component", () => {
+    const id = store().addAnnotation("note", { x: 0, y: 0 });
+    store().moveNode(id, { x: 40.4, y: 50.6 });
+    expect(store().design.annotations[0]?.position).toEqual({ x: 40, y: 51 });
+    const note = store().design.annotations[0]!;
+    if (note.kind === "note") store().updateAnnotation({ ...note, text: "Retries need idempotency keys" });
+    expect(store().design.annotations[0]).toMatchObject({ text: "Retries need idempotency keys" });
+    store().remove([id], []);
+    expect(store().design.annotations).toEqual([]);
+  });
+
+  it("does not restart the simulation when only annotations change", () => {
+    const before = simulationKey(store().design);
+    store().addAnnotation("note");
+    expect(simulationKey(store().design)).toBe(before);
+  });
+});
+
 describe("addNode", () => {
   it("places a dropped node where it was dropped, in whole canvas units", () => {
     const id = store().addNode("cache", { x: 410.6, y: -80.2 });
@@ -66,7 +114,7 @@ describe("addNode", () => {
 describe("loads", () => {
   it("counts loading a different design, so the canvas fits it into view", () => {
     const before = store().loads;
-    store().setDesign({ schemaVersion: 2, nodes: [], edges: [] });
+    store().setDesign({ schemaVersion: 2, nodes: [], edges: [], annotations: [] });
     expect(store().loads).toBe(before + 1);
   });
 
@@ -111,7 +159,7 @@ describe("undo and redo", () => {
   });
 
   it("undoes loading a whole design", () => {
-    store().setDesign({ schemaVersion: 2, nodes: [], edges: [] });
+    store().setDesign({ schemaVersion: 2, nodes: [], edges: [], annotations: [] });
     store().undo();
     expect(store().design).toBe(twoServers);
   });
@@ -233,7 +281,7 @@ describe("nextNodeId", () => {
 
 describe("describeProblems", () => {
   it("gives a starting hint for an empty design", () => {
-    const empty = { schemaVersion: 2 as const, nodes: [], edges: [] };
+    const empty = { schemaVersion: 2 as const, nodes: [], edges: [], annotations: [] };
     const parsed = parseDesign(empty);
     if (parsed.ok) throw new Error("expected problems");
     expect(parsed.errors).toEqual(["nodes: A design needs at least one clients node"]);

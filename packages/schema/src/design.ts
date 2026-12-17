@@ -384,6 +384,40 @@ const TYPE_NAME: Record<Node["type"], string> = {
 export const EdgeSchema = z.object({ from: NodeId, to: NodeId });
 
 /**
+ * Something drawn on the canvas only to explain or organize a design: a text note, or a labelled
+ * boundary around a group of components (such as a region). The simulation ignores annotations and
+ * nothing connects to them.
+ */
+export const AnnotationSchema = z.discriminatedUnion("kind", [
+  z.object({ id: NodeId, kind: z.literal("note"), text: z.string().max(1000), position: Position }),
+  z.object({
+    id: NodeId,
+    kind: z.literal("boundary"),
+    label: z.string().max(100),
+    position: Position,
+    size: z.object({ width: z.number().min(60).max(10_000), height: z.number().min(40).max(10_000) }),
+  }),
+]);
+
+/** Reports annotations whose id a component or an earlier annotation already uses. */
+function checkAnnotationIds(
+  design: { nodes: readonly { id: string }[]; annotations: readonly { id: string }[] },
+  ctx: z.RefinementCtx,
+): void {
+  const taken = new Set(design.nodes.map((node) => node.id));
+  design.annotations.forEach((annotation, index) => {
+    if (taken.has(annotation.id)) {
+      ctx.addIssue({
+        code: "custom",
+        message: `Duplicate id "${annotation.id}"`,
+        path: ["annotations", index, "id"],
+      });
+    }
+    taken.add(annotation.id);
+  });
+}
+
+/**
  * A design that is still being edited: every field is valid, node ids are unique and every
  * connection joins two existing nodes, but it may not run yet (for example a load balancer with
  * nothing to send to, or no nodes at all). Used for autosave and import; `DesignSchema` decides
@@ -394,8 +428,10 @@ export const DraftDesignSchema = z
     schemaVersion: z.literal(DESIGN_SCHEMA_VERSION),
     nodes: z.array(NodeSchema),
     edges: z.array(EdgeSchema),
+    annotations: z.array(AnnotationSchema).default([]),
   })
   .superRefine((design, ctx) => {
+    checkAnnotationIds(design, ctx);
     const ids = new Set<string>();
     design.nodes.forEach((node, index) => {
       if (ids.has(node.id)) {
@@ -434,8 +470,10 @@ export const DesignSchema = z
     // No `.min(1)`: the rule that a design needs a clients node already explains an empty design.
     nodes: z.array(NodeSchema),
     edges: z.array(EdgeSchema),
+    annotations: z.array(AnnotationSchema).default([]),
   })
   .superRefine((design, ctx) => {
+    checkAnnotationIds(design, ctx);
     const byId = new Map<string, Node>();
     design.nodes.forEach((node, index) => {
       if (byId.has(node.id)) {
@@ -609,6 +647,7 @@ export type CacheNode = z.infer<typeof CacheNodeSchema>;
 export type QueueNode = z.infer<typeof QueueNodeSchema>;
 export type WorkerNode = z.infer<typeof WorkerNodeSchema>;
 export type Node = z.infer<typeof NodeSchema>;
+export type Annotation = z.infer<typeof AnnotationSchema>;
 export type Edge = z.infer<typeof EdgeSchema>;
 export type Design = z.infer<typeof DesignSchema>;
 

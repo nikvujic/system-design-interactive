@@ -1,4 +1,4 @@
-import type { Design, Node as DesignNode } from "@sdi/schema";
+import type { Annotation, Design, Node as DesignNode } from "@sdi/schema";
 import { type Edge, MarkerType, type Node } from "@xyflow/react";
 import { layoutDesign } from "./layout";
 
@@ -9,7 +9,11 @@ export type CanvasNodeData = {
   fetchesData?: boolean;
 };
 
-export type CanvasNode = Node<CanvasNodeData, DesignNode["type"]>;
+/** A component of the design, drawn as a card. */
+export type ComponentNode = Node<CanvasNodeData, DesignNode["type"]>;
+/** A note or boundary, drawn only to explain the design. */
+export type AnnotationNode = Node<{ annotation: Annotation }, Annotation["kind"]>;
+export type CanvasNode = ComponentNode | AnnotationNode;
 
 /** What each connection receives: its index in `design.edges`, to look up its live traffic. */
 export type TrafficEdgeData = {
@@ -40,8 +44,24 @@ export type CanvasEdge = Edge<TrafficEdgeData, "traffic">;
  */
 export function toFlow(design: Design): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
   const positions = layoutDesign(design);
-  const nodes = design.nodes.map(
-    (node): CanvasNode => ({
+  // Boundaries go first and behind everything, so components drawn inside them stay clickable.
+  const annotations = [...design.annotations]
+    .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "boundary" ? -1 : 1))
+    .map(
+      (annotation): AnnotationNode => ({
+        id: annotation.id,
+        type: annotation.kind,
+        position: annotation.position,
+        data: { annotation },
+        ...(annotation.kind === "boundary" && {
+          width: annotation.size.width,
+          height: annotation.size.height,
+          zIndex: -1,
+        }),
+      }),
+    );
+  const components = design.nodes.map(
+    (node): ComponentNode => ({
       id: node.id,
       type: node.type,
       position: positions.get(node.id) ?? { x: 0, y: 0 },
@@ -51,6 +71,7 @@ export function toFlow(design: Design): { nodes: CanvasNode[]; edges: CanvasEdge
           : { node },
     }),
   );
+  const nodes: CanvasNode[] = [...annotations, ...components];
   const count = (key: "from" | "to", id: string) => design.edges.filter((e) => e[key] === id).length;
   const edges = design.edges.map(
     (edge, index): CanvasEdge => ({

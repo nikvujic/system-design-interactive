@@ -1,4 +1,11 @@
-import { canSendTo, DESIGN_SCHEMA_VERSION, type Design, type Node, parseDraftDesign } from "@sdi/schema";
+import {
+  type Annotation,
+  canSendTo,
+  DESIGN_SCHEMA_VERSION,
+  type Design,
+  type Node,
+  parseDraftDesign,
+} from "@sdi/schema";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { COLUMN_WIDTH, layoutDesign, ROW_HEIGHT } from "../canvas/layout";
@@ -57,6 +64,42 @@ function hasEdge(design: Design, key: string | undefined): boolean {
   return key !== undefined && design.edges.some((edge) => `${edge.from}->${edge.to}` === key);
 }
 
+/** About how much room a component's card takes on the canvas, for placing annotations around it. */
+const CARD = { width: 220, height: 100 };
+
+/**
+ * A new note or boundary. At `position` if given; otherwise a boundary surrounds the whole design (the
+ * usual intent: "these components are one region") and a note goes below it, under any earlier notes.
+ */
+function newAnnotation(
+  design: Design,
+  kind: Annotation["kind"],
+  id: string,
+  position?: { x: number; y: number },
+): Annotation {
+  const placed = [...layoutDesign(design).values()];
+  const left = Math.min(0, ...placed.map((p) => p.x));
+  const top = Math.min(0, ...placed.map((p) => p.y));
+  const right = Math.max(CARD.width, ...placed.map((p) => p.x + CARD.width));
+  const bottom = Math.max(CARD.height, ...placed.map((p) => p.y + CARD.height));
+  const at = (x: number, y: number) => ({ x: Math.round(x), y: Math.round(y) });
+  if (kind === "boundary") {
+    const pad = 40;
+    return {
+      id,
+      kind,
+      label: "Boundary",
+      position: position ? at(position.x, position.y) : at(left - pad, top - pad - 20),
+      size: { width: Math.round(right - left + 2 * pad), height: Math.round(bottom - top + 2 * pad + 20) },
+    };
+  }
+  if (position) return { id, kind, text: "", position: at(position.x, position.y) };
+  let y = bottom + 80;
+  while (design.annotations.some((a) => a.kind === "note" && a.position.x === left && a.position.y === y))
+    y += 90;
+  return { id, kind, text: "", position: at(left, y) };
+}
+
 /** A new node of this kind with its starting settings. */
 export function startingNode(kind: NodeKind, id: string): Node {
   return NEW_NODE[kind](id);
@@ -74,9 +117,14 @@ const ID_PREFIX: Record<NodeKind, string> = {
 
 /** The first free id like `server-3` for a new node of this kind. */
 export function nextNodeId(design: Design, kind: NodeKind): string {
-  const taken = new Set(design.nodes.map((node) => node.id));
+  return freeId(design, ID_PREFIX[kind]);
+}
+
+/** The first id like `prefix-3` that no node or annotation uses. */
+function freeId(design: Design, prefix: string): string {
+  const taken = new Set([...design.nodes, ...design.annotations].map((item) => item.id));
   for (let i = 1; ; i++) {
-    const id = `${ID_PREFIX[kind]}-${i}`;
+    const id = `${prefix}-${i}`;
     if (!taken.has(id)) return id;
   }
 }
@@ -122,6 +170,13 @@ export interface DesignState {
   addNode(kind: NodeKind, position?: { x: number; y: number }): string;
   /** Replaces a node's settings (same id and type), keeping its position. */
   updateNode(node: Node): void;
+  /**
+   * Adds a note or a boundary at `position`, or below the current design without one. Returns its id.
+   * Annotations are moved with `moveNode` and removed with `remove`, like components.
+   */
+  addAnnotation(kind: Annotation["kind"], position?: { x: number; y: number }): string;
+  /** Replaces an annotation (same id), such as its text, label or size. */
+  updateAnnotation(annotation: Annotation): void;
   /** Connects two nodes, unless they are connected already. */
   connect(from: string, to: string): void;
   /** Removes nodes (with their connections) and connections, by node id and `from->to` key. */
@@ -206,6 +261,15 @@ export const useDesignStore = create<DesignState>()(
         moveNode: (id, position) => {
           const { design } = get();
           const rounded = { x: Math.round(position.x), y: Math.round(position.y) };
+          const annotation = design.annotations.find((a) => a.id === id);
+          if (annotation) {
+            if (annotation.position.x === rounded.x && annotation.position.y === rounded.y) return;
+            commit({
+              ...design,
+              annotations: design.annotations.map((a) => (a.id === id ? { ...a, position: rounded } : a)),
+            });
+            return;
+          }
           const node = design.nodes.find((n) => n.id === id);
           if (!node || (node.position?.x === rounded.x && node.position?.y === rounded.y)) return;
           commit({
@@ -248,6 +312,21 @@ export const useDesignStore = create<DesignState>()(
           });
         },
 
+        addAnnotation: (kind, position) => {
+          const { design } = get();
+          const annotation = newAnnotation(design, kind, freeId(design, kind), position);
+          commit({ ...design, annotations: [...design.annotations, annotation] });
+          return annotation.id;
+        },
+
+        updateAnnotation: (updated) => {
+          const { design } = get();
+          commit({
+            ...design,
+            annotations: design.annotations.map((a) => (a.id === updated.id ? updated : a)),
+          });
+        },
+
         connect: (from, to) => {
           const { design } = get();
           if (design.edges.some((edge) => edge.from === from && edge.to === to)) return;
@@ -260,6 +339,7 @@ export const useDesignStore = create<DesignState>()(
           const edges = new Set(edgeKeys);
           const next = {
             ...design,
+            annotations: design.annotations.filter((annotation) => !nodes.has(annotation.id)),
             nodes: design.nodes.filter((node) => !nodes.has(node.id)),
             edges: design.edges.filter(
               (edge) =>
@@ -267,7 +347,9 @@ export const useDesignStore = create<DesignState>()(
             ),
           };
           const removedSomething =
-            next.nodes.length !== design.nodes.length || next.edges.length !== design.edges.length;
+            next.nodes.length !== design.nodes.length ||
+            next.edges.length !== design.edges.length ||
+            next.annotations.length !== design.annotations.length;
           if (removedSomething) commit(next);
           if (!hasEdge(next, get().selectedEdge)) set({ selectedEdge: undefined });
         },

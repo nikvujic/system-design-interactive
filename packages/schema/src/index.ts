@@ -1,4 +1,6 @@
 export {
+  type Annotation,
+  AnnotationSchema,
   type CacheNode,
   CacheNodeSchema,
   type ClientsNode,

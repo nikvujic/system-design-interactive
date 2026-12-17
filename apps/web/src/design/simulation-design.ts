@@ -9,6 +9,8 @@ import { useMemo, useState } from "react";
 export function simulationKey(design: Design): string {
   return JSON.stringify({
     ...design,
+    // Notes and boundaries are only drawn, never simulated.
+    annotations: undefined,
     nodes: design.nodes.map(({ position: _position, ...node }) =>
       node.type === "clients" ? { ...node, requestsPerSecond: undefined } : node,
     ),

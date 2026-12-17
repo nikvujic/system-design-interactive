@@ -1,4 +1,4 @@
-import type { Node } from "@sdi/schema";
+import type { Annotation, Node } from "@sdi/schema";
 import { NodeToolbar, Position } from "@xyflow/react";
 import { createContext, useContext } from "react";
 import { editNode } from "../design/form";
@@ -10,6 +10,8 @@ import { Icon } from "../ui/Icon";
 export interface NodeActions {
   update(node: Node): void;
   remove(id: string): void;
+  /** Saves a note's text or a boundary's label or size. */
+  updateAnnotation(annotation: Annotation): void;
 }
 
 export const NodeActionsContext = createContext<NodeActions | undefined>(undefined);

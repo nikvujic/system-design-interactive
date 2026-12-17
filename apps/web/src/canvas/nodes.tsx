@@ -8,10 +8,10 @@ import { useOpenProblem } from "../problems/workspace-store";
 import { Icon, NODE_ICON } from "../ui/Icon";
 import { useNodeMetrics } from "./live-store";
 import { QuickActions } from "./QuickActions";
-import type { CanvasNode } from "./to-flow";
+import type { ComponentNode } from "./to-flow";
 import "./canvas.css";
 
-type Props = NodeProps<CanvasNode>;
+type Props = NodeProps<ComponentNode>;
 
 export type Heat = "idle" | "ok" | "busy" | "saturated";
 
@@ -39,7 +39,7 @@ const cores = (count: number) => `${count} ${count === 1 ? "core" : "cores"}`;
 
 /** The card every node is drawn as: icon, name and kind, a load state label, then its rows. */
 function Card(props: {
-  node: CanvasNode["data"]["node"];
+  node: ComponentNode["data"]["node"];
   detail: string;
   heat?: Heat;
   inputs?: boolean;

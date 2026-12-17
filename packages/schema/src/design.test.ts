@@ -263,6 +263,47 @@ describe("parseDesign with background work", () => {
   });
 });
 
+describe("annotations", () => {
+  const note = {
+    id: "note-1",
+    kind: "note",
+    text: "Payments must be idempotent",
+    position: { x: 0, y: 200 },
+  };
+  const boundary = {
+    id: "boundary-1",
+    kind: "boundary",
+    label: "Region: Europe",
+    position: { x: -20, y: -20 },
+    size: { width: 600, height: 300 },
+  };
+
+  it("default to none, so older designs still load", () => {
+    const result = parseDesign(validDesign());
+    expect(result.ok && result.design.annotations).toEqual([]);
+  });
+
+  it("accept notes and boundaries alongside the components, without affecting whether it runs", () => {
+    const result = parseDesign({ ...validDesign(), annotations: [note, boundary] });
+    expect(result.ok && result.design.annotations).toHaveLength(2);
+  });
+
+  it("need ids that no component or other annotation uses", () => {
+    const clash = { ...note, id: "api-1" };
+    expect(errorsOf({ ...validDesign(), annotations: [clash] })).toEqual([
+      expect.stringContaining('Duplicate id "api-1"'),
+    ]);
+    const draft = parseDraftDesign({ ...validDesign(), annotations: [note, { ...boundary, id: "note-1" }] });
+    expect(draft.ok).toBe(false);
+  });
+
+  it("cannot be connected to", () => {
+    const design = { ...validDesign(), annotations: [note] };
+    design.edges.push({ from: "lb", to: "note-1" });
+    expect(parseDraftDesign(design).ok).toBe(false);
+  });
+});
+
 describe("nodeJsonSchema", () => {
   it("describes a node type's fields with their limits and labels", () => {
     const server = nodeJsonSchema("server");

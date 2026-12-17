@@ -1355,3 +1355,52 @@
   margin-top: 2px;
   color: var(--text-muted);
 }
+
+/* Annotations: drawn only to explain a design, so they stay quieter than components. */
+.annotation-note {
+  width: 220px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-control);
+  border-left: 3px solid var(--warn);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+}
+
+.annotation-note.selected {
+  border-color: var(--select);
+}
+
+.annotation-note textarea {
+  width: 100%;
+  min-height: 48px;
+  resize: vertical;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 400 12px / 17px var(--font-sans);
+  outline: none;
+}
+
+.annotation-boundary {
+  width: 100%;
+  height: 100%;
+  border: 1.5px dashed var(--line-control);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--bg-raised) 35%, transparent);
+}
+
+.annotation-boundary.selected {
+  border-color: var(--select);
+}
+
+.annotation-label {
+  margin: 6px 10px;
+  max-width: calc(100% - 20px);
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: 600 11px / 16px var(--font-sans);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  outline: none;
+}

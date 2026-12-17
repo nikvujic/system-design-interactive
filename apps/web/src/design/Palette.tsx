@@ -1,10 +1,20 @@
 import { formatMonthly, nodeCost } from "@sdi/engine";
+import type { Annotation } from "@sdi/schema";
 import { Icon, type IconName, NODE_ICON } from "../ui/Icon";
-import { type NodeKind, startingNode } from "./design-store";
+import { type NodeKind, startingNode, useDesignStore } from "./design-store";
 import { NODE_KIND } from "./node-kinds";
 
 /** The drag-and-drop data type that carries a component kind from the palette to the canvas. */
 export const NODE_KIND_DRAG_TYPE = "application/x-sdi-node-kind";
+
+/** The drag-and-drop data type that carries an annotation kind (note or boundary) to the canvas. */
+export const ANNOTATION_DRAG_TYPE = "application/x-sdi-annotation";
+
+/** Things that can be drawn on the canvas to explain a design, without being simulated. */
+const ANNOTATIONS: { kind: Annotation["kind"]; icon: IconName; label: string; description: string }[] = [
+  { kind: "note", icon: "file", label: "Note", description: "Text on the canvas" },
+  { kind: "boundary", icon: "fit", label: "Boundary", description: "A labelled box, such as a region" },
+];
 
 const GROUPS: { title: string; kinds: NodeKind[] }[] = [
   { title: "Traffic", kinds: ["clients"] },
@@ -78,6 +88,34 @@ export function ComponentList({
           })}
         </div>
       ))}
+      <div className="pal-group">
+        <span className="caption">Annotate · not simulated</span>
+        {ANNOTATIONS.map(({ kind, icon, label, description }) => (
+          <button
+            key={kind}
+            type="button"
+            className="pal-item"
+            title={`Drag onto the canvas, or click to add a ${label.toLowerCase()}`}
+            draggable
+            onDragStart={(event) => {
+              event.dataTransfer.setData(ANNOTATION_DRAG_TYPE, kind);
+              event.dataTransfer.effectAllowed = "copy";
+            }}
+            onClick={() => useDesignStore.getState().addAnnotation(kind)}
+          >
+            <span className="pal-icon">
+              <Icon name={icon} />
+            </span>
+            <span>
+              <span className="pal-name" style={{ display: "block" }}>
+                {label}
+              </span>
+              <span className="pal-desc">{description}</span>
+            </span>
+            <span className="pal-price">free</span>
+          </button>
+        ))}
+      </div>
       {!allowed && (
         <div className="pal-group">
           <span className="caption">Arriving later</span>

@@ -1,4 +1,4 @@
-import type { Design, Node } from "@sdi/schema";
+import type { Annotation, Design, Node } from "@sdi/schema";
 import {
   Background,
   BackgroundVariant,
@@ -13,11 +13,12 @@ import {
 import "@xyflow/react/dist/style.css";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { canConnect } from "../design/design-store";
-import { NODE_KIND_DRAG_TYPE } from "../design/Palette";
+import { ANNOTATION_DRAG_TYPE, NODE_KIND_DRAG_TYPE } from "../design/Palette";
 import { nodeLock } from "../problems/locks";
 import { useOpenProblem } from "../problems/workspace-store";
+import { annotationTypes } from "./annotations";
 import { type LiveStore, LiveStoreContext } from "./live-store";
-import { nodeTypes } from "./nodes";
+import { nodeTypes as componentTypes } from "./nodes";
 import { type NodeActions, NodeActionsContext } from "./QuickActions";
 import { TrafficEdge } from "./TrafficEdge";
 import { type CanvasEdge, type CanvasNode, toFlow } from "./to-flow";
@@ -36,9 +37,16 @@ export interface DesignEditing {
   updateNode(node: Node): void;
   /** Adds a node of this kind at a canvas position, when one is dropped from the palette. */
   addNode(kind: Node["type"], position: { x: number; y: number }): void;
+  /** Adds a note or boundary at a canvas position, when one is dropped from the palette. */
+  addAnnotation(kind: Annotation["kind"], position: { x: number; y: number }): void;
+  /** Saves a note's text or a boundary's label, position or size. */
+  updateAnnotation(annotation: Annotation): void;
   /** A node or connection was clicked, even one already selected, so its details should show. */
   inspect(): void;
 }
+
+/** Every canvas node component: components of the design and annotations. */
+const nodeTypes = { ...componentTypes, ...annotationTypes };
 
 /** Fitting a small design into view zooms in no further than this, so its cards keep a normal size. */
 const MAX_FIT_ZOOM = 1.1;
@@ -73,7 +81,11 @@ export const DesignCanvas = memo(function DesignCanvas({
   const flow = useMemo(() => toFlow(design), [design]);
   const problem = useOpenProblem();
   const actions = useMemo<NodeActions>(
-    () => ({ update: editing.updateNode, remove: (id) => editing.remove([id], []) }),
+    () => ({
+      update: editing.updateNode,
+      remove: (id) => editing.remove([id], []),
+      updateAnnotation: editing.updateAnnotation,
+    }),
     [editing],
   );
   // React Flow's own copies: it moves nodes while dragging, records their measured size and tracks
@@ -171,16 +183,20 @@ export const DesignCanvas = memo(function DesignCanvas({
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onDragOver={(event) => {
-            if (!event.dataTransfer.types.includes(NODE_KIND_DRAG_TYPE)) return;
+            const types = event.dataTransfer.types;
+            if (!types.includes(NODE_KIND_DRAG_TYPE) && !types.includes(ANNOTATION_DRAG_TYPE)) return;
             event.preventDefault();
             event.dataTransfer.dropEffect = "copy";
           }}
           onDrop={(event) => {
             const kind = event.dataTransfer.getData(NODE_KIND_DRAG_TYPE) as Node["type"];
-            if (!kind || !instance.current) return;
+            const annotation = event.dataTransfer.getData(ANNOTATION_DRAG_TYPE) as Annotation["kind"];
+            if ((!kind && !annotation) || !instance.current) return;
             event.preventDefault();
             const point = instance.current.screenToFlowPosition({ x: event.clientX, y: event.clientY });
-            editing.addNode(kind, { x: point.x - DROP_OFFSET.x, y: point.y - DROP_OFFSET.y });
+            const at = { x: point.x - DROP_OFFSET.x, y: point.y - DROP_OFFSET.y };
+            if (kind) editing.addNode(kind, at);
+            else editing.addAnnotation(annotation, at);
           }}
           onInit={(flowInstance) => {
             instance.current = flowInstance;

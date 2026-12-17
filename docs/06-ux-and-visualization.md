@@ -61,7 +61,10 @@ whether the problem is solved.
   on the device. During a lesson the panel has a Lesson tab beside Inspect (§6.7).
 - **Canvas:** node cards with an icon, name, kind, a load bar with its percentage, and served and rejected
   rates (a queue shows jobs waiting and how long the oldest has waited; a worker, how busy it is and jobs done
-  per second). Loading a design fits it into view, and so does adding a node that would land outside the view. The selected node gets a small toolbar above it that steps its
+  per second). **Annotations** explain or organize a design without being simulated: a note is text edited in
+  place, and a boundary is a labelled, resizable dashed box drawn behind components (such as "Region: Europe").
+  The palette's Annotate group adds them; a new boundary surrounds the whole design, and a new note goes below it.
+  They are saved with the design and ignored by the simulation and by problem rules. Loading a design fits it into view, and so does adding a node that would land outside the view. The selected node gets a small toolbar above it that steps its
   main setting (cores for servers and databases, capacity for caches) and deletes it. Connections thicken under the pointer;
   clicking one selects it, and the side panel shows what travels along it (requests, queries or cache
   lookups), its live traffic and the share turned away, with a button to remove it.
