@@ -132,6 +132,14 @@
   display: flex;
   justify-content: space-between;
   gap: 6px;
+  white-space: nowrap;
+}
+
+/* One line always, so a card keeps its height however large the numbers grow. */
+.node-figures > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .node-figures .bad {

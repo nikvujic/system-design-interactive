@@ -112,16 +112,22 @@ function Figures({ left, right, rightBad = false }: { left: string; right?: stri
   );
 }
 
-/** The rows servers, databases and caches share: load, and what they serve and reject. */
+/** A share as a whole percentage, or a dash when there is nothing to show yet. */
+const percentOrDash = (share: number | undefined) =>
+  share === undefined ? "–" : `${Math.round(share * 100)}%`;
+
+/**
+ * The rows servers, databases and caches share: load, and what they serve and reject. Before a
+ * run, or while the design cannot run, the same rows show dashes, so cards keep their size.
+ */
 function LoadRows({ metrics: m }: { metrics: LiveNodeMetrics | undefined }) {
-  if (m?.utilization === undefined) return <Figures left="not running" />;
-  const rejected = m.rejectedPerSecond ?? 0;
+  const rejected = m?.rejectedPerSecond ?? 0;
   return (
     <>
-      <Bar value={m.utilization} label={`${Math.round(m.utilization * 100)}%`} className="load" />
+      <Bar value={m?.utilization ?? 0} label={percentOrDash(m?.utilization)} className="load" />
       <Figures
-        left={`${perSecond(m.completedPerSecond)} served`}
-        right={rejected > 0 ? `${perSecond(rejected)} rejected` : undefined}
+        left={m?.completedPerSecond === undefined ? "– served" : `${perSecond(m.completedPerSecond)} served`}
+        right={rejected > 0 ? `${perSecond(rejected)} rej` : undefined}
         rightBad
       />
     </>
@@ -165,17 +171,17 @@ function ServerNode({ data, id }: Props) {
       outputs
     >
       <LoadRows metrics={m} />
-      {queue > 0 && (
+      {node.queueCapacity > 0 && (
         <Bar
           value={queue / node.queueCapacity}
           label={`queue ${queue}/${node.queueCapacity}`}
           className="queue"
         />
       )}
-      {data.fetchesData && m?.utilization !== undefined && (
+      {data.fetchesData && (
         <Figures
-          left={`${m.waitingOnCalls ?? 0} waiting`}
-          right={(m.failedPerSecond ?? 0) > 0 ? `${perSecond(m.failedPerSecond)} failed` : undefined}
+          left={m?.waitingOnCalls === undefined ? "– waiting" : `${m.waitingOnCalls} waiting`}
+          right={(m?.failedPerSecond ?? 0) > 0 ? `${perSecond(m?.failedPerSecond)} failed` : undefined}
           rightBad
         />
       )}
@@ -234,10 +240,12 @@ function DatabaseNode({ data, id }: Props) {
     >
       <LoadRows metrics={m} />
       {sharded && <ShardStrip shards={node.shards} utilization={m?.shardUtilization} />}
-      {m?.replicaUtilization !== undefined && (
+      {replicas > 0 && (
         <Figures
-          left={`replicas ${Math.round(m.replicaUtilization * 100)}%`}
-          right={m.staleReadShare === undefined ? undefined : `${(m.staleReadShare * 100).toFixed(1)}% stale`}
+          left={`replicas ${percentOrDash(m?.replicaUtilization)}`}
+          right={
+            m?.staleReadShare === undefined ? undefined : `${(m.staleReadShare * 100).toFixed(1)}% stale`
+          }
         />
       )}
     </Card>
@@ -257,12 +265,10 @@ function CacheNode({ data, id }: Props) {
       outputs="links"
     >
       <LoadRows metrics={m} />
-      {m?.utilization !== undefined && (
-        <Figures
-          left={`hit rate ${m.hitRate === undefined ? "–" : `${Math.round(m.hitRate * 100)}%`}`}
-          right={`${(m.storedItems ?? 0).toLocaleString("en-US")} stored`}
-        />
-      )}
+      <Figures
+        left={`hit rate ${percentOrDash(m?.hitRate)}`}
+        right={`${(m?.storedItems ?? 0).toLocaleString("en-US")} stored`}
+      />
     </Card>
   );
 }
@@ -291,22 +297,22 @@ function QueueNode({ data, id }: Props) {
       inputs
       outputs
     >
-      {m?.queueLength === undefined ? (
-        <Figures left="not running" />
-      ) : (
-        <>
-          <Bar
-            value={waiting / node.maxDepth}
-            label={`${waiting.toLocaleString("en-US")} waiting`}
-            className="queue"
-          />
-          <Figures
-            left={waiting === 0 ? "no backlog" : `oldest waited ${lag(m.oldestJobAgeMs ?? 0)}`}
-            right={refused > 0 ? `${perSecond(refused)} refused` : undefined}
-            rightBad
-          />
-        </>
-      )}
+      <Bar
+        value={waiting / node.maxDepth}
+        label={`${waiting.toLocaleString("en-US")} waiting`}
+        className="queue"
+      />
+      <Figures
+        left={
+          m?.queueLength === undefined
+            ? "– backlog"
+            : waiting === 0
+              ? "no backlog"
+              : `oldest waited ${lag(m.oldestJobAgeMs ?? 0)}`
+        }
+        right={refused > 0 ? `${perSecond(refused)} refused` : undefined}
+        rightBad
+      />
     </Card>
   );
 }
@@ -317,18 +323,14 @@ function WorkerNode({ data, id }: Props) {
   if (node.type !== "worker") return null;
   return (
     <Card node={node} detail={cores(node.cores)} heat={heat(m?.utilization)} inputs outputs>
-      {m?.utilization === undefined ? (
-        <Figures left="not running" />
-      ) : (
-        <>
-          <Bar value={m.utilization} label={`${Math.round(m.utilization * 100)}%`} className="load" />
-          <Figures
-            left={`${perSecond(m.completedPerSecond)} jobs done`}
-            right={(m.failedPerSecond ?? 0) > 0 ? `${perSecond(m.failedPerSecond)} failed` : undefined}
-            rightBad
-          />
-        </>
-      )}
+      <Bar value={m?.utilization ?? 0} label={percentOrDash(m?.utilization)} className="load" />
+      <Figures
+        left={
+          m?.completedPerSecond === undefined ? "– jobs done" : `${perSecond(m.completedPerSecond)} jobs done`
+        }
+        right={(m?.failedPerSecond ?? 0) > 0 ? `${perSecond(m?.failedPerSecond)} failed` : undefined}
+        rightBad
+      />
     </Card>
   );
 }
