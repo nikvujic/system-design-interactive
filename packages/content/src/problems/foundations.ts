@@ -2232,7 +2232,7 @@ Real servers differ in how much a waiting request costs: with a thread each, a f
     unlockedComponents: ["worker"],
     story: `Your shop sends a confirmation email for every order, normally 60 a second. The server puts each email on a queue, and a worker hands them to an email provider, a service run by another company, one per core at a time. After the last sale, when orders jumped to 300 a second for 10 seconds, hundreds of customers never got their email.
 
-The provider accepts at most 100 emails a second and refuses the rest, and a refused email is lost. Lose fewer than 1 in 1,000, with no email waiting more than 24 seconds, for at most $800 a month. The check plays that sale again, and one with 10% more orders; the traffic slider lets you try it.`,
+The provider accepts at most 100 emails a second and refuses the rest, and a refused email is lost. Lose fewer than 1 in 1,000, with no email waiting more than 30 seconds, for at most $800 a month. The check plays that sale again, and one with 10% more orders; the traffic slider lets you try it.`,
     startingDesign: orderEmails([64]),
     locks: [
       { node: "users", fields: ["dataItems", "popularitySkew", "writeShare"] },
@@ -2240,11 +2240,11 @@ The provider accepts at most 100 emails a second and refuses the rest, and a ref
       { node: "emails" },
       { node: "provider", fields: ["rateLimitPerSecond", "failureShare", "timeoutMs"] },
     ],
-    visibleScenario: peak("The sale", 300, 10, 60),
-    hiddenScenarios: [peak("10% more orders", 330, 10, 60)],
+    visibleScenario: peak("The sale", 300, 10, 60, 120),
+    hiddenScenarios: [peak("10% more orders", 330, 10, 60, 120)],
     targets: [
       { metric: "jobErrorRate", max: 0.001 },
-      { metric: "jobWaitMs", max: 24_000 },
+      { metric: "jobWaitMs", max: 30_000 },
       { metric: "monthlyCost", max: 800 },
     ],
     hints: [
@@ -2252,10 +2252,10 @@ The provider accepts at most 100 emails a second and refuses the rest, and a ref
       "The queue could hold the rush, but it stays nearly empty. Why?",
       "Each core sends one email about every 0.2 seconds. How many cores together send just under 100 a second?",
     ],
-    referenceSolutions: [orderEmails([18]), orderEmails([8, 8])],
+    referenceSolutions: [orderEmails([18]), orderEmails([9, 9])],
     debrief: `More workers usually means more done. Not here: the slowest part is a service you do not control, and it refuses whatever comes too fast. With 64 cores the worker emptied the queue at once and pushed the whole rush onto the provider, which threw two thirds of it away.
 
-With about 18 cores, the worker cannot send faster than the provider accepts, so the rush stays where nothing is lost: in the [[queue]]. The last email goes out some twenty seconds later, which nobody minds. The number follows from [[littlesLaw|Little's law]]: emails a second = emails being sent at once / time each takes.
+With about 18 cores, the worker cannot send faster than the provider accepts, so the rush stays where nothing is lost: in the [[queue]]. The last email goes out about 25 seconds later, which nobody minds. The number follows from [[littlesLaw|Little's law]]: emails a second = emails being sent at once / time each takes.
 
 Limiting how many calls run at once works as long as the provider's speed is steady. If it suddenly answers twice as fast, the same workers send twice as many, so real systems also count calls per second on their own side ([[rateLimiting|rate limiting]]), and put a refused email back on the queue to try again later instead of dropping it. Such retries are not modeled here.`,
     guide: [
@@ -2315,7 +2315,7 @@ Limiting how many calls run at once works as long as the provider's speed is ste
           done: {
             kind: "all",
             conditions: [
-              { kind: "setting", type: "worker", field: "cores", atLeast: 14, atMost: 20 },
+              { kind: "setting", type: "worker", field: "cores", atLeast: 17, atMost: 20 },
               { kind: "setting", type: "clients", field: "requestsPerSecond", atMost: 80 },
               { kind: "metric", metric: "jobErrorRate", below: 0.001 },
             ],

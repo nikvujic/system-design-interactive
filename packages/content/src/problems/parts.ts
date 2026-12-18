@@ -47,12 +47,19 @@ export const steady = (name: string, requestsPerSecond?: number) => ({
 });
 
 /**
- * A minute of steady traffic with one peak: `base` requests per second, then `peakRate` for
- * `peakSeconds` starting half a minute in, then `base` again.
+ * Steady traffic with one peak: `base` requests per second, then `peakRate` for `peakSeconds` starting
+ * half a minute in, then `base` again. A minute in all, unless a queue needs longer to drain: jobs
+ * still waiting at the end have not shown their longest wait yet.
  */
-export const peak = (name: string, peakRate: number, peakSeconds: number, base = 1200) => ({
+export const peak = (
+  name: string,
+  peakRate: number,
+  peakSeconds: number,
+  base = 1200,
+  durationSeconds = 60,
+) => ({
   name,
-  durationSeconds: 60,
+  durationSeconds,
   warmupSeconds: 10,
   events: [
     { atSeconds: 0, requestsPerSecond: base },
