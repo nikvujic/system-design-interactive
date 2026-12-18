@@ -31,6 +31,7 @@ import { RetriesWidget } from "./RetriesWidget";
 import { ShardKeysWidget } from "./ShardKeysWidget";
 import { StorageLayoutWidget } from "./StorageLayoutWidget";
 import { TailWidget } from "./TailWidget";
+import { TilesWidget } from "./TilesWidget";
 import { VersionVectorWidget } from "./VersionVectorWidget";
 import { WindowsWidget } from "./WindowsWidget";
 
@@ -103,5 +104,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <InvertedIndexWidget />;
     case "consumerGroups":
       return <ConsumerGroupWidget />;
+    case "tiles":
+      return <TilesWidget />;
   }
 }

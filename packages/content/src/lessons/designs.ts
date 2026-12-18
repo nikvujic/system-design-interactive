@@ -365,3 +365,54 @@ export const timeoutQueue = (queueCapacity: number) =>
     ],
     [edge("users", "api")],
   );
+
+/**
+ * Map tiles: users 80 ms away request 5,000 tiles a second out of a million, the popular places far
+ * more often. Two 16-core tile servers behind a load balancer draw each tile on request in about
+ * 40 ms. `origin` decides what the users reach: the load balancer directly, a CDN in front of it, or
+ * a CDN in front of object storage holding tiles drawn ahead of time (which is always placed).
+ */
+export const mapTiles = (origin: "servers" | "cdnServers" | "cdnStorage") => {
+  const users = {
+    ...clients(5000),
+    dataItems: 1_000_000,
+    popularitySkew: 1.2,
+    writeShare: 0,
+    networkRoundTripMs: 80,
+  };
+  const renderer = (id: string) => ({
+    ...server(id, 16),
+    queueCapacity: 200,
+    serviceTime: { kind: "lognormal" as const, medianMs: 40, p99Ms: 150 },
+  });
+  const store = {
+    id: "tile-store",
+    type: "object_storage" as const,
+    responseTime: { kind: "lognormal" as const, medianMs: 30, p99Ms: 100 },
+  };
+  const cdn = {
+    id: "cdn",
+    type: "cdn" as const,
+    edgeRoundTripMs: 15,
+    cacheableShare: 1,
+    capacityItems: 100_000,
+    ttlSeconds: 86_400,
+  };
+  // Placed by hand: in the last step nothing sends to the tile servers, and an automatic layout would
+  // move them to the far left.
+  const at = (x: number, y: number) => ({ position: { x: x * 310, y: y * 180 } });
+  const nodes: object[] = [
+    { ...users, ...at(0, 1) },
+    { ...loadBalancer(), ...at(2, 1) },
+    { ...renderer("tiles-1"), ...at(3, 0.5) },
+    { ...renderer("tiles-2"), ...at(3, 1.5) },
+    { ...store, ...at(2, 2.4) },
+  ];
+  const behind = [edge("lb", "tiles-1"), edge("lb", "tiles-2")];
+  if (origin === "servers") return design(nodes, [edge("users", "lb"), ...behind]);
+  const target = origin === "cdnServers" ? "lb" : "tile-store";
+  return design(
+    [...nodes, { ...cdn, ...at(1, 1.7) }],
+    [edge("users", "cdn"), edge("cdn", target), ...behind],
+  );
+};
