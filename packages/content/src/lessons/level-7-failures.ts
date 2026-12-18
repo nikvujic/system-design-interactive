@@ -1,5 +1,5 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
-import { design, gatewayInFront, retrying, timeoutQueue } from "./designs";
+import { design, gatewayInFront, hangingProvider, retrying, timeoutQueue } from "./designs";
 
 /** Level 7: When things fail. */
 export const FAILURES: Lesson[] = [
@@ -514,6 +514,33 @@ The diagram limits one client that normally sends 10 requests a second, with a b
                 "Nothing about checkout's waiting helps the fraud service; it only drags checkout down with it.",
             },
           ],
+        },
+      },
+      {
+        title: "Full, with nothing to do",
+        body: `This checkout server calls a payment provider, a service run by another company. Most calls take about 150 ms, but a few hang for seconds. The server can have 100 requests open at once, each holding a thread, and it waits for the provider as long as it takes.`,
+        design: hangingProvider(0),
+        task: {
+          instruction:
+            "Press play and watch the checkout server: how busy it is, and how many requests are open.",
+          done: { kind: "metric", metric: "errorRate", above: 0.15 },
+          feedback: `The server turns checkouts away while its cores are hardly used. Nearly all of its 100 open requests are waiting for the provider, and the ones that hang keep their thread the longest. More cores would not help: the server is not short of processing, but of room to wait.`,
+        },
+      },
+      {
+        title: "Give up in time",
+        body: `A [[timeout]] on the call gives the thread back after a set wait. The checkouts that were waiting fail, but they make room for others.`,
+        task: {
+          instruction: 'Select payments and set "Callers give up after" to 1,000 ms.',
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "external_service", field: "timeoutMs", atLeast: 500, atMost: 2000 },
+              { kind: "metric", metric: "errorRate", below: 0.15 },
+            ],
+          },
+          feedback: `Failures drop from about 30% to about 10%. What is left are the calls that took longer than a second; the rest go through, because the hanging ones no longer hold every thread. The value matters: at 500 ms, many calls that would have succeeded are cut off, and failures rise again. A common choice is a little above the slowest normal answer.`,
+          example: hangingProvider(1000),
         },
       },
       {

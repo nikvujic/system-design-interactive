@@ -115,6 +115,26 @@ export const transcoding = (rate: number, transcoders: number) => {
 };
 
 /**
+ * A checkout that calls a payment provider for each of 300 requests a second. Most calls take about
+ * 150 ms, but a few hang for seconds, and the server can have 100 requests open at once. `timeoutMs`
+ * is how long it waits for the provider; 0 waits as long as it takes.
+ */
+export const hangingProvider = (timeoutMs: number) =>
+  design(
+    [
+      { ...clients(300), writeShare: 0 },
+      { ...server("checkout", 4), queueCapacity: 50, maxInProgress: 100 },
+      {
+        id: "payments",
+        type: "external_service" as const,
+        responseTime: { kind: "lognormal" as const, medianMs: 150, p99Ms: 5000 },
+        timeoutMs,
+      },
+    ],
+    [edge("users", "checkout"), edge("checkout", "payments")],
+  );
+
+/**
  * An online judge: contestants send `rate` submissions a second to an api server, which queues each
  * one; judge workers with 64 cores compile and run it against the problem's tests in a sandbox,
  * about 2 s of one core per submission.

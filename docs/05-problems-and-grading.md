@@ -71,10 +71,10 @@ postSolveReading: ./learn/load-balancing.mdx   # deeper explanation, unlocked af
 `ruleViolations` lists what a design does against the problem's rules: components the problem has not
 unlocked, locked nodes or settings that were removed or changed, and work that takes another time than the
 problem sets. How long work or a trip takes (service, read, write, lookup and response times, round trips and a
-gateway's overhead) describes the situation rather than the design, so every problem fixes it on every
-component without a lock: a component the learner adds gets the times of the starting design's first one of its
-kind, or of the reference solutions'. Otherwise typing in a faster server would solve any problem. Moving nodes
-is always allowed.
+gateway's overhead) and how many requests a server can have open describe the situation rather than the design, so
+every problem fixes them on every component without a lock: a component the learner adds gets the values of the
+starting design's first one of its kind, or of the reference solutions'. Otherwise typing in a faster server would
+solve any problem. Moving nodes is always allowed.
 
 ## 5.3 Grading model
 

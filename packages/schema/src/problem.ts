@@ -188,11 +188,13 @@ function settings(node: Node): Record<string, unknown> {
 }
 
 /**
- * Settings that say how long work or a trip takes. They describe the problem's situation rather than
- * the design, so every problem fixes them: otherwise typing a faster server would solve any problem.
+ * Settings that say how long work or a trip takes, and how many requests a server can have open. They
+ * describe the problem's situation rather than the design, so every problem fixes them: otherwise
+ * typing a faster server would solve any problem.
  */
 const WORK_SETTINGS: ReadonlySet<string> = new Set([
   "serviceTime",
+  "maxInProgress",
   "readTime",
   "writeTime",
   "lookupTime",
@@ -202,7 +204,7 @@ const WORK_SETTINGS: ReadonlySet<string> = new Set([
   "networkRoundTripMs",
 ]);
 
-/** Whether a setting says how long work or a trip takes, which every problem fixes. */
+/** Whether a setting describes how work goes rather than a design choice (see `WORK_SETTINGS`); every problem fixes these. */
 export function isWorkSetting(field: string): boolean {
   return WORK_SETTINGS.has(field);
 }

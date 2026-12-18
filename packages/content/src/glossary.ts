@@ -336,6 +336,11 @@ export const GLOSSARY = {
     definition:
       "During a network partition, a replicated system must choose between consistency (refusing requests it cannot answer with up-to-date data) and availability (answering anyway, possibly with stale or conflicting data).",
   },
+  littlesLaw: {
+    term: "Little's law",
+    definition:
+      "The average number of requests open in a system is how many arrive per second times how long each one stays. 200 a second staying half a second each means 100 open at once, whatever they are doing.",
+  },
   timeout: {
     term: "Timeout",
     definition: "A limit on how long to wait for an answer, after which the call is treated as failed.",
