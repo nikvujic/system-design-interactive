@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { LiveMetrics } from "@sdi/engine";
-import type { Design } from "@sdi/schema";
+import type { Design, Target } from "@sdi/schema";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { MetricTiles } from "./MetricTiles";
@@ -21,7 +21,7 @@ const withQueue = (oldestJobAgeMs: number): LiveMetrics => ({
   edges: [],
   eventsProcessed: 0,
 });
-const tiles = (metrics: LiveMetrics | undefined, targets = [{ metric: "jobWaitMs" as const, max: 2000 }]) =>
+const tiles = (metrics: LiveMetrics | undefined, targets: Target[] = [{ metric: "jobWaitMs", max: 2000 }]) =>
   render(<MetricTiles design={design} metrics={metrics} history={new MetricsHistory()} targets={targets} />);
 
 describe("MetricTiles with a job wait target", () => {
@@ -42,5 +42,12 @@ describe("MetricTiles with a job wait target", () => {
     tiles(withQueue(400), []);
     expect(screen.queryByText("Oldest job")).toBeNull();
     expect(screen.getByText("Throughput")).toBeTruthy();
+  });
+
+  it("adds a failed-jobs tile when a problem has that target", () => {
+    tiles({ ...withQueue(400), jobErrorRate: 0.25 }, [{ metric: "jobErrorRate", max: 0.001 }]);
+    const tile = screen.getByText("Failed jobs").closest(".tile");
+    expect(tile?.textContent).toContain("25.00");
+    expect(tile?.className).toContain("missed");
   });
 });

@@ -79,6 +79,11 @@ export interface LiveMetrics {
   errorRate: number;
   throughputPerSecond: number;
   latency: LatencySummary | undefined;
+  /**
+   * With workers: the share of jobs they finished in the window whose work failed (a database or
+   * cache refused it). Clients never see these failures. 0 with no jobs finished; absent without workers.
+   */
+  jobErrorRate?: number;
   nodes: LiveNodeMetrics[];
   /** One entry per connection, in the order of `design.edges`. */
   edges: LiveEdgeMetrics[];
@@ -227,7 +232,7 @@ export class LiveRun {
     }
     const finished = completed + rejected;
 
-    return {
+    const result: LiveMetrics = {
       timeSeconds: now / MICROS_PER_SECOND,
       windowSeconds: covered,
       requests: { completed, rejected },
@@ -313,6 +318,14 @@ export class LiveRun {
       })),
       eventsProcessed: this.sim.eventsProcessed,
     };
+    const workers = result.nodes.filter((node) => node.type === "worker");
+    if (workers.length > 0) {
+      const done = workers.reduce((sum, node) => sum + (node.completedPerSecond ?? 0), 0);
+      const failed = workers.reduce((sum, node) => sum + (node.failedPerSecond ?? 0), 0);
+      // Both are rates over the same window, so their ratio is the share of jobs that failed in it.
+      result.jobErrorRate = done + failed === 0 ? 0 : failed / (done + failed);
+    }
+    return result;
   }
 
   private currentBucket(): Bucket {

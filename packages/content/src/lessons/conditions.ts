@@ -10,6 +10,7 @@ export interface LessonMetrics {
   requests: { completed: number; rejected: number };
   throughputPerSecond: number;
   latency?: { p99Ms: number } | undefined;
+  jobErrorRate?: number | undefined;
   nodes: readonly {
     id: string;
     type: string;
@@ -76,7 +77,9 @@ export function conditionMet(
             : undefined
           : condition.metric === "latencyP99Ms"
             ? metrics.latency?.p99Ms
-            : metrics.throughputPerSecond;
+            : condition.metric === "jobErrorRate"
+              ? metrics.jobErrorRate
+              : metrics.throughputPerSecond;
       return within(value, condition);
     }
     case "nodeMetric":

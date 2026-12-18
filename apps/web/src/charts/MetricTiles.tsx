@@ -86,7 +86,8 @@ function Tile({
 
 /**
  * The headline numbers under the canvas: latency, errors, throughput and cost. A problem with a job
- * wait target shows the oldest waiting job in place of throughput. Run numbers are
+ * wait target shows the oldest waiting job in place of throughput, and one with a failed-jobs target
+ * adds a tile for the share of jobs whose work failed. Run numbers are
  * averages over the metrics window (the last few seconds of simulated time); cost follows the design.
  */
 export function MetricTiles({
@@ -163,6 +164,15 @@ export function MetricTiles({
           unit="/s"
           note={metrics ? `of ${number(sent)} sent per second` : "no requests yet"}
           spark={columns.completedPerSecond}
+        />
+      )}
+      {targets.some((target) => target.metric === "jobErrorRate") && (
+        <Tile
+          metric="failedJobs"
+          value={metrics?.jobErrorRate === undefined ? "–" : number(metrics.jobErrorRate * 100, 2)}
+          unit="%"
+          note=""
+          target={targetFor("jobErrorRate", metrics?.jobErrorRate)}
         />
       )}
       <Tile

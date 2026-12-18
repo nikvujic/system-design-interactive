@@ -240,3 +240,30 @@ describe("jobs whose work fails", () => {
     expect(check.passed).toBe(false);
   });
 });
+
+describe("failed jobs in a live run", () => {
+  it("reports the share of jobs that failed in the metrics window", () => {
+    const { metrics } = run(jobsWritingTo({ requestsPerSecond: 300, maxConnections: 2 }), 10);
+    expect(metrics.errorRate).toBe(0);
+    expect(metrics.jobErrorRate).toBeGreaterThan(0.6);
+    expect(metrics.jobErrorRate).toBeLessThan(0.7);
+  });
+
+  it("reports none when every job's work succeeds", () => {
+    const { metrics } = run(jobsWritingTo({ requestsPerSecond: 20, maxConnections: 100 }), 10);
+    expect(metrics.jobErrorRate).toBe(0);
+  });
+
+  it("has no job error rate without workers", () => {
+    const plain = design({
+      schemaVersion: 2,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: 50, writeShare: 0 },
+        { id: "api", type: "server", cores: 4, queueCapacity: 100, serviceTime: { kind: "constant", ms: 1 } },
+      ],
+      edges: [{ from: "users", to: "api" }],
+    });
+    const { metrics } = run(plain, 5);
+    expect(metrics.jobErrorRate).toBeUndefined();
+  });
+});

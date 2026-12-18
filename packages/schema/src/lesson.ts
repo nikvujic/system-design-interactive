@@ -29,7 +29,12 @@ export type Condition =
   /** The practice run has reached this much simulated time. */
   | { kind: "runFor"; seconds: number }
   /** A whole-design metric of the latest window, above or below a value. */
-  | { kind: "metric"; metric: "errorRate" | "latencyP99Ms" | "throughput"; above?: number; below?: number }
+  | {
+      kind: "metric";
+      metric: "errorRate" | "latencyP99Ms" | "throughput" | "jobErrorRate";
+      above?: number;
+      below?: number;
+    }
   /** Some node of a kind whose metric in the latest window is above or below a value. */
   | {
       kind: "nodeMetric";
@@ -57,7 +62,7 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
     z.object({ kind: z.literal("runFor"), seconds: z.number().positive() }),
     z.object({
       kind: z.literal("metric"),
-      metric: z.enum(["errorRate", "latencyP99Ms", "throughput"]),
+      metric: z.enum(["errorRate", "latencyP99Ms", "throughput", "jobErrorRate"]),
       ...Bounds,
     }),
     z.object({

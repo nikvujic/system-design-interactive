@@ -42,7 +42,7 @@ During the practice run, the metric tiles show the problem's targets: each tile 
 line, an icon and the words "target < …" in cyan while the latest metrics window meets it, or in vermillion
 with "missed" while it does not. These live values come from the practice run; only Check solution decides
 whether the problem is solved. A problem with a job wait target swaps the throughput tile for one showing how long the
-oldest waiting job has waited right now; Check solution measures the longest wait over the whole run.
+oldest waiting job has waited right now; Check solution measures the longest wait over the whole run. A problem with a failed-jobs target adds a tile for the share of jobs whose work failed in the latest window, such as writes an overloaded database refused.
 
 **Implemented so far (Sandbox):**
 

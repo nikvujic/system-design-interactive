@@ -72,6 +72,13 @@ export const METRICS = {
     consequence:
       "Users do not wait for queued jobs, so a growing backlog shows up here first, not in errors or latency. If it keeps climbing, the workers cannot keep up.",
   },
+  failedJobs: {
+    term: "Failed jobs",
+    definition:
+      "The share of jobs whose work failed after a worker took them, for example because the database refused the write.",
+    consequence:
+      "Users were answered when the job was queued, so they never see these failures: the work is simply lost. Workers that open more connections than the database accepts are a common cause.",
+  },
   staleReads: {
     term: "Stale reads",
     definition:
