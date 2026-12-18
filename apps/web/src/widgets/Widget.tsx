@@ -2,6 +2,7 @@ import type { Widget } from "@sdi/schema";
 import type { ReactNode } from "react";
 import { AvailabilityWidget } from "./AvailabilityWidget";
 import { BloomFilterWidget } from "./BloomFilterWidget";
+import { BookingWidget } from "./BookingWidget";
 import { BreakerWidget } from "./BreakerWidget";
 import { BulkheadWidget } from "./BulkheadWidget";
 import { ConsistentHashingWidget } from "./ConsistentHashingWidget";
@@ -76,5 +77,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <PaginationWidget />;
     case "storageLayout":
       return <StorageLayoutWidget />;
+    case "booking":
+      return <BookingWidget />;
   }
 }
