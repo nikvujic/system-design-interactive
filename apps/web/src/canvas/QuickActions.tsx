@@ -14,6 +14,8 @@ export interface NodeActions {
   updateAnnotation(annotation: Annotation): void;
   /** Saves the label of a link to or from a planned component, by its `from->to` key. */
   labelLink(linkKey: string, label: string): void;
+  /** Adds a copy of the node with the same settings and connections. */
+  duplicate(id: string): void;
 }
 
 export const NodeActionsContext = createContext<NodeActions | undefined>(undefined);
@@ -63,6 +65,8 @@ export function QuickActions({ node }: { node: Node }) {
   if (!actions) return null;
   const setting = quickSetting(node);
   const removable = nodeLock(problem, node.id) !== "node";
+  // A copy is a new component, so a problem must offer its kind.
+  const duplicable = !problem || problem.unlockedComponents.includes(node.type);
   /** The node after the step, or why the step is not possible. */
   const stepTo = (value: number): { node?: Node; reason?: string } => {
     if (setting && isSettingLocked(problem, node.id, setting.field)) return { reason: "Set by the problem" };
@@ -72,7 +76,7 @@ export function QuickActions({ node }: { node: Node }) {
   };
   const down = stepTo(setting?.down ?? 0);
   const up = stepTo(setting?.up ?? 0);
-  if (!removable && !down.node && !up.node) return null;
+  if (!removable && !duplicable && !down.node && !up.node) return null;
 
   return (
     <NodeToolbar position={Position.Top} offset={14} className="quick-actions">
@@ -99,8 +103,19 @@ export function QuickActions({ node }: { node: Node }) {
           >
             <Icon name="plus" small />
           </button>
-          {removable && <span className="divider-v" style={{ height: 18 }} />}
+          {(removable || duplicable) && <span className="divider-v" style={{ height: 18 }} />}
         </>
+      )}
+      {duplicable && (
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={() => actions.duplicate(node.id)}
+          aria-label={`Duplicate ${node.id}`}
+          title="Add a copy with the same settings and connections"
+        >
+          <Icon name="duplicate" small />
+        </button>
       )}
       {removable && (
         <button

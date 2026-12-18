@@ -37,6 +37,29 @@ export const slowInRequest = (rate: number) =>
   );
 
 /**
+ * A web crawler: newly found links arrive at `rate` a second, a scheduler puts each in the frontier
+ * queue, and fetcher workers download the pages. A fetcher's 32 cores stand for the 32 pages it
+ * downloads at once; a download mostly waits on the network, about 200 ms typically.
+ */
+export const crawler = (rate: number, fetchers: number) => {
+  const ids = Array.from({ length: fetchers }, (_, i) => `fetcher-${i + 1}`);
+  return design(
+    [
+      { ...clients(rate), id: "links", writeShare: 0 },
+      { ...server("scheduler", 2), serviceTime: { kind: "constant" as const, ms: 0.5 } },
+      { id: "frontier", type: "queue" as const, maxDepth: 1_000_000 },
+      ...ids.map((id) => ({
+        id,
+        type: "worker" as const,
+        cores: 32,
+        serviceTime: { kind: "lognormal" as const, medianMs: 200, p99Ms: 1000 },
+      })),
+    ],
+    [edge("links", "scheduler"), edge("scheduler", "frontier"), ...ids.map((id) => edge("frontier", id))],
+  );
+};
+
+/**
  * The same uploads with the resizing handed to 4-core workers through a queue; the server keeps
  * only its 2 ms. Without `connected`, the queue and the first worker are placed but not connected.
  * `maxDepth` limits the jobs that can wait in the queue.

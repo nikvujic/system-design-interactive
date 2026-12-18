@@ -157,6 +157,32 @@ describe("annotations", () => {
     expect(store().design.links).toEqual([]);
   });
 
+  it("duplicates a server with its settings and the same connections in and out", () => {
+    // twoServers: users -> lb -> api-1, api-2.
+    const copy = store().duplicateNode("api-1");
+    expect(copy).toBe("api-3");
+    const design = store().design;
+    const original = design.nodes.find((n) => n.id === "api-1")!;
+    const duplicate = design.nodes.find((n) => n.id === "api-3")!;
+    const { id: _a, position: _pa, ...settings } = original;
+    const { id: _b, position: _pb, ...copied } = duplicate;
+    expect(copied).toEqual(settings);
+    expect(design.edges).toContainEqual({ from: "lb", to: "api-3" });
+    expect(parseDesign(design).ok).toBe(true);
+    // One undo step removes the copy and its connections together.
+    store().undo();
+    expect(store().design.nodes.some((n) => n.id === "api-3")).toBe(false);
+    expect(store().design.edges.some((e) => e.to === "api-3")).toBe(false);
+  });
+
+  it("does not give the users a second connection when a load balancer is duplicated", () => {
+    const copy = store().duplicateNode("lb")!;
+    const edges = store().design.edges;
+    expect(edges.filter((e) => e.from === "users")).toEqual([{ from: "users", to: "lb" }]);
+    expect(edges).toContainEqual({ from: copy, to: "api-1" });
+    expect(edges).toContainEqual({ from: copy, to: "api-2" });
+  });
+
   it("labels a link, and removes the label when it is cleared, each as one undo step", () => {
     const cdn = store().addAnnotation("sketch", { x: 0, y: 0 }, "cdn");
     store().connect("users", cdn);

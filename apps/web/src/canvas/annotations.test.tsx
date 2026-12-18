@@ -30,6 +30,7 @@ const actions = (): NodeActions => ({
   remove: vi.fn(),
   updateAnnotation: vi.fn(),
   labelLink: vi.fn(),
+  duplicate: vi.fn(),
 });
 
 describe("a note on the canvas", () => {

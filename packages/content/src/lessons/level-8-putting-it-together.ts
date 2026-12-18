@@ -1,5 +1,5 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
-import { design, urlShortener } from "./designs";
+import { crawler, design, urlShortener } from "./designs";
 
 /** Level 8: Putting it together. */
 export const PUTTING_IT_TOGETHER: Lesson[] = [
@@ -1551,6 +1551,125 @@ Spread over ten minutes, half a million fans are about 830 a second, each loadin
               correct: false,
               explanation:
                 "Some sites do assign the best available seats, which reduces contention, but fans usually want to choose, and the map can be served cheaply.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-51-crawler",
+    title: "Case study: a web crawler",
+    level: 8,
+    summary:
+      "Fetching a billion pages a month: sizing the fetchers from the numbers, staying polite to each website, and remembering which pages were already seen.",
+    concepts: ["crawlers", "queues", "workers", "politeness", "bloom-filters", "estimates"],
+    startingDesign: crawler(400, 1),
+    steps: [
+      {
+        title: "The numbers",
+        body: `A search engine wants to fetch about a billion web pages a month. A month has about 2.6 million seconds, so that is roughly **400 pages a second**, around the clock.
+
+A crawler works like the background jobs earlier: each newly found link is put in a queue called the **frontier**, and fetcher workers take links from it and download the pages. A download mostly waits on the network, so here each fetcher's 32 cores stand for 32 pages it downloads at once. A download typically takes 200 ms.`,
+        task: {
+          instruction: "Press play and select the frontier queue.",
+          done: { kind: "nodeMetric", type: "queue", metric: "oldestJobAgeMs", above: 3000 },
+          feedback: `One fetcher finishes about 126 pages a second, but 400 links arrive each second, so the frontier's [[backlog]] grows without end and links wait longer and longer.`,
+        },
+      },
+      {
+        title: "Enough fetchers",
+        body: `Each fetcher downloads 32 pages at a time, each taking about a quarter of a second on average: about 126 pages a second per fetcher.`,
+        task: {
+          instruction:
+            "Select fetcher-1 and press Duplicate in its toolbar to add fetchers until the backlog stops growing.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "node", type: "worker", min: 4 },
+              { kind: "nodeMetric", type: "queue", metric: "queueLength", below: 50 },
+            ],
+          },
+          feedback: `Four fetchers download about 400 pages a second at about 80% busy, and the frontier stays nearly empty. Three were not enough: about 375 a second, just short, so the backlog still grew. A real crawler adds more fetchers on more machines the same way.`,
+          example: crawler(400, 4),
+        },
+      },
+      {
+        title: "Be polite",
+        body: `400 pages a second sent to one website would look like an attack and could take a small site down. Crawlers limit themselves per site, often to one request every few seconds, and follow the site's robots.txt rules.`,
+        question: {
+          prompt: "How can the frontier stay fast overall while sending each site only a few requests?",
+          options: [
+            {
+              text: "Keep a separate queue per website, and let fetchers take from a site's queue only when its next allowed time has come.",
+              correct: true,
+              explanation:
+                "With millions of sites waiting, there is always some site ready, so the fetchers stay busy while each site sees a slow, steady trickle. It is per-site [[rateLimiting|rate limiting]] built into the queue.",
+            },
+            {
+              text: "Fetch every site as fast as possible, but in random order.",
+              correct: false,
+              explanation:
+                "Random order still sends bursts to popular sites with many links, and some sites block crawlers that do.",
+            },
+            {
+              text: "Use fewer fetchers.",
+              correct: false,
+              explanation:
+                "That slows the whole crawl, but one site can still receive all the requests at once.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Seen before?",
+        body: `Pages link to each other constantly, so most links found point to pages already fetched or already in the frontier. Checking a billion-entry list for every link is costly. A [[bloomFilter|Bloom filter]] answers "seen before?" in little memory: it never misses a page that was added, but sometimes says yes for a page that was not.`,
+        widget: "bloomFilter",
+        question: {
+          prompt: "What does a Bloom filter's occasional wrong yes cost a crawler?",
+          options: [
+            {
+              text: "A few new pages are skipped as if already seen; no page is ever fetched twice because of the filter.",
+              correct: true,
+              explanation:
+                "Missing a small share of pages is usually acceptable, and they are often found again through other links. Sizing the filter (bits per entry, hash functions) sets how small that share is.",
+            },
+            {
+              text: "Some pages are fetched twice.",
+              correct: false,
+              explanation:
+                "A Bloom filter never answers no for something that was added, so seen pages are always recognised. Its mistakes go the other way.",
+            },
+            {
+              text: "It slows every check down.",
+              correct: false,
+              explanation:
+                "A check is a few hash calculations and memory reads, much faster than a lookup in a large table.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Traps and duplicates",
+        body: `Some sites generate endless pages, such as a calendar with a "next month" link forever: a crawler trap. And the same content often lives at many addresses, with tracking parameters or mirror sites.`,
+        question: {
+          prompt: "Which pair of defences handles both?",
+          options: [
+            {
+              text: "Limit how deep and how many pages a crawler fetches per site, and hash each page's content to spot copies at different addresses.",
+              correct: true,
+              explanation:
+                "Per-site limits stop endless sites from eating the crawl; a content hash, compared against hashes already stored, catches the same page under a new address.",
+            },
+            {
+              text: "Only crawl pages that load quickly.",
+              correct: false,
+              explanation: "Trap pages and duplicates usually load quickly; speed tells nothing about them.",
+            },
+            {
+              text: "Fetch each page twice and compare.",
+              correct: false,
+              explanation: "That doubles the work and still follows the trap's endless links.",
             },
           ],
         },

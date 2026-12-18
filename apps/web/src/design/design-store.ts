@@ -239,6 +239,11 @@ export interface DesignState {
   updateAnnotation(annotation: Annotation): void;
   /** Connects two nodes, unless they are connected already. */
   connect(from: string, to: string): void;
+  /**
+   * Adds a copy of a node with the same settings, below it, connected to and from the same nodes,
+   * as one undo step. Returns the copy's id.
+   */
+  duplicateNode(id: string): string | undefined;
   /** Sets the label of the link with this `from->to` key; an empty label removes it. */
   labelLink(linkKey: string, label: string): void;
   /** Removes nodes (with their connections) and connections, by node id and `from->to` key. */
@@ -405,6 +410,46 @@ export const useDesignStore = create<DesignState>()(
           }
           if (design.edges.some((edge) => edge.from === from && edge.to === to)) return;
           commit({ ...design, edges: [...design.edges, { from, to }] });
+        },
+
+        duplicateNode: (id) => {
+          const { design } = get();
+          const original = design.nodes.find((node) => node.id === id);
+          if (!original) return undefined;
+          const copyId = freeId(design, id.replace(/-\d+$/, ""));
+          // Save the current layout first, so existing nodes stay where they are shown.
+          const positions = layoutDesign(design);
+          const nodes = design.nodes.map((node) => ({
+            ...node,
+            position: positions.get(node.id) ?? { x: 0, y: 0 },
+          }));
+          const from = positions.get(id) ?? { x: 0, y: 0 };
+          const taken = [
+            ...nodes.map((node) => node.position),
+            ...design.annotations.flatMap((a) => (a.kind === "sketch" ? [a.position] : [])),
+          ];
+          let y = from.y + ROW_HEIGHT;
+          while (taken.some((p) => Math.abs(p.x - from.x) < 50 && Math.abs(p.y - y) < 50)) y += ROW_HEIGHT;
+          let next: Design = {
+            ...design,
+            nodes: [...nodes, { ...original, id: copyId, position: { x: from.x, y } }],
+          };
+          // The same connections as the original, where the design rules allow them.
+          for (const edge of design.edges) {
+            // Clients send along exactly one connection, so a connection from them is not copied.
+            const fromClients = design.nodes.find((node) => node.id === edge.from)?.type === "clients";
+            if (edge.to === id && fromClients) continue;
+            const copied =
+              edge.to === id
+                ? { from: edge.from, to: copyId }
+                : edge.from === id
+                  ? { from: copyId, to: edge.to }
+                  : undefined;
+            if (copied && canConnect(next, copied.from, copied.to))
+              next = { ...next, edges: [...next.edges, copied] };
+          }
+          commit(next);
+          return copyId;
         },
 
         labelLink: (linkKey, label) => {

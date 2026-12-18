@@ -45,6 +45,8 @@ export interface DesignEditing {
   updateAnnotation(annotation: Annotation): void;
   /** Saves a link's label, by its `from->to` key. */
   labelLink(linkKey: string, label: string): void;
+  /** Adds a copy of a node with the same settings and connections, from its toolbar. */
+  duplicateNode(id: string): void;
   /** A node or connection was clicked, even one already selected, so its details should show. */
   inspect(): void;
 }
@@ -92,6 +94,7 @@ export const DesignCanvas = memo(function DesignCanvas({
       remove: (id) => editing.remove([id], []),
       updateAnnotation: editing.updateAnnotation,
       labelLink: editing.labelLink,
+      duplicate: editing.duplicateNode,
     }),
     [editing],
   );

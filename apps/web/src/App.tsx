@@ -52,6 +52,9 @@ const editing: DesignEditing = {
   addAnnotation: (kind, position, sketch) => useDesignStore.getState().addAnnotation(kind, position, sketch),
   updateAnnotation: (annotation) => useDesignStore.getState().updateAnnotation(annotation),
   labelLink: (linkKey, label) => useDesignStore.getState().labelLink(linkKey, label),
+  duplicateNode: (id) => {
+    useDesignStore.getState().duplicateNode(id);
+  },
   inspect: () => useLayoutStore.getState().setSideTab("inspect"),
 };
 
