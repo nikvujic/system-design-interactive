@@ -1,6 +1,6 @@
 import { PROBLEMS } from "@sdi/content";
 import type { ClientsNode, Node } from "@sdi/schema";
-import { type CSSProperties, useEffect } from "react";
+import { type CSSProperties, useEffect, useRef } from "react";
 import { DesignCanvas, type DesignEditing } from "./canvas/DesignCanvas";
 import { LiveStoreContext } from "./canvas/live-store";
 import { ChartsDrawer } from "./charts/Charts";
@@ -104,10 +104,16 @@ export function App() {
   // The simulation runs the design while it is valid, and restarts only when something it
   // simulates changes; moving a node or changing traffic does not restart it.
   const { runnable, problems, rates } = useCheckedDesign(design);
-  // While a lesson or problem is being chosen, the design behind the list is only a backdrop.
-  const simulated = choosing ? undefined : runnable;
-  const simulation = useSimulation(simulated, rates);
-  useRunShortcuts(simulation, simulated !== undefined);
+  const simulation = useSimulation(runnable, rates);
+  // While a lesson or problem is being chosen, the design behind the list is only a backdrop: its run
+  // pauses and its controls are off, and going back to it carries on where it was.
+  const controllable = choosing ? undefined : runnable;
+  const pauseRun = useRef(simulation.pause);
+  pauseRun.current = simulation.pause;
+  useEffect(() => {
+    if (choosing) pauseRun.current();
+  }, [choosing]);
+  useRunShortcuts(simulation, controllable !== undefined);
   // A lesson's steps, or the open problem's guide once the learner asks for it.
   const walkthrough = learning ?? (solving && { id: solving.id, steps: solving.guide });
   const current = useCurrentStep(walkthrough, design, simulation.metrics);
@@ -243,7 +249,7 @@ export function App() {
             </div>
             <RunDock
               clients={clients}
-              running={simulated !== undefined}
+              running={controllable !== undefined}
               simulation={simulation}
               onRateChange={(node, requestsPerSecond) => updateNode({ ...node, requestsPerSecond })}
             />

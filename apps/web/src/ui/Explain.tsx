@@ -34,7 +34,11 @@ export function Explain({
         onFocus={open}
         onBlur={close}
         onKeyDown={(event) => {
-          if (event.key === "Escape") close();
+          // Escape closes the popover and goes no further, so the canvas keeps its selection.
+          if (event.key === "Escape" && position) {
+            event.stopPropagation();
+            close();
+          }
         }}
       >
         i
