@@ -4,6 +4,7 @@ import {
   BackgroundVariant,
   Controls,
   type EdgeTypes,
+  type FitViewOptions,
   type IsValidConnection,
   type OnEdgesChange,
   type OnNodesChange,
@@ -50,6 +51,8 @@ const nodeTypes = { ...componentTypes, ...annotationTypes };
 
 /** Fitting a small design into view zooms in no further than this, so its cards keep a normal size. */
 const MAX_FIT_ZOOM = 1.1;
+// A plain number would be read as pixels and rounded down, so the margin is given with its unit.
+const FIT_OPTIONS: FitViewOptions = { padding: "40px", maxZoom: MAX_FIT_ZOOM };
 
 /** Where a dropped card goes, relative to the pointer: centered across, the pointer on its title row. */
 const DROP_OFFSET = { x: 100, y: 20 };
@@ -94,20 +97,36 @@ export const DesignCanvas = memo(function DesignCanvas({
   const [edges, setEdges] = useState<CanvasEdge[]>(flow.edges);
   // After a design is loaded, fit it into view once every node has been measured.
   const instance = useRef<ReactFlowInstance<CanvasNode, CanvasEdge>>(undefined);
-  const fitPending = useRef(false);
+  // The first design is fitted like a loaded one: once React Flow has measured every card.
+  const fitPending = useRef(true);
   const fittedLoads = useRef(loads);
   // Nodes just added, such as from a click in the palette, which may land outside the view.
   const shownIds = useRef(new Set(flow.nodes.map((node) => node.id)));
   const revealPending = useRef<string[]>([]);
   const container = useRef<HTMLDivElement>(null);
+  // Whether the user has panned or zoomed since the design was last fitted. Until they do, the view
+  // keeps fitting the design, such as when web fonts finish loading (cards grow a little) or the
+  // canvas is resized by dragging or folding a side panel.
+  const userMovedView = useRef(false);
+  useEffect(() => {
+    const refit = () => {
+      if (!userMovedView.current) void instance.current?.fitView(FIT_OPTIONS);
+    };
+    void document.fonts?.ready.then(refit);
+    const observer = new ResizeObserver(refit);
+    if (container.current) observer.observe(container.current);
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     // The design changed: take its nodes and connections, keeping measured sizes (so nothing
     // flickers while React Flow measures again) and the selection. A loaded design is measured
     // afresh, since its cards may differ from earlier ones with the same id.
     const loaded = loads !== fittedLoads.current;
     fittedLoads.current = loads;
-    if (loaded) fitPending.current = true;
-    else revealPending.current = flow.nodes.filter((n) => !shownIds.current.has(n.id)).map((n) => n.id);
+    if (loaded) {
+      fitPending.current = true;
+      userMovedView.current = false;
+    } else revealPending.current = flow.nodes.filter((n) => !shownIds.current.has(n.id)).map((n) => n.id);
     shownIds.current = new Set(flow.nodes.map((node) => node.id));
     setNodes((previous) =>
       flow.nodes.map((node) => {
@@ -127,7 +146,7 @@ export const DesignCanvas = memo(function DesignCanvas({
     if (!view) return;
     if (fitPending.current && nodes.every((node) => node.measured)) {
       fitPending.current = false;
-      void view.fitView({ padding: 0.06, maxZoom: MAX_FIT_ZOOM, duration: 200 });
+      void view.fitView({ ...FIT_OPTIONS, duration: 200 });
       return;
     }
     // A new node that is not fully in view brings the whole design into view, so it is never added
@@ -149,7 +168,7 @@ export const DesignCanvas = memo(function DesignCanvas({
         bottomRight.y > bounds.bottom
       );
     });
-    if (outside) void view.fitView({ padding: 0.06, maxZoom: MAX_FIT_ZOOM, duration: 200 });
+    if (outside) void view.fitView({ ...FIT_OPTIONS, duration: 200 });
   }, [nodes]);
 
   useEffect(() => {
@@ -226,7 +245,11 @@ export const DesignCanvas = memo(function DesignCanvas({
           deleteKeyCode={["Delete", "Backspace"]}
           forceColorMode="dark"
           fitView
-          fitViewOptions={{ padding: 0.06, maxZoom: MAX_FIT_ZOOM }}
+          fitViewOptions={FIT_OPTIONS}
+          onMoveStart={(event) => {
+            // Moves the app makes itself (fitting) have no event; only the user's own count.
+            if (event) userMovedView.current = true;
+          }}
         >
           <Background variant={BackgroundVariant.Dots} gap={32} size={1.2} />
           <Controls showInteractive={false} />
