@@ -352,3 +352,16 @@ export const fileSync = (direct: boolean) =>
     ],
     [edge("sync", "api"), edge("uploads", direct ? "blocks" : "api")],
   );
+
+/**
+ * Users whose app gives up after 200 ms and retries twice, sending 1,700 requests a second to one
+ * 4-core server that finishes about 1,690 a second, with room for `queueCapacity` waiting requests.
+ */
+export const timeoutQueue = (queueCapacity: number) =>
+  design(
+    [
+      { ...clients(1700), writeShare: 0, timeoutMs: 200, retries: 2 },
+      { ...server("api", 4), queueCapacity },
+    ],
+    [edge("users", "api")],
+  );

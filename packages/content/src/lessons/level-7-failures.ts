@@ -1,5 +1,5 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
-import { design, gatewayInFront, retrying } from "./designs";
+import { design, gatewayInFront, retrying, timeoutQueue } from "./designs";
 
 /** Level 7: When things fail. */
 export const FAILURES: Lesson[] = [
@@ -514,6 +514,32 @@ The diagram limits one client that normally sends 10 requests a second, with a b
                 "Nothing about checkout's waiting helps the fraud service; it only drags checkout down with it.",
             },
           ],
+        },
+      },
+      {
+        title: "Answers nobody waits for",
+        body: `Here the users' app gives up on a request after 200 ms (a [[timeout]]) and retries it twice. The server is just over capacity, and its queue holds up to 1,000 waiting requests.`,
+        design: timeoutQueue(1000),
+        task: {
+          instruction: "Press play and select the server.",
+          done: { kind: "metric", metric: "errorRate", above: 0.5 },
+          feedback: `The server is fully busy and finishes about 1,700 requests a second, yet most requests fail. Each waits about half a second in the queue, far past the 200 ms the app waits, so the server spends its time on answers nobody is waiting for any more, and the retries pile on more of them. Only about 200 a second reach a user still waiting.`,
+        },
+      },
+      {
+        title: "A queue shorter than the timeout",
+        body: `A queue only helps if callers are still there when their turn comes. Here a full queue of 1,000 takes over half a second to work through.`,
+        task: {
+          instruction: "Select the server and set its queue size to 100.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "server", field: "queueCapacity", atMost: 100 },
+              { kind: "metric", metric: "errorRate", below: 0.05 },
+            ],
+          },
+          feedback: `Now no request waits more than about 60 ms, well inside the timeout. The few that do not fit are refused at once and retried a moment later, and nearly every answer the server produces reaches someone waiting for it: the same busy server, about eight times as many useful answers. Never let work wait longer than the caller will.`,
+          example: timeoutQueue(100),
         },
       },
       {
