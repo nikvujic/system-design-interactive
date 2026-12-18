@@ -94,7 +94,11 @@ export function TimeChart({
             stroke: SERIES_COLORS[i],
             width: 2,
             points: { show: false },
-            value: (_u: uPlot, v: number | null) => (v == null ? "-" : format(v)),
+            // Under the pointer, the value at that moment; otherwise the latest one.
+            value: (u: uPlot, v: number | null, seriesIndex: number) => {
+              const shown = v ?? latest(u.data[seriesIndex]);
+              return shown == null ? "-" : format(shown);
+            },
           })),
         ],
         cursor: { y: false, points: { size: 8 } },
@@ -111,6 +115,8 @@ export function TimeChart({
         build(lines);
       } else {
         chart.setData(data(columns, lines));
+        // Without the pointer over the chart, the legend shows the latest values, so refresh it.
+        if (chart.cursor.idx == null) chart.setLegend({ idx: null as unknown as number });
       }
     };
 
@@ -137,6 +143,16 @@ export function TimeChart({
       <div ref={container} />
     </figure>
   );
+}
+
+/** The last value of a series that is not missing. */
+function latest(values: ArrayLike<number | null | undefined> | undefined): number | null {
+  if (!values) return null;
+  for (let i = values.length - 1; i >= 0; i--) {
+    const value = values[i];
+    if (value != null) return value;
+  }
+  return null;
 }
 
 function data(columns: HistoryColumns, lines: ChartSeries[]): uPlot.AlignedData {
