@@ -172,8 +172,9 @@ Then case-study tracks: URL shortener, Rate limiter, News feed, Chat/messaging, 
 Ride sharing (geo), Web crawler, Notification system, Payment system (idempotency focus), Ticket booking (contention).
 
 **Implemented so far:** problems 1 to 6, a seventh on connection limits (from the "Too many connections"
-idea above), an eighth on sizing for peak traffic (a smaller take on "Black Friday") and a ninth on sizing
-queue workers for bursts, in `packages/content/src/problems/foundations.ts`. Problem 4 uses
+idea above), an eighth on sizing for peak traffic (a smaller take on "Black Friday") a ninth on sizing
+queue workers for bursts, and a tenth on absorbing a flash sale with a queue while workers write no faster than
+the database allows (`jobErrorRate` catches workers that exceed its connection limit), in `packages/content/src/problems/foundations.ts`. Problem 4 uses
 servers of different sizes rather than uneven request costs, which shows the same weakness of round robin
 more clearly. Each problem's hidden scenarios run 5 to 10% more traffic than the visible one, and its story
 says so. Problem 8's scenarios replay a short peak instead of steady traffic; its users' request rate is left
