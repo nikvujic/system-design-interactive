@@ -1366,6 +1366,53 @@
   color: var(--warn);
 }
 
+.availability-chain {
+  list-style: none;
+  margin: var(--space-2) 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.availability-part {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  font-size: 12px;
+}
+
+.availability-level {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.budget-bar {
+  height: 8px;
+  margin: var(--space-2) 0 0;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.budget-fill {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
+
+.budget-fill.high {
+  background: var(--warn);
+}
+
+.budget-fill.over {
+  background: var(--danger);
+}
+
 .outbox-state {
   white-space: nowrap;
 }

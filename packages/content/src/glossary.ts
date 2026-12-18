@@ -414,6 +414,30 @@ export const GLOSSARY = {
     definition:
       "A change spread over several services as a series of local transactions, each with an action that undoes it. If a step fails, the steps already done are undone in reverse order.",
   },
+  availability: {
+    term: "Availability",
+    definition:
+      "The share of time, or of requests, in which a system works, often written in nines: 99.9% is three nines. Over a 30-day month, 99.9% allows about 43 minutes of downtime.",
+  },
+  sli: {
+    term: "SLI (service level indicator)",
+    definition:
+      "A measurement of how well a service works for its users, such as the share of requests answered successfully within 300 ms.",
+  },
+  slo: {
+    term: "SLO (service level objective)",
+    definition: "A target for an SLI over a period, such as 99.9% of requests succeeding over 30 days.",
+  },
+  sla: {
+    term: "SLA (service level agreement)",
+    definition:
+      "A promise to customers about a service's level, with a penalty such as a refund if it is broken. It is usually looser than the internal SLO.",
+  },
+  errorBudget: {
+    term: "Error budget",
+    definition:
+      "The failure an SLO allows: with 99.9%, 0.1% of requests may fail. While budget remains a team can take risks; once it is spent, reliability work comes first.",
+  },
   outbox: {
     term: "Outbox pattern",
     definition:

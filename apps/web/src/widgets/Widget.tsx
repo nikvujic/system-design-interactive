@@ -1,8 +1,10 @@
 import type { Widget } from "@sdi/schema";
 import type { ReactNode } from "react";
+import { AvailabilityWidget } from "./AvailabilityWidget";
 import { BloomFilterWidget } from "./BloomFilterWidget";
 import { BreakerWidget } from "./BreakerWidget";
 import { ConsistentHashingWidget } from "./ConsistentHashingWidget";
+import { ErrorBudgetWidget } from "./ErrorBudgetWidget";
 import { FanoutWidget } from "./FanoutWidget";
 import { LostUpdateWidget } from "./LostUpdateWidget";
 import { LsmTreeWidget } from "./LsmTreeWidget";
@@ -49,5 +51,9 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <VersionVectorWidget />;
     case "outbox":
       return <OutboxWidget />;
+    case "availability":
+      return <AvailabilityWidget />;
+    case "errorBudget":
+      return <ErrorBudgetWidget />;
   }
 }
