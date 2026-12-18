@@ -2348,4 +2348,176 @@ The diagram feeds 50,000 plays of 5,000 songs into a sketch.`,
       },
     ],
   },
+  {
+    id: "lesson-57-collaborative-editing",
+    title: "Case study: collaborative editing",
+    level: 8,
+    summary:
+      "Several people typing in one document at once: sending edits instead of documents, merging edits made at the same moment, one server per document, and an edit log with snapshots.",
+    concepts: ["collaborative-editing", "operational-transformation", "crdt", "websockets", "event-log"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Everyone in one document",
+        body: `In a shared document, several people type at once and see each other's changes within a fraction of a second, cursors included.`,
+        question: {
+          prompt: "Why not lock the document while someone types, or keep whichever copy was saved last?",
+          options: [
+            {
+              text: "A lock lets only one person type at a time, and keeping the last saved copy throws away everyone else's typing since they loaded it.",
+              correct: true,
+              explanation:
+                "Both lose what makes the document shared. The system has to accept everyone's edits as they happen and merge them.",
+            },
+            {
+              text: "Locks are too slow for databases.",
+              correct: false,
+              explanation: "The trouble is what a lock means for the people, not its speed.",
+            },
+            {
+              text: "Both work well for small documents.",
+              correct: false,
+              explanation:
+                "Even two people in a one-line note would block each other or lose each other's words.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Edits, not documents",
+        body: `Each keystroke becomes a small edit, such as "insert 's' at position 3" or "delete 6 characters at position 4". The editor applies it right away, so typing never waits for the network, and sends it to the server over a [[webSocket|WebSocket]]. The server puts every document's edits in one order and passes each on to the other editors.`,
+        question: {
+          prompt:
+            "What does applying your own edit at once, before the server confirms it, mean for other people's edits?",
+          options: [
+            {
+              text: "An edit from someone else can arrive for a version of the text without your latest edit, so it may point at the wrong position.",
+              correct: true,
+              explanation:
+                "Positions are only right for the text the edit was made on. The next step shows what goes wrong and how to fix it.",
+            },
+            {
+              text: "Nothing; positions are the same for everyone.",
+              correct: false,
+              explanation:
+                "Once your own edit is in, everything after it has moved; positions differ between copies.",
+            },
+            {
+              text: "Other people's edits must wait until yours is confirmed.",
+              correct: false,
+              explanation:
+                "That would make everyone's typing wait for the network, the delay this design avoids.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Edits at the same moment",
+        body: `Ana and Ben each make an edit at the same moment on the same text, apply their own, and then receive the other's. [[operationalTransformation|Operational transformation]] adjusts an incoming edit for the edits already applied: text inserted before it moves it along, text deleted before it moves it back.`,
+        widget: "collab",
+        question: {
+          prompt:
+            'Ana adds \'s\' at position 3 of "cat" while Ben types "the " at the start. Without transformation, what does Ben\'s copy end up as?',
+          options: [
+            {
+              text: "\"thes cat\": Ana's 's' lands at position 3 of his already changed text.",
+              correct: true,
+              explanation:
+                'Ana\'s copy reads "the cats", Ben\'s "thes cat", and they stay different. Transforming moves Ana\'s edit along by the 4 characters Ben inserted, to position 7, and both read "the cats".',
+            },
+            {
+              text: '"the cats", the same as Ana\'s.',
+              correct: false,
+              explanation:
+                "That needs Ana's edit moved along by Ben's four characters first; as sent, it lands at position 3.",
+            },
+            {
+              text: '"cats": Ben\'s edit is lost.',
+              correct: false,
+              explanation: "Nothing is lost; the trouble is where Ana's letter lands in Ben's copy.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Without a central order",
+        body: `Transformation relies on the server putting all edits of a document in one order. Some editors work offline or peer to peer, with no server in the middle.`,
+        question: {
+          prompt: "How do they merge edits?",
+          options: [
+            {
+              text: 'With a CRDT: every character gets a permanent id, and an edit says "insert after character X" instead of a position, so edits merge the same way in any order.',
+              correct: true,
+              explanation:
+                "A [[crdt|CRDT]] needs no central order, which suits offline work, at the cost of keeping ids (and markers for deleted characters) for every character. Many editors use transformation with a server; others use CRDTs.",
+            },
+            {
+              text: "Whoever saves last wins.",
+              correct: false,
+              explanation: "That loses the other person's typing, as the first step showed.",
+            },
+            {
+              text: "They cannot; offline editing is impossible.",
+              correct: false,
+              explanation: "It is possible, and CRDTs are one of the main ways to do it.",
+            },
+          ],
+        },
+      },
+      {
+        title: "One server per document",
+        body: `Each open document has an ordered stream of edits and a list of who is connected, with their cursors.`,
+        question: {
+          prompt: "Why route everyone editing one document to the same server?",
+          options: [
+            {
+              text: "That server can order the document's edits and pass them on from memory, without agreeing with other servers on every keystroke.",
+              correct: true,
+              explanation:
+                "Routing by document id (a consistent hash, say) spreads documents over many servers while each document lives on one. If that server fails, editors reconnect and another server loads the document from storage.",
+            },
+            {
+              text: "One server is faster than many.",
+              correct: false,
+              explanation:
+                "There are many servers in total; the point is that one document's edits meet in one place.",
+            },
+            {
+              text: "WebSockets cannot reach more than one server.",
+              correct: false,
+              explanation:
+                "Any server can hold WebSockets; keeping one document's editors together is the design choice.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Storing a document",
+        body: `The server writes every edit to the document's [[eventLog|edit log]] before passing it on, which also gives the history to undo, show versions and see who changed what.`,
+        question: {
+          prompt: "A document has a million edits in its log. How does it open quickly?",
+          options: [
+            {
+              text: "Save a snapshot of the whole text every so often; opening loads the latest snapshot and replays only the edits after it.",
+              correct: true,
+              explanation:
+                "Snapshots bound the replay to a few hundred edits. Old edits can move to cheaper storage for the version history.",
+            },
+            {
+              text: "Replay all million edits each time; computers are fast.",
+              correct: false,
+              explanation:
+                "It works, but it gets slower with every edit ever made, and popular documents are opened constantly.",
+            },
+            {
+              text: "Keep only the latest text and drop the log.",
+              correct: false,
+              explanation: "Then there is no history and nothing to recover a lost edit from.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));

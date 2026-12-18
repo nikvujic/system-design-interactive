@@ -170,6 +170,7 @@ export const WIDGETS = [
   "chunking",
   "windows",
   "countMin",
+  "collab",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

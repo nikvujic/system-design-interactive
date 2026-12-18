@@ -529,6 +529,16 @@ export const GLOSSARY = {
     definition:
       "A small table of counters that estimates how often each item appeared in a stream. Each item adds to one counter per row, picked by hashing; its estimate is the smallest of those counters, never too low and only sometimes too high.",
   },
+  operationalTransformation: {
+    term: "Operational transformation",
+    definition:
+      "A way to merge edits made at the same time on shared text: an incoming edit is adjusted for the edits already applied (for example, its position moved along by text inserted before it), so every copy ends up the same.",
+  },
+  crdt: {
+    term: "CRDT",
+    definition:
+      "Conflict-free replicated data type: data built so that copies can be changed independently and merged in any order with the same result, for example by giving every character its own permanent id. It needs no central server to order edits.",
+  },
   deduplication: {
     term: "Deduplication",
     definition:

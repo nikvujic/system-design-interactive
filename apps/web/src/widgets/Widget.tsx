@@ -6,6 +6,7 @@ import { BookingWidget } from "./BookingWidget";
 import { BreakerWidget } from "./BreakerWidget";
 import { BulkheadWidget } from "./BulkheadWidget";
 import { ChunkingWidget } from "./ChunkingWidget";
+import { CollabWidget } from "./CollabWidget";
 import { ConsistentHashingWidget } from "./ConsistentHashingWidget";
 import { CountMinWidget } from "./CountMinWidget";
 import { ErrorBudgetWidget } from "./ErrorBudgetWidget";
@@ -88,5 +89,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <WindowsWidget />;
     case "countMin":
       return <CountMinWidget />;
+    case "collab":
+      return <CollabWidget />;
   }
 }
