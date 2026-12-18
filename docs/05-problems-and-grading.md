@@ -183,7 +183,8 @@ retry storm, where apps that retry right away after a one-second spike save nobo
 passes, and a fifteenth on a hot key, where one celebrity's posts overload one shard and a small cache passes
 while more shards cost more and still leave that shard nearly full, and a sixteenth on images for faraway
 customers, where a CDN in front of object storage passes only once every image is marked cacheable (with the
-default 80%, one request in five still makes the long trip and holds the p99 over 200 ms), in `packages/content/src/problems/foundations.ts`. Problem 4 uses
+default 80%, one request in five still makes the long trip and holds the p99 over 200 ms), and a seventeenth on a viral short link, where users 100 ms away and a full database
+need a CDN in front of the load balancer (a cache saves the database but not the trip), in `packages/content/src/problems/foundations.ts`. Problem 4 uses
 servers of different sizes rather than uneven request costs, which shows the same weakness of round robin
 more clearly. Each problem's hidden scenarios run 5 to 10% more traffic than the visible one, and its story
 says so. Problem 8's scenarios replay a short peak instead of steady traffic; its users' request rate is left
