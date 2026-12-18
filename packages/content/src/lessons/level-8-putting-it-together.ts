@@ -1129,4 +1129,146 @@ The first question is how a message reaches the recipient's app the moment it is
       },
     ],
   },
+  {
+    id: "lesson-38-typeahead",
+    title: "Case study: search suggestions",
+    level: 8,
+    summary:
+      "Suggesting completions on every keystroke within tens of milliseconds, from counts computed offline.",
+    concepts: ["case-study", "tries", "precomputation", "caching", "sharding", "interviews"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "A request per keystroke",
+        body: `"Design search suggestions": as someone types, show the five most popular searches starting with what they have typed. Suppose 10 million people search 10 times a day, typing about 6 characters each time.`,
+        question: {
+          prompt: "Roughly how many suggestion requests is that per second, on average?",
+          options: [
+            {
+              text: "About 7,000: 100 million searches × 6 keystrokes is 600 million requests a day.",
+              correct: true,
+              explanation:
+                "600,000,000 ÷ 86,400 ≈ 7,000 a second, with peaks a few times higher. Apps usually wait until typing pauses for 100 ms or so before asking, which removes many of these requests.",
+            },
+            {
+              text: "About 1,200: one per search.",
+              correct: false,
+              explanation: "That counts searches, but suggestions are fetched as each character is typed.",
+            },
+            {
+              text: "About 70,000.",
+              correct: false,
+              explanation: "That is ten times too many: 600 million a day is about 7,000 a second.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Answering from a prefix tree",
+        body: `Suggestions come from a **trie**, a tree where each step down adds one character, so the node for "pi" leads to "piz", "pic" and so on. Finding a prefix's node takes one step per character typed.`,
+        question: {
+          prompt:
+            "Why store the top five completions in every node, instead of searching below the node on each request?",
+          options: [
+            {
+              text: 'Below a short prefix such as "s" lie millions of searches; ranking them on every keystroke would be far too slow.',
+              correct: true,
+              explanation:
+                "Precomputing the answer for every node makes a request a short walk plus reading five stored entries. It costs memory and a rebuild whenever popularity changes, which is the trade this design makes.",
+            },
+            {
+              text: "Tries cannot be searched below a node.",
+              correct: false,
+              explanation: "They can; it is just slow when the part below is huge.",
+            },
+            {
+              text: "To save memory.",
+              correct: false,
+              explanation: "Storing five entries per node uses more memory, not less; it buys speed.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Keeping popularity up to date",
+        body: `Every search is logged. Popularity is the number of times each search was made recently.`,
+        question: {
+          prompt: "How should the trie learn about new searches?",
+          options: [
+            {
+              text: "Count searches from the logs in batches, say hourly, build a new trie and swap it in.",
+              correct: true,
+              explanation:
+                "Serving machines only read, which keeps them fast and simple. Suggestions an hour old are fine for most searches; trending topics can get a separate, faster path that counts only the last few minutes.",
+            },
+            {
+              text: "Update the counts in the trie on every search.",
+              correct: false,
+              explanation:
+                "That is over a thousand writes a second, each changing the stored top five of every node along the path, on the same machines that must answer in milliseconds.",
+            },
+            {
+              text: "Never update it; popular searches rarely change.",
+              correct: false,
+              explanation: "News, seasons and new products change what people search for every day.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Caching the short prefixes",
+        body: `Answers change only when a new trie is built, so they can be cached, in the browser and on a [[cdn|CDN]], until the next build.`,
+        question: {
+          prompt: "Which requests gain most from caching?",
+          options: [
+            {
+              text: "Those for one- and two-character prefixes: there are few of them, and nearly every search starts with one.",
+              correct: true,
+              explanation:
+                "With a few dozen letters there are only about a thousand two-character prefixes, and every typed search passes through them, so their [[hitRate|hit rate]] is very high. Long prefixes are many and rarely repeated.",
+            },
+            {
+              text: "Those for long prefixes, since they take longest to look up.",
+              correct: false,
+              explanation:
+                "A lookup takes one step per character, which is quick either way; long prefixes are too varied to be found in a cache often.",
+            },
+            {
+              text: "None: suggestions are different for every user.",
+              correct: false,
+              explanation:
+                "Basic suggestions are the same for everyone who typed the same prefix; that is what makes them cacheable. Personalized ones are added on top.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Splitting the trie",
+        body: `The trie outgrows one machine, so it is [[sharding|sharded]] by prefix.`,
+        question: {
+          prompt: "What goes wrong with one shard per first letter?",
+          options: [
+            {
+              text: 'Letters are very uneven: far more searches start with "s" than with "x", so a few shards carry most of the load.',
+              correct: true,
+              explanation:
+                'As with any [[shardKey|shard key]], the split has to follow the data. Shards are given ranges of prefixes sized by measured traffic, such as "sa–sh" on one and "x–z" on another.',
+            },
+            {
+              text: "A prefix could be found on two shards.",
+              correct: false,
+              explanation: "Each prefix starts with exactly one letter, so it belongs to exactly one shard.",
+            },
+            {
+              text: "Nothing; it is the standard split.",
+              correct: false,
+              explanation:
+                "It is a common first idea, and the uneven load is the flaw an interviewer will look for.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));
