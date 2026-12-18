@@ -1000,7 +1000,7 @@ The first question is how a message reaches the recipient's app the moment it is
         body: `Each key is stored on N = 3 machines: the first three distinct machines found walking clockwise from the key's position on the ring.`,
         question: {
           prompt:
-            "Why walk on to the next *distinct* machine, skipping virtual positions of a machine already chosen?",
+            "Why walk on to the next **distinct** machine, skipping virtual positions of a machine already chosen?",
           options: [
             {
               text: "Several virtual positions in a row can belong to one machine; three copies on one machine would all be lost together.",
