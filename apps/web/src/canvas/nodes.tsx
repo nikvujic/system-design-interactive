@@ -43,7 +43,8 @@ function Card(props: {
   detail: string;
   heat?: Heat;
   inputs?: boolean;
-  outputs?: boolean;
+  /** "links": the handle only draws links to planned components, since nothing sends traffic on. */
+  outputs?: boolean | "links";
   children?: ReactNode;
 }) {
   const { id, type } = props.node;
@@ -75,7 +76,16 @@ function Card(props: {
         </span>
       )}
       {props.children}
-      {props.outputs && <Handle type="source" position={Position.Right} />}
+      {props.outputs === "links" ? (
+        <Handle
+          type="source"
+          position={Position.Right}
+          className="handle-links-only"
+          title="Drag to a planned component to draw a link"
+        />
+      ) : (
+        props.outputs && <Handle type="source" position={Position.Right} />
+      )}
     </div>
   );
 }
@@ -220,6 +230,7 @@ function DatabaseNode({ data, id }: Props) {
       detail={`${cores(node.cores)}${sharded ? ` × ${node.shards} shards` : ""}${replicas > 0 ? ` · ${replicas} replica${replicas === 1 ? "" : "s"}` : ""}`}
       heat={heat(busiest, connections >= node.maxConnections)}
       inputs
+      outputs="links"
     >
       <LoadRows metrics={m} />
       {sharded && <ShardStrip shards={node.shards} utilization={m?.shardUtilization} />}
@@ -243,6 +254,7 @@ function CacheNode({ data, id }: Props) {
       detail={`${node.capacityItems.toLocaleString("en-US")} items${node.ttlSeconds > 0 ? ` · TTL ${node.ttlSeconds} s` : ""}${node.onMiss === "first_request_fetches" ? " · coalesced" : ""}`}
       heat={heat(m?.utilization)}
       inputs
+      outputs="links"
     >
       <LoadRows metrics={m} />
       {m?.utilization !== undefined && (

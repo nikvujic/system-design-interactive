@@ -315,3 +315,9 @@
   color: var(--text);
   outline: none;
 }
+
+/* Only links to planned components start here, so the handle is drawn dashed like a link. */
+.react-flow__handle.handle-links-only {
+  border-style: dashed;
+  background: var(--bg-canvas);
+}
