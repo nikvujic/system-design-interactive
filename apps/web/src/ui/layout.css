@@ -1674,3 +1674,28 @@
   stroke-width: 1.5;
   stroke-dasharray: 3 2;
 }
+
+/* A lesson step's diagram, shown large on a canvas the lesson does not otherwise use. */
+.canvas-stage {
+  position: absolute;
+  left: 50%;
+  top: 64px;
+  transform: translateX(-50%);
+  z-index: 5;
+  width: min(520px, calc(100% - 48px));
+  max-height: calc(100% - 88px);
+  overflow: auto;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+}
+
+.canvas-stage .widget {
+  border: 0;
+  padding: 0;
+}
+
+.canvas-stage .geo-map {
+  max-width: 360px;
+}

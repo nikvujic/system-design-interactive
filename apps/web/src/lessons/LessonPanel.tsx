@@ -116,8 +116,8 @@ export function LessonSidebar({ lesson, onAdd }: { lesson: Lesson; onAdd: (kind:
       <div className="side-scroll">
         {lesson.unlockedComponents?.length === 0 && (
           <p className="hint lesson-no-canvas">
-            This lesson uses questions and diagrams in the panel on the right, not the canvas. The canvas is
-            free for notes and sketches.
+            This lesson uses questions and diagrams instead of components: questions in the panel on the
+            right, diagrams on the canvas. Notes and boundaries can be added around them.
           </p>
         )}
         <ComponentList onAdd={onAdd} allowed={lesson.unlockedComponents} />
@@ -152,12 +152,15 @@ export function StepGuide({
   onLoad,
   finish,
   onClose,
+  widgetOnCanvas = false,
 }: {
   current: CurrentStep;
   onLoad: (design: Design) => void;
   finish: { label: string; action: () => void };
   /** Shown as a way to leave the walkthrough, for guides. */
   onClose?: () => void;
+  /** The step's diagram is shown on the canvas instead, so only a pointer to it appears here. */
+  widgetOnCanvas?: boolean;
 }) {
   const { walkthrough, index, step, done } = current;
   const last = index === walkthrough.steps.length - 1;
@@ -200,7 +203,14 @@ export function StepGuide({
         )}
         <RichText text={step.body} />
         {step.figure && <FigureChart figure={step.figure} />}
-        {step.widget && <StepWidget widget={step.widget} />}
+        {step.widget &&
+          (widgetOnCanvas ? (
+            <p className="hint lesson-phase">
+              <Icon name="fit" small /> The diagram for this step is on the canvas.
+            </p>
+          ) : (
+            <StepWidget widget={step.widget} />
+          ))}
       </div>
       {step.question && (
         <div className="section">

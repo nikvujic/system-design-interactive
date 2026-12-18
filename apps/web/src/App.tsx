@@ -23,6 +23,7 @@ import { useSimulation } from "./simulation/use-simulation";
 import { Icon } from "./ui/Icon";
 import { useLayoutStore } from "./ui/layout-store";
 import { PanelResizer } from "./ui/PanelResizer";
+import { StepWidget } from "./widgets/Widget";
 import "./ui/layout.css";
 
 /**
@@ -99,6 +100,8 @@ export function App() {
   const walkthrough = learning ?? (solving && { id: solving.id, steps: solving.guide });
   const current = useCurrentStep(walkthrough, design, simulation.metrics);
   const guideLabel = learning ? "Lesson" : "Guide";
+  // Lessons taught without components have the canvas free, so their diagrams get the room there.
+  const stageWidget = learning?.unlockedComponents?.length === 0 ? current?.step.widget : undefined;
   // The right panel follows what the learner does: clicking a node or connection shows it in Inspect
   // (see `editing`), and a new step or a finished task brings the steps back into view.
   const stepKey = current ? `${current.walkthrough.id}:${current.index}:${current.done}` : undefined;
@@ -194,7 +197,14 @@ export function App() {
                   </section>
                 )}
               </div>
+              {stageWidget && current && (
+                <section className="canvas-stage" aria-label="Diagram for this step">
+                  <h2 className="brief-title">{current.step.title}</h2>
+                  <StepWidget widget={stageWidget} />
+                </section>
+              )}
               {learning?.unlockedComponents?.length === 0 &&
+                !stageWidget &&
                 design.nodes.length === 0 &&
                 design.annotations.length === 0 && (
                   <section className="canvas-empty">
@@ -253,6 +263,7 @@ export function App() {
                     onClose={
                       solving && (() => useWorkspaceStore.getState().closeGuide(current.walkthrough.id))
                     }
+                    widgetOnCanvas={stageWidget !== undefined}
                   />
                 ),
               }
