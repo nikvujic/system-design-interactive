@@ -57,6 +57,14 @@ describe("clients that retry failed requests", () => {
     expect(attempts(retried)).toBeGreaterThan(2 * attempts(once));
   });
 
+  it("count a request still waiting to retry when the run ends as failed", () => {
+    // Ten-second waits: most failed requests are still waiting for their retry when the 20 s run
+    // ends. They have failed every try so far, so they must not drop out of the error rate.
+    const options = { durationSeconds: 20, warmupSeconds: 5, seed: 1 };
+    const retried = runDesign(design(4000, 3, "exponential", 10_000), options);
+    expect(retried.errorRate).toBeGreaterThan(0.45);
+  });
+
   it("measure latency from the first attempt, so a retried request is at least one delay slower", () => {
     const run = runDesign(design(4000, 1, "fixed", 100), { durationSeconds: 10, warmupSeconds: 2, seed: 1 });
     expect(run.latency!.maxMs).toBeGreaterThan(100);

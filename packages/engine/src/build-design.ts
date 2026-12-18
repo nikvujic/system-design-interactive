@@ -30,6 +30,8 @@ export interface BuiltDesign {
   /** Message queues, by node id. Their workers are in `servers`. */
   queues: Map<string, MessageQueue>;
   sources: Map<string, PoissonSource>;
+  /** Client requests that failed a try and are waiting to be sent again. */
+  waitingToRetry: ReadonlySet<SimRequest>;
 }
 
 type Receiver = (request: SimRequest) => void;
@@ -53,8 +55,11 @@ export interface BuildObservers {
   onHop?: (request: SimRequest, edgeIndex: number) => void;
   /** Called once per job a worker finishes: "ok", or "rejected" when a node it called refused the work. */
   onJobResult?: (job: SimRequest, outcome: Outcome) => void;
-  /** Called for each rejected try that the client will send again; its final outcome comes later. */
-  onRetry?: (request: SimRequest) => void;
+  /**
+   * Called for each rejected try that the client will send again, with the clients node's id; the
+   * request's final outcome comes later.
+   */
+  onRetry?: (request: SimRequest, clients: string) => void;
 }
 
 /**
@@ -157,7 +162,8 @@ export function buildDesign(
         reply(query);
         const waiters = fetching.get(item);
         fetching.delete(item);
-        // The waiting requests get the same answer, including a refusal.
+        // The waiting requests get the same answer. It is always an answer: a database refuses a
+        // query the moment it arrives, before any other request could start waiting for it.
         for (const waiter of waiters ?? []) waiter(query);
       });
     };
@@ -179,6 +185,7 @@ export function buildDesign(
     };
   };
   const sources = new Map<string, PoissonSource>();
+  const waitingToRetry = new Set<SimRequest>();
   const replications = new Map<string, Replication>();
   const shardings = new Map<string, Sharding>();
   // Requests need a data item when a cache looks it up, replicas track which items are out of date
@@ -203,10 +210,7 @@ export function buildDesign(
             // Requests from clients always end at a server.
             if (request.whenFinished) for (const finished of request.whenFinished) finished();
             particles?.done(request, node.id, outcome, sim.now);
-            if (outcome === "rejected" && request.retry?.()) {
-              onRetry?.(request);
-              return;
-            }
+            if (outcome === "rejected" && request.retry?.()) return;
             onClientResult(request, outcome);
           },
         );
@@ -367,7 +371,10 @@ export function buildDesign(
           if (retryWaits) {
             request.retry = () => {
               if (tries >= node.retries) return false;
+              onRetry?.(request, node.id);
+              waitingToRetry.add(request);
               sim.schedule(waitBefore(tries + 1), () => {
+                waitingToRetry.delete(request);
                 // A fresh try of the same request: same item, same send time for measuring latency.
                 const again: SimRequest = { id: request.id, createdAt: request.createdAt };
                 if (request.item !== undefined) again.item = request.item;
@@ -395,5 +402,5 @@ export function buildDesign(
       }
     }
   }
-  return { servers, caches, replications, shardings, queues, sources };
+  return { servers, caches, replications, shardings, queues, sources, waitingToRetry };
 }

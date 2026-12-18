@@ -93,10 +93,10 @@ export interface LiveMetrics {
    */
   jobErrorRate?: number;
   /**
-   * With read replicas: the share of database reads answered in the window that returned
-   * out-of-date data, over every database with replicas. Absent without replicas.
+   * The share of database reads answered in the window that returned out-of-date data, over every
+   * database with read replicas. 0 without replicas, since a primary is always current.
    */
-  staleReadShare?: number;
+  staleReadShare: number;
   nodes: LiveNodeMetrics[];
   /** One entry per connection, in the order of `design.edges`. */
   edges: LiveEdgeMetrics[];
@@ -167,11 +167,10 @@ export class LiveRun {
           if (request.route) request.route.push(edgeIndex);
           else request.route = [edgeIndex];
         },
-        onRetry: (request) => {
+        onRetry: (request, clients) => {
           const bucket = this.currentBucket();
           // The try failed on every connection it travelled, as a final rejection would have.
           for (const edgeIndex of request.route ?? []) bucket.edgeRejected[edgeIndex]!++;
-          const clients = this.design.edges[request.route![0]!]!.from;
           bucket.retries.set(clients, (bucket.retries.get(clients) ?? 0) + 1);
         },
       },
@@ -256,7 +255,7 @@ export class LiveRun {
     }
     const finished = completed + rejected;
 
-    const reads = { all: 0, stale: 0, replicated: false };
+    const reads = { all: 0, stale: 0 };
     const result: LiveMetrics = {
       timeSeconds: now / MICROS_PER_SECOND,
       windowSeconds: covered,
@@ -322,11 +321,8 @@ export class LiveRun {
         const replicasAtStart = start.replicas;
         const replicaReads = replicas ? replicas.reads - replicasAtStart!.reads : 0;
         const staleReads = replicas ? replicas.staleReads - replicasAtStart!.staleReads : 0;
-        if (replicas) {
-          reads.replicated = true;
-          reads.all += replicaReads;
-          reads.stale += staleReads;
-        }
+        reads.all += replicaReads;
+        reads.stale += staleReads;
         // Requests served by the node: the primary's, plus the replicas' reads.
         const completed =
           stats.completed -
@@ -373,8 +369,10 @@ export class LiveRun {
         rejectedPerSecond: perSecond(edgeRejected[i]!),
       })),
       eventsProcessed: this.sim.eventsProcessed,
+      // Set below, once the nodes above have added up their reads.
+      staleReadShare: 0,
     };
-    if (reads.replicated) result.staleReadShare = share(reads.stale, reads.all) ?? 0;
+    result.staleReadShare = share(reads.stale, reads.all) ?? 0;
     const workers = result.nodes.filter((node) => node.type === "worker");
     if (workers.length > 0) {
       const done = workers.reduce((sum, node) => sum + (node.completedPerSecond ?? 0), 0);

@@ -1,6 +1,8 @@
 import { type Design, parseDesign } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
+import { LiveRun } from "./live-run";
 import { runDesign } from "./run-design";
+import { seconds } from "./time";
 
 function design(input: unknown): Design {
   const result = parseDesign(input);
@@ -213,6 +215,9 @@ describe("runDesign with read replicas", () => {
 
   it("reports no stale reads without replicas, since the primary answers every read", () => {
     expect(runDesign(withReplicas(0, 8), options).staleReadShare).toBe(0);
+    const live = new LiveRun(withReplicas(0, 8), { seed: 1 });
+    live.advance(seconds(5));
+    expect(live.metrics().staleReadShare).toBe(0);
   });
 
   it("reports few stale reads when the replicas keep up", () => {

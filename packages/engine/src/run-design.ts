@@ -61,7 +61,10 @@ export interface NodeResult {
 export interface RunResult {
   durationSeconds: number;
   warmupSeconds: number;
-  /** Client-side view, for requests sent after the warm-up. Requests still in flight at the end are not counted. */
+  /**
+   * Client-side view, for requests sent after the warm-up. Requests still in flight at the end are
+   * not counted, except that one waiting to retry counts as rejected.
+   */
   requests: { completed: number; rejected: number };
   /** Share of finished requests that failed (rejected), from 0 to 1. */
   errorRate: number;
@@ -135,7 +138,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     else jobs.failed++;
   };
 
-  const { servers, caches, replications, shardings, queues, sources } = buildDesign(
+  const { servers, caches, replications, shardings, queues, sources, waitingToRetry } = buildDesign(
     sim,
     design,
     options.seed,
@@ -158,6 +161,9 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
   }
 
   sim.run(seconds(options.durationSeconds));
+  // A request still waiting to retry has failed every try so far; it counts as failed, so a design
+  // cannot look better because its clients wait long between tries.
+  for (const request of waitingToRetry) record(request, "rejected");
 
   const measuredSeconds = options.durationSeconds - warmupSeconds;
   let reads = -readsAtWarmup.reads;
