@@ -244,9 +244,9 @@ export interface DesignState {
   moveNode(id: string, position: { x: number; y: number }): void;
   /**
    * Adds a node with starting settings at `position` (such as where it was dropped), or right of the
-   * current design without one. Returns its id.
+   * current design without one; `settings` replace some of the starting ones. Returns its id.
    */
-  addNode(kind: NodeKind, position?: { x: number; y: number }): string;
+  addNode(kind: NodeKind, position?: { x: number; y: number }, settings?: Partial<Node>): string;
   /**
    * Replaces a node's settings (same id and type), keeping its position. Consecutive edits with the
    * same `group`, such as the values applied while one field is being typed in, are one undo step.
@@ -383,7 +383,7 @@ export const useDesignStore = create<DesignState>()(
           });
         },
 
-        addNode: (kind, position) => {
+        addNode: (kind, position, settings) => {
           const { design } = get();
           const id = nextNodeId(design, kind);
           // Save the current layout first, so existing nodes stay where they are shown.
@@ -406,7 +406,8 @@ export const useDesignStore = create<DesignState>()(
             }
             return { x, y };
           };
-          commit({ ...design, nodes: [...nodes, { ...NEW_NODE[kind](id), position: place() }] });
+          const node = { ...NEW_NODE[kind](id), ...settings, id, type: kind, position: place() } as Node;
+          commit({ ...design, nodes: [...nodes, node] });
           return id;
         },
 

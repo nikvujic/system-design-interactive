@@ -56,6 +56,7 @@ export {
 } from "./lesson";
 export { migrateDesign } from "./migrations";
 export {
+  isWorkSetting,
   type Lock,
   LockSchema,
   type Phase,
@@ -68,6 +69,7 @@ export {
   ruleViolations,
   unreachedNodes,
   withTraffic,
+  workSettings,
 } from "./problem";
 export {
   parseScenario,

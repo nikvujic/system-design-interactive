@@ -1,4 +1,4 @@
-import type { Design, Lesson, Node, Problem } from "@sdi/schema";
+import { type Design, isWorkSetting, type Lesson, type Node, type Problem } from "@sdi/schema";
 
 /**
  * What a problem fixes about a node: `"node"` when the whole node is set by the problem (it cannot be
@@ -13,8 +13,12 @@ export function nodeLock(
   return lock.fields ?? "node";
 }
 
-/** Whether a setting of a node is set by the problem. */
+/**
+ * Whether a setting of a node is set by the problem: by one of its locks, or because it says how long
+ * work takes, which every problem fixes on every component.
+ */
 export function isSettingLocked(problem: Problem | undefined, nodeId: string, field: string): boolean {
+  if (problem && isWorkSetting(field)) return true;
   const lock = nodeLock(problem, nodeId);
   return lock === "node" || lock?.includes(field) === true;
 }

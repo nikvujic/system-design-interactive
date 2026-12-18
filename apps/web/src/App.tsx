@@ -1,5 +1,5 @@
 import { PROBLEMS } from "@sdi/content";
-import type { ClientsNode, Node } from "@sdi/schema";
+import { type ClientsNode, type Node, workSettings } from "@sdi/schema";
 import { type CSSProperties, useEffect, useRef } from "react";
 import { DesignCanvas, type DesignEditing } from "./canvas/DesignCanvas";
 import { LiveStoreContext } from "./canvas/live-store";
@@ -48,7 +48,11 @@ const editing: DesignEditing = {
   select: (nodeId) => useDesignStore.getState().select(nodeId),
   selectEdge: (edgeKey) => useDesignStore.getState().selectEdge(edgeKey),
   updateNode: (node) => updateNode(node),
-  addNode: (kind, position) => useDesignStore.getState().addNode(kind, position),
+  // In a problem, an added component's work takes as long as the problem says.
+  addNode: (kind, position) => {
+    const problem = openProblem();
+    useDesignStore.getState().addNode(kind, position, problem && workSettings(problem, kind));
+  },
   addAnnotation: (kind, position, sketch) => useDesignStore.getState().addAnnotation(kind, position, sketch),
   updateAnnotation: (annotation) => useDesignStore.getState().updateAnnotation(annotation),
   labelLink: (linkKey, label) => useDesignStore.getState().labelLink(linkKey, label),

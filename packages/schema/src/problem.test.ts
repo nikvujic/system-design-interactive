@@ -131,6 +131,31 @@ describe("ruleViolations", () => {
     ]);
   });
 
+  it("names a server that was made to do its work faster, whether it came with the problem or was added", () => {
+    const faster = { kind: "constant" as const, ms: 0.01 };
+    const changed = edit((design) => {
+      const server = design.nodes.find((node) => node.type === "server")!;
+      const quick = { ...server, serviceTime: faster };
+      return {
+        ...design,
+        nodes: [...design.nodes.map((node) => (node === server ? quick : node)), { ...quick, id: "extra" }],
+      } as typeof design;
+    });
+    const server = problem.startingDesign.nodes.find((node) => node.type === "server")!;
+    expect(ruleViolations(problem, changed)).toEqual([
+      `${server.id}: serviceTime is set by the problem`,
+      "extra: serviceTime is set by the problem",
+    ]);
+  });
+
+  it("accepts an added server that does the same work as the problem's own", () => {
+    const changed = edit((design) => {
+      const server = design.nodes.find((node) => node.type === "server")!;
+      return { ...design, nodes: [...design.nodes, { ...server, id: "extra", cores: 8 }] } as typeof design;
+    });
+    expect(ruleViolations(problem, changed)).toEqual([]);
+  });
+
   it("names any setting changed on a fully locked node", () => {
     const changed = edit((design) => ({
       ...design,

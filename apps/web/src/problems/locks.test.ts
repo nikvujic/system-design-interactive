@@ -1,5 +1,7 @@
 import { LESSONS, PROBLEMS } from "@sdi/content";
+import { problemPhase, ruleViolations, workSettings } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
+import { useDesignStore } from "../design/design-store";
 import { isSettingLocked, keepsLocks, keepsName, nodeLock } from "./locks";
 
 const databaseProblem = PROBLEMS.find((problem) => problem.id === "found-05-database")!;
@@ -17,6 +19,34 @@ describe("locks", () => {
     expect(isSettingLocked(databaseProblem, "db", "cores")).toBe(true);
     expect(isSettingLocked(databaseProblem, "db", "readReplicas")).toBe(false);
   });
+});
+
+describe("how long work takes", () => {
+  it("is fixed on every component in a problem, also one the learner adds, and free elsewhere", () => {
+    expect(isSettingLocked(databaseProblem, "api-1", "serviceTime")).toBe(true);
+    expect(isSettingLocked(databaseProblem, "server-1", "serviceTime")).toBe(true);
+    expect(isSettingLocked(databaseProblem, "server-1", "cores")).toBe(false);
+    expect(isSettingLocked(undefined, "server-1", "serviceTime")).toBe(false);
+  });
+
+  it.each(PROBLEMS.map((problem) => [problem.id, problem] as const))(
+    "lets components be added in %s, in every phase",
+    (_id, problem) => {
+      const store = useDesignStore.getState();
+      for (let phase = 0; phase <= problem.phases.length; phase++) {
+        for (const kind of problem.unlockedComponents) {
+          // Added in an earlier phase, a component stays in the design for the later ones.
+          const added = workSettings(problemPhase(problem, phase), kind);
+          for (let later = phase; later <= problem.phases.length; later++) {
+            const phased = problemPhase(problem, later);
+            store.setDesign(phased.startingDesign);
+            store.addNode(kind, undefined, added);
+            expect(ruleViolations(phased, useDesignStore.getState().design)).toEqual([]);
+          }
+        }
+      }
+    },
+  );
 });
 
 describe("keepsLocks", () => {

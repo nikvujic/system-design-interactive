@@ -177,6 +177,10 @@ export function phaseTitle(problem: Problem, index: number): string | undefined 
   return index === 0 ? problem.phaseTitle : problem.phases[index - 1]?.title;
 }
 
+function setByProblem(nodeId: string, fields: string[]): string {
+  return `${nodeId}: ${fields.join(", ")} ${fields.length === 1 ? "is" : "are"} set by the problem`;
+}
+
 /** What a node's settings are, without where it sits on the canvas. */
 function settings(node: Node): Record<string, unknown> {
   const { position: _position, ...rest } = node;
@@ -184,9 +188,39 @@ function settings(node: Node): Record<string, unknown> {
 }
 
 /**
- * The problem's rules a design breaks, in plain words: components the problem has not unlocked, and
- * locked nodes or settings that were removed or changed from the starting design. Empty when it keeps
- * to the rules.
+ * Settings that say how long work or a trip takes. They describe the problem's situation rather than
+ * the design, so every problem fixes them: otherwise typing a faster server would solve any problem.
+ */
+const WORK_SETTINGS: ReadonlySet<string> = new Set([
+  "serviceTime",
+  "readTime",
+  "writeTime",
+  "lookupTime",
+  "responseTime",
+  "edgeRoundTripMs",
+  "overheadMs",
+  "networkRoundTripMs",
+]);
+
+/** Whether a setting says how long work or a trip takes, which every problem fixes. */
+export function isWorkSetting(field: string): boolean {
+  return WORK_SETTINGS.has(field);
+}
+
+/**
+ * How long work takes on a component of this kind added to the problem: as on the starting design's
+ * first one, or on the reference solutions' when it starts without any. Empty when neither has one.
+ */
+export function workSettings(problem: Problem, type: Node["type"]): Partial<Node> {
+  const designs = [problem.startingDesign, ...problem.referenceSolutions];
+  const node = designs.flatMap((design) => design.nodes).find((n) => n.type === type);
+  return Object.fromEntries(Object.entries(node ?? {}).filter(([field]) => isWorkSetting(field)));
+}
+
+/**
+ * The problem's rules a design breaks, in plain words: components the problem has not unlocked,
+ * locked nodes or settings that were removed or changed from the starting design, and work made to
+ * take another time than the problem sets. Empty when it keeps to the rules.
  */
 export function ruleViolations(problem: Problem, design: Design): string[] {
   const violations: string[] = [];
@@ -197,6 +231,17 @@ export function ruleViolations(problem: Problem, design: Design): string[] {
     if (!unlocked.has(node.type) && starting.get(node.id)?.type !== node.type) {
       violations.push(`${node.id}: this problem does not use the ${node.type.replace("_", " ")} component`);
     }
+  }
+  for (const node of design.nodes) {
+    const lock = problem.locks.find((l) => l.node === node.id);
+    const own = starting.get(node.id);
+    const expected = own?.type === node.type ? own : workSettings(problem, node.type);
+    const changed = Object.entries(expected)
+      // Settings the problem locks by name are reported with its locks below.
+      .filter(([field]) => isWorkSetting(field) && !(lock && (!lock.fields || lock.fields.includes(field))))
+      .filter(([field, value]) => JSON.stringify(settings(node)[field]) !== JSON.stringify(value))
+      .map(([field]) => field);
+    if (changed.length > 0) violations.push(setByProblem(node.id, changed));
   }
   for (const lock of problem.locks) {
     const before = starting.get(lock.node);
@@ -210,11 +255,7 @@ export function ruleViolations(problem: Problem, design: Design): string[] {
     const now = settings(after);
     const fields = lock.fields ?? [...new Set([...Object.keys(was), ...Object.keys(now)])];
     const changed = fields.filter((field) => JSON.stringify(was[field]) !== JSON.stringify(now[field]));
-    if (changed.length > 0) {
-      violations.push(
-        `${lock.node}: ${changed.join(", ")} ${changed.length === 1 ? "is" : "are"} set by the problem`,
-      );
-    }
+    if (changed.length > 0) violations.push(setByProblem(lock.node, changed));
   }
   return violations;
 }
