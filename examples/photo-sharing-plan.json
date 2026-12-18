@@ -1,0 +1,205 @@
+{
+  "schemaVersion": 2,
+  "nodes": [
+    {
+      "id": "users",
+      "type": "clients",
+      "requestsPerSecond": 1500,
+      "dataItems": 100000,
+      "popularitySkew": 1,
+      "writeShare": 0.1,
+      "position": {
+        "x": 0,
+        "y": 180
+      }
+    },
+    {
+      "id": "lb",
+      "type": "load_balancer",
+      "position": {
+        "x": 310,
+        "y": 180
+      }
+    },
+    {
+      "id": "api-1",
+      "type": "server",
+      "cores": 4,
+      "queueCapacity": 100,
+      "serviceTime": {
+        "kind": "lognormal",
+        "medianMs": 2,
+        "p99Ms": 8
+      },
+      "position": {
+        "x": 620,
+        "y": 90
+      }
+    },
+    {
+      "id": "api-2",
+      "type": "server",
+      "cores": 4,
+      "queueCapacity": 100,
+      "serviceTime": {
+        "kind": "lognormal",
+        "medianMs": 2,
+        "p99Ms": 8
+      },
+      "position": {
+        "x": 620,
+        "y": 270
+      }
+    },
+    {
+      "id": "cache",
+      "type": "cache",
+      "capacityItems": 10000,
+      "maxConnections": 10000,
+      "lookupTime": {
+        "kind": "constant",
+        "ms": 0.01
+      },
+      "position": {
+        "x": 930,
+        "y": 90
+      }
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "cores": 4,
+      "maxConnections": 100,
+      "readTime": {
+        "kind": "lognormal",
+        "medianMs": 0.5,
+        "p99Ms": 2.5
+      },
+      "writeTime": {
+        "kind": "lognormal",
+        "medianMs": 2,
+        "p99Ms": 6
+      },
+      "position": {
+        "x": 930,
+        "y": 270
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "users",
+      "to": "lb"
+    },
+    {
+      "from": "lb",
+      "to": "api-1"
+    },
+    {
+      "from": "lb",
+      "to": "api-2"
+    },
+    {
+      "from": "api-1",
+      "to": "cache"
+    },
+    {
+      "from": "api-1",
+      "to": "db"
+    },
+    {
+      "from": "api-2",
+      "to": "cache"
+    },
+    {
+      "from": "api-2",
+      "to": "db"
+    }
+  ],
+  "annotations": [
+    {
+      "id": "region",
+      "kind": "boundary",
+      "label": "Region: Europe",
+      "position": {
+        "x": -40,
+        "y": -150
+      },
+      "size": {
+        "width": 1240,
+        "height": 740
+      }
+    },
+    {
+      "id": "cdn-1",
+      "kind": "sketch",
+      "component": "cdn",
+      "label": "CDN",
+      "position": {
+        "x": 310,
+        "y": -90
+      }
+    },
+    {
+      "id": "object-storage-1",
+      "kind": "sketch",
+      "component": "objectStorage",
+      "label": "Photo storage",
+      "position": {
+        "x": 620,
+        "y": -90
+      }
+    },
+    {
+      "id": "search-index-1",
+      "kind": "sketch",
+      "component": "searchIndex",
+      "label": "Search index",
+      "position": {
+        "x": 930,
+        "y": -90
+      }
+    },
+    {
+      "id": "data-warehouse-1",
+      "kind": "sketch",
+      "component": "dataWarehouse",
+      "label": "Analytics",
+      "position": {
+        "x": 930,
+        "y": 450
+      }
+    },
+    {
+      "id": "note-1",
+      "kind": "note",
+      "text": "Photos never pass through the API servers: the app uploads them straight to storage with a signed URL, and they are served through the CDN. The servers handle profiles, feeds and comments.",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": "users",
+      "to": "cdn-1",
+      "label": "photos"
+    },
+    {
+      "from": "cdn-1",
+      "to": "object-storage-1",
+      "label": "cache misses"
+    },
+    {
+      "from": "api-1",
+      "to": "search-index-1",
+      "label": "search"
+    },
+    {
+      "from": "api-2",
+      "to": "data-warehouse-1",
+      "label": "usage events"
+    }
+  ]
+}

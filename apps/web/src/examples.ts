@@ -3,6 +3,7 @@ import backgroundJobs from "../../../examples/background-jobs.json";
 import databaseBottleneck from "../../../examples/database-bottleneck.json";
 import databaseWithCache from "../../../examples/database-with-cache.json";
 import oneServerOverloaded from "../../../examples/one-server-overloaded.json";
+import photoSharingPlan from "../../../examples/photo-sharing-plan.json";
 import readReplicas from "../../../examples/read-replicas.json";
 import shardedDatabase from "../../../examples/sharded-database.json";
 import twoServersJson from "../../../examples/two-servers.json";
@@ -31,6 +32,7 @@ export const EXAMPLES: readonly Example[] = [
   { file: "read-replicas.json", title: "Database with read replicas", json: readReplicas },
   { file: "sharded-database.json", title: "Database split into shards", json: shardedDatabase },
   { file: "background-jobs.json", title: "Background jobs through a queue", json: backgroundJobs },
+  { file: "photo-sharing-plan.json", title: "A planned photo-sharing system", json: photoSharingPlan },
 ].map(({ file, title, json }) => ({ file, title, design: load(file, json) }));
 
 /** The design the Sandbox starts with on a first visit. */
