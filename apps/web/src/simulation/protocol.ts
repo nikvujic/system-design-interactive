@@ -14,7 +14,12 @@ export type ToWorker =
   | { type: "pause" }
   /** Simulated seconds per wall-clock second: 1 is real time, 10 is ten times faster. */
   | { type: "setSpeed"; speed: number }
-  | { type: "setRequestsPerSecond"; nodeId: string; requestsPerSecond: number };
+  | { type: "setRequestsPerSecond"; nodeId: string; requestsPerSecond: number }
+  /**
+   * Apply a design whose structure matches the current run's (`structureKey`) to that run, keeping
+   * its time, requests, queues and caches. Only settings such as cores or a cache's size differ.
+   */
+  | { type: "retune"; design: Design };
 
 /** Worker -> page. */
 export type FromWorker =

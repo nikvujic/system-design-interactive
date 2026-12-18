@@ -11,6 +11,7 @@ import type { Server, SimRequest } from "./server";
 import type { Sharding } from "./sharding";
 import { Simulation } from "./simulation";
 import type { PoissonSource } from "./source";
+import { structureKey } from "./structure";
 import { MICROS_PER_MS, MICROS_PER_SECOND, type Micros, ms, seconds } from "./time";
 
 /** Results are collected in buckets of this much simulated time. */
@@ -110,6 +111,7 @@ interface ServerReading {
   rejected: number;
   failed: number;
   busyCoreMicros: number;
+  capacityMicros: number;
   /** Caches only; 0 for the others. */
   hits: number;
   misses: number;
@@ -132,6 +134,15 @@ interface Bucket {
   retries: Map<string, number>;
 }
 
+/** Share of available core time that was busy between two readings, from 0 to 1. */
+function busyShare(
+  now: { busyCoreMicros: number; capacityMicros: number },
+  start: { busyCoreMicros: number; capacityMicros: number },
+): number {
+  const capacity = now.capacityMicros - start.capacityMicros;
+  return capacity === 0 ? 0 : (now.busyCoreMicros - start.busyCoreMicros) / capacity;
+}
+
 /**
  * A simulation that runs in steps for as long as it is needed, as in the interactive sandbox.
  * The caller advances simulated time in slices, may change traffic between slices, and reads
@@ -146,11 +157,12 @@ export class LiveRun {
   private readonly shardings: Map<string, Sharding>;
   private readonly queues: Map<string, MessageQueue>;
   private readonly sources: Map<string, PoissonSource>;
+  private readonly tuners: Map<string, (node: Node) => void>;
   private readonly buckets: Bucket[] = [];
   private readonly particles: ParticleSampler;
 
   constructor(
-    private readonly design: Design,
+    private design: Design,
     options: { seed: number },
   ) {
     // "#" cannot appear in a node id, so this stream never coincides with a node's stream.
@@ -181,6 +193,7 @@ export class LiveRun {
     this.shardings = built.shardings;
     this.queues = built.queues;
     this.sources = built.sources;
+    this.tuners = built.retune;
     this.startBucket();
     const tick = (sim: Simulation) => {
       this.startBucket();
@@ -197,6 +210,22 @@ export class LiveRun {
   /** Runs the simulation forward by `duration` of simulated time. */
   advance(duration: Micros): void {
     this.sim.run(this.sim.now + duration);
+  }
+
+  /**
+   * Applies a changed design to the running simulation, from the current simulated time on, keeping
+   * every request, queue and cache as it is. Only settings can change this way, such as cores or a
+   * cache's size (see `structureKey`); returns false, changing nothing, when the design's structure
+   * differs, which needs a new run.
+   */
+  retune(design: Design): boolean {
+    if (structureKey(design) !== structureKey(this.design)) return false;
+    for (const node of design.nodes) {
+      this.tuners.get(node.id)?.(node);
+      if (node.type === "clients") this.sources.get(node.id)?.setRate(node.requestsPerSecond);
+    }
+    this.design = design;
+    return true;
   }
 
   /** Changes the traffic a clients node sends, from the current simulated time on. */
@@ -296,9 +325,7 @@ export class LiveRun {
           const sum = (pick: (shard: { completed: number; rejected: number }) => number) =>
             totals.reduce((total, shard, i) => total + pick(shard) - pick(atStart[i]!), 0);
           const shardUtilization = totals.map((shard, i) =>
-            covered === 0
-              ? 0
-              : (shard.busyCoreMicros - atStart[i]!.busyCoreMicros) / (now - first.start) / sharding.cores,
+            covered === 0 ? 0 : busyShare(shard, atStart[i]!),
           );
           return {
             id: node.id,
@@ -335,10 +362,7 @@ export class LiveRun {
           type: node.type,
           completedPerSecond: perSecond(completed),
           rejectedPerSecond: perSecond(rejected),
-          utilization:
-            covered === 0
-              ? 0
-              : (stats.busyCoreMicros - start.busyCoreMicros) / (now - first.start) / server.cores,
+          utilization: covered === 0 ? 0 : busyShare(stats, start),
           inService: server.inService,
           queueLength: server.queueLength,
           ...(node.type === "server" && { waitingOnCalls: server.waitingOnCalls }),
@@ -347,12 +371,7 @@ export class LiveRun {
           }),
           ...(replication &&
             replicas && {
-              replicaUtilization:
-                covered === 0
-                  ? 0
-                  : (replicas.busyCoreMicros - replicasAtStart!.busyCoreMicros) /
-                    (now - first.start) /
-                    (server.cores * replication.replicaCount),
+              replicaUtilization: covered === 0 ? 0 : busyShare(replicas, replicasAtStart!),
               staleReadShare: share(staleReads, replicaReads),
               replicationLagMs: replication.lag / MICROS_PER_MS,
             }),
@@ -401,12 +420,21 @@ export class LiveRun {
   private startBucket(): void {
     const servers = new Map<string, ServerReading>();
     for (const [id, server] of this.servers) {
-      const { completed, rejected, failed, busyCoreMicros } = server.stats;
+      const { completed, rejected, failed, busyCoreMicros, capacityMicros } = server.stats;
       const cache = this.caches.get(id);
       const hits = cache?.hits ?? 0;
       const misses = cache?.misses ?? 0;
       const replicas = this.replications.get(id)?.totals;
-      servers.set(id, { completed, rejected, failed, busyCoreMicros, hits, misses, replicas });
+      servers.set(id, {
+        completed,
+        rejected,
+        failed,
+        busyCoreMicros,
+        capacityMicros,
+        hits,
+        misses,
+        replicas,
+      });
     }
     for (const [id, sharding] of this.shardings) {
       sharding.totals.forEach((shard, i) => {
@@ -415,7 +443,15 @@ export class LiveRun {
     }
     for (const [id, queue] of this.queues) {
       const { accepted, rejected } = queue.stats;
-      servers.set(id, { completed: accepted, rejected, failed: 0, busyCoreMicros: 0, hits: 0, misses: 0 });
+      servers.set(id, {
+        completed: accepted,
+        rejected,
+        failed: 0,
+        busyCoreMicros: 0,
+        capacityMicros: 0,
+        hits: 0,
+        misses: 0,
+      });
     }
     this.buckets.push({
       start: this.sim.now,

@@ -14,6 +14,7 @@ export interface ReplicaTotals {
   completed: number;
   rejected: number;
   busyCoreMicros: number;
+  capacityMicros: number;
   /** Reads answered by replicas, and how many of them returned data older than the primary's. */
   reads: number;
   staleReads: number;
@@ -113,12 +114,21 @@ export class Replication {
     let completed = 0;
     let rejected = 0;
     let busyCoreMicros = 0;
+    let capacityMicros = 0;
     for (const replica of this.replicas) {
       const stats = replica.stats;
       completed += stats.completed;
       rejected += stats.rejected;
       busyCoreMicros += stats.busyCoreMicros;
+      capacityMicros += stats.capacityMicros;
     }
-    return { completed, rejected, busyCoreMicros, reads: this.reads, staleReads: this.staleReads };
+    return {
+      completed,
+      rejected,
+      busyCoreMicros,
+      capacityMicros,
+      reads: this.reads,
+      staleReads: this.staleReads,
+    };
   }
 }

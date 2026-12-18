@@ -3,7 +3,7 @@ import { LruCache } from "./lru-cache";
 import { type Consumer, MessageQueue } from "./message-queue";
 import type { ParticleSampler } from "./particles";
 import { zipfPicker } from "./popularity";
-import { createStream } from "./random";
+import { createStream, type RandomStream } from "./random";
 import { Replication } from "./replication";
 import { type Outcome, Server, type ServerConfig, type SimRequest } from "./server";
 import {
@@ -32,6 +32,11 @@ export interface BuiltDesign {
   sources: Map<string, PoissonSource>;
   /** Client requests that failed a try and are waiting to be sent again. */
   waitingToRetry: ReadonlySet<SimRequest>;
+  /**
+   * For each node, applies new settings to it while running (see `structureKey` for which settings
+   * can change this way). The node's id and type must stay the same.
+   */
+  retune: Map<string, (node: Node) => void>;
 }
 
 type Receiver = (request: SimRequest) => void;
@@ -93,10 +98,14 @@ export function buildDesign(
   );
   // Queues too, so workers can be attached to them whatever order the nodes come in.
   const queues = new Map<string, MessageQueue>();
+  /** Each cache's current settings, read on every lookup so they can change while running. */
+  const cacheSettings = new Map<string, { onMiss: string }>();
+  const retune = new Map<string, (node: Node) => void>();
   for (const node of design.nodes) {
     if (node.type === "cache") {
       const ttl = node.ttlSeconds > 0 ? seconds(node.ttlSeconds) : undefined;
       caches.set(node.id, new LruCache(node.capacityItems, itemCount, ttl));
+      cacheSettings.set(node.id, { onMiss: node.onMiss });
     }
     if (node.type === "queue") queues.set(node.id, new MessageQueue(sim, node.maxDepth));
   }
@@ -145,8 +154,7 @@ export function buildDesign(
     if (cacheEdge === undefined) return (request, reply) => ask(databaseEdge, request, reply);
     const cacheId = design.edges[cacheEdge]!.to;
     const cache = caches.get(cacheId)!;
-    const cacheNode = design.nodes.find((node) => node.id === cacheId);
-    const coalesce = cacheNode?.type === "cache" && cacheNode.onMiss === "first_request_fetches";
+    const settings = cacheSettings.get(cacheId)!;
     // With request coalescing: the items this server is fetching now, and the requests waiting for each.
     const fetching = new Map<number, ((outcome: Outcome) => void)[]>();
     const fetch = (request: SimRequest, reply: (outcome: Outcome) => void) => {
@@ -156,7 +164,7 @@ export function buildDesign(
         waiting.push(reply);
         return;
       }
-      if (coalesce) fetching.set(item, []);
+      if (settings.onMiss === "first_request_fetches") fetching.set(item, []);
       ask(databaseEdge, request, (query) => {
         if (query === "ok") cache.store(item, sim.now);
         reply(query);
@@ -216,16 +224,33 @@ export function buildDesign(
         );
         servers.set(node.id, server);
         receivers.set(node.id, (request) => server.receive(request));
+        retune.set(node.id, (n) => {
+          if (n.type !== "server") return;
+          server.reconfigure({
+            cores: n.cores,
+            queueCapacity: n.queueCapacity,
+            serviceTime: toServiceTime(n.serviceTime),
+          });
+        });
         break;
       }
       case "database": {
-        const read = toServiceTime(node.readTime);
-        const write = toServiceTime(node.writeTime);
-        const config: ServerConfig = {
-          cores: node.cores,
-          queueCapacity: node.maxConnections - node.cores,
-          serviceTime: (rng, request) => (request.write ? write(rng) : read(rng)),
+        const databaseConfig = (n: typeof node) => {
+          const read = toServiceTime(n.readTime);
+          const write = toServiceTime(n.writeTime);
+          return {
+            cores: n.cores,
+            queueCapacity: n.maxConnections - n.cores,
+            serviceTime: (rng: RandomStream, request: SimRequest) => (request.write ? write(rng) : read(rng)),
+          };
         };
+        const config: ServerConfig = databaseConfig(node);
+        /** Every machine of this database: the primary and its replicas, or its shards. */
+        const machines: Server[] = [];
+        retune.set(node.id, (n) => {
+          if (n.type !== "database") return;
+          for (const machine of machines) machine.reconfigure(databaseConfig(n));
+        });
         if (node.shards > 1) {
           const shards = Array.from(
             { length: node.shards },
@@ -235,6 +260,7 @@ export function buildDesign(
                 request.reply!(outcome),
               ),
           );
+          machines.push(...shards);
           const sharding = new Sharding(shards);
           shardings.set(node.id, sharding);
           receivers.set(node.id, (request) => sharding.receive(request));
@@ -247,6 +273,7 @@ export function buildDesign(
           request.reply!(outcome);
         });
         servers.set(node.id, database);
+        machines.push(database);
         if (replication) {
           for (let i = 0; i < node.readReplicas; i++) {
             // "#" cannot appear in a node id, so a replica's stream never coincides with a node's.
@@ -260,6 +287,7 @@ export function buildDesign(
               },
             );
             replication.addReplica(replica);
+            machines.push(replica);
           }
           replications.set(node.id, replication);
         }
@@ -272,6 +300,9 @@ export function buildDesign(
       case "queue": {
         const queue = queues.get(node.id)!;
         receivers.set(node.id, (job) => job.reply!(queue.publish(job)));
+        retune.set(node.id, (n) => {
+          if (n.type === "queue") queue.setMaxDepth(n.maxDepth);
+        });
         break;
       }
       case "worker": {
@@ -297,6 +328,11 @@ export function buildDesign(
         queue.addConsumer(consumer);
         servers.set(node.id, consumer.worker);
         receivers.set(node.id, (job) => consumer.worker.receive(job));
+        retune.set(node.id, (n) => {
+          if (n.type === "worker") {
+            consumer.worker.reconfigure({ cores: n.cores, serviceTime: toServiceTime(n.serviceTime) });
+          }
+        });
         break;
       }
       case "cache": {
@@ -313,6 +349,16 @@ export function buildDesign(
         );
         servers.set(node.id, lookups);
         receivers.set(node.id, (request) => lookups.receive(request));
+        retune.set(node.id, (n) => {
+          if (n.type !== "cache") return;
+          lookups.reconfigure({
+            queueCapacity: n.maxConnections - 1,
+            serviceTime: toServiceTime(n.lookupTime),
+          });
+          const ttl = n.ttlSeconds > 0 ? seconds(n.ttlSeconds) : undefined;
+          caches.get(n.id)!.retune(n.capacityItems, ttl, sim.now);
+          cacheSettings.get(n.id)!.onMiss = n.onMiss;
+        });
         break;
       }
       case "load_balancer": {
@@ -355,22 +401,26 @@ export function buildDesign(
         // Writes only make a difference with a database. Without writes nothing is drawn, so designs
         // without them give the same results as before writes existed.
         const hasDatabase = design.nodes.some((n) => n.type === "database");
-        const writes =
-          node.writeShare > 0 && hasDatabase ? createStream(seed, `${node.id}#writes`) : undefined;
-        const retryWaits = node.retries > 0 ? createStream(seed, `${node.id}#retries`) : undefined;
+        // The settings that can change while running; the random streams for them are created when
+        // first needed, so designs that never use them draw nothing from them.
+        let current = node;
+        let retryWaits: RandomStream | undefined;
+        let writes: RandomStream | undefined;
         /** The wait before retry number `retry` (1 for the first), in microseconds. */
         const waitBefore = (retry: number): number => {
-          const base = ms(node.retryDelayMs);
-          if (node.retryBackoff === "fixed") return base;
+          const base = ms(current.retryDelayMs);
+          if (current.retryBackoff === "fixed") return base;
           const doubled = base * 2 ** (retry - 1);
+          if (current.retryBackoff === "exponential") return doubled;
           // Full jitter: anywhere from no wait up to the doubled wait.
-          return node.retryBackoff === "exponential" ? doubled : Math.round(retryWaits!.next() * doubled);
+          retryWaits ??= createStream(seed, `${node.id}#retries`);
+          return Math.round(retryWaits.next() * doubled);
         };
         /** Sends a try of a request; `tries` counts the ones before it. */
         const send = (request: SimRequest, tries: number) => {
-          if (retryWaits) {
+          if (current.retries > 0) {
             request.retry = () => {
-              if (tries >= node.retries) return false;
+              if (tries >= current.retries) return false;
               onRetry?.(request, node.id);
               waitingToRetry.add(request);
               sim.schedule(waitBefore(tries + 1), () => {
@@ -392,15 +442,21 @@ export function buildDesign(
           node.requestsPerSecond,
           (request) => {
             if (pickItem) request.item = pickItem(items);
-            if (writes && writes.next() < node.writeShare) request.write = true;
+            if (current.writeShare > 0 && hasDatabase) {
+              writes ??= createStream(seed, `${node.id}#writes`);
+              if (writes.next() < current.writeShare) request.write = true;
+            }
             particles?.sample(request, source.ratePerSecond);
             send(request, 0);
           },
         );
         sources.set(node.id, source);
+        retune.set(node.id, (n) => {
+          if (n.type === "clients") current = n;
+        });
         break;
       }
     }
   }
-  return { servers, caches, replications, shardings, queues, sources, waitingToRetry };
+  return { servers, caches, replications, shardings, queues, sources, waitingToRetry, retune };
 }

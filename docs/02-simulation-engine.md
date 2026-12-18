@@ -288,6 +288,17 @@ with one fixed wait.
 
 ---
 
+**Implemented so far: changing settings during a run.** `LiveRun.retune(design)` applies a design whose
+structure matches the running one (`structureKey`: the same nodes and connections, and the same settings that
+decide how the simulation is built) from the current simulated time on. Servers, databases (with their replicas or
+shards), caches and workers change cores, queue or connection limits and service times in place: extra cores start
+waiting work at once, and with fewer cores running work finishes before anything new starts. A cache that shrinks
+drops its least recently used items; a time to live set during a run starts for stored items at that moment.
+Queues change their depth limit, and clients their write share and retries. Utilization is busy core time over
+available core time, so it stays correct across a change in cores.
+
+---
+
 ## 2.8 Caching model
 
 Cache behavior can be modeled in two ways:

@@ -1,4 +1,4 @@
-import type { LiveMetrics } from "@sdi/engine";
+import { type LiveMetrics, structureKey } from "@sdi/engine";
 import type { Design } from "@sdi/schema";
 import { useEffect, useRef, useState } from "react";
 import { LiveStore } from "../canvas/live-store";
@@ -26,9 +26,12 @@ export interface SimulationState {
 
 /**
  * Runs `design` in a Web Worker and returns its latest metrics, which update about once a
- * second while playing. A new design starts a new run from time 0; if the previous run was playing,
- * the new one plays too, at the same speed, so editing during a run feels live. With no design (one
- * that cannot run), there is no worker and no metrics.
+ * second while playing. A design that only changes settings, such as cores or a cache's size, is
+ * applied to the running simulation, which keeps its time, queues and caches. A design with a
+ * different structure (components or connections added or removed, or settings that decide how the
+ * simulation is built, such as shards) starts a new run from time 0; if the previous run was playing,
+ * the new one plays too, at the same speed. With no design (one that cannot run), there is no worker
+ * and no metrics.
  *
  * `rates` are the clients' request rates by node id. They are applied to the running simulation
  * when they change, and to every new run, so traffic never needs a restart.
@@ -50,8 +53,17 @@ export function useSimulation(
   // One store for the hook's whole life; useState's initializer runs only on the first render.
   const [live] = useState(() => new LiveStore());
   const [history] = useState(() => new MetricsHistory());
+  // A new run starts only when the structure changes; the newest design is read when it does.
+  const structure = design ? structureKey(design) : undefined;
+  const latestDesign = useRef(design);
+  latestDesign.current = design;
+  /** The design the worker is running, to tell a settings change from the one it already has. */
+  const running = useRef<Design | undefined>(undefined);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a run is rebuilt when its structure changes; settings changes are sent to it below.
   useEffect(() => {
+    const design = latestDesign.current;
+    running.current = design;
     live.set(undefined, false);
     history.clear();
     setMetrics(undefined);
@@ -83,7 +95,16 @@ export function useSimulation(
       instance.terminate();
       worker.current = undefined;
     };
-  }, [design, seed, live, history]);
+  }, [structure, seed, live, history]);
+
+  useEffect(() => {
+    if (!design || !worker.current || running.current === design) return;
+    running.current = design;
+    worker.current.postMessage({
+      type: "retune",
+      design: withRates(design, currentRates.current),
+    } satisfies ToWorker);
+  }, [design]);
 
   useEffect(() => {
     for (const [nodeId, requestsPerSecond] of Object.entries(rates))
@@ -127,7 +148,12 @@ export function useSimulation(
  * into it first; the run is then the same as one of the saved design.
  */
 export function loadMessage(design: Design, seed: number, rates: Record<string, number>): ToWorker {
-  const withRates: Design = {
+  return { type: "load", design: withRates(design, rates), seed };
+}
+
+/** The design with the clients' current rates written into it. */
+function withRates(design: Design, rates: Record<string, number>): Design {
+  return {
     ...design,
     nodes: design.nodes.map((node) =>
       node.type === "clients" && rates[node.id] !== undefined
@@ -135,5 +161,4 @@ export function loadMessage(design: Design, seed: number, rates: Record<string, 
         : node,
     ),
   };
-  return { type: "load", design: withRates, seed };
 }

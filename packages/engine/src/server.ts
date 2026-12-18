@@ -108,6 +108,8 @@ export interface ServerStats {
    */
   busyCoreMicros: number;
   inFlightMicros: number;
+  /** Core-microseconds available: cores times time, summed as the number of cores changes. */
+  capacityMicros: number;
 }
 
 /**
@@ -130,11 +132,12 @@ export class Server {
   // Time-weighted totals: "requests inside x how long they were inside", summed over time.
   private inFlightArea = 0;
   private busyCoreArea = 0;
+  private capacityArea = 0;
   private lastChange = 0;
 
   constructor(
     private readonly sim: Simulation,
-    private readonly config: ServerConfig,
+    private config: ServerConfig,
     private readonly rng: RandomStream,
     private readonly onDone: (request: SimRequest, outcome: Outcome) => void,
   ) {
@@ -167,16 +170,36 @@ export class Server {
     const elapsed = now - this.lastChange;
     const inFlightArea = this.inFlightArea + this.inFlight * elapsed;
     const busyCoreArea = this.busyCoreArea + this.busyCores * elapsed;
+    const capacityArea = this.capacityArea + this.config.cores * elapsed;
     return {
       completed: this.completed,
       rejected: this.rejected,
       failed: this.failed,
       waited: this.waited,
       averageInFlight: now === 0 ? 0 : inFlightArea / now,
-      utilization: now === 0 ? 0 : busyCoreArea / now / this.config.cores,
+      utilization: capacityArea === 0 ? 0 : busyCoreArea / capacityArea,
       busyCoreMicros: busyCoreArea,
       inFlightMicros: inFlightArea,
+      capacityMicros: capacityArea,
     };
+  }
+
+  /**
+   * Changes cores, queue capacity or service time while running, keeping every request inside. Extra
+   * cores start waiting work at once; with fewer cores, running work finishes and no new work starts
+   * until fewer than the new number are busy. Utilization counts the cores there were at each moment.
+   */
+  reconfigure(changes: Partial<Pick<ServerConfig, "cores" | "queueCapacity" | "serviceTime">>): void {
+    if (changes.cores !== undefined && (!Number.isInteger(changes.cores) || changes.cores < 1)) {
+      throw new RangeError(`cores must be a positive integer, got ${changes.cores}`);
+    }
+    this.accumulate();
+    this.config = { ...this.config, ...changes };
+    while (this.busyCores < this.config.cores) {
+      const busy = this.busyCores;
+      this.startNext();
+      if (this.busyCores === busy) break;
+    }
   }
 
   receive(request: SimRequest): void {
@@ -238,6 +261,8 @@ export class Server {
 
   /** A core has become free: give it the next waiting request, or say it is free. */
   private startNext(): void {
+    // After the cores were reduced, running work drains before anything new starts.
+    if (this.busyCores >= this.config.cores) return;
     const next = this.waiting.shift();
     if (next !== undefined) {
       if (next.background) this.waitingBackground--;
@@ -257,6 +282,7 @@ export class Server {
     const elapsed = now - this.lastChange;
     this.inFlightArea += this.inFlight * elapsed;
     this.busyCoreArea += this.busyCores * elapsed;
+    this.capacityArea += this.config.cores * elapsed;
     this.lastChange = now;
   }
 }

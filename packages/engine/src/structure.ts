@@ -1,0 +1,30 @@
+import type { Design, Node } from "@sdi/schema";
+
+/** The settings of each kind of node that a running simulation can take without starting over. */
+const TUNABLE: Record<Node["type"], readonly string[]> = {
+  clients: ["requestsPerSecond", "writeShare", "retries", "retryDelayMs", "retryBackoff"],
+  load_balancer: [],
+  server: ["cores", "queueCapacity", "serviceTime"],
+  database: ["cores", "maxConnections", "readTime", "writeTime"],
+  cache: ["capacityItems", "maxConnections", "lookupTime", "ttlSeconds", "onMiss"],
+  queue: ["maxDepth"],
+  worker: ["cores", "serviceTime"],
+};
+
+/**
+ * A key for what a running simulation cannot change: the nodes, their connections and the settings
+ * that decide how the simulation is built (such as read replicas, shards or the number of data
+ * items). Two designs with the same key differ only in settings `LiveRun.retune` can apply.
+ */
+export function structureKey(design: Design): string {
+  return JSON.stringify({
+    nodes: design.nodes.map((node) => {
+      const kept: Record<string, unknown> = {};
+      for (const [field, value] of Object.entries(node)) {
+        if (field !== "position" && !TUNABLE[node.type].includes(field)) kept[field] = value;
+      }
+      return kept;
+    }),
+    edges: design.edges,
+  });
+}

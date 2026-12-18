@@ -5,6 +5,7 @@ export interface ShardTotals {
   completed: number;
   rejected: number;
   busyCoreMicros: number;
+  capacityMicros: number;
 }
 
 /**
@@ -36,8 +37,8 @@ export class Sharding {
 
   get totals(): ShardTotals[] {
     return this.shards.map((shard) => {
-      const { completed, rejected, busyCoreMicros } = shard.stats;
-      return { completed, rejected, busyCoreMicros };
+      const { completed, rejected, busyCoreMicros, capacityMicros } = shard.stats;
+      return { completed, rejected, busyCoreMicros, capacityMicros };
     });
   }
 }

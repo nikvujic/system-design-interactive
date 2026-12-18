@@ -18,7 +18,7 @@ export class LruCache {
   private readonly older: Int32Array;
   private readonly stored: Uint8Array;
   /** When each stored item expires, in simulated microseconds; only with a time to live. */
-  private readonly expiresAt: Float64Array | undefined;
+  private expiresAt: Float64Array | undefined;
   private newest = NONE;
   private oldest = NONE;
   private count = 0;
@@ -26,10 +26,10 @@ export class LruCache {
   private missCount = 0;
 
   constructor(
-    private readonly capacity: number,
-    itemCount: number,
+    private capacity: number,
+    private readonly itemCount: number,
     /** How long a stored item stays valid. Without it, items stay until they are dropped. */
-    private readonly ttl?: Micros,
+    private ttl?: Micros,
   ) {
     if (!Number.isInteger(capacity) || capacity < 1) {
       throw new RangeError(`capacity must be a positive integer, got ${capacity}`);
@@ -84,6 +84,24 @@ export class LruCache {
     this.stored[item] = 1;
     this.count++;
     this.linkFirst(item);
+  }
+
+  /**
+   * Changes the size and time to live while running. A smaller cache drops its least recently used
+   * items until they fit; items already stored when a time to live is first set get it from `now`.
+   */
+  retune(capacity: number, ttl: Micros | undefined, now: Micros): void {
+    if (!Number.isInteger(capacity) || capacity < 1) {
+      throw new RangeError(`capacity must be a positive integer, got ${capacity}`);
+    }
+    this.capacity = capacity;
+    while (this.count > this.capacity) this.remove(this.oldest);
+    if (ttl && !this.expiresAt) {
+      this.expiresAt = new Float64Array(this.itemCount);
+      for (let item = this.newest; item !== NONE; item = this.older[item]!) this.expiresAt[item] = now + ttl;
+    }
+    if (!ttl) this.expiresAt = undefined;
+    this.ttl = ttl;
   }
 
   /** Removes an item, for example because the data it holds has changed. */

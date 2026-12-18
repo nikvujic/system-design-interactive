@@ -34,7 +34,7 @@ export class MessageQueue {
 
   constructor(
     private readonly sim: Simulation,
-    private readonly maxDepth: number,
+    private maxDepth: number,
   ) {}
 
   addConsumer(consumer: Consumer): void {
@@ -67,6 +67,11 @@ export class MessageQueue {
   }
 
   /** Takes a job in, or refuses it when full. */
+  /** Changes how many jobs may wait; jobs already waiting stay, and new ones are refused while over. */
+  setMaxDepth(maxDepth: number): void {
+    this.maxDepth = maxDepth;
+  }
+
   publish(job: SimRequest): Outcome {
     const free = this.freeConsumer();
     if (free) {

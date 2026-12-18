@@ -60,6 +60,11 @@ export class SimController {
         case "setRequestsPerSecond":
           this.requireRun().setRequestsPerSecond(message.nodeId, message.requestsPerSecond);
           break;
+        case "retune":
+          if (!this.requireRun().retune(message.design)) {
+            throw new Error("The design's structure changed; it needs a new run");
+          }
+          break;
       }
       if (message.type === "load" || message.type === "pause" || !this.playing) {
         // Confirm at once: the page shows the play state from these, and nothing is animating.
