@@ -958,4 +958,175 @@ The first question is how a message reaches the recipient's app the moment it is
       },
     ],
   },
+  {
+    id: "lesson-37-key-value-store",
+    title: "Case study: a distributed key-value store",
+    level: 8,
+    summary:
+      "Putting partitioning, replication, quorums, conflict handling and repair together into one always-writable store.",
+    concepts: ["case-study", "consistent-hashing", "quorums", "conflicts", "interviews"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Spreading the keys",
+        body: `"Design a key-value store": put(key, value) and get(key), for far more data than one machine holds, and writes that should almost never be refused, as for a shopping cart. The first decision is which machine holds which key, in a way that survives adding machines.`,
+        question: {
+          prompt: "How should keys be assigned to machines?",
+          options: [
+            {
+              text: "Consistent hashing with many virtual positions per machine, so adding a machine moves only a small share of keys and load stays even.",
+              correct: true,
+              explanation:
+                "With [[consistentHashing|consistent hashing]], a new machine takes over only the ranges next to its positions. Virtual positions spread each machine's ranges around the ring, so no machine gets a much larger share.",
+            },
+            {
+              text: "hash(key) mod the number of machines.",
+              correct: false,
+              explanation:
+                "Adding one machine changes the result for most keys, so most of the data would have to move.",
+            },
+            {
+              text: "Ranges of keys in alphabetical order.",
+              correct: false,
+              explanation:
+                "Ranges keep neighbouring keys together, which helps range scans, but popular prefixes make [[hotKey|hot spots]], and a key-value store does not need scans.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Copies",
+        body: `Each key is stored on N = 3 machines: the first three distinct machines found walking clockwise from the key's position on the ring.`,
+        question: {
+          prompt:
+            "Why walk on to the next *distinct* machine, skipping virtual positions of a machine already chosen?",
+          options: [
+            {
+              text: "Several virtual positions in a row can belong to one machine; three copies on one machine would all be lost together.",
+              correct: true,
+              explanation:
+                "Copies only protect data if they fail independently. Real systems go further and place the copies in different racks or zones, so one power or network failure cannot take all three.",
+            },
+            {
+              text: "To keep the ring balanced.",
+              correct: false,
+              explanation:
+                "Balance comes from the virtual positions themselves; skipping is about failing independently.",
+            },
+            {
+              text: "Because a machine cannot store two copies of a key.",
+              correct: false,
+              explanation: "It could, but the second copy would be useless when that machine fails.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Always writable",
+        body: `With N = 3, a write waits for W copies to confirm it and a read asks R copies. The [[quorum]] lesson showed that R + W > N makes every read meet the latest write.`,
+        question: {
+          prompt:
+            "Shopping-cart writes should succeed even when two of the three machines for a key are unreachable. Which setting allows that?",
+          options: [
+            {
+              text: "W = 1: one confirmation is enough, accepting that a read may miss the newest write until the copies catch up.",
+              correct: true,
+              explanation:
+                "With W = 1 and R = 1, R + W is not above N, so reads can be stale and two writes can land on different copies. The store chooses availability, so it must handle the conflicts that follow.",
+            },
+            {
+              text: "W = 3, so the write is safe everywhere.",
+              correct: false,
+              explanation:
+                "Then a single unreachable machine makes the write fail, the opposite of the goal.",
+            },
+            {
+              text: "R = 3, so reads are always correct.",
+              correct: false,
+              explanation: "The read setting does not decide whether a write is accepted.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Two versions of one cart",
+        body: `During a network problem, a customer adds a book on their phone, which reaches one copy, and a lamp on their laptop, which reaches another. Later both copies are reachable again, with different carts.`,
+        question: {
+          prompt: "Why not keep the version with the later timestamp?",
+          options: [
+            {
+              text: 'That silently drops one of the additions, and machine clocks can disagree, so "later" may not even be later.',
+              correct: true,
+              explanation:
+                '[[lastWriteWins|Last write wins]] is simple but loses data whenever writes are concurrent. A [[versionVector|version vector]] can tell "one replaced the other" from "they happened independently", and in the second case the store keeps both and lets the application merge them: here, a cart with both items.',
+            },
+            {
+              text: "Timestamps take too much space.",
+              correct: false,
+              explanation: "A timestamp is a few bytes; the problem is which data it throws away.",
+            },
+            {
+              text: "The later write is always the right one, so there is nothing wrong with it.",
+              correct: false,
+              explanation:
+                "Neither write knew about the other; keeping only one discards something the customer did.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A machine is down",
+        body: `One of a key's three machines is down for ten minutes. Writes for its keys keep arriving.`,
+        question: {
+          prompt: "What does hinted handoff do?",
+          options: [
+            {
+              text: "Another machine accepts the write on the absent machine's behalf, with a note of who it belongs to, and passes it on when that machine returns.",
+              correct: true,
+              explanation:
+                "[[hintedHandoff|Hinted handoff]] keeps writes flowing during short outages. Until the handoff, the absent machine is missing those writes, so reads from it are stale.",
+            },
+            {
+              text: "It moves the absent machine's keys permanently to another machine.",
+              correct: false,
+              explanation:
+                "That is what happens when a machine is removed for good. A short outage only needs temporary cover.",
+            },
+            {
+              text: "It refuses writes until the machine returns.",
+              correct: false,
+              explanation: "That is exactly what an always-writable store must avoid.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Finding what differs",
+        body: `Copies drift apart: a handoff that never happened, a write that reached only one copy. Comparing two machines' data key by key would mean sending all of it across the network.`,
+        question: {
+          prompt: "How can two machines find the few keys where they differ without sending everything?",
+          options: [
+            {
+              text: "Each builds a tree of hashes over its key ranges and they compare from the top down, descending only into ranges whose hashes differ.",
+              correct: true,
+              explanation:
+                "With a [[merkleTree|Merkle tree]], equal top hashes mean the whole range matches, so only differing branches are explored, down to the few keys that need copying. Stores also repair copies when a read notices that they disagree.",
+            },
+            {
+              text: "Compare the number of keys each one has.",
+              correct: false,
+              explanation: "Two copies can have the same number of keys and still hold different values.",
+            },
+            {
+              text: "Copy everything from the machine that was up longest.",
+              correct: false,
+              explanation:
+                "That sends all the data and overwrites writes the other machine has and this one lacks.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));

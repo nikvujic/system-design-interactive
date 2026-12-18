@@ -429,6 +429,26 @@ export const GLOSSARY = {
     definition:
       "The guarantee that a write is never seen before the writes it depends on, such as a reply before its question. Unrelated writes may appear in different orders on different replicas.",
   },
+  lastWriteWins: {
+    term: "Last write wins",
+    definition:
+      "Resolving two versions of the same data by keeping the one with the later timestamp. It is simple, but it silently discards concurrent writes, and clocks on different machines can disagree.",
+  },
+  versionVector: {
+    term: "Version vector",
+    definition:
+      "A small set of counters, one per replica, stored with each version of a value. Comparing two of them shows whether one version replaced the other or both were written independently.",
+  },
+  hintedHandoff: {
+    term: "Hinted handoff",
+    definition:
+      "When a replica is briefly unreachable, another machine accepts its writes with a note of who they belong to, and passes them on when the replica returns.",
+  },
+  merkleTree: {
+    term: "Merkle tree",
+    definition:
+      "A tree of hashes in which each node is the hash of the nodes below it. Two machines compare trees from the top and only look further where the hashes differ, which finds differences without sending all the data.",
+  },
   seed: {
     term: "Seed",
     definition:
