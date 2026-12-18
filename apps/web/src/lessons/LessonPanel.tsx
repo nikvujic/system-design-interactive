@@ -1,7 +1,9 @@
 import { LESSON_LEVELS, LESSONS } from "@sdi/content";
 import type { Design, Lesson } from "@sdi/schema";
+import { useState } from "react";
 import type { NodeKind } from "../design/design-store";
 import { ComponentList, PriceNote } from "../design/Palette";
+import { searchLessons } from "../learn/lesson-search";
 import { useWorkspaceStore } from "../problems/workspace-store";
 import { Icon } from "../ui/Icon";
 import { RichText } from "../ui/RichText";
@@ -20,12 +22,14 @@ const conceptList = (lesson: Lesson) => lesson.concepts.map((c) => c.replaceAll(
 
 /**
  * Every lesson in order, grouped by level, with which ones are finished and how far a started one
- * got; choosing one opens it where it was left.
+ * got; choosing one opens it where it was left. A search box narrows the list.
  */
 export function LessonList() {
   const finished = useWorkspaceStore((state) => state.finished);
   const progress = useWorkspaceStore((state) => state.progress);
   const openLesson = useWorkspaceStore((state) => state.openLesson);
+  const [query, setQuery] = useState("");
+  const shown = searchLessons(LESSONS, query);
   return (
     <aside className="side side-left" aria-label="Lessons">
       <div className="panel-head">
@@ -35,12 +39,24 @@ export function LessonList() {
           {finished.length} of {LESSONS.length} finished
         </span>
       </div>
+      <div className="lesson-search">
+        <input
+          className="input"
+          type="search"
+          placeholder="Search lessons, such as “quorum”"
+          aria-label="Search lessons"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </div>
       <div className="side-scroll">
+        {shown.length === 0 && <p className="hint lesson-search-empty">No lesson matches “{query}”.</p>}
         <ol className="problem-list">
-          {LESSONS.map((lesson, i) => {
+          {shown.map((lesson, i) => {
             const done = finished.includes(lesson.id);
             const started = progress[lesson.id];
-            const firstOfLevel = LESSONS[i - 1]?.level !== lesson.level;
+            const firstOfLevel = shown[i - 1]?.level !== lesson.level;
+            const number = LESSONS.indexOf(lesson) + 1;
             return (
               <li key={lesson.id}>
                 {firstOfLevel && (
@@ -53,7 +69,7 @@ export function LessonList() {
                 )}
                 <button type="button" className="problem-item" onClick={() => openLesson(lesson.id)}>
                   <span className={done ? "problem-number done" : "problem-number"}>
-                    {done ? <Icon name="check" small /> : i + 1}
+                    {done ? <Icon name="check" small /> : number}
                   </span>
                   <span>
                     <span className="pal-name" style={{ display: "block" }}>

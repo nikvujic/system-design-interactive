@@ -1524,3 +1524,16 @@
   stroke: var(--danger);
   stroke-dasharray: 4 3;
 }
+
+.lesson-search {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.lesson-search .input {
+  width: 100%;
+}
+
+.lesson-search-empty {
+  padding: var(--space-3);
+}

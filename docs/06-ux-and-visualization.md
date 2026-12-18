@@ -160,7 +160,7 @@ restart, autosave and export/import. Run shortcuts are ignored while a form cont
 
 - **Lessons** (format in [Problems & grading §5.8](05-problems-and-grading.md)): the mode switch in the top
   bar has Sandbox, Lessons and Problems. Lessons mode lists the lessons grouped by level (each level showing how
-  many of its lessons are finished), with which ones are
+  many of its lessons are finished) under a search box that matches titles, concepts and step text, with which ones are
   finished and how far a started one got; an
   open lesson shows its title, summary and the components it uses on the left, and its current step in the
   right panel's Lesson tab: the explanation, the task, a "Show me" button that puts a design completing the
