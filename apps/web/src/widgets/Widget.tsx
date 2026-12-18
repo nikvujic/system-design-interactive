@@ -1,6 +1,7 @@
 import type { Widget } from "@sdi/schema";
 import type { ReactNode } from "react";
 import { BloomFilterWidget } from "./BloomFilterWidget";
+import { BreakerWidget } from "./BreakerWidget";
 import { ConsistentHashingWidget } from "./ConsistentHashingWidget";
 import { FanoutWidget } from "./FanoutWidget";
 import { LostUpdateWidget } from "./LostUpdateWidget";
@@ -40,5 +41,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <ReplicationWidget />;
     case "partition":
       return <PartitionWidget />;
+    case "breaker":
+      return <BreakerWidget />;
   }
 }

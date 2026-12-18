@@ -133,6 +133,7 @@ export const WIDGETS = [
   "lsmTree",
   "replication",
   "partition",
+  "breaker",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

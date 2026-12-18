@@ -1750,3 +1750,35 @@
   fill: var(--danger);
   font: 500 11px var(--font-sans);
 }
+
+.breaker-timeline {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  margin-top: var(--space-2);
+}
+
+.breaker-ok {
+  stroke: var(--text-faint);
+  stroke-width: 1.2;
+}
+
+.breaker-timeout {
+  stroke: var(--danger);
+  stroke-width: 1.2;
+}
+
+.breaker-fast {
+  stroke: var(--warn);
+  stroke-width: 1.2;
+}
+
+.breaker-trial {
+  stroke: var(--learn);
+  stroke-width: 2;
+}
+
+.breaker-open {
+  fill: var(--warn);
+}

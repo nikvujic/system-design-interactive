@@ -295,7 +295,10 @@ The diagram limits one client that normally sends 10 requests a second, with a b
       },
       {
         title: "Stop calling for a while",
-        body: `A timeout still waits the full timeout on every call. A [[circuitBreaker|circuit breaker]] goes further: after enough failures it opens, and calls fail immediately without trying the dependency. After a pause it lets a few calls through to test, and closes again if they succeed.`,
+        body: `A timeout still waits the full timeout on every call. A [[circuitBreaker|circuit breaker]] goes further: after enough failures it opens, and calls fail immediately without trying the dependency. After a pause it lets a few calls through to test, and closes again if they succeed.
+
+On the diagram, a service is called 10 times a second and hangs for 10 seconds. Compare the calls with and without a breaker, then change how long it stays open.`,
+        widget: "breaker",
         question: {
           prompt: "What does an open circuit breaker achieve?",
           options: [
