@@ -2038,3 +2038,71 @@
 .layout-cell.read {
   background: var(--learn);
 }
+
+/* ---------- narrower screens ---------- */
+.center {
+  overflow: hidden;
+}
+
+@media (max-width: 1280px) {
+  .wordmark-text,
+  .crumb-saved {
+    display: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  /* The panels keep their dragged widths on wide screens, but give way to the canvas here. */
+  .app-body {
+    grid-template-columns: min(var(--left-w), 200px) minmax(0, 1fr) min(var(--inspector-w), 280px);
+  }
+
+  .app-body.panel-collapsed {
+    grid-template-columns: min(var(--left-w), 200px) minmax(0, 1fr) 40px;
+  }
+
+  /* Dragging cannot widen the capped panels, so the handles are hidden. */
+  .panel-resizer {
+    display: none;
+  }
+
+  .topbar .btn-text {
+    display: none;
+  }
+
+  .crumb {
+    min-width: 0;
+  }
+
+  .crumb b {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* The run controls wrap onto a second row rather than squeezing the traffic readout. */
+  .dock {
+    height: auto;
+    min-height: var(--rundock-h);
+    flex-wrap: wrap;
+    row-gap: 6px;
+    padding: 6px var(--space-3);
+  }
+
+  .dock > * {
+    flex-shrink: 0;
+  }
+
+  .traffic input[type="range"] {
+    width: 90px;
+  }
+
+  .tiles {
+    height: auto;
+    flex-wrap: wrap;
+  }
+
+  .tile {
+    flex: 1 1 110px;
+  }
+}

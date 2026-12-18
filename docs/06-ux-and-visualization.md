@@ -59,7 +59,10 @@ oldest waiting job has waited right now; Check solution measures the longest wai
   it shows an overview of the design (cost per component and how to work with the canvas). It folds to a
   narrow strip to give the canvas the full width. Both side panels can be resized by dragging their inner border (or with the
   arrow keys once it has focus); double-clicking the border restores the default width. Widths are saved
-  on the device. During a lesson the panel has a Lesson tab beside Inspect (§6.7).
+  on the device. During a lesson the panel has a Lesson tab beside Inspect (§6.7). On screens narrower than
+  1,100 px the side panels are capped at 200 and 280 px and cannot be dragged, the top bar's buttons show
+  icons only, the run controls wrap onto a second row and the metric tiles reflow; the editor targets
+  laptop and tablet widths, not phones.
 - **Canvas:** node cards with an icon, name, kind, a load bar with its percentage, and served and rejected
   rates (a queue shows jobs waiting and how long the oldest has waited; a worker, how busy it is and jobs done
   per second; a sharded database adds one small column per shard, filled and colored by that shard's load, so

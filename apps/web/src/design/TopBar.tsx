@@ -64,7 +64,7 @@ export function TopBar({
         <span className="wordmark-mark" aria-hidden="true">
           SD
         </span>
-        System Design Interactive
+        <span className="wordmark-text">System Design Interactive</span>
       </span>
       <span className="divider-v" />
       <ModeSwitch />
@@ -85,7 +85,7 @@ export function TopBar({
         ) : (
           <b>Sandbox</b>
         )}
-        <span className="faint">· saved on this device</span>
+        <span className="faint crumb-saved">· saved on this device</span>
       </span>
       <span className="spacer" />
       <button
@@ -93,9 +93,10 @@ export function TopBar({
         className="btn btn-ghost"
         onClick={() => setGlossaryOpen(true)}
         title="Every term used in lessons and problems, with its definition"
+        aria-label="Glossary"
       >
         <Icon name="book" small />
-        Glossary
+        <span className="btn-text">Glossary</span>
       </button>
       {glossaryOpen && <GlossarySheet onClose={() => setGlossaryOpen(false)} />}
       <button
@@ -125,9 +126,10 @@ export function TopBar({
           className="btn btn-ghost"
           onClick={() => load(problem.startingDesign)}
           title="Go back to the problem's starting design (can be undone)"
+          aria-label="Starting design"
         >
           <Icon name="reset" small />
-          Starting design
+          <span className="btn-text">Starting design</span>
         </button>
       ) : (
         <>
@@ -136,9 +138,10 @@ export function TopBar({
             className="btn btn-ghost"
             onClick={() => load(EMPTY_DESIGN)}
             title="Start an empty design"
+            aria-label="New"
           >
             <Icon name="file" small />
-            New
+            <span className="btn-text">New</span>
           </button>
           <select
             className="select"
@@ -163,9 +166,10 @@ export function TopBar({
             className="btn"
             onClick={() => input.current?.click()}
             title="Open a design file"
+            aria-label="Import"
           >
             <Icon name="upload" small />
-            Import
+            <span className="btn-text">Import</span>
           </button>
         </>
       )}
@@ -174,9 +178,10 @@ export function TopBar({
         className="btn"
         onClick={() => downloadDesign(design)}
         title="Save the design as a JSON file"
+        aria-label="Export"
       >
         <Icon name="download" small />
-        Export
+        <span className="btn-text">Export</span>
       </button>
       {children}
       <input

@@ -131,9 +131,12 @@ export function App() {
               disabled={check.state.status === "running"}
               onClick={() => check.start(solving, design)}
               title="Run every scenario with every seed and compare the results with the targets"
+              aria-label={check.state.status === "running" ? "Checking…" : "Check solution"}
             >
               <Icon name="check" small />
-              {check.state.status === "running" ? "Checking…" : "Check solution"}
+              <span className="btn-text">
+                {check.state.status === "running" ? "Checking…" : "Check solution"}
+              </span>
             </button>
           )}
         </TopBar>
