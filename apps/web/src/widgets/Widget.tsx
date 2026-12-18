@@ -12,6 +12,7 @@ import { ConsistentHashingWidget } from "./ConsistentHashingWidget";
 import { CountMinWidget } from "./CountMinWidget";
 import { ErrorBudgetWidget } from "./ErrorBudgetWidget";
 import { FanoutWidget } from "./FanoutWidget";
+import { InvertedIndexWidget } from "./InvertedIndexWidget";
 import { JitterWidget } from "./JitterWidget";
 import { LostUpdateWidget } from "./LostUpdateWidget";
 import { LsmTreeWidget } from "./LsmTreeWidget";
@@ -97,5 +98,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <CardinalityWidget />;
     case "jitter":
       return <JitterWidget />;
+    case "invertedIndex":
+      return <InvertedIndexWidget />;
   }
 }

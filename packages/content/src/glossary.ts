@@ -554,6 +554,11 @@ export const GLOSSARY = {
     definition:
       "A lock that expires on its own after a set time unless its holder renews it. If the holder crashes, the lease runs out and another machine can take over, so a crash never leaves something locked forever.",
   },
+  invertedIndex: {
+    term: "Inverted index",
+    definition:
+      "For each word, the list of documents that contain it (its postings). A search reads only the lists of its words and combines them, instead of reading every document.",
+  },
   deduplication: {
     term: "Deduplication",
     definition:

@@ -173,6 +173,7 @@ export const WIDGETS = [
   "collab",
   "cardinality",
   "jitter",
+  "invertedIndex",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

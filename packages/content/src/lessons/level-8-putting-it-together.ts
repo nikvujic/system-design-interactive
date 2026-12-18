@@ -2862,4 +2862,169 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
       },
     ],
   },
+  {
+    id: "lesson-60-search",
+    title: "Case study: searching posts",
+    level: 8,
+    summary:
+      "Finding posts by their words among billions: inverted indexes, splitting an index over machines, making new posts searchable in seconds, and ranking what comes back.",
+    concepts: ["search", "inverted-index", "sharding", "indexing-lag", "ranking"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Why not scan",
+        body: `A social network stores 50 billion posts and wants a search box that answers in a fraction of a second. The simplest search reads every post and keeps the ones containing the words, as a database does for "text contains coffee".`,
+        question: {
+          prompt: "Why does that not work here?",
+          options: [
+            {
+              text: "Every search would read all 50 billion posts, which takes far too long however the work is split.",
+              correct: true,
+              explanation:
+                "A normal index cannot help with a word in the middle of a text, so the database checks every row. Search needs a structure that goes from words to posts directly.",
+            },
+            {
+              text: "Databases cannot store text.",
+              correct: false,
+              explanation: "They store it fine; finding words inside it is what they are slow at.",
+            },
+            {
+              text: "It works if the posts are cached.",
+              correct: false,
+              explanation: "Reading 50 billion posts from memory is still far too slow for one search.",
+            },
+          ],
+        },
+      },
+      {
+        title: "From words to posts",
+        body: `An [[invertedIndex|inverted index]] keeps, for every word, the list of posts that contain it. A search for two words reads their two lists and keeps the posts on both.`,
+        widget: "invertedIndex",
+        question: {
+          prompt: "Why does this stay fast with billions of posts?",
+          options: [
+            {
+              text: "A search reads only its words' lists, whose length depends on how common the words are, not on how many posts exist; lists are kept sorted so they can be merged in one pass.",
+              correct: true,
+              explanation:
+                'Rare words have short lists, and common ones ("the", "and") are often skipped or handled specially. Sorted lists let two lists be intersected by walking both at once.',
+            },
+            {
+              text: "It stores every post twice.",
+              correct: false,
+              explanation:
+                "The index stores post numbers per word; the speed comes from reading only the relevant lists.",
+            },
+            {
+              text: "It only searches recent posts.",
+              correct: false,
+              explanation: "It covers every indexed post; recency is a ranking choice, covered later.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Too big for one machine",
+        body: `The index for 50 billion posts takes many machines. It can be split by post (each shard indexes its own share of the posts) or by word (each word's whole list lives on one shard).`,
+        question: {
+          prompt: "Why do most search systems split by post?",
+          options: [
+            {
+              text: "Every shard does an equal share of every search and the results are merged; split by word, a popular word overloads one shard, and a two-word search must combine lists from different machines.",
+              correct: true,
+              explanation:
+                "Asking all shards costs more calls per search, but each answers quickly from its smaller index, and adding posts spreads evenly. Replicas of each shard share the search load.",
+            },
+            {
+              text: "Splitting by word is impossible.",
+              correct: false,
+              explanation:
+                "It is possible and saves calls per search, but popular words and multi-word queries make it hard to balance.",
+            },
+            {
+              text: "Searches then only need one shard.",
+              correct: false,
+              explanation: "Split by post, any shard may hold a match, so searches go to all of them.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Searchable within seconds",
+        body: `People expect a post to be findable moments after it is published, but rewriting huge sorted lists for every new post would be slow.`,
+        question: {
+          prompt: "How do search systems add new posts quickly?",
+          options: [
+            {
+              text: "New posts go through a queue into a small in-memory index that is searched alongside the big one, and is merged into it in the background.",
+              correct: true,
+              explanation:
+                "It is the same idea as an [[lsmTree|LSM tree]]: write small and fast, merge later. The delay from publishing to being searchable, the indexing lag, is usually a second or two.",
+            },
+            {
+              text: "Rebuild the whole index every night.",
+              correct: false,
+              explanation: "Then a post would not be searchable for up to a day.",
+            },
+            {
+              text: "Search the new posts by scanning them.",
+              correct: false,
+              explanation: "Fine for a handful, but thousands of posts arrive every second.",
+            },
+          ],
+        },
+      },
+      {
+        title: "The best results first",
+        body: `A search for "coffee" matches millions of posts, and people look at the first ten.`,
+        question: {
+          prompt: "How does a search split by post find the best ten overall?",
+          options: [
+            {
+              text: "Each shard scores its matches (how well the words fit, how recent, how popular) and returns its own top ten; the results are merged and the best ten kept.",
+              correct: true,
+              explanation:
+                "It is the same merge as a leaderboard's top ten across shards: the overall best are always in some shard's own top ten.",
+            },
+            {
+              text: "Return the matches in the order they were posted.",
+              correct: false,
+              explanation: "Recency is one signal, but the newest post is rarely the most useful.",
+            },
+            {
+              text: "Each shard returns all its matches for the server to sort.",
+              correct: false,
+              explanation: "That sends millions of results across the network to keep ten.",
+            },
+          ],
+        },
+      },
+      {
+        title: "The index is a copy",
+        body: `Posts are stored in a database; the search index is built from them.`,
+        question: {
+          prompt: "What should happen if the index is lost or a bug corrupts it?",
+          options: [
+            {
+              text: "Rebuild it from the posts, the source of truth, while the old index or replicas keep serving.",
+              correct: true,
+              explanation:
+                "Because the index can always be rebuilt, it can be tuned for speed rather than durability, and changing how posts are indexed is a rebuild, not a migration of precious data.",
+            },
+            {
+              text: "Restore it from the users' memory of their posts.",
+              correct: false,
+              explanation: "The database already has every post; the index only needs to be computed again.",
+            },
+            {
+              text: "Treat the index as the only copy and back it up hourly.",
+              correct: false,
+              explanation: "Posts belong in a durable store; the index is derived data.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));
