@@ -125,11 +125,28 @@ export function buildDesign(
    * Ends a client's request at the node that answered or refused it: anything waiting for its end
    * hears the outcome, and a refused try may be sent again instead of counting as final.
    */
+  /** How long the client has waited for this try so far, with a timeout: time inside plus new travel. */
+  const waited = (request: SimRequest) =>
+    request.patience
+      ? sim.now - request.patience.start + (request.travel ?? 0) - request.patience.travelBefore
+      : 0;
+  /** The client stops waiting: the try failed, and is sent again if the client retries. */
+  const giveUp = (request: SimRequest) => {
+    request.timedOut = true;
+    request.settled = true;
+    if (request.retry?.()) return;
+    onClientResult(request, "rejected");
+  };
   const finish = (request: SimRequest, nodeId: string, outcome: Outcome) => {
     if (request.whenFinished) for (const finished of request.whenFinished) finished(outcome);
     particles?.done(request, nodeId, outcome, sim.now);
     // The client already gave up on it and counted it then.
     if (request.timedOut) return;
+    // An answer that arrives, with its travel, after the client stopped waiting is a timeout too.
+    if (request.patience && waited(request) >= request.patience.limit) {
+      giveUp(request);
+      return;
+    }
     request.settled = true;
     if (outcome === "rejected" && request.retry?.()) return;
     onClientResult(request, outcome);
@@ -568,22 +585,14 @@ export function buildDesign(
             if (!viaCdn) request.travel = (request.travel ?? 0) + trip;
           }
           if (current.timeoutMs > 0) {
-            const limit = ms(current.timeoutMs);
-            const start = sim.now;
-            // This try's time so far: time inside the system plus travel it has gathered on the way.
+            request.patience = { start: sim.now, travelBefore, limit: ms(current.timeoutMs) };
             const check = () => {
               if (request.settled) return;
-              const spent = sim.now - start + (request.travel ?? 0) - travelBefore;
-              if (spent < limit) {
-                sim.schedule(limit - spent, check);
-                return;
-              }
-              request.timedOut = true;
-              request.settled = true;
-              if (request.retry?.()) return;
-              onClientResult(request, "rejected");
+              const left = request.patience!.limit - waited(request);
+              if (left > 0) sim.schedule(left, check);
+              else giveUp(request);
             };
-            sim.schedule(limit, check);
+            check();
           }
           deliver(edgeIndex, request);
         };

@@ -7,7 +7,7 @@ const design = (
   rate: number,
   cores: number,
   serviceTime: object,
-  clients: { timeoutMs?: number; retries?: number; retryDelayMs?: number } = {},
+  clients: { timeoutMs?: number; retries?: number; retryDelayMs?: number; networkRoundTripMs?: number } = {},
 ): Design => {
   const result = parseDesign({
     schemaVersion: 2,
@@ -45,6 +45,13 @@ describe("client timeouts", () => {
     const result = run(design(1000, 4, { kind: "lognormal", medianMs: 2, p99Ms: 30 }, { timeoutMs: 10 }));
     expect(result.errorRate).toBeGreaterThan(0);
     expect(result.latency!.maxMs).toBeLessThanOrEqual(10.5);
+  });
+
+  it("count the users' network round trip as part of the wait", () => {
+    const thirty = { kind: "constant", ms: 30 };
+    // 100 ms of travel and 30 ms of work, with cores to spare so nothing waits: 130 ms in all.
+    expect(run(design(5, 64, thirty, { timeoutMs: 120, networkRoundTripMs: 100 })).errorRate).toBe(1);
+    expect(run(design(5, 64, thirty, { timeoutMs: 140, networkRoundTripMs: 100 })).errorRate).toBe(0);
   });
 
   it("send more work to the server when timed-out requests are retried", () => {

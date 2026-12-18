@@ -24,6 +24,11 @@ export interface SimRequest {
    * It is never refused, waits without taking a connection, and is not counted as served.
    */
   background?: boolean;
+  /**
+   * With a client timeout: when this try was sent, the travel it had gathered before, and how long the
+   * client waits, so its wait can be told at any moment (time inside the system plus new travel).
+   */
+  patience?: { start: Micros; travelBefore: Micros; limit: Micros };
   /** Set once the client has the request's outcome, so a timeout firing later does nothing. */
   settled?: boolean;
   /**
