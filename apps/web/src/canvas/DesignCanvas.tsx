@@ -247,12 +247,24 @@ export const DesignCanvas = memo(function DesignCanvas({
           fitView
           fitViewOptions={FIT_OPTIONS}
           onMoveStart={(event) => {
-            // Moves the app makes itself (fitting) have no event; only the user's own count.
+            // Moves without an event are fits, or the zoom buttons, which mark the view themselves.
             if (event) userMovedView.current = true;
           }}
         >
           <Background variant={BackgroundVariant.Dots} gap={32} size={1.2} />
-          <Controls showInteractive={false} />
+          {/* Fitting from the controls is welcome to keep refitting; zooming by hand is not. */}
+          <Controls
+            showInteractive={false}
+            onZoomIn={() => {
+              userMovedView.current = true;
+            }}
+            onZoomOut={() => {
+              userMovedView.current = true;
+            }}
+            onFitView={() => {
+              userMovedView.current = false;
+            }}
+          />
         </ReactFlow>
       </NodeActionsContext>
     </LiveStoreContext>
