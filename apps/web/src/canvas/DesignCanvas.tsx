@@ -14,6 +14,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { canConnect } from "../design/design-store";
+import { isTyping } from "../design/History";
 import { ANNOTATION_DRAG_TYPE, NODE_KIND_DRAG_TYPE, SKETCH_DRAG_TYPE } from "../design/Palette";
 import { nodeLock } from "../problems/locks";
 import { useOpenProblem } from "../problems/workspace-store";
@@ -197,6 +198,19 @@ export const DesignCanvas = memo(function DesignCanvas({
         : current,
     );
   }, [selectedId]);
+
+  // Escape clears the selection, as in other editors; the side panel goes back to the overview.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || isTyping(event.target)) return;
+      const deselect = <T extends { selected?: boolean }>(items: T[]) =>
+        items.some((item) => item.selected) ? items.map((item) => ({ ...item, selected: false })) : items;
+      setNodes(deselect);
+      setEdges(deselect);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const onNodesChange: OnNodesChange<CanvasNode> = (changes) =>
     setNodes((current) => changes.applyTo(current));

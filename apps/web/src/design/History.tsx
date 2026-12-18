@@ -16,7 +16,7 @@ export function historyShortcut(press: KeyPress): "undo" | "redo" | undefined {
 }
 
 /** Whether the key press goes to a text field, which has its own undo for what is typed. */
-function isTyping(target: EventTarget | null): boolean {
+export function isTyping(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
     (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
