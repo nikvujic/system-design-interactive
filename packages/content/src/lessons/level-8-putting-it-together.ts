@@ -2127,7 +2127,7 @@ The diagram counts twelve clicks; the letters are the clicks, in the minute they
           prompt: "Counting by the minute users clicked, what does waiting 30 seconds instead of 0 change?",
           options: [
             {
-              text: "No click is dropped as late, but the first minute's count is published 46 seconds later.",
+              text: "No click is dropped as late, but the first minute's count is published at 12:01:46 instead of 12:01:08.",
               correct: true,
               explanation:
                 "Waiting trades freshness for completeness. Counting by arrival time needs no waiting at all, but puts delayed clicks in the wrong minute, which is wrong for billing.",
