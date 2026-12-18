@@ -63,14 +63,17 @@ export function handle(spread: Spread): HandledEvent[] {
   });
 }
 
-/** Events (`step`) finished before an earlier event of the same order (`before`) had finished. */
+/**
+ * Events (`step`) whose handling started before an earlier event of the same order (`before`) was
+ * done: handled ahead of it, or alongside it on another consumer.
+ */
 export function outOfOrder(
   handled: readonly HandledEvent[],
 ): { order: string; step: number; before: number }[] {
   const found: { order: string; step: number; before: number }[] = [];
   for (const event of handled) {
     const earlier = handled.find(
-      (other) => other.order === event.order && other.step < event.step && other.finish > event.finish,
+      (other) => other.order === event.order && other.step < event.step && other.finish > event.start,
     );
     if (earlier) found.push({ order: event.order, step: event.step, before: earlier.step });
   }

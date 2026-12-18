@@ -4,11 +4,13 @@ import { allDoneAt, EVENTS, handle, outOfOrder } from "./ordering";
 describe("handle", () => {
   it("handles one order's events out of order when they are spread round robin", () => {
     // A's slow payment check (4 units) sits on one partition while its shipping event, on another,
-    // is done first; B's payment and shipping split the same way.
+    // is handled first; B's and C's payment and shipping split the same way.
     const handled = handle("roundRobin");
     expect(outOfOrder(handled)).toEqual([
       { order: "A", step: 3, before: 2 },
       { order: "B", step: 3, before: 2 },
+      // C's shipping starts on one consumer while its payment is still being handled on another.
+      { order: "C", step: 3, before: 2 },
     ]);
   });
 

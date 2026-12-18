@@ -97,7 +97,7 @@ export function OrderingWidget() {
           : late
               .map(
                 (l) =>
-                  `Order ${l.order} is ${STEP_NAME[l.step as 1 | 2 | 3]} before it is ${STEP_NAME[l.before as 1 | 2 | 3]}.`,
+                  `Order ${l.order}: “${STEP_NAME[l.step as 1 | 2 | 3]}” is handled before “${STEP_NAME[l.before as 1 | 2 | 3]}” is done.`,
               )
               .join(" ")}
       </p>
