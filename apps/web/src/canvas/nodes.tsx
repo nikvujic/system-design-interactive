@@ -235,7 +235,7 @@ function CacheNode({ data, id }: Props) {
   return (
     <Card
       node={node}
-      detail={`${node.capacityItems.toLocaleString("en-US")} items`}
+      detail={`${node.capacityItems.toLocaleString("en-US")} items${node.ttlSeconds > 0 ? ` · expire after ${node.ttlSeconds} s` : ""}${node.onMiss === "first_request_fetches" ? " · coalesced" : ""}`}
       heat={heat(m?.utilization)}
       inputs
     >

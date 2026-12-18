@@ -15,7 +15,7 @@ import {
 import { Sharding } from "./sharding";
 import type { Simulation } from "./simulation";
 import { type PoissonSource, startPoissonSource } from "./source";
-import { ms } from "./time";
+import { ms, seconds } from "./time";
 
 /** The running pieces of a design, by node id. */
 export interface BuiltDesign {
@@ -87,7 +87,10 @@ export function buildDesign(
   // Queues too, so workers can be attached to them whatever order the nodes come in.
   const queues = new Map<string, MessageQueue>();
   for (const node of design.nodes) {
-    if (node.type === "cache") caches.set(node.id, new LruCache(node.capacityItems, itemCount));
+    if (node.type === "cache") {
+      const ttl = node.ttlSeconds > 0 ? seconds(node.ttlSeconds) : undefined;
+      caches.set(node.id, new LruCache(node.capacityItems, itemCount, ttl));
+    }
     if (node.type === "queue") queues.set(node.id, new MessageQueue(sim, node.maxDepth));
   }
   /** Jobs get their own ids, below zero, so they never share one with a client's request. */
@@ -133,7 +136,29 @@ export function buildDesign(
     const cacheEdge = edgeTo(id, "cache");
     if (databaseEdge === undefined) return undefined;
     if (cacheEdge === undefined) return (request, reply) => ask(databaseEdge, request, reply);
-    const cache = caches.get(design.edges[cacheEdge]!.to)!;
+    const cacheId = design.edges[cacheEdge]!.to;
+    const cache = caches.get(cacheId)!;
+    const cacheNode = design.nodes.find((node) => node.id === cacheId);
+    const coalesce = cacheNode?.type === "cache" && cacheNode.onMiss === "first_request_fetches";
+    // With request coalescing: the items this server is fetching now, and the requests waiting for each.
+    const fetching = new Map<number, ((outcome: Outcome) => void)[]>();
+    const fetch = (request: SimRequest, reply: (outcome: Outcome) => void) => {
+      const item = request.item!;
+      const waiting = fetching.get(item);
+      if (waiting) {
+        waiting.push(reply);
+        return;
+      }
+      if (coalesce) fetching.set(item, []);
+      ask(databaseEdge, request, (query) => {
+        if (query === "ok") cache.store(item, sim.now);
+        reply(query);
+        const waiters = fetching.get(item);
+        fetching.delete(item);
+        // The waiting requests get the same answer, including a refusal.
+        for (const waiter of waiters ?? []) waiter(query);
+      });
+    };
     return (request, reply) => {
       if (request.write) {
         ask(databaseEdge, request, (query) => {
@@ -143,14 +168,11 @@ export function buildDesign(
         return;
       }
       ask(cacheEdge, request, (lookup) => {
-        if (lookup !== "ok" || cache.lookup(request.item!)) {
+        if (lookup !== "ok" || cache.lookup(request.item!, sim.now)) {
           reply(lookup);
           return;
         }
-        ask(databaseEdge, request, (query) => {
-          if (query === "ok") cache.store(request.item!);
-          reply(query);
-        });
+        fetch(request, reply);
       });
     };
   };

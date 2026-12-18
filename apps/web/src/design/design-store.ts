@@ -59,6 +59,8 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     capacityItems: 10_000,
     maxConnections: 10_000,
     lookupTime: { kind: "constant", ms: 0.01 },
+    ttlSeconds: 0,
+    onMiss: "every_request_fetches",
   }),
 };
 

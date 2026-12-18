@@ -145,6 +145,8 @@ describe("ruleViolations", () => {
               capacityItems: 1000,
               maxConnections: 1000,
               lookupTime: { kind: "constant", ms: 0.01 },
+              ttlSeconds: 0,
+              onMiss: "every_request_fetches",
             }
           : node,
       ),
@@ -163,6 +165,8 @@ describe("ruleViolations", () => {
           capacityItems: 1000,
           maxConnections: 1000,
           lookupTime: { kind: "constant", ms: 0.01 },
+          ttlSeconds: 0,
+          onMiss: "every_request_fetches" as const,
         },
       ],
     }));

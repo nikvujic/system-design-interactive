@@ -58,6 +58,8 @@ describe("cost", () => {
       capacityItems: 100_000,
       maxConnections: 10_000,
       lookupTime: { kind: "constant", ms: 0.01 },
+      ttlSeconds: 0,
+      onMiss: "every_request_fetches",
     };
     // 100,000 items x 10 KB = 1 GB.
     expect(nodeCost(cache)).toEqual({

@@ -95,6 +95,16 @@ describe("parseDesign", () => {
     expect(users).toMatchObject({ dataItems: 100_000, popularitySkew: 1 });
   });
 
+  it("gives a cache saved without expiry settings items that never expire, each fetched by every miss", () => {
+    const result = parseDraftDesign({
+      schemaVersion: DESIGN_SCHEMA_VERSION,
+      nodes: [cache("cache")],
+      edges: [],
+    });
+    if (!result.ok) throw new Error(result.errors.join("\n"));
+    expect(result.design.nodes[0]).toMatchObject({ ttlSeconds: 0, onMiss: "every_request_fetches" });
+  });
+
   it("points at the exact field when a value has the wrong type", () => {
     const design = validDesign();
     (design.nodes[2] as Record<string, unknown>).cores = "four";

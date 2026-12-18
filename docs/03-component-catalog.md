@@ -135,7 +135,17 @@ Hit ratio is **emergent**: it comes from size + key distribution + TTL. See engi
 **Implemented so far:** size in items (default 10,000), max connections (default 10,000) and lookup time (default
 0.01 ms, one lookup at a time, about 100,000 lookups/s). These are initial estimates. The network part of the
 latency is missing until connections have latency (engine §2.6), so hits are faster than in a real system. Only LRU
-eviction and a single cache node are supported, without TTL. A write removes its item from the cache.
+eviction and a single cache node are supported. A write removes its item from the cache.
+
+A time to live (`ttlSeconds`, default 0 for none) makes stored items expire: the next lookup after
+expiry misses, and the server fetches the item again and stores it with a fresh time to live; reading an
+item does not extend it. While a popular item is being fetched, every request for it misses too and,
+by default, sends its own database query, which is a cache stampede (thundering herd) when the query is
+slow. `onMiss: "first_request_fetches"` turns on request coalescing: on each server, only the first
+request that misses an item queries the database, and the others wait for that answer and share its
+outcome, including a refusal. Coalescing is per server, as in-process "single flight" is; a cluster-wide
+lock is not modeled. Random jitter on the time to live is not modeled either: in the simulation, items
+that expire together are refetched within a moment, so jitter made little difference to the load.
 
 ### Relational Database (Postgres/MySQL-like)
 | Config | Default (Medium) | Notes |

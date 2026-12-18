@@ -21,6 +21,8 @@ describe("quickSetting", () => {
       capacityItems: 10_000,
       maxConnections: 10_000,
       lookupTime: { kind: "constant", ms: 0.01 },
+      ttlSeconds: 0,
+      onMiss: "every_request_fetches",
     } as const;
     expect(quickSetting(cache)).toMatchObject({ label: "10,000 items", down: 5_000, up: 20_000 });
   });
@@ -32,6 +34,8 @@ describe("quickSetting", () => {
       capacityItems: 1,
       maxConnections: 10,
       lookupTime: { kind: "constant", ms: 0.01 },
+      ttlSeconds: 0,
+      onMiss: "every_request_fetches",
     } as const;
     expect(quickSetting(cache)).toMatchObject({ value: 1, down: 1, up: 2 });
   });

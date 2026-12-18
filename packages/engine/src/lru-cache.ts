@@ -1,3 +1,5 @@
+import type { Micros } from "./time";
+
 const NONE = -1;
 
 /**
@@ -6,11 +8,17 @@ const NONE = -1;
  *
  * The items form a linked list from most to least recently used, kept in two arrays indexed by item,
  * so every operation takes the same short time however large the cache is.
+ *
+ * With a time to live (`ttl`), each stored item expires: a lookup at or after its expiry time misses
+ * and removes it. Storing an item again, as a server does after fetching it, starts a new time to live;
+ * reading it does not.
  */
 export class LruCache {
   private readonly newer: Int32Array;
   private readonly older: Int32Array;
   private readonly stored: Uint8Array;
+  /** When each stored item expires, in simulated microseconds; only with a time to live. */
+  private readonly expiresAt: Float64Array | undefined;
   private newest = NONE;
   private oldest = NONE;
   private count = 0;
@@ -20,6 +28,8 @@ export class LruCache {
   constructor(
     private readonly capacity: number,
     itemCount: number,
+    /** How long a stored item stays valid. Without it, items stay until they are dropped. */
+    private readonly ttl?: Micros,
   ) {
     if (!Number.isInteger(capacity) || capacity < 1) {
       throw new RangeError(`capacity must be a positive integer, got ${capacity}`);
@@ -27,6 +37,7 @@ export class LruCache {
     this.newer = new Int32Array(itemCount).fill(NONE);
     this.older = new Int32Array(itemCount).fill(NONE);
     this.stored = new Uint8Array(itemCount);
+    this.expiresAt = ttl ? new Float64Array(itemCount) : undefined;
   }
 
   /** Items stored now. */
@@ -44,8 +55,9 @@ export class LruCache {
     return this.missCount;
   }
 
-  /** Whether the item is stored. Counts as a use of it. */
-  lookup(item: number): boolean {
+  /** Whether the item is stored and has not expired at `now`. Counts as a use of it. */
+  lookup(item: number, now: Micros = 0): boolean {
+    if (this.stored[item] === 1 && this.expiresAt && now >= this.expiresAt[item]!) this.remove(item);
     if (this.stored[item] !== 1) {
       this.missCount++;
       return false;
@@ -56,7 +68,8 @@ export class LruCache {
   }
 
   /** Stores an item as the most recently used, dropping the least recently used one if full. */
-  store(item: number): void {
+  store(item: number, now: Micros = 0): void {
+    if (this.expiresAt) this.expiresAt[item] = now + this.ttl!;
     // Two requests can miss the same item at the same time; the second finds it stored already.
     if (this.stored[item] === 1) {
       this.moveToFront(item);

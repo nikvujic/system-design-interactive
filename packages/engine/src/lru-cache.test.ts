@@ -88,3 +88,35 @@ describe("zipfPicker", () => {
     }
   });
 });
+
+describe("LruCache with a time-to-live", () => {
+  it("misses an item once its time-to-live has passed", () => {
+    const cache = new LruCache(10, 10, 1_000);
+    cache.store(4, 0);
+    expect(cache.lookup(4, 999)).toBe(true);
+    expect(cache.lookup(4, 1_000)).toBe(false);
+    expect(cache.size).toBe(0);
+    expect([cache.hits, cache.misses]).toEqual([1, 1]);
+  });
+
+  it("starts a fresh time-to-live when an item is stored again", () => {
+    const cache = new LruCache(10, 10, 1_000);
+    cache.store(4, 0);
+    cache.store(4, 800);
+    expect(cache.lookup(4, 1_500)).toBe(true);
+    expect(cache.lookup(4, 1_800)).toBe(false);
+  });
+
+  it("does not extend the time-to-live when an item is read", () => {
+    const cache = new LruCache(10, 10, 1_000);
+    cache.store(4, 0);
+    expect(cache.lookup(4, 900)).toBe(true);
+    expect(cache.lookup(4, 1_100)).toBe(false);
+  });
+
+  it("keeps items forever without a time-to-live", () => {
+    const cache = new LruCache(10, 10);
+    cache.store(4, 0);
+    expect(cache.lookup(4, Number.MAX_SAFE_INTEGER)).toBe(true);
+  });
+});
