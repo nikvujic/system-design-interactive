@@ -8,7 +8,7 @@ simulation** to see whether the design meets its targets: latency, error rate, a
 > editor with clients, load balancers, API gateways, CDNs, servers, databases (with read replicas), caches, object storage, queues and
 > workers, running a live
 > simulation. Phase 2, problem mode, is in progress: sixty interactive lessons teach the basics step by step,
-> and the first seventeen Foundations problems can be solved and checked in the browser. See the [Roadmap](docs/07-roadmap.md).
+> and the first eighteen Foundations problems can be solved and checked in the browser. See the [Roadmap](docs/07-roadmap.md).
 
 ## Getting started
 
