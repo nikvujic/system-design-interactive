@@ -1720,3 +1720,33 @@
 .canvas-stage .bloom-bits {
   max-width: 380px;
 }
+
+.partition-map {
+  display: block;
+  width: 100%;
+  max-width: 380px;
+  height: auto;
+  margin-top: var(--space-2);
+}
+
+.partition-split {
+  stroke: var(--danger);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.partition-replica {
+  fill: var(--bg-hover);
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+}
+
+.partition-ok {
+  fill: var(--ok);
+  font: 500 11px var(--font-sans);
+}
+
+.partition-refused {
+  fill: var(--danger);
+  font: 500 11px var(--font-sans);
+}

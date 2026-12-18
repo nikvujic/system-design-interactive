@@ -1080,7 +1080,10 @@ It is an array of bits, all 0 at first, and a few hash functions. Adding an item
       },
       {
         title: "The choice",
-        body: `The [[cap|CAP theorem]] says that during a partition a replicated system must choose: refuse some requests to stay consistent, or answer all of them and accept that copies may disagree. Which is right depends on what a wrong answer costs.`,
+        body: `The [[cap|CAP theorem]] says that during a partition a replicated system must choose: refuse some requests to stay consistent, or answer all of them and accept that copies may disagree. Which is right depends on what a wrong answer costs.
+
+Try both choices on the diagram, with a customer on each side of the partition booking the last seat, and move replicas from one side to the other.`,
+        widget: "partition",
         question: {
           prompt:
             "Which of these is best kept available during a partition, accepting that copies may briefly disagree?",

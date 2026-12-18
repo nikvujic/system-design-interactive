@@ -132,6 +132,7 @@ export const WIDGETS = [
   "bloomFilter",
   "lsmTree",
   "replication",
+  "partition",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

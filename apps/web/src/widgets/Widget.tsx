@@ -6,6 +6,7 @@ import { FanoutWidget } from "./FanoutWidget";
 import { LostUpdateWidget } from "./LostUpdateWidget";
 import { LsmTreeWidget } from "./LsmTreeWidget";
 import { NearbyWidget } from "./NearbyWidget";
+import { PartitionWidget } from "./PartitionWidget";
 import { QuorumWidget } from "./QuorumWidget";
 import { RateLimitWidget } from "./RateLimitWidget";
 import { ReplicationWidget } from "./ReplicationWidget";
@@ -37,5 +38,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <LsmTreeWidget />;
     case "replication":
       return <ReplicationWidget />;
+    case "partition":
+      return <PartitionWidget />;
   }
 }
