@@ -104,8 +104,10 @@ export function App() {
   // The simulation runs the design while it is valid, and restarts only when something it
   // simulates changes; moving a node or changing traffic does not restart it.
   const { runnable, problems, rates } = useCheckedDesign(design);
-  const simulation = useSimulation(runnable, rates);
-  useRunShortcuts(simulation, runnable !== undefined);
+  // While a lesson or problem is being chosen, the design behind the list is only a backdrop.
+  const simulated = choosing ? undefined : runnable;
+  const simulation = useSimulation(simulated, rates);
+  useRunShortcuts(simulation, simulated !== undefined);
   // A lesson's steps, or the open problem's guide once the learner asks for it.
   const walkthrough = learning ?? (solving && { id: solving.id, steps: solving.guide });
   const current = useCurrentStep(walkthrough, design, simulation.metrics);
@@ -203,7 +205,7 @@ export function App() {
                     widget={stageWidget}
                   />
                 )}
-                {design.nodes.length > 0 && problems.length > 0 && (
+                {!choosing && design.nodes.length > 0 && problems.length > 0 && (
                   <section role="alert" className="canvas-banner hint">
                     <strong style={{ color: "var(--warn)", display: "flex", gap: 6, alignItems: "center" }}>
                       <Icon name="warn" small />
@@ -241,7 +243,7 @@ export function App() {
             </div>
             <RunDock
               clients={clients}
-              running={runnable !== undefined}
+              running={simulated !== undefined}
               simulation={simulation}
               onRateChange={(node, requestsPerSecond) => updateNode({ ...node, requestsPerSecond })}
             />
@@ -262,6 +264,12 @@ export function App() {
             onChange={updateNode}
             onDelete={(id) => editing.remove([id], [])}
             onDeleteEdge={(key) => editing.remove([], [key])}
+            note={
+              choosing &&
+              (choosing === "lesson"
+                ? "Choose a lesson on the left. Its steps, and the settings of what you select, show here."
+                : "Choose a problem on the left. Its guide, and the settings of what you select, show here.")
+            }
             guide={
               current && {
                 label: guideLabel,

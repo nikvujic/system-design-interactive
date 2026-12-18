@@ -171,6 +171,11 @@ select {
   cursor: pointer;
 }
 
+/* Numbers line up in the monospace face; words read better in the text face. */
+.input:is([type="text"], [type="search"], :not([type])) {
+  font-family: var(--font-sans);
+}
+
 .input[aria-invalid="true"] {
   border-color: var(--danger);
 }

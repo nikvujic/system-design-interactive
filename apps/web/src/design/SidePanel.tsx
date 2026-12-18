@@ -22,6 +22,7 @@ export function SidePanel({
   onChange,
   onDelete,
   guide,
+  note,
   tab = "inspect",
   onTab,
 }: {
@@ -37,6 +38,8 @@ export function SidePanel({
   onDeleteEdge: (edgeKey: string) => void;
   /** The steps of a lesson or problem guide, with the tab's name. */
   guide?: { label: string; content: ReactNode } | undefined;
+  /** Shown instead of the Inspect tab's content while there is nothing to inspect, such as when choosing a lesson. */
+  note?: string | false | undefined;
   tab?: SideTab;
   onTab?: (tab: SideTab) => void;
 }) {
@@ -99,6 +102,10 @@ export function SidePanel({
       <div className="side-scroll" role="tabpanel" aria-label={shown === "guide" ? guide?.label : "Inspect"}>
         {shown === "guide" ? (
           guide?.content
+        ) : note ? (
+          <p className="hint section" style={{ borderBottom: 0 }}>
+            {note}
+          </p>
         ) : selected ? (
           <Inspector
             key={selected.id}

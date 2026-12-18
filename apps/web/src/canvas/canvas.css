@@ -113,10 +113,6 @@
   background: var(--text-muted);
 }
 
-.node-bar.queue > b {
-  background: var(--warn);
-}
-
 .node-pct {
   font: 500 11px / 14px var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -150,7 +146,7 @@
   border-color: var(--warn);
 }
 
-.node.busy .node-bar.load > b {
+.node.busy .node-bar > b {
   background: var(--warn);
 }
 

@@ -1555,6 +1555,11 @@
 .lesson-level {
   display: flex;
   justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.lesson-level > .faint {
+  flex: none;
 }
 
 .lesson-no-canvas {
