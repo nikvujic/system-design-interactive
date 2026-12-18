@@ -181,7 +181,9 @@ that every write keeps busy fall behind at the peak and one larger primary passe
 expiry sends dozens of identical slow queries and request coalescing passes, and a fourteenth on a
 retry storm, where apps that retry right away after a one-second spike save nobody and exponential backoff
 passes, and a fifteenth on a hot key, where one celebrity's posts overload one shard and a small cache passes
-while more shards cost more and still leave that shard nearly full, in `packages/content/src/problems/foundations.ts`. Problem 4 uses
+while more shards cost more and still leave that shard nearly full, and a sixteenth on images for faraway
+customers, where a CDN in front of object storage passes only once every image is marked cacheable (with the
+default 80%, one request in five still makes the long trip and holds the p99 over 200 ms), in `packages/content/src/problems/foundations.ts`. Problem 4 uses
 servers of different sizes rather than uneven request costs, which shows the same weakness of round robin
 more clearly. Each problem's hidden scenarios run 5 to 10% more traffic than the visible one, and its story
 says so. Problem 8's scenarios replay a short peak instead of steady traffic; its users' request rate is left
