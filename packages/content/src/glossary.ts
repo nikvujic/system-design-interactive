@@ -404,6 +404,16 @@ export const GLOSSARY = {
     definition:
       "A short text name for a rectangle on the map, where each extra character picks a smaller rectangle inside the previous one. Places in the same small rectangle share a longer prefix.",
   },
+  twoPhaseCommit: {
+    term: "Two-phase commit",
+    definition:
+      "A way to make several databases commit one change together: a coordinator asks each to prepare and promise, then tells all of them to commit only if every one agreed. A crashed coordinator can leave the others waiting with rows locked.",
+  },
+  saga: {
+    term: "Saga",
+    definition:
+      "A change spread over several services as a series of local transactions, each with an action that undoes it. If a step fails, the steps already done are undone in reverse order.",
+  },
   seed: {
     term: "Seed",
     definition:

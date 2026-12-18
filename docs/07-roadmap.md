@@ -61,7 +61,7 @@ three seeds, bottleneck detection v1 with a result report, and problems 1 to 9 a
 from scratch). The local check goes
 further than planned: it also runs the hidden scenarios, in the browser. In place of learn cards, the concepts
 are taught by interactive lessons: step-by-step explanations with tasks on the canvas that the app detects,
-thirty-four of them so far, and a glossary whose definitions appear wherever a term is used. The outside test with
+thirty-five of them so far, and a glossary whose definitions appear wherever a term is used. The outside test with
 five people remains.
 
 ---

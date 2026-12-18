@@ -255,7 +255,7 @@ and running the design the learner starts the step with must not. A task without
 concerns the run asks the learner to watch, so running the starting design must complete it. The numbers
 quoted in lesson text come from these runs.
 
-**Implemented so far:** thirty-four Foundations lessons in `packages/content/src/lessons/`, one file per level: a first
+**Implemented so far:** thirty-five Foundations lessons in `packages/content/src/lessons/`, one file per level: a first
 design built on an empty canvas, requests and capacity, latency and percentiles, load balancing, bottlenecks,
 caching, read replicas, files in object storage served through a CDN, what decides a cache's hit rate (size, popularity and writes), and queues (why a
 bigger queue cannot fix overload, failing fast, and room for bursts), connection limits, doing slow work later
@@ -263,7 +263,7 @@ through a message queue and workers, quorums in leaderless replication (R + W > 
 sharding with consistent hashing, choosing a shard key, transactions and lost updates, storage engines (B-trees and LSM trees), replication
 modes and lag, retries (backoff, jitter, retry budgets and
 idempotency), rate limiting with a token bucket, caching writes and expiry, delivery guarantees for queued
-jobs, network partitions and CAP, leader election and split brain, indexes and data models, unique IDs across machines, timeouts and circuit
+jobs, network partitions and CAP, leader election and split brain, indexes and data models, unique IDs across machines, transactions across services (two-phase commit and sagas), timeouts and circuit
 breakers, back-of-the-envelope estimates, approaching a design interview, a URL shortener case study that mixes questions with canvas tasks, a news feed case study on fan-out, a chat system case study, a ride-sharing case study on finding nearby drivers, and a payments case study on idempotency keys, ledgers and the outbox. Two steps carry
 figures: latency against utilization, and hit rate against cache size.
 
