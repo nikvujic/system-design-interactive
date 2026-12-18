@@ -2066,6 +2066,32 @@ button.problem-number:hover {
   background: var(--danger-soft);
 }
 
+/* A synced file's chunks; the ones the server lacks, and so uploads, stand out. */
+.chunk-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chunk-list li {
+  padding: 1px 4px;
+  font: 500 11px / 18px var(--font-mono);
+  white-space: pre;
+  color: var(--text-muted);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+}
+
+.chunk-list li.upload {
+  color: var(--text);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
 .layout-compare {
   display: grid;
   grid-template-columns: 1fr 1fr;

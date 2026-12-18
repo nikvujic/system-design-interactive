@@ -5,6 +5,7 @@ import { BloomFilterWidget } from "./BloomFilterWidget";
 import { BookingWidget } from "./BookingWidget";
 import { BreakerWidget } from "./BreakerWidget";
 import { BulkheadWidget } from "./BulkheadWidget";
+import { ChunkingWidget } from "./ChunkingWidget";
 import { ConsistentHashingWidget } from "./ConsistentHashingWidget";
 import { ErrorBudgetWidget } from "./ErrorBudgetWidget";
 import { FanoutWidget } from "./FanoutWidget";
@@ -79,5 +80,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <StorageLayoutWidget />;
     case "booking":
       return <BookingWidget />;
+    case "chunking":
+      return <ChunkingWidget />;
   }
 }

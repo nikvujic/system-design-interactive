@@ -509,6 +509,16 @@ export const GLOSSARY = {
     definition:
       "A 128-bit identifier that any machine can create on its own, usually mostly random, so two machines practically never pick the same one. Some versions start with the time, so they sort by when they were made.",
   },
+  deduplication: {
+    term: "Deduplication",
+    definition:
+      "Storing identical data only once. Chunks named by a hash of their contents make it easy: two chunks with the same name are the same, so the second is never stored or uploaded again.",
+  },
+  longPolling: {
+    term: "Long polling",
+    definition:
+      "A client sends a request that the server holds open until it has something new to say, or until a timeout; the client then sends the next one. Changes arrive quickly without a stream of empty answers.",
+  },
   objectStorage: {
     term: "Object storage",
     definition:

@@ -328,3 +328,27 @@ export const gatewayInFront = (rate: number, rateLimitPerSecond: number) =>
     ],
     [edge("users", "gateway"), edge("gateway", "lb"), edge("lb", "api-1"), edge("lb", "api-2")],
   );
+
+/**
+ * A file sync service: devices send 300 metadata requests a second (listing folders, recording new
+ * versions) and 400 chunk uploads a second. The 16-core app server spends about 20 ms on either.
+ * With `direct`, chunk uploads go straight to object storage instead of through the app server.
+ */
+export const fileSync = (direct: boolean) =>
+  design(
+    [
+      { ...clients(300), id: "sync", writeShare: 0 },
+      { ...clients(400), id: "uploads", writeShare: 0 },
+      {
+        ...server("api", 16),
+        queueCapacity: 200,
+        serviceTime: { kind: "lognormal" as const, medianMs: 20, p99Ms: 80 },
+      },
+      {
+        id: "blocks",
+        type: "object_storage" as const,
+        responseTime: { kind: "lognormal" as const, medianMs: 40, p99Ms: 150 },
+      },
+    ],
+    [edge("sync", "api"), edge("uploads", direct ? "blocks" : "api")],
+  );

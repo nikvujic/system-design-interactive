@@ -96,4 +96,9 @@ export function testSteps(
     for (const text of texts)
       for (const id of termsIn(text)) expect(GLOSSARY, `[[${id}]]`).toHaveProperty(id);
   });
+
+  it("keeps glossary terms out of answer options, which are buttons themselves", () => {
+    const options = steps.flatMap((step) => step.question?.options.map((o) => o.text) ?? []);
+    for (const text of options) expect(termsIn(text), text).toEqual([]);
+  });
 }
