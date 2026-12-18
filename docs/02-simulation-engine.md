@@ -286,8 +286,6 @@ suite checks that retries cannot raise the number of requests a full server answ
 that retries which wait out a short burst recover nearly all the requests it refused, far more with jitter than
 with one fixed wait.
 
----
-
 **Implemented so far: changing settings during a run.** `LiveRun.retune(design)` applies a design whose
 structure matches the running one (`structureKey`: the same nodes and connections, and the same settings that
 decide how the simulation is built) from the current simulated time on. Servers, databases (with their replicas or
