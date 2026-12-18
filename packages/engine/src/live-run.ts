@@ -8,6 +8,7 @@ import { createStream } from "./random";
 import type { ReplicaTotals, Replication } from "./replication";
 import { hitRate, type LatencySummary, share, summarizeLatency } from "./run-design";
 import type { Server, SimRequest } from "./server";
+import type { Sharding } from "./sharding";
 import { Simulation } from "./simulation";
 import type { PoissonSource } from "./source";
 import { MICROS_PER_MS, MICROS_PER_SECOND, type Micros, ms, seconds } from "./time";
@@ -43,6 +44,11 @@ export interface LiveNodeMetrics {
   replicaUtilization?: number;
   staleReadShare?: number;
   replicationLagMs?: number;
+  /**
+   * Databases with more than one shard only, over the window: each shard's share of busy cores.
+   * `utilization` is then the busiest shard's, and the per-second counts add up all shards.
+   */
+  shardUtilization?: number[];
   /** Caches only, over the window: share of lookups that found their item, or `undefined` without lookups. */
   hitRate?: number;
   /** Caches only, right now: items stored. */
@@ -128,6 +134,7 @@ export class LiveRun {
   private readonly servers: Map<string, Server>;
   private readonly caches: Map<string, LruCache>;
   private readonly replications: Map<string, Replication>;
+  private readonly shardings: Map<string, Sharding>;
   private readonly queues: Map<string, MessageQueue>;
   private readonly sources: Map<string, PoissonSource>;
   private readonly buckets: Bucket[] = [];
@@ -156,6 +163,7 @@ export class LiveRun {
     this.servers = built.servers;
     this.caches = built.caches;
     this.replications = built.replications;
+    this.shardings = built.shardings;
     this.queues = built.queues;
     this.sources = built.sources;
     this.startBucket();
@@ -260,6 +268,28 @@ export class LiveRun {
             oldestJobAgeMs: queue.oldestAge / MICROS_PER_MS,
           };
         }
+        const sharding = this.shardings.get(node.id);
+        if (sharding) {
+          const totals = sharding.totals;
+          const atStart = totals.map((_, i) => first.servers.get(`${node.id}#shard-${i + 1}`)!);
+          const sum = (pick: (shard: { completed: number; rejected: number }) => number) =>
+            totals.reduce((total, shard, i) => total + pick(shard) - pick(atStart[i]!), 0);
+          const shardUtilization = totals.map((shard, i) =>
+            covered === 0
+              ? 0
+              : (shard.busyCoreMicros - atStart[i]!.busyCoreMicros) / (now - first.start) / sharding.cores,
+          );
+          return {
+            id: node.id,
+            type: node.type,
+            completedPerSecond: perSecond(sum((shard) => shard.completed)),
+            rejectedPerSecond: perSecond(sum((shard) => shard.rejected)),
+            utilization: Math.max(...shardUtilization),
+            inService: sharding.shards.reduce((total, shard) => total + shard.inService, 0),
+            queueLength: sharding.shards.reduce((total, shard) => total + shard.queueLength, 0),
+            shardUtilization,
+          };
+        }
         const server = this.servers.get(node.id);
         if (node.type === "load_balancer" || !server) return { id: node.id, type: node.type };
         const stats = server.stats;
@@ -352,6 +382,11 @@ export class LiveRun {
       const misses = cache?.misses ?? 0;
       const replicas = this.replications.get(id)?.totals;
       servers.set(id, { completed, rejected, failed, busyCoreMicros, hits, misses, replicas });
+    }
+    for (const [id, sharding] of this.shardings) {
+      sharding.totals.forEach((shard, i) => {
+        servers.set(`${id}#shard-${i + 1}`, { ...shard, failed: 0, hits: 0, misses: 0 });
+      });
     }
     for (const [id, queue] of this.queues) {
       const { accepted, rejected } = queue.stats;

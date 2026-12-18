@@ -40,6 +40,7 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     cores: 4,
     maxConnections: 200,
     readReplicas: 0,
+    shards: 1,
     readTime: { kind: "lognormal", medianMs: 0.5, p99Ms: 2.5 },
     writeTime: { kind: "lognormal", medianMs: 2, p99Ms: 6 },
   }),

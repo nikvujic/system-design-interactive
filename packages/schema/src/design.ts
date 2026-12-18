@@ -238,6 +238,20 @@ export const DatabaseNodeSchema = z
             "Copies of the database, each with the same cores and connections, that answer the reads. Writes still go to the main database (the primary), which then copies every change to each replica. Until a replica has applied a change, it returns the old data.",
         }),
       ),
+    /** Separate databases that each hold part of the data, chosen by the item a request asks for. */
+    shards: z
+      .number()
+      .int()
+      .min(1)
+      .max(8)
+      .default(1)
+      .meta(
+        field({
+          title: "Shards",
+          description:
+            "Splits the data across this many databases, each with the cores and connections set here. Every request goes to the one shard that holds its item, so reads and writes are both shared out. A very popular item still lands on a single shard.",
+        }),
+      ),
     readTime: ServiceTimeSchema.meta(
       field({
         title: "Read time",
@@ -255,6 +269,10 @@ export const DatabaseNodeSchema = z
   .refine((database) => database.maxConnections >= database.cores, {
     message: "Max connections must be at least the number of cores",
     path: ["maxConnections"],
+  })
+  .refine((database) => database.shards === 1 || database.readReplicas === 0, {
+    message: "A sharded database cannot have read replicas yet",
+    path: ["readReplicas"],
   });
 
 export const CacheNodeSchema = z.object({

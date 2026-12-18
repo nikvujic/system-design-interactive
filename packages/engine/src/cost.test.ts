@@ -16,6 +16,7 @@ const database = (readReplicas: number): Node => ({
   cores: 4,
   maxConnections: 200,
   readReplicas,
+  shards: 1,
   readTime: { kind: "constant", ms: 1 },
   writeTime: { kind: "constant", ms: 2 },
 });

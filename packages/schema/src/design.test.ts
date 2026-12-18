@@ -411,6 +411,7 @@ describe("migrateDesign", () => {
       cores: 4,
       maxConnections: 200,
       readReplicas: 0,
+      shards: 1,
       readTime: { kind: "constant", ms: 1 },
       writeTime: { kind: "constant", ms: 1 },
     });

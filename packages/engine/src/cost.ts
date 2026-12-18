@@ -10,7 +10,7 @@ export const PRICES = {
   version: "2026-12-initial-estimates",
   /** A general-purpose virtual machine: roughly $0.04 per core-hour. */
   serverPerCore: 30,
-  /** A managed database costs about twice a plain machine of the same size; replicas cost the same as the primary. */
+  /** A managed database costs about twice a plain machine of the same size; replicas and shards each cost the same as the primary. */
   databasePerCore: 60,
   /** A managed cache: a small fixed price per node plus its memory. */
   cacheBase: 25,
@@ -58,8 +58,15 @@ export function nodeCost(node: Node): NodeCost {
         explanation: `${node.cores} cores × ${dollars(PRICES.serverPerCore)}`,
       };
     case "database": {
-      const copies = 1 + node.readReplicas;
       const perCopy = `${node.cores} cores × ${dollars(PRICES.databasePerCore)}`;
+      if (node.shards > 1) {
+        return {
+          id,
+          monthly: node.shards * node.cores * PRICES.databasePerCore,
+          explanation: `${node.shards} shards × ${perCopy}`,
+        };
+      }
+      const copies = 1 + node.readReplicas;
       const replicas = `${node.readReplicas} replica${node.readReplicas === 1 ? "" : "s"}`;
       return {
         id,

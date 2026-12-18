@@ -45,6 +45,12 @@ export interface NodeResult {
   replicas?: { count: number; completed: number; rejected: number; utilization: number };
   staleReadShare?: number;
   /**
+   * Databases with more than one shard only: each shard's queries answered and refused, and its
+   * share of busy cores. `completed` and `rejected` above add up all shards, and `utilization` is
+   * the busiest shard's, because that shard is the first to run out.
+   */
+  shards?: { completed: number; rejected: number; utilization: number }[];
+  /**
    * Queues only: `completed` and `rejected` count jobs taken in and refused; these are the jobs still
    * waiting at the end of the run and how long the oldest of them had waited, in milliseconds.
    */
@@ -124,9 +130,15 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     else jobs.failed++;
   };
 
-  const { servers, caches, replications, queues, sources } = buildDesign(sim, design, options.seed, record, {
-    onJobResult: recordJob,
-  });
+  const { servers, caches, replications, shardings, queues, sources } = buildDesign(
+    sim,
+    design,
+    options.seed,
+    record,
+    {
+      onJobResult: recordJob,
+    },
+  );
   sim.schedule(warmupEnd, () => {
     for (const queue of queues.values()) queue.resetLongestWait();
   });
@@ -155,6 +167,22 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
           rejected: queue.stats.rejected,
           jobsWaitingAtEnd: queue.depth,
           oldestJobAgeMs: queue.oldestAge / MICROS_PER_MS,
+        };
+      }
+      const sharding = shardings.get(node.id);
+      if (sharding) {
+        const shards = sharding.shards.map((shard) => {
+          const { completed, rejected, utilization } = shard.stats;
+          return { completed, rejected, utilization };
+        });
+        return {
+          id: node.id,
+          type: node.type,
+          completed: shards.reduce((sum, shard) => sum + shard.completed, 0),
+          rejected: shards.reduce((sum, shard) => sum + shard.rejected, 0),
+          utilization: Math.max(...shards.map((shard) => shard.utilization)),
+          averageInFlight: sharding.shards.reduce((sum, shard) => sum + shard.stats.averageInFlight, 0),
+          shards,
         };
       }
       const server = servers.get(node.id);

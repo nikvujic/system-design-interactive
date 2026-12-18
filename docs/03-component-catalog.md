@@ -151,8 +151,15 @@ eviction and a single cache node are supported, without TTL. A write removes its
 
 **Implemented so far:** cores (default 4), max connections (default 200), read time (default median 0.5 ms,
 p99 2.5 ms, about 6,000 reads/s on 4 cores), write time (default median 2 ms, p99 6 ms) and up to 5 read replicas
-(default 0) with the same settings. These are initial estimates. Memory (and so the buffer hit ratio), failover and
-sharding are not modeled.
+(default 0) with the same settings. These are initial estimates. Memory (and so the buffer hit ratio) and failover
+are not modeled.
+
+Sharding is implemented as hash sharding by data item: up to 8 shards (default 1), each a separate database with
+the configured cores and connections. A request's item decides its shard, through a multiplicative hash so that the
+most popular items do not sit together. Shard load therefore follows the clients' popularity skew, and a single very
+popular item keeps one shard busy however many there are. The node's utilization is its busiest shard's, and runs
+report every shard separately. Range sharding, resharding while running, and read replicas on a sharded database
+are not supported yet; the schema refuses shards combined with replicas.
 
 ### NoSQL / Key-Value Store (DynamoDB/Cassandra-like)
 Partitioned by key, horizontally scalable, per-partition throughput limits (hot partitions!),
@@ -233,7 +240,7 @@ Displayed as "$/month at this traffic level". Cost is part of every problem's sc
 | Component | Price per month |
 |---|---|
 | Server | $30 per core |
-| Database | $60 per core, for the primary and for each read replica |
+| Database | $60 per core, for the primary and for each read replica or shard |
 | Cache | $25, plus $15 per GB of memory, estimated at 10 KB per item |
 | Worker | $30 per core, like a server |
 | Queue | $10 flat; per-message charges are not modeled |

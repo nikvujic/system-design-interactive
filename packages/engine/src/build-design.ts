@@ -12,6 +12,7 @@ import {
   lognormalServiceTime,
   type ServiceTime,
 } from "./service-time";
+import { Sharding } from "./sharding";
 import type { Simulation } from "./simulation";
 import { type PoissonSource, startPoissonSource } from "./source";
 import { ms } from "./time";
@@ -24,6 +25,8 @@ export interface BuiltDesign {
   caches: Map<string, LruCache>;
   /** The read replicas of each database that has them. */
   replications: Map<string, Replication>;
+  /** The shards of each database that has more than one. Such a database is not in `servers`. */
+  shardings: Map<string, Sharding>;
   /** Message queues, by node id. Their workers are in `servers`. */
   queues: Map<string, MessageQueue>;
   sources: Map<string, PoissonSource>;
@@ -153,9 +156,12 @@ export function buildDesign(
   };
   const sources = new Map<string, PoissonSource>();
   const replications = new Map<string, Replication>();
-  // Requests need a data item when a cache looks it up or replicas track which items are out of date.
+  const shardings = new Map<string, Sharding>();
+  // Requests need a data item when a cache looks it up, replicas track which items are out of date
+  // or shards decide where an item lives.
   const needsItems =
-    caches.size > 0 || design.nodes.some((node) => node.type === "database" && node.readReplicas > 0);
+    caches.size > 0 ||
+    design.nodes.some((node) => node.type === "database" && (node.readReplicas > 0 || node.shards > 1));
 
   for (const node of design.nodes) {
     switch (node.type) {
@@ -188,6 +194,20 @@ export function buildDesign(
           queueCapacity: node.maxConnections - node.cores,
           serviceTime: (rng, request) => (request.write ? write(rng) : read(rng)),
         };
+        if (node.shards > 1) {
+          const shards = Array.from(
+            { length: node.shards },
+            (_, i) =>
+              // "#" cannot appear in a node id, so a shard's stream never coincides with a node's.
+              new Server(sim, config, createStream(seed, `${node.id}#shard-${i + 1}`), (request, outcome) =>
+                request.reply!(outcome),
+              ),
+          );
+          const sharding = new Sharding(shards);
+          shardings.set(node.id, sharding);
+          receivers.set(node.id, (request) => sharding.receive(request));
+          break;
+        }
         const replication = node.readReplicas > 0 ? new Replication(sim, itemCount) : undefined;
         const database = new Server(sim, config, createStream(seed, node.id), (request, outcome) => {
           if (outcome === "ok" && request.write) replication?.commit(request.item!);
@@ -321,5 +341,5 @@ export function buildDesign(
       }
     }
   }
-  return { servers, caches, replications, queues, sources };
+  return { servers, caches, replications, shardings, queues, sources };
 }
