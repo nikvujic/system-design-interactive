@@ -142,6 +142,7 @@ export const WIDGETS = [
   "migration",
   "bulkhead",
   "tail",
+  "regions",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

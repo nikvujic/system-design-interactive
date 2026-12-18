@@ -16,6 +16,7 @@ import { OutboxWidget } from "./OutboxWidget";
 import { PartitionWidget } from "./PartitionWidget";
 import { QuorumWidget } from "./QuorumWidget";
 import { RateLimitWidget } from "./RateLimitWidget";
+import { RegionsWidget } from "./RegionsWidget";
 import { ReplicationWidget } from "./ReplicationWidget";
 import { RetriesWidget } from "./RetriesWidget";
 import { ShardKeysWidget } from "./ShardKeysWidget";
@@ -67,5 +68,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <BulkheadWidget />;
     case "tail":
       return <TailWidget />;
+    case "regions":
+      return <RegionsWidget />;
   }
 }

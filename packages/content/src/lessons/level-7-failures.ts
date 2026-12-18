@@ -917,4 +917,128 @@ Each backend is slow only 1% of the time: its [[p99]]. Drag the slider in the di
       },
     ],
   },
+  {
+    id: "lesson-47-regions",
+    title: "When a whole region fails",
+    level: 7,
+    summary:
+      "What a second region protects against, and the trade-off between how much data a regional failover loses, how long it takes, and what it costs every write.",
+    concepts: ["regions", "failover", "rpo", "rto", "active-active", "dns"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Two numbers for a disaster",
+        body: `Spare servers and replicas protect against one machine failing. A whole [[region]] can fail too, from a power or network fault, or a bad change rolled out everywhere at once. Plans for that are judged by two numbers: the [[rpo|RPO]], how much recent data may be lost, and the [[rto|RTO]], how long users may be cut off.
+
+Start with nightly backups copied to another region.`,
+        widget: "regions",
+        question: {
+          prompt: "With nightly backups only, what does losing the region cost?",
+          options: [
+            {
+              text: "Up to a day of writes, and hours to restore the backup before anyone is served again.",
+              correct: true,
+              explanation:
+                "On average the last backup is half a day old: at 200 writes a second, millions of writes. And restoring a large database takes hours. Backups protect against losing everything, not against a long outage.",
+            },
+            {
+              text: "A few seconds of writes and a minute of downtime.",
+              correct: false,
+              explanation: "That needs a standby that is kept up to date continuously, not a nightly copy.",
+            },
+            {
+              text: "Nothing, since the backup is in another region.",
+              correct: false,
+              explanation:
+                "Everything written since the backup is gone, and the service is down while it is restored.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A standby region",
+        body: `A standby region runs a copy of the database, kept up to date by replication. With asynchronous replication, the main region confirms a write before the standby has it, so the standby trails by its [[replicationLag|replication lag]]. When the main region fails, the standby is promoted and traffic is sent to it.
+
+Pick the asynchronous standby, then try both lags.`,
+        widget: "regions",
+        question: {
+          prompt: "With a 2-second lag, how many confirmed writes are lost when the main region fails?",
+          options: [
+            {
+              text: "About 400: the 2 seconds of writes at 200 a second that had not reached the standby.",
+              correct: true,
+              explanation:
+                "Users were told those writes were saved, and they are gone. Synchronous replication avoids this by waiting for the standby before confirming, which adds a cross-region round trip to every write.",
+            },
+            {
+              text: "None: replication copies every write.",
+              correct: false,
+              explanation:
+                "It copies every write eventually. The ones still on their way when the region fails never arrive.",
+            },
+            {
+              text: "All writes since the standby was set up.",
+              correct: false,
+              explanation: "The standby has everything except the last few seconds.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Why failover takes minutes",
+        body: `Even with an up-to-date standby, users wait: health checks must notice the failure, the standby must be promoted, and DNS must point users at the new region. Resolvers may keep the old answer for as long as its [[dnsTtl|DNS TTL]]. Try the two TTLs.`,
+        widget: "regions",
+        question: {
+          prompt: "Why not set the DNS TTL to one second, so users move at once?",
+          options: [
+            {
+              text: "Every user's resolver would ask DNS again almost every second, adding load and a lookup delay, and some resolvers ignore very short TTLs anyway.",
+              correct: true,
+              explanation:
+                "Short TTLs of 30 to 60 seconds are a common compromise. Some setups avoid DNS changes entirely with a global load balancer or anycast addresses that move traffic within seconds.",
+            },
+            {
+              text: "DNS does not allow TTLs under five minutes.",
+              correct: false,
+              explanation: "It allows them; the cost is more lookups, and not every resolver honours them.",
+            },
+            {
+              text: "It would make no difference to the downtime.",
+              correct: false,
+              explanation:
+                "The TTL is part of the downtime: users keep reaching the dead region until their cached answer expires.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Both regions active",
+        body: `In an [[activeActive|active-active]] setup, both regions serve users all the time, each taking writes and replicating them to the other. When one fails, nothing needs promoting: its users are moved to the region already running. Pick it in the diagram.`,
+        widget: "regions",
+        question: {
+          prompt: "Active-active fails over fastest. What new problem does it bring?",
+          options: [
+            {
+              text: "Two users can change the same record in different regions at once, and the regions must resolve the conflict.",
+              correct: true,
+              explanation:
+                "With writes in both places and asynchronous replication, conflicting changes are possible. Systems avoid them by giving each record a home region, or resolve them with rules such as last write wins or version vectors.",
+            },
+            {
+              text: "It cannot use replication.",
+              correct: false,
+              explanation: "It replicates in both directions; that is where conflicts come from.",
+            },
+            {
+              text: "It loses more data than a standby.",
+              correct: false,
+              explanation:
+                "It loses about as much: the writes made in the failed region that had not been copied yet.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));

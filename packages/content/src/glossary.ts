@@ -111,6 +111,31 @@ export const GLOSSARY = {
     definition:
       "A guarantee that after you change something, your own later reads show the change, even if other users may still briefly see the old value.",
   },
+  region: {
+    term: "Region",
+    definition:
+      "A cloud provider's group of data centres in one geographic area, such as Frankfurt. Regions fail independently, so running in two protects against losing one.",
+  },
+  rpo: {
+    term: "RPO",
+    definition:
+      "Recovery point objective: how much recent data a failure may lose, measured as time. An RPO of zero means no confirmed write may be lost.",
+  },
+  rto: {
+    term: "RTO",
+    definition:
+      "Recovery time objective: how long a service may be unavailable after a failure before it is back.",
+  },
+  activeActive: {
+    term: "Active-active",
+    definition:
+      "Running a service in several places that all serve users at once, rather than keeping one on standby. Failover is fast, but writes in several places can conflict.",
+  },
+  dnsTtl: {
+    term: "DNS TTL",
+    definition:
+      "How long resolvers may cache a DNS answer. After a switch to a new address, some users keep reaching the old one until their cached answer expires.",
+  },
   failover: {
     term: "Failover",
     definition:

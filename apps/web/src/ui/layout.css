@@ -1962,3 +1962,7 @@
   max-width: 320px;
   accent-color: var(--learn);
 }
+
+.widget .figure-table th[scope="row"] {
+  text-align: left;
+}
