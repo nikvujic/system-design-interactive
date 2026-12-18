@@ -1579,3 +1579,61 @@
   stroke: var(--danger);
   stroke-width: 2;
 }
+
+.lsm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.lsm-levels {
+  list-style: none;
+  margin: var(--space-2) 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.lsm-levels li {
+  display: grid;
+  gap: 3px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.lsm-levels li.checked {
+  border-color: var(--learn);
+}
+
+.lsm-entries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-height: 20px;
+}
+
+.lsm-entry {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-hover);
+  font: 500 12px / 18px var(--font-mono);
+}
+
+.lsm-entry small {
+  font-size: 9px;
+  color: var(--text-faint);
+}
+
+.lsm-entry.found {
+  background: var(--learn-soft);
+  outline: 1px solid var(--learn);
+}
+
+.lsm-read {
+  display: grid;
+  gap: 4px;
+}

@@ -4,6 +4,7 @@ import { BloomFilterWidget } from "./BloomFilterWidget";
 import { ConsistentHashingWidget } from "./ConsistentHashingWidget";
 import { FanoutWidget } from "./FanoutWidget";
 import { LostUpdateWidget } from "./LostUpdateWidget";
+import { LsmTreeWidget } from "./LsmTreeWidget";
 import { NearbyWidget } from "./NearbyWidget";
 import { QuorumWidget } from "./QuorumWidget";
 import { RateLimitWidget } from "./RateLimitWidget";
@@ -31,5 +32,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <NearbyWidget />;
     case "bloomFilter":
       return <BloomFilterWidget />;
+    case "lsmTree":
+      return <LsmTreeWidget />;
   }
 }

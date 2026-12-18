@@ -507,7 +507,10 @@ The strictest level, **serializable**, makes transactions behave as if they ran 
       },
       {
         title: "The price of cheap writes",
-        body: `The same key can be in the memory table and in several files on disk, from different times. A read has to find the newest value.`,
+        body: `The same key can be in the memory table and in several files on disk, from different times. A read has to find the newest value.
+
+Try it: press **Write 4** a few times, then read a key that was written early, and "z", which was never written. Turn the Bloom filters on and read "z" again.`,
+        widget: "lsmTree",
         question: {
           prompt: "Why can reading a key cost more on an LSM tree than on a B-tree?",
           options: [
@@ -528,6 +531,33 @@ The strictest level, **serializable**, makes transactions behave as if they ran 
               correct: false,
               explanation:
                 "Files are never modified, so reads continue during compaction; it costs disk bandwidth rather than blocking reads.",
+            },
+          ],
+        },
+      },
+      {
+        title: "What compaction costs",
+        body: `Press **Write 4** until there are three files, note how many entries have been written to disk, then press **Compact** and read a key again.`,
+        widget: "lsmTree",
+        question: {
+          prompt: "What did compaction change?",
+          options: [
+            {
+              text: "Reads now check a single file, but every entry kept was written to disk again, so each write ends up written more than once.",
+              correct: true,
+              explanation:
+                "This rewriting is called write amplification. Real LSM trees compact in levels so that each entry is rewritten a bounded number of times, and they schedule compaction so it does not starve normal reads and writes of disk bandwidth.",
+            },
+            {
+              text: "It made writes cheaper.",
+              correct: false,
+              explanation: "Writes still go to memory first; compaction adds disk work on top of them.",
+            },
+            {
+              text: "It lost the older values, so data was deleted that should have been kept.",
+              correct: false,
+              explanation:
+                "Only values that a newer write had replaced were dropped; a read could never have returned them anyway.",
             },
           ],
         },

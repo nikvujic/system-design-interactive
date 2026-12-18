@@ -130,6 +130,7 @@ export const WIDGETS = [
   "fanout",
   "nearby",
   "bloomFilter",
+  "lsmTree",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 
