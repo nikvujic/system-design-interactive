@@ -98,7 +98,14 @@ export function LessonSidebar({ lesson, onAdd }: { lesson: Lesson; onAdd: (kind:
         </button>
       </div>
       <div className="side-scroll">
-        <ComponentList onAdd={onAdd} allowed={lesson.unlockedComponents} />
+        {lesson.unlockedComponents?.length === 0 ? (
+          <p className="hint lesson-no-canvas">
+            This lesson uses questions and diagrams in the panel on the right, not the canvas. The canvas is
+            free for notes and sketches.
+          </p>
+        ) : (
+          <ComponentList onAdd={onAdd} allowed={lesson.unlockedComponents} />
+        )}
       </div>
       <PriceNote />
     </aside>

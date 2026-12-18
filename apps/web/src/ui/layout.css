@@ -1439,3 +1439,7 @@
   display: flex;
   justify-content: space-between;
 }
+
+.lesson-no-canvas {
+  margin: var(--space-3);
+}

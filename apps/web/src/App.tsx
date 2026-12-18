@@ -185,6 +185,16 @@ export function App() {
                   </section>
                 )}
               </div>
+              {learning?.unlockedComponents?.length === 0 &&
+                design.nodes.length === 0 &&
+                design.annotations.length === 0 && (
+                  <section className="canvas-empty">
+                    <h2 className="heading">{learning.title}</h2>
+                    <p className="hint">
+                      This lesson works through questions and diagrams in the Lesson panel on the right.
+                    </p>
+                  </section>
+                )}
               {design.nodes.length === 0 && design.annotations.length === 0 && !learning && (
                 <section className="canvas-empty">
                   <h2 className="heading">Start a design</h2>
