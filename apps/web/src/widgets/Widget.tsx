@@ -9,6 +9,7 @@ import { FanoutWidget } from "./FanoutWidget";
 import { LostUpdateWidget } from "./LostUpdateWidget";
 import { LsmTreeWidget } from "./LsmTreeWidget";
 import { NearbyWidget } from "./NearbyWidget";
+import { OrderingWidget } from "./OrderingWidget";
 import { OutboxWidget } from "./OutboxWidget";
 import { PartitionWidget } from "./PartitionWidget";
 import { QuorumWidget } from "./QuorumWidget";
@@ -55,5 +56,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <AvailabilityWidget />;
     case "errorBudget":
       return <ErrorBudgetWidget />;
+    case "ordering":
+      return <OrderingWidget />;
   }
 }

@@ -241,6 +241,21 @@ export const GLOSSARY = {
     definition:
       "A queue's promise that every job is delivered until a worker confirms it, so none is lost, though a job can be delivered more than once.",
   },
+  eventLog: {
+    term: "Event log",
+    definition:
+      "A message store that keeps events in the order they were written, so consumers read them in sequence and can read them again later, as in Kafka. Unlike a queue, reading does not remove an event.",
+  },
+  logPartition: {
+    term: "Partition (of a log)",
+    definition:
+      "One of the independent sequences an event log is split into so several consumers can read in parallel. Order is kept within a partition, not across partitions.",
+  },
+  partitionKey: {
+    term: "Partition key",
+    definition:
+      "The value that decides which partition an event goes to, such as an order id. Events with the same key always share a partition, so they stay in order.",
+  },
   deadLetterQueue: {
     term: "Dead-letter queue",
     definition:

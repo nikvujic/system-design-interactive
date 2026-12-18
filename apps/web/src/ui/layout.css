@@ -1896,3 +1896,28 @@
   background: var(--learn-soft);
   color: var(--learn);
 }
+
+.ordering-lanes {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  margin-top: var(--space-2);
+}
+
+.ordering-event {
+  fill: var(--bg-raised);
+  stroke: var(--text-faint);
+  stroke-width: 1;
+}
+
+.ordering-event.late {
+  fill: var(--danger-soft);
+  stroke: var(--danger);
+}
+
+.ordering-label {
+  fill: var(--text);
+  font-family: var(--font-mono);
+  font-size: 9px;
+}

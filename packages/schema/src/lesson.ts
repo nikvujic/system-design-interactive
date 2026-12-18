@@ -138,6 +138,7 @@ export const WIDGETS = [
   "outbox",
   "availability",
   "errorBudget",
+  "ordering",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 
