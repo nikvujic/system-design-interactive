@@ -92,6 +92,29 @@ export const notifications = (split: boolean) => {
 };
 
 /**
+ * Video uploads cut into 4-second segments that arrive at `rate` a second; an upload server queues
+ * each segment, and transcoder workers turn it into every quality the player offers, about 1 s of
+ * work per segment on one core.
+ */
+export const transcoding = (rate: number, transcoders: number) => {
+  const ids = Array.from({ length: transcoders }, (_, i) => `transcoder-${i + 1}`);
+  return design(
+    [
+      { ...clients(rate), id: "uploads", writeShare: 0 },
+      server("upload", 4),
+      { id: "segments", type: "queue" as const, maxDepth: 1_000_000 },
+      ...ids.map((id) => ({
+        id,
+        type: "worker" as const,
+        cores: 32,
+        serviceTime: { kind: "lognormal" as const, medianMs: 1000, p99Ms: 3000 },
+      })),
+    ],
+    [edge("uploads", "upload"), edge("upload", "segments"), ...ids.map((id) => edge("segments", id))],
+  );
+};
+
+/**
  * The same uploads with the resizing handed to 4-core workers through a queue; the server keeps
  * only its 2 ms. Without `connected`, the queue and the first worker are placed but not connected.
  * `maxDepth` limits the jobs that can wait in the queue.
