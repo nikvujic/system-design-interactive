@@ -256,6 +256,7 @@
   left: var(--space-3);
   right: var(--space-3);
   top: var(--space-3);
+  bottom: var(--space-3);
   z-index: 6;
   display: flex;
   flex-direction: column;
@@ -1677,13 +1678,9 @@
 
 /* A lesson step's diagram, shown large on a canvas the lesson does not otherwise use. */
 .canvas-stage {
-  position: absolute;
-  left: 50%;
-  top: 64px;
-  transform: translateX(-50%);
-  z-index: 5;
-  width: min(520px, calc(100% - 48px));
-  max-height: calc(100% - 88px);
+  align-self: center;
+  width: min(520px, 100%);
+  min-height: 0;
   overflow: auto;
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--line);
@@ -1702,4 +1699,24 @@
 
 .canvas-stage .hash-layout {
   grid-template-columns: 180px 1fr;
+}
+
+.canvas-stage-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.canvas-stage-show {
+  align-self: center;
+}
+
+.canvas-stage[hidden] {
+  display: none;
+}
+
+.canvas-stage .replication-timeline,
+.canvas-stage .bloom-bits {
+  max-width: 380px;
 }

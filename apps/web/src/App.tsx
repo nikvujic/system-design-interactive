@@ -12,7 +12,14 @@ import { Palette } from "./design/Palette";
 import { SidePanel } from "./design/SidePanel";
 import { useCheckedDesign } from "./design/simulation-design";
 import { TopBar } from "./design/TopBar";
-import { LessonList, LessonSidebar, lessonFinish, StepGuide, TaskBanner } from "./lessons/LessonPanel";
+import {
+  LessonList,
+  LessonSidebar,
+  lessonFinish,
+  StageDiagram,
+  StepGuide,
+  TaskBanner,
+} from "./lessons/LessonPanel";
 import { useCurrentStep } from "./lessons/use-lesson-step";
 import { keepsLocks, nodeLock } from "./problems/locks";
 import { ProblemList, ProblemPanel } from "./problems/ProblemPanel";
@@ -23,7 +30,6 @@ import { useSimulation } from "./simulation/use-simulation";
 import { Icon } from "./ui/Icon";
 import { useLayoutStore } from "./ui/layout-store";
 import { PanelResizer } from "./ui/PanelResizer";
-import { StepWidget } from "./widgets/Widget";
 import "./ui/layout.css";
 
 /**
@@ -183,6 +189,13 @@ export function App() {
                   </span>
                 )}
                 {current && <TaskBanner current={current} tab={guideLabel} />}
+                {stageWidget && current && (
+                  <StageDiagram
+                    key={`${current.walkthrough.id}:${current.index}`}
+                    title={current.step.title}
+                    widget={stageWidget}
+                  />
+                )}
                 {design.nodes.length > 0 && problems.length > 0 && (
                   <section role="alert" className="canvas-banner hint">
                     <strong style={{ color: "var(--warn)", display: "flex", gap: 6, alignItems: "center" }}>
@@ -197,12 +210,6 @@ export function App() {
                   </section>
                 )}
               </div>
-              {stageWidget && current && (
-                <section className="canvas-stage" aria-label="Diagram for this step">
-                  <h2 className="brief-title">{current.step.title}</h2>
-                  <StepWidget widget={stageWidget} />
-                </section>
-              )}
               {learning?.unlockedComponents?.length === 0 &&
                 !stageWidget &&
                 design.nodes.length === 0 &&

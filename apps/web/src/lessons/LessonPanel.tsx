@@ -1,5 +1,5 @@
 import { LESSON_LEVELS, LESSONS } from "@sdi/content";
-import type { Design, Lesson } from "@sdi/schema";
+import type { Design, Lesson, Widget } from "@sdi/schema";
 import { useState } from "react";
 import type { NodeKind } from "../design/design-store";
 import { ComponentList, PriceNote } from "../design/Palette";
@@ -147,6 +147,33 @@ export function lessonFinish(lesson: Lesson): { label: string; action: () => voi
  * task, and the last step ends with `finish`. A step that comes with its own design loads it the
  * first time the learner reaches it.
  */
+/**
+ * A lesson step's diagram shown large on the canvas. It can be hidden to reach notes underneath; each
+ * step starts with it shown and with the diagram's own settings fresh, as the step's text expects.
+ */
+export function StageDiagram({ title, widget }: { title: string; widget: Widget }) {
+  const [hidden, setHidden] = useState(false);
+  // Hidden rather than removed, so the diagram keeps what the learner set when it is shown again.
+  return (
+    <>
+      {hidden && (
+        <button type="button" className="btn canvas-stage-show" onClick={() => setHidden(false)}>
+          <Icon name="fit" small /> Show the diagram
+        </button>
+      )}
+      <section className="canvas-stage" aria-label="Diagram for this step" hidden={hidden}>
+        <div className="canvas-stage-head">
+          <h2 className="brief-title">{title}</h2>
+          <button type="button" className="link-button caption" onClick={() => setHidden(true)}>
+            Hide
+          </button>
+        </div>
+        <StepWidget widget={widget} />
+      </section>
+    </>
+  );
+}
+
 export function StepGuide({
   current,
   onLoad,
@@ -209,7 +236,7 @@ export function StepGuide({
               <Icon name="fit" small /> The diagram for this step is on the canvas.
             </p>
           ) : (
-            <StepWidget widget={step.widget} />
+            <StepWidget key={`${walkthrough.id}:${index}`} widget={step.widget} />
           ))}
       </div>
       {step.question && (

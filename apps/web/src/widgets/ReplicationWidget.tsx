@@ -111,7 +111,12 @@ export function ReplicationWidget() {
           className="replication-confirmed"
         />
         <line x1={x(readAt)} x2={x(readAt)} y1={0} y2={ROW * rows.length} className="replication-read" />
-        <text x={x(write.confirmedAtMs) + 2} y={ROW * rows.length + 11} className="figure-tick">
+        <text
+          x={x(write.confirmedAtMs) + (x(write.confirmedAtMs) > WIDTH * 0.7 ? -2 : 2)}
+          y={ROW * rows.length + 11}
+          textAnchor={x(write.confirmedAtMs) > WIDTH * 0.7 ? "end" : "start"}
+          className="figure-tick"
+        >
           confirmed
         </text>
       </svg>

@@ -173,7 +173,7 @@ restart, autosave and export/import. Run shortcuts are ignored while a form cont
   lesson keeps its own design and progress on the device, and can be started over.
   Lessons taught through questions and diagrams alone (no components unlocked) say so in the left panel,
   which then offers only notes and boundaries. The canvas, which they do not otherwise use, shows the current
-  step's diagram at full size, with a pointer to it in the step; steps without a diagram show the lesson's title.
+  step's diagram at full size below any banners, with a pointer to it in the step; it can be hidden to reach notes underneath, and each step starts its diagram with fresh settings. Steps without a diagram show the lesson's title.
 - **Questions:** a step can ask a multiple-choice question instead of a canvas task. Choosing an option shows
   why it is right or wrong; a wrong one can be followed by another try, and a right one completes the step.
 - **Interactive diagrams:** a step can show a widget for ideas that are better played with than simulated as
