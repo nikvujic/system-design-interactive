@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { AvailabilityWidget } from "./AvailabilityWidget";
 import { BloomFilterWidget } from "./BloomFilterWidget";
 import { BreakerWidget } from "./BreakerWidget";
+import { BulkheadWidget } from "./BulkheadWidget";
 import { ConsistentHashingWidget } from "./ConsistentHashingWidget";
 import { ErrorBudgetWidget } from "./ErrorBudgetWidget";
 import { FanoutWidget } from "./FanoutWidget";
@@ -61,5 +62,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <OrderingWidget />;
     case "migration":
       return <MigrationWidget />;
+    case "bulkhead":
+      return <BulkheadWidget />;
   }
 }

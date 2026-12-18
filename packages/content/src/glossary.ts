@@ -305,6 +305,16 @@ export const GLOSSARY = {
     definition:
       "A failure that spreads: one slow or broken component makes the components that call it fail too, and so on up the chain.",
   },
+  bulkhead: {
+    term: "Bulkhead",
+    definition:
+      "A separate, limited share of a resource, such as threads or connections, for each dependency or feature, so one that hangs can only use up its own share. Named after the walls that divide a ship's hull.",
+  },
+  fallback: {
+    term: "Fallback",
+    definition:
+      "What a service returns when a dependency fails, instead of an error: a default, a cached value, or the page without that part.",
+  },
   gracefulDegradation: {
     term: "Graceful degradation",
     definition:

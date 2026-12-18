@@ -1933,3 +1933,19 @@
 .txn-event.migration-bad .txn-who {
   color: var(--danger);
 }
+
+.bulkhead-hang {
+  fill: var(--warn-soft);
+}
+
+.bulkhead-bar {
+  fill: var(--ok);
+}
+
+.bulkhead-bar.short {
+  fill: var(--danger);
+}
+
+.figure-table td.bad {
+  color: var(--danger);
+}
