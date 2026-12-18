@@ -274,7 +274,16 @@ replica's queue and uses its cores. The replication lag is the age of the oldest
 yet. A read on a replica is stale if a newer version of its item has been saved on the primary; staleness is tracked
 per item with version numbers. Two simplifications: real replicas usually apply changes in a separate process that
 does not wait behind queued reads, so the lag of a busy replica is overstated here; and a replica applies a change at
-the same cost as the original write.
+the same cost as the original write. A check can require current data: `staleReadShare` is the share of database reads
+after the warm-up that a replica answered with out-of-date data, over every database with replicas.
+
+**Implemented so far: client retries.** Clients can retry a rejected request up to five times, after a fixed wait,
+an exponentially growing one, or a random wait up to the exponential one (full jitter). Each retry is a new try of
+the same request: it goes through the whole design again and adds load. Latency is measured from the first try, and
+only the last try decides whether the request failed; a request still waiting to retry when a run ends counts as
+failed, so long waits cannot hide failures. Without client timeouts, only rejections are retried. The validation
+cases check two analytical facts: retries cannot raise the number of requests a full server answers, and retries
+that wait out a short burst recover nearly all the requests it refused, far more with jitter than with one fixed wait.
 
 ---
 
@@ -300,6 +309,14 @@ is a number of items rather than gigabytes, because items have no size yet. The 
 so the cold start is visible. A write removes its item from the cache (invalidation); writes pick items with the
 same popularity as reads, so the most-read items are also changed most often. TTL is not modeled, and a read that
 misses while a write to the same item is in progress can store the old data; stale reads are not measured yet.
+
+A time to live (`ttlSeconds`) makes stored items expire; storing an item again starts a new time to live, reading
+it does not. When a popular item expires and its database query is slow, every request for it misses until the
+first fetch returns, and by default each sends its own query: a cache stampede. Request coalescing
+(`onMiss: "first_request_fetches"`) lets only the first miss on each server query the database while the others wait
+for that answer. A database refuses a query the moment it arrives, so waiting requests only ever share an answer, not
+a refusal. Random jitter on the time to live is not modeled: refetches of items that expire together are spread
+within milliseconds, so jitter made little difference in the simulation.
 
 ---
 

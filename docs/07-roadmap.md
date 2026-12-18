@@ -57,12 +57,17 @@ what is happening without additional explanation.
 
 **Progress:** the problem format, the content package with its validation tests, problem mode in the editor
 (brief, locks, targets on the tiles, hints), Check solution against the visible and hidden scenarios with
-three seeds, bottleneck detection v1 with a result report, and problems 1 to 10 are built (problem 6 is built
+three seeds, bottleneck detection v1 with a result report, and problems 1 to 15 are built (problem 6 is built
 from scratch). The local check goes
 further than planned: it also runs the hidden scenarios, in the browser. In place of learn cards, the concepts
 are taught by interactive lessons: step-by-step explanations with tasks on the canvas that the app detects,
 fifty of them so far, and a glossary whose definitions appear wherever a term is used. The outside test with
 five people remains.
+
+Some items from later phases were brought forward because problems and lessons needed them: database sharding
+(wave 4), client retries with backoff and jitter, and cache expiry with request coalescing (Phase 4 reliability
+mechanics), each with validation tests. Wave 2-3 components such as a CDN, object storage and an API gateway can be
+drawn as planned components for sketching a system, but they are not simulated yet.
 
 ---
 
