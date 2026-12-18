@@ -62,7 +62,8 @@ oldest waiting job has waited right now; Check solution measures the longest wai
   on the device. During a lesson the panel has a Lesson tab beside Inspect (§6.7).
 - **Canvas:** node cards with an icon, name, kind, a load bar with its percentage, and served and rejected
   rates (a queue shows jobs waiting and how long the oldest has waited; a worker, how busy it is and jobs done
-  per second). **Annotations** explain or organize a design without being simulated: a note is text edited in
+  per second; a sharded database adds one small column per shard, filled and colored by that shard's load, so
+  a hot shard stands out). **Annotations** explain or organize a design without being simulated: a note is text edited in
   place, and a boundary is a labelled, resizable dashed box drawn behind components (such as "Region: Europe").
   The palette's Annotate group adds them; a new boundary surrounds the whole design, and a new note goes below it.
   They are saved with the design and ignored by the simulation and by problem rules. Loading a design fits it into view, and so does adding a node that would land outside the view. The view keeps refitting when the canvas resizes until the user pans or zooms it. While a problem or lesson is being chosen, the canvas is dimmed behind a hint and the breadcrumb says what to do. The selected node gets a small toolbar above it that steps its

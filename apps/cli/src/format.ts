@@ -79,6 +79,15 @@ export function formatResult({ file, design, scenario, run, seed, wallMs }: Repo
             ],
           ]
         : []),
+      // A sharded database's row shows its busiest shard; each shard gets a row below it.
+      ...(node.shards ?? []).map((shard, i) => [
+        `${node.id} shard ${i + 1}`,
+        "shard",
+        percent(shard.utilization),
+        integer(shard.completed),
+        integer(shard.rejected),
+        ...(hasCache ? ["-"] : []),
+      ]),
     ]),
   ];
   const widths = rows[0]!.map((_, col) => Math.max(...rows.map((row) => row[col]!.length)));

@@ -166,6 +166,60 @@
   color: var(--danger);
 }
 
+.node-shards {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.node-shard {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.node-shard-bar {
+  width: 100%;
+  height: 18px;
+  border-radius: 3px;
+  background: var(--line);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.node-shard-fill {
+  display: block;
+  width: 100%;
+  background: var(--text-muted);
+}
+
+.node-shard.busy .node-shard-fill {
+  background: var(--warn);
+}
+
+.node-shard.saturated .node-shard-fill {
+  background: var(--danger);
+}
+
+.node-shard-label {
+  font: 500 10px / 12px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.node-shard.busy .node-shard-label {
+  color: var(--warn);
+}
+
+.node-shard.saturated .node-shard-label {
+  color: var(--danger);
+}
+
 /* ---------- connections ---------- */
 .react-flow__edge-path {
   stroke-width: 1.5;

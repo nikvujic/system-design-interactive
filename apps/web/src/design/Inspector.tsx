@@ -36,12 +36,19 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
       return figures;
     }
     case "database": {
+      const shards = m.shardUtilization;
       const figures: [string, string][] = [
-        ["Busy", percent(m.utilization)],
+        [shards ? "Busiest shard" : "Busy", percent(m.utilization)],
         ["Served", perSecond(m.completedPerSecond)],
-        ["Connections", `${(m.inService ?? 0) + (m.queueLength ?? 0)} / ${node.maxConnections}`],
+        [
+          "Connections",
+          // Every shard has its own limit, so the total is shown against all of them together.
+          `${(m.inService ?? 0) + (m.queueLength ?? 0)} / ${node.maxConnections * (shards?.length ?? 1)}`,
+        ],
         ["Rejected", perSecond(m.rejectedPerSecond)],
       ];
+      if (shards)
+        figures.push(...shards.map((value, i): [string, string] => [`Shard ${i + 1}`, percent(value)]));
       if (m.replicaUtilization !== undefined)
         figures.push(
           ["Replicas busy", percent(m.replicaUtilization)],

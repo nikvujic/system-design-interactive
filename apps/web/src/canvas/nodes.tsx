@@ -168,23 +168,56 @@ function ServerNode({ data, id }: Props) {
   );
 }
 
+/**
+ * One small column per shard, filled to its share of busy cores and colored by its own load, so a
+ * hot shard stands out next to idle ones. Drawn before a run too, empty, to show the data is split.
+ */
+function ShardStrip({ shards, utilization }: { shards: number; utilization: number[] | undefined }) {
+  return (
+    <ol className="node-shards" aria-label="Shards">
+      {Array.from({ length: shards }, (_, i) => {
+        const value = utilization?.[i];
+        const percent = value === undefined ? undefined : Math.round(value * 100);
+        const name = `Shard ${i + 1}`;
+        return (
+          <li
+            // Shards are numbered and never reordered, so the number is a stable key.
+            key={name}
+            className={`node-shard ${heat(value)}`}
+            title={percent === undefined ? name : `${name}: ${percent}% busy`}
+          >
+            <span className="node-shard-bar">
+              <span className="node-shard-fill" style={{ height: `${Math.min(100, percent ?? 0)}%` }} />
+            </span>
+            <span className="node-shard-label">{percent === undefined ? `S${i + 1}` : `${percent}%`}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function DatabaseNode({ data, id }: Props) {
   const m = useNodeMetrics(id);
   const { node } = data;
   if (node.type !== "database") return null;
   const replicas = node.readReplicas;
-  const connections = (m?.inService ?? 0) + (m?.queueLength ?? 0);
+  const sharded = node.shards > 1;
+  // Connections are counted per shard, and a full shard is also a busy one, so the busiest shard's
+  // load decides a sharded database's state.
+  const connections = sharded ? 0 : (m?.inService ?? 0) + (m?.queueLength ?? 0);
   // The state shows the busiest part: the primary or the replicas.
   const busiest =
     m?.utilization === undefined ? undefined : Math.max(m.utilization, m.replicaUtilization ?? 0);
   return (
     <Card
       node={node}
-      detail={`${cores(node.cores)}${replicas > 0 ? ` · ${replicas} replica${replicas === 1 ? "" : "s"}` : ""}`}
+      detail={`${cores(node.cores)}${sharded ? ` × ${node.shards} shards` : ""}${replicas > 0 ? ` · ${replicas} replica${replicas === 1 ? "" : "s"}` : ""}`}
       heat={heat(busiest, connections >= node.maxConnections)}
       inputs
     >
       <LoadRows metrics={m} />
+      {sharded && <ShardStrip shards={node.shards} utilization={m?.shardUtilization} />}
       {m?.replicaUtilization !== undefined && (
         <Figures
           left={`replicas ${Math.round(m.replicaUtilization * 100)}%`}

@@ -44,6 +44,14 @@ describe("sim run", () => {
     expect(result.stdout).not.toMatch(/error rate 0\.00%/);
   });
 
+  it("lists every shard of a sharded database below it", () => {
+    const result = cli(["run", "sharded.json", "--duration", "10"], {
+      "/work/sharded.json": example("sharded-database.json"),
+    });
+    expect(result.code).toBe(EXIT_OK);
+    for (const shard of [1, 2, 3, 4]) expect(result.stdout).toMatch(new RegExp(`db shard ${shard}\\s+shard`));
+  });
+
   it("lists the validation problems and exits with 1", () => {
     const design = JSON.parse(example("two-servers.json"));
     design.nodes[2].cores = "four";
