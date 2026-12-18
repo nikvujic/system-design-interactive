@@ -102,6 +102,8 @@ describe("CDN", () => {
     // About half the files are kept, popular and unpopular ones alike, so about half the requests hit.
     expect(hits / all).toBeGreaterThan(0.3);
     expect(hits / all).toBeLessThan(0.7);
+    // The hit rate is the share of all requests answered at the edge, not only of cacheable ones.
+    expect(node(result, "edge").hitRate).toBeCloseTo(hits / all, 2);
   });
 
   it("asks the origin again once a kept file expires", () => {

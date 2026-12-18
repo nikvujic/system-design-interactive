@@ -1,5 +1,5 @@
 import type { Design, Node, Scenario, TrafficEvent } from "@sdi/schema";
-import { buildDesign } from "./build-design";
+import { buildDesign, edgeHitRate } from "./build-design";
 import { Histogram } from "./histogram";
 import { latencyOf, type SimRequest } from "./server";
 import { Simulation } from "./simulation";
@@ -214,8 +214,8 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
         return {
           id: node.id,
           type: node.type,
-          completed: edge.hits,
-          hitRate: hitRate(edge.hits, edge.misses),
+          completed: edge.files.hits,
+          hitRate: edgeHitRate({ hits: edge.files.hits, misses: edge.files.misses, passedOn: edge.passedOn }),
         };
       }
       const server = servers.get(node.id);

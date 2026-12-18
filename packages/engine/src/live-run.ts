@@ -1,5 +1,5 @@
 import type { Design, Node } from "@sdi/schema";
-import { buildDesign } from "./build-design";
+import { buildDesign, type CdnEdge, edgeHitRate } from "./build-design";
 import { Histogram } from "./histogram";
 import type { LruCache } from "./lru-cache";
 import type { MessageQueue } from "./message-queue";
@@ -117,6 +117,8 @@ interface ServerReading {
   misses: number;
   /** Databases with read replicas only. */
   replicas?: ReplicaTotals;
+  /** CDNs only: requests passed to the origin without a lookup. */
+  passedOn?: number;
 }
 
 /** Client-side results of one slice of simulated time. */
@@ -153,7 +155,7 @@ export class LiveRun {
   private readonly sim = new Simulation();
   private readonly servers: Map<string, Server>;
   private readonly caches: Map<string, LruCache>;
-  private readonly cdns: Map<string, LruCache>;
+  private readonly cdns: Map<string, CdnEdge>;
   private readonly replications: Map<string, Replication>;
   private readonly shardings: Map<string, Sharding>;
   private readonly queues: Map<string, MessageQueue>;
@@ -310,14 +312,19 @@ export class LiveRun {
         const edge = this.cdns.get(node.id);
         if (edge) {
           const start = first.servers.get(node.id)!;
+          const hits = edge.files.hits - start.hits;
           return {
             id: node.id,
             type: node.type,
             // Requests answered at the edge; the rest show on the connection to the origin.
-            completedPerSecond: perSecond(edge.hits - start.hits),
+            completedPerSecond: perSecond(hits),
             rejectedPerSecond: 0,
-            hitRate: hitRate(edge.hits - start.hits, edge.misses - start.misses),
-            storedItems: edge.size,
+            hitRate: edgeHitRate({
+              hits,
+              misses: edge.files.misses - start.misses,
+              passedOn: edge.passedOn - start.passedOn!,
+            }),
+            storedItems: edge.files.size,
           };
         }
         const queue = this.queues.get(node.id);
@@ -458,13 +465,14 @@ export class LiveRun {
     }
     for (const [id, edge] of this.cdns) {
       servers.set(id, {
-        completed: edge.hits,
+        completed: edge.files.hits,
         rejected: 0,
         failed: 0,
         busyCoreMicros: 0,
         capacityMicros: 0,
-        hits: edge.hits,
-        misses: edge.misses,
+        hits: edge.files.hits,
+        misses: edge.files.misses,
+        passedOn: edge.passedOn,
       });
     }
     for (const [id, queue] of this.queues) {

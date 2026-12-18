@@ -83,7 +83,8 @@ for every user and may be kept (`cacheableShare`, starting at 0.8, decided per i
 is an LRU cache like the cache component. A request costs the edge round trip; a hit is answered there, and a
 miss travels on to the origin, adding the users' own round trip, and its answer is kept. Writes always go to the
 origin. The edge has no capacity limit, and changes at the origin are not pushed to it. Live metrics: requests
-answered at the edge per second, hit rate and files kept. These starting values are initial estimates.
+answered at the edge per second, hit rate (the share of all its requests answered at the edge, writes and files it
+may not keep included) and files kept. These starting values are initial estimates.
 
 ### Load Balancer
 | Config | Default | Options |

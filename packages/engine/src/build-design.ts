@@ -23,8 +23,8 @@ export interface BuiltDesign {
   servers: Map<string, Server>;
   /** What each cache holds. */
   caches: Map<string, LruCache>;
-  /** What each CDN's edge holds. */
-  cdns: Map<string, LruCache>;
+  /** Each CDN's edge: what it holds, and the requests it passed on without looking (writes, files it may not keep). */
+  cdns: Map<string, CdnEdge>;
   /** The read replicas of each database that has them. */
   replications: Map<string, Replication>;
   /** The shards of each database that has more than one. Such a database is not in `servers`. */
@@ -42,6 +42,18 @@ export interface BuiltDesign {
 }
 
 type Receiver = (request: SimRequest) => void;
+
+export interface CdnEdge {
+  files: LruCache;
+  /** Requests sent to the origin without a lookup, because the edge may not keep their answer. */
+  passedOn: number;
+}
+
+/** Share of a CDN's requests it answered at the edge, or `undefined` before any request. */
+export function edgeHitRate(edge: { hits: number; misses: number; passedOn: number }): number | undefined {
+  const all = edge.hits + edge.misses + edge.passedOn;
+  return all === 0 ? undefined : edge.hits / all;
+}
 
 /**
  * Object storage serves any number of requests at once; it is modeled as a server with this many
@@ -126,7 +138,7 @@ export function buildDesign(
   const queues = new Map<string, MessageQueue>();
   /** Each cache's current settings, read on every lookup so they can change while running. */
   const cacheSettings = new Map<string, { onMiss: string }>();
-  const cdns = new Map<string, LruCache>();
+  const cdns = new Map<string, CdnEdge>();
   const retune = new Map<string, (node: Node) => void>();
   for (const node of design.nodes) {
     if (node.type === "cache") {
@@ -137,7 +149,7 @@ export function buildDesign(
     if (node.type === "queue") queues.set(node.id, new MessageQueue(sim, node.maxDepth));
     if (node.type === "cdn") {
       const ttl = node.ttlSeconds > 0 ? seconds(node.ttlSeconds) : undefined;
-      cdns.set(node.id, new LruCache(node.capacityItems, itemCount, ttl));
+      cdns.set(node.id, { files: new LruCache(node.capacityItems, itemCount, ttl), passedOn: 0 });
     }
   }
   /** Jobs get their own ids, below zero, so they never share one with a client's request. */
@@ -390,13 +402,15 @@ export function buildDesign(
       case "cdn": {
         const origin = edgesFrom(node.id)[0]!;
         const edge = cdns.get(node.id)!;
+        const files = edge.files;
         let current = node;
         receivers.set(node.id, (request) => {
           // Users reach the nearest edge rather than the servers, so this trip replaces theirs.
           request.travel = (request.travel ?? 0) + ms(current.edgeRoundTripMs);
           const item = request.item!;
           const keepable = !request.write && isCacheable(item, current.cacheableShare);
-          if (keepable && edge.lookup(item, sim.now)) {
+          if (!keepable) edge.passedOn++;
+          else if (files.lookup(item, sim.now)) {
             finish(request, node.id, "ok");
             return;
           }
@@ -405,7 +419,7 @@ export function buildDesign(
           if (keepable) {
             request.whenFinished ??= [];
             request.whenFinished.push((outcome) => {
-              if (outcome === "ok") edge.store(item, sim.now);
+              if (outcome === "ok") files.store(item, sim.now);
             });
           }
           deliver(origin, request);
@@ -413,7 +427,7 @@ export function buildDesign(
         retune.set(node.id, (n) => {
           if (n.type !== "cdn") return;
           current = n;
-          edge.retune(n.capacityItems, n.ttlSeconds > 0 ? seconds(n.ttlSeconds) : undefined, sim.now);
+          files.retune(n.capacityItems, n.ttlSeconds > 0 ? seconds(n.ttlSeconds) : undefined, sim.now);
         });
         break;
       }

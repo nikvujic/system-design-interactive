@@ -271,7 +271,11 @@ export function App() {
             onDelete={(id) => editing.remove([id], [])}
             onRename={
               selected && !keepsName(openLesson ?? problem, selected.id)
-                ? (id, name) => useDesignStore.getState().renameNode(id, name)
+                ? (id, name) =>
+                    // A name the lesson or problem uses would bring its locks and steps onto this node.
+                    keepsName(openLesson ?? problem, name)
+                      ? `"${name}" is the name of a component in this ${openLesson ? "lesson" : "problem"}`
+                      : useDesignStore.getState().renameNode(id, name)
                 : undefined
             }
             onDeleteEdge={(key) => editing.remove([], [key])}
