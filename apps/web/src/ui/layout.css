@@ -844,6 +844,13 @@
 }
 
 /* A problem's target on a tile: a top line, an icon and a word, never color alone. */
+/* Text directly in a flex box cannot end in an ellipsis, so the note's text has its own box. */
+.tile-note-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .tile.met .tile-note {
   color: var(--ok);
 }

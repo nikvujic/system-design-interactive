@@ -71,7 +71,9 @@ function Tile({
           {target.met === false && " · missed"}
         </span>
       ) : (
-        <span className="tile-note">{note}</span>
+        <span className="tile-note" title={note}>
+          <span className="tile-note-text">{note}</span>
+        </span>
       )}
       {path && (
         <svg className="spark" viewBox="0 0 72 22" aria-hidden="true">
