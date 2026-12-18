@@ -539,6 +539,16 @@ export const GLOSSARY = {
     definition:
       "Conflict-free replicated data type: data built so that copies can be changed independently and merged in any order with the same result, for example by giving every character its own permanent id. It needs no central server to order edits.",
   },
+  timeSeries: {
+    term: "Time series",
+    definition:
+      "A sequence of measurements of one thing over time, such as one server's CPU use every 10 seconds. A metric with labels is stored as one time series per combination of label values.",
+  },
+  downsampling: {
+    term: "Downsampling",
+    definition:
+      "Replacing old, detailed measurements with summaries over longer periods, such as minute or hour averages, maximums and counts, so months of history take a small part of the space.",
+  },
   deduplication: {
     term: "Deduplication",
     definition:

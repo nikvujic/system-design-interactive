@@ -2520,4 +2520,175 @@ The diagram feeds 50,000 plays of 5,000 songs into a sketch.`,
       },
     ],
   },
+  {
+    id: "lesson-58-metrics-monitoring",
+    title: "Case study: metrics and monitoring",
+    level: 8,
+    summary:
+      "Collecting measurements from thousands of machines: storage built for time series, pushing or pulling, labels that multiply into millions of series, keeping years of history, and alerts worth waking up for.",
+    concepts: ["monitoring", "time-series", "cardinality", "downsampling", "alerting", "observability"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Half a million samples a second",
+        body: `A company runs 10,000 machines, and each reports 500 measurements (CPU, memory, requests, latencies, errors) every 10 seconds. That is 10,000 × 500 / 10 = 500,000 samples a second, each a number with a time stamp, almost never changed after it is written, and mostly read as recent ranges for charts.`,
+        question: {
+          prompt: "What kind of storage suits that?",
+          options: [
+            {
+              text: "A time-series store: appends samples per series in time order, compresses neighbouring values together, and reads ranges fast.",
+              correct: true,
+              explanation:
+                "Consecutive samples of a [[timeSeries|time series]] are close in time and value, so storing only the differences squeezes them to a byte or two each. Appending in order makes writes cheap, and charts read one contiguous range.",
+            },
+            {
+              text: "A relational table with one row per sample and an index on time.",
+              correct: false,
+              explanation:
+                "It works at small scale, but 500,000 indexed row inserts a second, at tens of bytes each, costs far more disk and work than compressed appends.",
+            },
+            {
+              text: "A cache, since the data is read so often.",
+              correct: false,
+              explanation:
+                "Recent data is often cached, but the history has to be stored durably somewhere first.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Push or pull",
+        body: `Machines can send their measurements to the collectors (push), or collectors can fetch them from every machine on a schedule (pull, sometimes called scraping).`,
+        question: {
+          prompt: "What does pulling give the monitoring system?",
+          options: [
+            {
+              text: "It controls the pace and notices at once when a machine stops answering; pushing suits short jobs that may end before the next fetch.",
+              correct: true,
+              explanation:
+                "A collector that pulls cannot be flooded by a misbehaving machine, and a failed fetch is itself a signal. A batch job that runs for 20 seconds may finish between fetches, so it pushes its results, often to a small gateway that is pulled in turn.",
+            },
+            {
+              text: "Pulling is always faster.",
+              correct: false,
+              explanation:
+                "Speed is similar; the differences are who sets the pace and what a silence means.",
+            },
+            {
+              text: "Machines do not need to expose their numbers.",
+              correct: false,
+              explanation:
+                "With pulling they must: each serves its current numbers for the collector to fetch.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Labels multiply",
+        body: `A metric such as "request latency" carries labels, such as the endpoint, status code and host, so charts can be filtered and grouped. Each combination of label values is stored as its own series.`,
+        widget: "cardinality",
+        question: {
+          prompt:
+            "A developer wants to add the user id as a label, to see each customer's latency. What happens?",
+          options: [
+            {
+              text: "The series multiply by the number of users, into the hundreds of millions, and the store's index and memory give out.",
+              correct: true,
+              explanation:
+                "Labels should have a small, bounded set of values. Per-user detail belongs in logs or traces, which are stored per event and searched when needed, not kept as a series per user.",
+            },
+            {
+              text: "One more series, for the new label.",
+              correct: false,
+              explanation: "A label multiplies the series by its number of values; it does not add one.",
+            },
+            {
+              text: "Nothing, since most users are inactive at any moment.",
+              correct: false,
+              explanation:
+                "Every user who sends even one request creates a series, and series stay in the index long after their last sample.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Months and years of history",
+        body: `Ten-second samples are vital for debugging this morning's incident, but nobody needs them to see how traffic grew over two years.`,
+        question: {
+          prompt: "How do metrics systems keep long history affordable?",
+          options: [
+            {
+              text: "Keep raw samples for a couple of weeks, then only minute summaries for months and hour summaries for years.",
+              correct: true,
+              explanation:
+                "[[downsampling|Downsampling]] keeps the average, maximum, minimum and count for each period, so year-long charts stay accurate enough at a sliver of the space. Old summaries can move to cheaper storage.",
+            },
+            {
+              text: "Keep every raw sample forever; disks are cheap.",
+              correct: false,
+              explanation:
+                "At half a million samples a second, raw history grows by terabytes a month, and long-range charts would read billions of points.",
+            },
+            {
+              text: "Delete everything older than a week.",
+              correct: false,
+              explanation: "Then nobody can compare with last month or plan capacity for next year.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Alerts worth waking up for",
+        body: `An alert pages an engineer, possibly at night. One that fires when CPU briefly passes 90% will fire many times a week for nothing, and soon people stop reacting to alerts at all.`,
+        question: {
+          prompt: "Which alert is most useful?",
+          options: [
+            {
+              text: "One on what users feel, such as the error rate staying above the SLO's budget for 5 minutes, linked to a dashboard and a runbook.",
+              correct: true,
+              explanation:
+                "Alerting on symptoms users notice, sustained for a few minutes, avoids flapping on brief spikes. Causes such as high CPU go on dashboards for diagnosis instead of paging anyone.",
+            },
+            {
+              text: "One for every metric that crosses any threshold, to be safe.",
+              correct: false,
+              explanation: "That buries the alert that matters under dozens that do not.",
+            },
+            {
+              text: "No alerts; engineers can watch dashboards.",
+              correct: false,
+              explanation: "Nobody watches dashboards at 3 a.m.; alerts are how problems find people.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Who watches the watcher",
+        body: `During a big outage, the monitoring system is what engineers rely on most.`,
+        question: {
+          prompt: "What should not happen?",
+          options: [
+            {
+              text: "The monitoring system running on the same machines, network or region as what it watches, so it goes down with them.",
+              correct: true,
+              explanation:
+                "Monitoring is usually kept in a separate failure domain, and a small outside check confirms that it is itself alive, so silence never looks like good news.",
+            },
+            {
+              text: "Monitoring using more than one server.",
+              correct: false,
+              explanation:
+                "It should be replicated like anything critical; the issue is what it shares with the systems it watches.",
+            },
+            {
+              text: "Engineers looking at it during an outage.",
+              correct: false,
+              explanation: "That is exactly when it is needed.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));

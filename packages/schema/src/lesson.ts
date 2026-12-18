@@ -171,6 +171,7 @@ export const WIDGETS = [
   "windows",
   "countMin",
   "collab",
+  "cardinality",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

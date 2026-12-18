@@ -12,7 +12,7 @@ availability and cost targets.
 validation suite; Phase 1 the Sandbox: the editor in `apps/web` with five components, a live simulation in a Web
 Worker, charts and cost. Phase 2 so far: scenarios, checking a design against targets, a bottleneck detector,
 queues and workers for background work, a CDN, object storage and an API gateway with a rate limit, and a network round trip (wave 2, brought forward), the problem format, sixteen Foundations problems in `packages/content`, problem mode in the web app, a glossary,
-and interactive lessons (fifty-eight so far) with tasks the app detects on the canvas.
+and interactive lessons (fifty-nine so far) with tasks the app detects on the canvas.
 
 ## Read first
 

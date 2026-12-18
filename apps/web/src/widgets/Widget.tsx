@@ -5,6 +5,7 @@ import { BloomFilterWidget } from "./BloomFilterWidget";
 import { BookingWidget } from "./BookingWidget";
 import { BreakerWidget } from "./BreakerWidget";
 import { BulkheadWidget } from "./BulkheadWidget";
+import { CardinalityWidget } from "./CardinalityWidget";
 import { ChunkingWidget } from "./ChunkingWidget";
 import { CollabWidget } from "./CollabWidget";
 import { ConsistentHashingWidget } from "./ConsistentHashingWidget";
@@ -91,5 +92,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <CountMinWidget />;
     case "collab":
       return <CollabWidget />;
+    case "cardinality":
+      return <CardinalityWidget />;
   }
 }
