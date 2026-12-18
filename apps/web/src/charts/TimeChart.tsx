@@ -4,19 +4,20 @@ import "uplot/dist/uPlot.min.css";
 import type { Column, HistoryColumns, MetricsHistory } from "./metrics-history";
 
 /**
- * Line colors for the dark theme, used in this order and never cycled: series 1 is always blue,
- * series 2 orange. Validated as a set against the panel color (lightness, color-blind separation,
- * 3:1 contrast). Every line is also named, with its current value, in the legend.
+ * Line colors for the Clay theme, used in this order and never cycled: series 1 is always clay
+ * orange, series 2 blue. Checked as a set against the panel color: every color has over 5:1
+ * contrast, and neighbours stay apart for normal vision and with deuteranopia. Every line is also
+ * named, with its current value, in the legend.
  */
 export const SERIES_COLORS = [
-  "#338ced",
-  "#e76624",
-  "#00a888",
-  "#d28e05",
-  "#e24d8b",
-  "#0aac23",
-  "#9887ef",
-  "#eb6263",
+  "#d97757",
+  "#7aa7d9",
+  "#8fbf7f",
+  "#b391d9",
+  "#c9c6bb",
+  "#e07b9f",
+  "#d4a44f",
+  "#5fb3a6",
 ] as const;
 
 export interface ChartSeries {

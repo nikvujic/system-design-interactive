@@ -263,7 +263,7 @@ export function Inspector({
         ) : (
           <button
             type="button"
-            className="icon-btn"
+            className="icon-btn danger"
             onClick={onDelete}
             aria-label={`Delete ${node.id}`}
             title="Remove this component and its connections (Delete)"

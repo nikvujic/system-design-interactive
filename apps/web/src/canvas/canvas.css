@@ -365,11 +365,11 @@
   color: var(--kind);
 }
 
-/* Delete stands out from the other toolbar buttons. */
-.quick-actions .icon-btn.danger {
+/* Delete stands out from the buttons around it, on the canvas and in the side panel. */
+.icon-btn.danger {
   color: var(--danger);
 }
 
-.quick-actions .icon-btn.danger:hover {
+.icon-btn.danger:hover {
   background: var(--danger-soft);
 }

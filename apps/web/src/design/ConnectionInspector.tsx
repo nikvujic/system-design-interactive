@@ -47,7 +47,7 @@ export function ConnectionInspector({
         </h2>
         <button
           type="button"
-          className="icon-btn"
+          className="icon-btn danger"
           onClick={onDelete}
           aria-label={`Delete the connection from ${edge.from} to ${edge.to}`}
           title="Remove this connection (Delete)"
