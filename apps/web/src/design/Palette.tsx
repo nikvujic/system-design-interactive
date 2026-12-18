@@ -1,14 +1,18 @@
 import { formatMonthly, nodeCost } from "@sdi/engine";
-import type { Annotation } from "@sdi/schema";
+import { type Annotation, SKETCH_COMPONENTS, type SketchComponent } from "@sdi/schema";
 import { Icon, type IconName, NODE_ICON } from "../ui/Icon";
 import { type NodeKind, startingNode, useDesignStore } from "./design-store";
 import { NODE_KIND } from "./node-kinds";
+import { SKETCH_KIND } from "./sketch-kinds";
 
 /** The drag-and-drop data type that carries a component kind from the palette to the canvas. */
 export const NODE_KIND_DRAG_TYPE = "application/x-sdi-node-kind";
 
 /** The drag-and-drop data type that carries an annotation kind (note or boundary) to the canvas. */
 export const ANNOTATION_DRAG_TYPE = "application/x-sdi-annotation";
+
+/** The drag-and-drop data type that carries a planned component (such as "cdn") to the canvas. */
+export const SKETCH_DRAG_TYPE = "application/x-sdi-sketch";
 
 /** Things that can be drawn on the canvas to explain a design, without being simulated. */
 const ANNOTATIONS: { kind: Annotation["kind"]; icon: IconName; label: string; description: string }[] = [
@@ -22,13 +26,6 @@ const GROUPS: { title: string; kinds: NodeKind[] }[] = [
   { title: "Compute", kinds: ["server"] },
   { title: "Data", kinds: ["cache", "database"] },
   { title: "Background work", kinds: ["queue", "worker"] },
-];
-
-/** Components planned for later waves of the catalog, shown so the palette's growth is visible. */
-const LATER: { icon: IconName; label: string }[] = [
-  { icon: "cdn", label: "CDN" },
-  { icon: "storage", label: "Object storage" },
-  { icon: "gateway", label: "API gateway" },
 ];
 
 /** What a component costs per month with its starting settings. */
@@ -118,16 +115,28 @@ export function ComponentList({
       </div>
       {!allowed && (
         <div className="pal-group">
-          <span className="caption">Arriving later</span>
-          <div className="later-box">
-            <div className="later-icons">
-              {LATER.map(({ icon }) => (
-                <Icon key={icon} name={icon} small />
-              ))}
-            </div>
-            <p className="hint" style={{ marginTop: 4 }}>
-              {LATER.map(({ label }) => label).join(", ")}
-            </p>
+          <span className="caption">Plan · drawn, not simulated</span>
+          <div className="pal-sketches">
+            {SKETCH_COMPONENTS.map((component: SketchComponent) => {
+              const { label, description, icon } = SKETCH_KIND[component];
+              return (
+                <button
+                  key={component}
+                  type="button"
+                  className="pal-sketch"
+                  title={`${description}. Drag onto the canvas, or click to add one.`}
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData(SKETCH_DRAG_TYPE, component);
+                    event.dataTransfer.effectAllowed = "copy";
+                  }}
+                  onClick={() => useDesignStore.getState().addAnnotation("sketch", undefined, component)}
+                >
+                  <Icon name={icon} small />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

@@ -28,6 +28,8 @@ export {
   ServerNodeSchema,
   ServiceTimeSchema,
   type ServiceTimeSpec,
+  SKETCH_COMPONENTS,
+  type SketchComponent,
 } from "./design";
 export {
   type Condition,

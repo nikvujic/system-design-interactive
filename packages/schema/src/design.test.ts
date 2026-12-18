@@ -288,6 +288,21 @@ describe("annotations", () => {
     expect(result.ok && result.design.annotations).toHaveLength(2);
   });
 
+  it("accept a planned component, such as a CDN, that is drawn but not simulated", () => {
+    const cdn = {
+      id: "cdn-1",
+      kind: "sketch",
+      component: "cdn",
+      label: "Images CDN",
+      position: { x: 0, y: 0 },
+    };
+    const result = parseDesign({ ...validDesign(), annotations: [cdn] });
+    expect(result.ok && result.design.annotations[0]).toEqual(cdn);
+    expect(errorsOf({ ...validDesign(), annotations: [{ ...cdn, component: "teleporter" }] })).not.toEqual(
+      [],
+    );
+  });
+
   it("need ids that no component or other annotation uses", () => {
     const clash = { ...note, id: "api-1" };
     expect(errorsOf({ ...validDesign(), annotations: [clash] })).toEqual([

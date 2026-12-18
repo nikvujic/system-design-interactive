@@ -1,0 +1,22 @@
+import type { SketchComponent } from "@sdi/schema";
+import type { IconName } from "../ui/Icon";
+
+/** How each planned (not simulated) component is named and drawn. */
+export const SKETCH_KIND: Record<SketchComponent, { label: string; description: string; icon: IconName }> = {
+  cdn: { label: "CDN", description: "Serves files from near the user", icon: "cdn" },
+  objectStorage: { label: "Object storage", description: "Holds files and images", icon: "storage" },
+  apiGateway: { label: "API gateway", description: "One entry point for many services", icon: "gateway" },
+  dns: { label: "DNS", description: "Turns names into addresses", icon: "dns" },
+  searchIndex: { label: "Search index", description: "Finds records by their words", icon: "search" },
+  externalService: {
+    label: "External service",
+    description: "Someone else's API, such as payments",
+    icon: "external",
+  },
+  mobileApp: { label: "Mobile app", description: "A client on a phone", icon: "mobile" },
+  dataWarehouse: { label: "Data warehouse", description: "Stores history for analysis", icon: "warehouse" },
+};
+
+/** The id prefix for a planned component: its name in lower case with dashes, such as "object-storage". */
+export const sketchIdPrefix = (component: SketchComponent) =>
+  SKETCH_KIND[component].label.toLowerCase().replace(/\s+/g, "-");

@@ -69,6 +69,37 @@ const PATHS = {
       <ellipse cx="12" cy="7" rx="8" ry="2.5" />
     </>
   ),
+  dns: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="6" rx="1.5" />
+      <rect x="3.5" y="13.5" width="17" height="6" rx="1.5" />
+      <path d="M7 7.5h4M7 16.5h4M16.5 7.5h.01M16.5 16.5h.01" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6" />
+      <path d="m15 15 5 5" />
+    </>
+  ),
+  external: (
+    <>
+      <path d="M13 4.5h6.5V11M19.5 4.5 11 13" />
+      <path d="M17 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1H10" />
+    </>
+  ),
+  mobile: (
+    <>
+      <rect x="7" y="3" width="10" height="18" rx="2" />
+      <path d="M11 17.5h2" />
+    </>
+  ),
+  warehouse: (
+    <>
+      <path d="M3.5 9.5 12 4l8.5 5.5V20h-17z" />
+      <path d="M7.5 20v-6.5h9V20M7.5 16.5h9" />
+    </>
+  ),
   gateway: (
     <>
       <path d="M12 3 4.5 6v5.5c0 4.3 3.1 8 7.5 9.5 4.4-1.5 7.5-5.2 7.5-9.5V6z" />

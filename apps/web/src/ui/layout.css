@@ -1448,6 +1448,56 @@
   outline: none;
 }
 
+.pal-sketches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.pal-sketch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px dashed var(--line-control);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font: 500 11px / 14px var(--font-sans);
+  text-align: left;
+  cursor: grab;
+}
+
+.pal-sketch:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+
+.pal-sketch span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.annotation-sketch {
+  border-style: dashed;
+  background: var(--bg);
+}
+
+.sketch-name {
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--text);
+  outline: none;
+}
+
+.sketch-name:focus {
+  box-shadow: 0 1px 0 var(--select);
+}
+
 .annotation-boundary {
   width: 100%;
   height: 100%;

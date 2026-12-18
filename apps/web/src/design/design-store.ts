@@ -5,11 +5,13 @@ import {
   type Design,
   type Node,
   parseDraftDesign,
+  type SketchComponent,
 } from "@sdi/schema";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { COLUMN_WIDTH, layoutDesign, ROW_HEIGHT } from "../canvas/layout";
 import { twoServers } from "../examples";
+import { SKETCH_KIND, sketchIdPrefix } from "./sketch-kinds";
 
 export type NodeKind = Node["type"];
 
@@ -93,6 +95,7 @@ function newAnnotation(
   kind: Annotation["kind"],
   id: string,
   position?: { x: number; y: number },
+  sketch: SketchComponent = "cdn",
 ): Annotation {
   const placed = [...layoutDesign(design).values()];
   const left = Math.min(0, ...placed.map((p) => p.x));
@@ -118,6 +121,16 @@ function newAnnotation(
       position: at(left - pad, top - pad - 20),
       size: { width: right - left + 2 * pad, height: bottom - top + 2 * pad + 20 },
     });
+  }
+  if (kind === "sketch") {
+    const label = SKETCH_KIND[sketch].label;
+    if (position) return { id, kind, component: sketch, label, position: at(position.x, position.y) };
+    // Without a position, planned components go in a column to the right of the design.
+    const x = right + 80;
+    let y = top;
+    while (design.annotations.some((a) => a.kind === "sketch" && a.position.x === x && a.position.y === y))
+      y += CARD.height + 30;
+    return { id, kind, component: sketch, label, position: at(x, y) };
   }
   if (position) return { id, kind, text: "", position: at(position.x, position.y) };
   let y = bottom + 80;
@@ -197,10 +210,15 @@ export interface DesignState {
   /** Replaces a node's settings (same id and type), keeping its position. */
   updateNode(node: Node): void;
   /**
-   * Adds a note or a boundary at `position`, or below the current design without one. Returns its id.
-   * Annotations are moved with `moveNode` and removed with `remove`, like components.
+   * Adds a note, a boundary or a planned component (`sketch` says which) at `position`, or next to
+   * the current design without one. Returns its id. Annotations are moved with `moveNode` and
+   * removed with `remove`, like components.
    */
-  addAnnotation(kind: Annotation["kind"], position?: { x: number; y: number }): string;
+  addAnnotation(
+    kind: Annotation["kind"],
+    position?: { x: number; y: number },
+    sketch?: SketchComponent,
+  ): string;
   /** Replaces an annotation (same id), such as its text, label or size. */
   updateAnnotation(annotation: Annotation): void;
   /** Connects two nodes, unless they are connected already. */
@@ -338,9 +356,10 @@ export const useDesignStore = create<DesignState>()(
           });
         },
 
-        addAnnotation: (kind, position) => {
+        addAnnotation: (kind, position, sketch) => {
           const { design } = get();
-          const annotation = newAnnotation(design, kind, freeId(design, kind), position);
+          const prefix = kind === "sketch" ? sketchIdPrefix(sketch ?? "cdn") : kind;
+          const annotation = newAnnotation(design, kind, freeId(design, prefix), position, sketch);
           commit({ ...design, annotations: [...design.annotations, annotation] });
           return annotation.id;
         },

@@ -49,7 +49,7 @@ const editing: DesignEditing = {
   selectEdge: (edgeKey) => useDesignStore.getState().selectEdge(edgeKey),
   updateNode: (node) => updateNode(node),
   addNode: (kind, position) => useDesignStore.getState().addNode(kind, position),
-  addAnnotation: (kind, position) => useDesignStore.getState().addAnnotation(kind, position),
+  addAnnotation: (kind, position, sketch) => useDesignStore.getState().addAnnotation(kind, position, sketch),
   updateAnnotation: (annotation) => useDesignStore.getState().updateAnnotation(annotation),
   inspect: () => useLayoutStore.getState().setSideTab("inspect"),
 };

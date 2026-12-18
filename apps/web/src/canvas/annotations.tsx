@@ -1,6 +1,8 @@
 import { type NodeProps, NodeResizer, type NodeTypes } from "@xyflow/react";
 import { useContext, useEffect, useRef, useState } from "react";
 import { BOUNDARY_SIZE } from "../design/design-store";
+import { SKETCH_KIND } from "../design/sketch-kinds";
+import { Icon } from "../ui/Icon";
 import { NodeActionsContext } from "./QuickActions";
 import type { AnnotationNode } from "./to-flow";
 
@@ -97,5 +99,43 @@ function BoundaryNode({ data, selected }: Props) {
   );
 }
 
+/**
+ * A planned component: drawn like a component card with its icon and an editable name, but dashed
+ * and marked as not simulated, so a sketch of a larger system can include parts the engine lacks.
+ */
+function SketchNode({ data }: Props) {
+  const actions = useContext(NodeActionsContext);
+  const { annotation } = data;
+  const sketch = annotation.kind === "sketch" ? annotation : undefined;
+  const field = useSavedText(sketch?.label ?? "", (label) => {
+    if (sketch) actions?.updateAnnotation({ ...sketch, label });
+  });
+  if (!sketch) return null;
+  const kind = SKETCH_KIND[sketch.component];
+  return (
+    <div className="node annotation-sketch" title={kind.description}>
+      <div className="node-head">
+        <Icon name={kind.icon} />
+        <div>
+          <input
+            className="nodrag sketch-name node-name"
+            aria-label={`${kind.label} name`}
+            maxLength={60}
+            {...field}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+            }}
+          />
+          <div className="node-kind">{kind.label} · not simulated</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** The canvas components for annotations, by annotation kind. */
-export const annotationTypes = { note: NoteNode, boundary: BoundaryNode } satisfies NodeTypes;
+export const annotationTypes = {
+  note: NoteNode,
+  boundary: BoundaryNode,
+  sketch: SketchNode,
+} satisfies NodeTypes;

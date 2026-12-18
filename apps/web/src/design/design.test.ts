@@ -121,6 +121,27 @@ describe("annotations", () => {
     expect(after.kind === "boundary" && after.size).toEqual({ width: 10_000, height: 40 });
   });
 
+  it("adds a planned component named after its kind, which the simulation ignores", () => {
+    const before = simulationKey(store().design);
+    const id = store().addAnnotation("sketch", { x: 0, y: 0 }, "objectStorage");
+    expect(id).toBe("object-storage-1");
+    expect(store().design.annotations[0]).toMatchObject({
+      kind: "sketch",
+      component: "objectStorage",
+      label: "Object storage",
+    });
+    expect(simulationKey(store().design)).toBe(before);
+  });
+
+  it("places planned components added by click beside the design without stacking them", () => {
+    store().addAnnotation("sketch", undefined, "cdn");
+    store().addAnnotation("sketch", undefined, "dns");
+    const [first, second] = store().design.annotations;
+    const rightmost = Math.max(...[...layoutDesign(store().design).values()].map((p) => p.x));
+    expect(first!.position.x).toBeGreaterThan(rightmost);
+    expect(second!.position).not.toEqual(first!.position);
+  });
+
   it("does not restart the simulation when only annotations change", () => {
     const before = simulationKey(store().design);
     store().addAnnotation("note");

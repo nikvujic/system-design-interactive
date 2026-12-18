@@ -402,9 +402,25 @@ const TYPE_NAME: Record<Node["type"], string> = {
 export const EdgeSchema = z.object({ from: NodeId, to: NodeId });
 
 /**
- * Something drawn on the canvas only to explain or organize a design: a text note, or a labelled
- * boundary around a group of components (such as a region). The simulation ignores annotations and
- * nothing connects to them.
+ * Components that can be drawn to plan a design but are not simulated (yet), shown with their own
+ * icon and name so a sketch reads like a real architecture.
+ */
+export const SKETCH_COMPONENTS = [
+  "cdn",
+  "objectStorage",
+  "apiGateway",
+  "dns",
+  "searchIndex",
+  "externalService",
+  "mobileApp",
+  "dataWarehouse",
+] as const;
+export type SketchComponent = (typeof SKETCH_COMPONENTS)[number];
+
+/**
+ * Something drawn on the canvas only to explain or organize a design: a text note, a labelled
+ * boundary around a group of components (such as a region), or a planned component that is not
+ * simulated. The simulation ignores annotations and nothing connects to them.
  */
 export const AnnotationSchema = z.discriminatedUnion("kind", [
   z.object({ id: NodeId, kind: z.literal("note"), text: z.string().max(1000), position: Position }),
@@ -414,6 +430,13 @@ export const AnnotationSchema = z.discriminatedUnion("kind", [
     label: z.string().max(100),
     position: Position,
     size: z.object({ width: z.number().min(60).max(10_000), height: z.number().min(40).max(10_000) }),
+  }),
+  z.object({
+    id: NodeId,
+    kind: z.literal("sketch"),
+    component: z.enum(SKETCH_COMPONENTS),
+    label: z.string().max(60),
+    position: Position,
   }),
 ]);
 
