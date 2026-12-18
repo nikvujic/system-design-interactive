@@ -220,7 +220,8 @@ Problems come in two shapes. Most start from a working design with a flaw to fix
 scratch: its starting design holds only the users and a database, with nothing between them, so it cannot
 run until the learner builds the rest. A starting design may therefore be incomplete. Components a problem
 sets (its locked nodes) must also be part of the solution: Check solution reports any that requests never
-reach, such as a database left unconnected. The editor does not prevent that while a design is being built.
+reach, such as a database left unconnected, and any server or worker that takes requests without leading to one
+when all of those in the reference solutions do, since it would answer without doing its work. The editor does not prevent that while a design is being built.
 
 ## 5.6 Content pipeline & quality gates (CI)
 

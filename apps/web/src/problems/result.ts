@@ -40,6 +40,8 @@ export function describeBottleneck(bottleneck: Bottleneck): string {
       return `${bottleneck.nodeId} turned requests away (${busy}): it had no room left for them, so they failed.`;
     case "saturated":
       return `${bottleneck.nodeId} was ${busy}, so requests waited in its queue and the slowest ones took much longer.`;
+    case "failing":
+      return `${bottleneck.nodeId} failed some calls, or took longer than its callers wait, so the work that made them failed.`;
     case "busy":
       return `${bottleneck.nodeId} was ${busy}, the busiest component; requests start queueing there first.`;
   }

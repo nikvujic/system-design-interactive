@@ -56,6 +56,29 @@ describe("findBottleneck", () => {
     expect(result).toMatchObject({ nodeId: "db", kind: "rejecting" });
   });
 
+  it("names a failing outside service, unless a part of the design itself is full", () => {
+    const calling = (rate: number) =>
+      design({
+        schemaVersion: 2,
+        nodes: [
+          { id: "users", type: "clients", requestsPerSecond: rate, writeShare: 0 },
+          server("api", 4),
+          {
+            id: "payments",
+            type: "external_service",
+            responseTime: { kind: "constant", ms: 50 },
+            failureShare: 0.1,
+          },
+        ],
+        edges: [
+          { from: "users", to: "api" },
+          { from: "api", to: "payments" },
+        ],
+      });
+    expect(findBottleneck(run(calling(1300)))).toMatchObject({ nodeId: "payments", kind: "failing" });
+    expect(findBottleneck(run(calling(1600)))).toMatchObject({ nodeId: "api", kind: "saturated" });
+  });
+
   it("names the single server when it is overloaded", () => {
     expect(findBottleneck(run(behindBalancer(2000, [{ id: "api", cores: 4 }])))).toMatchObject({
       nodeId: "api",

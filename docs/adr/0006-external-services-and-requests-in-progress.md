@@ -35,7 +35,7 @@ out of processor time.
   call to a queue can be seen to help.
 - Validation: with nowhere to wait, the share refused at the limit matches the Erlang B formula, and with
   exponential response times the share that times out matches exp(-T / mean).
-- The result report names an external service as the bottleneck when it fails or refuses more than any other
-  component, although the fix is always in the design around it.
+- The result report names an external service when its calls fail or time out and nothing in the design itself is
+  full, although the fix is always in the design around it.
 - Not modeled: retries and circuit breakers on server calls, several external services per server, outages that
   start and end on a schedule, and price per call.

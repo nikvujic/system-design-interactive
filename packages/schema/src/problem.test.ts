@@ -92,6 +92,31 @@ describe("unreachedNodes", () => {
     ]);
   });
 
+  it("names a server that takes requests without using what the problem sets", () => {
+    const halfConnected = edit((design) => {
+      const api = design.nodes.find((node) => node.id === "api")!;
+      return {
+        ...design,
+        nodes: [
+          ...design.nodes,
+          { id: "lb", type: "load_balancer" as const, algorithm: "round_robin" as const },
+          { ...api, id: "api-2" },
+          // Not reached by any request, so it is left alone.
+          { ...api, id: "spare" },
+        ],
+        edges: [
+          { from: "users", to: "lb" },
+          { from: "lb", to: "api" },
+          { from: "lb", to: "api-2" },
+          { from: "api", to: "db" },
+        ],
+      } as typeof design;
+    });
+    expect(unreachedNodes(problem, halfConnected)).toEqual([
+      "api-2: answers without using db; connect it, so it does the same work",
+    ]);
+  });
+
   it("ignores a component that was removed, which the rules already report", () => {
     const removed = edit((design) => ({
       ...design,

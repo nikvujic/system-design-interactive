@@ -33,12 +33,14 @@ export interface NodeResult {
   type: Node["type"];
   /**
    * Servers, databases and caches: requests answered and turned away, utilization and average requests
-   * inside. External services: calls answered, and calls refused or failed.
+   * inside. External services: calls answered, and calls refused by the rate limit.
    */
   completed?: number;
   rejected?: number;
   utilization?: number;
   averageInFlight?: number;
+  /** External services only: accepted calls that failed, or took longer than their callers wait. */
+  failed?: number;
   /** Caches only: share of lookups that found their item, from 0 to 1. */
   hitRate?: number;
   /**
@@ -222,7 +224,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
       const external = externals.get(node.id);
       if (external) {
         const { answered, failed, refused } = external.counts;
-        return { id: node.id, type: node.type, completed: answered, rejected: failed + refused };
+        return { id: node.id, type: node.type, completed: answered, rejected: refused, failed };
       }
       const edge = cdns.get(node.id);
       if (edge) {

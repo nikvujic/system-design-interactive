@@ -490,9 +490,9 @@ export const useDesignStore = create<DesignState>()(
           for (const edge of design.edges) {
             const other = design.nodes.find((node) => node.id === (edge.to === id ? edge.from : edge.to));
             // Clients send along exactly one connection, and servers and workers use at most one
-            // database, cache and queue: the other end already uses the original, so it keeps that.
+            // database, cache, queue and external service: the other end already uses the original, so it keeps that.
             if (other?.type === "clients") continue;
-            const oneEach = ["database", "cache", "queue"].includes(original.type);
+            const oneEach = ["database", "cache", "queue", "external_service"].includes(original.type);
             if (oneEach && (other?.type === "server" || other?.type === "worker")) continue;
             const copied =
               edge.to === id

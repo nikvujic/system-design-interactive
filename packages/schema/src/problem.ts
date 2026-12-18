@@ -273,15 +273,10 @@ export function ruleViolations(problem: Problem, design: Design): string[] {
   return violations;
 }
 
-/**
- * Components the problem sets (its locked nodes, other than clients) that requests from the clients
- * never reach. A solution has to use what the problem gives it, such as a database it fixes, so
- * Check solution reports these. The editor does not prevent them, since a design is incomplete
- * while it is being built.
- */
-export function unreachedNodes(problem: Problem, design: Design): string[] {
-  const reached = new Set(design.nodes.filter((node) => node.type === "clients").map((node) => node.id));
-  const pending = [...reached];
+/** The ids reached from these nodes along the design's connections, themselves included. */
+function reachedFrom(design: Pick<Design, "edges">, start: readonly string[]): Set<string> {
+  const reached = new Set(start);
+  const pending = [...start];
   for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
     for (const edge of design.edges) {
       if (edge.from === id && !reached.has(edge.to)) {
@@ -290,10 +285,35 @@ export function unreachedNodes(problem: Problem, design: Design): string[] {
       }
     }
   }
-  return problem.locks
-    .map((lock) => design.nodes.find((node) => node.id === lock.node))
-    .filter((node): node is Node => node !== undefined && node.type !== "clients" && !reached.has(node.id))
-    .map(
-      (node) => `${node.id}: is set by the problem, so requests must reach it; connect it into the design`,
+  return reached;
+}
+
+/**
+ * Where requests miss a component the problem sets (a locked node other than clients), such as a
+ * database it fixes: the component is cut off altogether, or a server or worker that takes requests
+ * does not lead to it while every one in the reference solutions does. Such a server would answer
+ * without doing its work, which looks fast and never fails. Check solution reports these. The editor
+ * does not prevent them, since a design is incomplete while it is being built.
+ */
+export function unreachedNodes(problem: Problem, design: Design): string[] {
+  const users = design.nodes.filter((node) => node.type === "clients").map((node) => node.id);
+  const reached = reachedFrom(design, users);
+  /** Whether every node of this kind in the reference solutions leads to `target`. */
+  const always = (type: Node["type"], target: string) => {
+    const ofKind = problem.referenceSolutions.flatMap((solution) =>
+      solution.nodes.filter((n) => n.type === type).map((n) => reachedFrom(solution, [n.id]).has(target)),
     );
+    return ofKind.length > 0 && ofKind.every(Boolean);
+  };
+  return problem.locks.flatMap(({ node: id }) => {
+    const set = design.nodes.find((node) => node.id === id);
+    if (!set || set.type === "clients") return [];
+    if (!reached.has(id))
+      return [`${id}: is set by the problem, so requests must reach it; connect it into the design`];
+    return (["server", "worker"] as const)
+      .filter((type) => type !== set.type && always(type, id))
+      .flatMap((type) => design.nodes.filter((node) => node.type === type && reached.has(node.id)))
+      .filter((node) => !reachedFrom(design, [node.id]).has(id))
+      .map((node) => `${node.id}: answers without using ${id}; connect it, so it does the same work`);
+  });
 }
