@@ -2,6 +2,7 @@ import type { Question } from "@sdi/schema";
 import { useState } from "react";
 import { Icon } from "../ui/Icon";
 import { RichText } from "../ui/RichText";
+import { optionOrder } from "./option-order";
 
 /**
  * A step's question: the options as buttons. Each choice shows why it is right or wrong; a wrong one
@@ -32,27 +33,30 @@ export function QuestionCard({
       </span>
       <RichText text={question.prompt} />
       <ul className="question-options">
-        {question.options.map((option, i) => (
-          <li key={option.text}>
-            <button
-              type="button"
-              className={`question-option${shown(i) ? (option.correct ? " right" : " wrong") : ""}`}
-              aria-pressed={chosen.includes(i)}
-              onClick={() => {
-                if (!chosen.includes(i)) setChosen([...chosen, i]);
-                if (option.correct && !done) onCorrect();
-              }}
-            >
-              <RichText text={option.text} inline />
-            </button>
-            {shown(i) && (
-              <p className={option.correct ? "question-why right" : "question-why wrong"} role="status">
-                <b>{option.correct ? "Right. " : "Not quite. "}</b>
-                <RichText text={option.explanation} inline />
-              </p>
-            )}
-          </li>
-        ))}
+        {optionOrder(question).map((i) => {
+          const option = question.options[i]!;
+          return (
+            <li key={option.text}>
+              <button
+                type="button"
+                className={`question-option${shown(i) ? (option.correct ? " right" : " wrong") : ""}`}
+                aria-pressed={chosen.includes(i)}
+                onClick={() => {
+                  if (!chosen.includes(i)) setChosen([...chosen, i]);
+                  if (option.correct && !done) onCorrect();
+                }}
+              >
+                <RichText text={option.text} inline />
+              </button>
+              {shown(i) && (
+                <p className={option.correct ? "question-why right" : "question-why wrong"} role="status">
+                  <b>{option.correct ? "Right. " : "Not quite. "}</b>
+                  <RichText text={option.explanation} inline />
+                </p>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
