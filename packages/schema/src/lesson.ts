@@ -139,6 +139,7 @@ export const WIDGETS = [
   "availability",
   "errorBudget",
   "ordering",
+  "migration",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

@@ -1921,3 +1921,15 @@
   font-family: var(--font-mono);
   font-size: 9px;
 }
+
+.migration-problem {
+  color: var(--danger);
+}
+
+.txn-event.migration-ok .txn-who {
+  color: var(--ok);
+}
+
+.txn-event.migration-bad .txn-who {
+  color: var(--danger);
+}

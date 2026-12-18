@@ -256,6 +256,26 @@ export const GLOSSARY = {
     definition:
       "The value that decides which partition an event goes to, such as an order id. Events with the same key always share a partition, so they stay in order.",
   },
+  schemaMigration: {
+    term: "Schema migration",
+    definition:
+      "A change to a database's structure, such as adding, renaming or removing a column, applied to a database that already holds data.",
+  },
+  rollingDeploy: {
+    term: "Rolling deploy",
+    definition:
+      "Updating an app a few servers at a time, so it keeps serving throughout. Until it finishes, old and new versions run side by side.",
+  },
+  backfill: {
+    term: "Backfill",
+    definition:
+      "Filling a new column or table with values for the rows that already existed, usually in small batches so the database keeps serving.",
+  },
+  expandContract: {
+    term: "Expand and contract",
+    definition:
+      "Changing a schema without downtime in steps that each work with the code running at the time: add the new structure, move code and data over to it, then remove the old one.",
+  },
   deadLetterQueue: {
     term: "Dead-letter queue",
     definition:
