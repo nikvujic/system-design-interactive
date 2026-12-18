@@ -319,3 +319,96 @@ describe("Load balancing two single-core servers: round robin and least connecti
     expect(leastConnections).toBeGreaterThan(sharedQueue);
   });
 });
+
+describe("Retries against a full server: capacity is c / service time", () => {
+  // Four cores with a fixed 2 ms service time finish 4 / 0.002 = 2,000 requests a second when they
+  // never idle. At 4,000 new requests a second they never idle, so retries cannot change that number.
+  const overloaded = (retries: number) => {
+    const parsed = parseDesign({
+      schemaVersion: 2,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: 4000, writeShare: 0, retries, retryDelayMs: 50 },
+        { id: "api", type: "server", cores: 4, queueCapacity: 20, serviceTime: { kind: "constant", ms: 2 } },
+      ],
+      edges: [{ from: "users", to: "api" }],
+    });
+    if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
+    return runDesign(parsed.design, { durationSeconds: 30, warmupSeconds: 5, seed: 1 });
+  };
+
+  it("answers 2,000 requests a second without retries", () => {
+    expect(overloaded(0).throughputPerSecond).toBeGreaterThan(2000 * 0.99);
+    expect(overloaded(0).throughputPerSecond).toBeLessThan(2000 * 1.01);
+  });
+
+  it("answers the same 2,000 a second with three retries per request", () => {
+    expect(overloaded(3).throughputPerSecond).toBeGreaterThan(2000 * 0.99);
+    expect(overloaded(3).throughputPerSecond).toBeLessThan(2000 * 1.01);
+  });
+});
+
+describe("Cache stampede: misses while an expired item is fetched", () => {
+  // One item, requested at λ = 1,000 a second (Poisson), cached for T = 5 s, fetched by a constant
+  // D = 100 ms query. After each expiry the first miss starts a fetch; Poisson arrivals during the
+  // fetch add λD = 100 more misses on average. Each cycle lasts T + D = 5.1 s (the time to live starts
+  // when the fetch returns).
+  const stampede = (onMiss: "every_request_fetches" | "first_request_fetches") => {
+    const parsed = parseDesign({
+      schemaVersion: 2,
+      nodes: [
+        {
+          id: "users",
+          type: "clients",
+          requestsPerSecond: 1000,
+          dataItems: 1,
+          popularitySkew: 0,
+          writeShare: 0,
+        },
+        {
+          id: "api",
+          type: "server",
+          cores: 256,
+          queueCapacity: 10_000,
+          serviceTime: { kind: "constant", ms: 0.1 },
+        },
+        {
+          id: "cache",
+          type: "cache",
+          capacityItems: 1,
+          maxConnections: 10_000,
+          lookupTime: { kind: "constant", ms: 0.001 },
+          ttlSeconds: 5,
+          onMiss,
+        },
+        {
+          id: "db",
+          type: "database",
+          cores: 256,
+          maxConnections: 10_000,
+          readTime: { kind: "constant", ms: 100 },
+          writeTime: { kind: "constant", ms: 100 },
+        },
+      ],
+      edges: [
+        { from: "users", to: "api" },
+        { from: "api", to: "cache" },
+        { from: "api", to: "db" },
+      ],
+    });
+    if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
+    const run = runDesign(parsed.design, { durationSeconds: 153, warmupSeconds: 0, seed: 1 });
+    return run.nodes.find((node) => node.id === "db")!.completed!;
+  };
+  // 153 s holds 30 whole cycles of 5.1 s.
+  const cycles = 30;
+
+  it("sends about 1 + λD = 101 queries per expiry when every miss fetches", () => {
+    const perCycle = stampede("every_request_fetches") / cycles;
+    expect(perCycle).toBeGreaterThan(101 * 0.93);
+    expect(perCycle).toBeLessThan(101 * 1.07);
+  });
+
+  it("sends exactly one query per expiry with request coalescing", () => {
+    expect(stampede("first_request_fetches")).toBe(cycles);
+  });
+});
