@@ -124,6 +124,7 @@ export const WIDGETS = [
   "rateLimit",
   "fanout",
   "nearby",
+  "bloomFilter",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

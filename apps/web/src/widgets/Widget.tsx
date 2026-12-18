@@ -1,5 +1,6 @@
 import type { Widget } from "@sdi/schema";
 import type { ReactNode } from "react";
+import { BloomFilterWidget } from "./BloomFilterWidget";
 import { ConsistentHashingWidget } from "./ConsistentHashingWidget";
 import { FanoutWidget } from "./FanoutWidget";
 import { LostUpdateWidget } from "./LostUpdateWidget";
@@ -28,5 +29,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <FanoutWidget />;
     case "nearby":
       return <NearbyWidget />;
+    case "bloomFilter":
+      return <BloomFilterWidget />;
   }
 }

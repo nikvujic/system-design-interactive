@@ -1544,3 +1544,38 @@
 .lesson-search-empty {
   padding: var(--space-3);
 }
+
+.widget-field {
+  display: grid;
+  grid-template-columns: 1fr 120px;
+  align-items: center;
+  gap: 6px;
+}
+
+.bloom-bits {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: var(--space-2);
+}
+
+.bloom-bit {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.bloom-bit.set {
+  fill: var(--text-muted);
+  stroke: var(--text-muted);
+}
+
+.bloom-bit.hit {
+  stroke: var(--learn);
+  stroke-width: 2;
+}
+
+.bloom-bit.miss {
+  stroke: var(--danger);
+  stroke-width: 2;
+}

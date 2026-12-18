@@ -563,6 +563,152 @@ The strictest level, **serializable**, makes transactions behave as if they ran 
     ],
   },
   {
+    id: "lesson-35-bloom-filters",
+    title: "Bloom filters",
+    level: 6,
+    summary:
+      'A few bits per item that answer "definitely not here" or "maybe here", and save a disk read or a network call when the answer is no.',
+    concepts: ["bloom-filters", "probabilistic-data-structures", "storage-engines", "caching"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: 'A fast "no"',
+        body: `Many systems spend effort looking for things that are not there: an [[lsmTree|LSM tree]] checking file after file for a key that was never written, or a sign-up form checking whether a name is taken. A [[bloomFilter|Bloom filter]] answers such questions from memory, using a few bits per item.
+
+It is an array of bits, all 0 at first, and a few hash functions. Adding an item sets the bit at each of its hash positions to 1. Looking an item up checks those same bits. Try it below: look up a name from the list, then one that is not.`,
+        widget: "bloomFilter",
+        question: {
+          prompt: "The filter says a name is definitely not in the set. Can that be wrong?",
+          options: [
+            {
+              text: "No. Had the name been added, all its bits would have been set, and bits are never cleared.",
+              correct: true,
+              explanation:
+                'A single 0 among an item\'s bits proves it was never added. That is what makes the filter useful: a "no" can be trusted and the expensive lookup skipped.',
+            },
+            {
+              text: "Yes, if two names have the same hash.",
+              correct: false,
+              explanation:
+                "Shared bits can only make a missing name look present, never a present one look missing.",
+            },
+            {
+              text: "Yes, about as often as it gives false positives.",
+              correct: false,
+              explanation: "Bloom filters have false positives but no false negatives.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Maybe",
+        body: `With 4 bits per name and 2 hash functions, press "Find a false positive": it tries names that were never added until the filter calls one "may be in the set". The widget also measures how often that happens over 2,000 names that were never added.`,
+        widget: "bloomFilter",
+        question: {
+          prompt: 'Why does the filter sometimes say "maybe" for a name that was never added?',
+          options: [
+            {
+              text: "Other names happened to set every one of its bits.",
+              correct: true,
+              explanation:
+                "The more bits are set, the likelier a new name lands only on 1s. That is a false positive, and it costs only the lookup the filter was meant to save.",
+            },
+            {
+              text: "The filter remembers names that were looked up.",
+              correct: false,
+              explanation: "Looking up never changes any bit; only adding does.",
+            },
+            {
+              text: "The hash function is broken.",
+              correct: false,
+              explanation:
+                "Even perfect hash functions give false positives: the filter has far fewer bits than it would need to tell every possible name apart.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Tuning",
+        body: `Two settings decide the false-positive rate: bits per item and the number of hash functions. Raise the bits per name and watch the rate drop. Then, at 4 bits per name, try 1 to 8 hash functions.`,
+        widget: "bloomFilter",
+        question: {
+          prompt: "At 4 bits per name, why do 6 hash functions give more false positives than 3?",
+          options: [
+            {
+              text: "Each name sets more bits, so the array fills up and new names land on 1s more often.",
+              correct: true,
+              explanation:
+                "More hash functions mean more bits must all be 1 for a false positive, but also many more 1s. The best number is about 0.7 times the bits per item. At 10 bits per item and 7 hash functions, false positives are under 1%: a million keys need about 1.2 MB.",
+            },
+            {
+              text: "Computing more hashes takes longer.",
+              correct: false,
+              explanation: "That costs time, not accuracy; the rate itself goes up because the bits fill.",
+            },
+            {
+              text: "Hash functions start to collide with each other.",
+              correct: false,
+              explanation:
+                "They can share a position for one item, but that is rare and minor; the main effect is the array filling with 1s.",
+            },
+          ],
+        },
+      },
+      {
+        title: "What it cannot do",
+        body: `A Bloom filter only answers "maybe" or "no". It cannot list what it holds, and it cannot forget.`,
+        question: {
+          prompt: "Why can't a name be removed by setting its bits back to 0?",
+          options: [
+            {
+              text: "Other names may share those bits; clearing them would make those names look absent, a false negative.",
+              correct: true,
+              explanation:
+                "The filter would then lie in the one direction it promises never to. Variants that keep a small counter per position instead of a bit support removal, at several times the memory.",
+            },
+            {
+              text: "Bits in memory cannot be changed once written.",
+              correct: false,
+              explanation: "They can; the problem is that bits are shared between items.",
+            },
+            {
+              text: "It would take too long to find the bits.",
+              correct: false,
+              explanation: "Finding them is as quick as a lookup; it is clearing them that is unsafe.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Where they pay off",
+        body: `A service looks up products by ID through a [[cache]] in front of its database. A scraper starts requesting millions of random IDs that do not exist. Every request misses the cache and reaches the database.`,
+        question: {
+          prompt: "How can a Bloom filter help here?",
+          options: [
+            {
+              text: 'Keep a filter of every existing product ID; when it says an ID is definitely absent, answer "not found" without asking the database.',
+              correct: true,
+              explanation:
+                "Nearly all random IDs get a definite no from memory. The few false positives still reach the database, which answers them correctly. The filter has to learn new IDs as products are added.",
+            },
+            {
+              text: "Store the products themselves in the filter.",
+              correct: false,
+              explanation: "A filter holds no data, only bits saying whether something might be present.",
+            },
+            {
+              text: 'Cache the "not found" answers instead; a filter adds nothing.',
+              correct: false,
+              explanation:
+                "Caching misses helps when the same missing IDs repeat. Random IDs rarely repeat, so each one would still miss once and fill the cache with junk.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
     id: "lesson-17-replication-modes",
     title: "Replication: leaders and lag",
     level: 6,
