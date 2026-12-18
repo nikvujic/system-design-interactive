@@ -30,6 +30,7 @@ export const LESSON_LEVELS: Readonly<Record<number, string>> = {
   6: "Data across machines",
   7: "When things fail",
   8: "Putting it together",
+  9: "Case studies",
 };
 
 export { conditionMet, type LessonMetrics } from "./conditions";

@@ -339,7 +339,7 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
   {
     id: "lesson-20-url-shortener",
     title: "Case study: a URL shortener",
-    level: 8,
+    level: 9,
     summary:
       "A classic interview question worked end to end: requirements, estimates, short codes, caching and analytics.",
     concepts: ["case-study", "estimation", "caching", "interviews"],
@@ -485,7 +485,7 @@ A month has about 2.6 million seconds.`,
   {
     id: "lesson-26-news-feed",
     title: "Case study: a news feed",
-    level: 8,
+    level: 9,
     summary: "Building every user's feed from the people they follow, and the celebrity problem.",
     concepts: ["case-study", "fan-out", "caching", "interviews"],
     unlockedComponents: [],
@@ -610,7 +610,7 @@ The first approach precomputes feeds: when someone posts, the post is copied int
   {
     id: "lesson-29-chat",
     title: "Case study: a chat system",
-    level: 8,
+    level: 9,
     summary: "Delivering messages instantly, across servers, in order, and to people who are offline.",
     concepts: ["case-study", "websockets", "ordering", "sharding", "interviews"],
     unlockedComponents: [],
@@ -759,7 +759,7 @@ The first question is how a message reaches the recipient's app the moment it is
   {
     id: "lesson-32-ride-sharing",
     title: "Case study: ride sharing",
-    level: 8,
+    level: 9,
     summary:
       "Tracking a million moving drivers, finding the nearest ones fast, and never giving one driver two riders.",
     concepts: ["case-study", "geospatial", "sharding", "transactions", "interviews"],
@@ -933,7 +933,7 @@ The first question is how a message reaches the recipient's app the moment it is
   {
     id: "lesson-33-payments",
     title: "Case study: payments without double charges",
-    level: 8,
+    level: 9,
     summary:
       "Charging a card exactly once when networks time out, requests repeat and servers crash halfway.",
     concepts: ["case-study", "idempotency", "transactions", "delivery-guarantees", "interviews"],
@@ -1085,7 +1085,7 @@ The first question is how a message reaches the recipient's app the moment it is
   {
     id: "lesson-37-key-value-store",
     title: "Case study: a distributed key-value store",
-    level: 8,
+    level: 9,
     summary:
       "Putting partitioning, replication, quorums, conflict handling and repair together into one always-writable store.",
     concepts: ["case-study", "consistent-hashing", "quorums", "conflicts", "interviews"],
@@ -1259,7 +1259,7 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
   {
     id: "lesson-38-typeahead",
     title: "Case study: search suggestions",
-    level: 8,
+    level: 9,
     summary:
       "Suggesting completions on every keystroke within tens of milliseconds, from counts computed offline.",
     concepts: ["case-study", "tries", "precomputation", "caching", "sharding", "interviews"],
@@ -1401,7 +1401,7 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
   {
     id: "lesson-50-tickets",
     title: "Case study: selling concert tickets",
-    level: 8,
+    level: 9,
     summary:
       "Selling 20,000 seats to half a million fans at once: never promising a seat twice, holding seats while fans pay, and letting fans in at a pace the system can serve.",
     concepts: [
@@ -1560,7 +1560,7 @@ Spread over ten minutes, half a million fans are about 830 a second, each loadin
   {
     id: "lesson-51-crawler",
     title: "Case study: a web crawler",
-    level: 8,
+    level: 9,
     summary:
       "Fetching a billion pages a month: sizing the fetchers from the numbers, staying polite to each website, and remembering which pages were already seen.",
     concepts: ["crawlers", "queues", "workers", "politeness", "bloom-filters", "estimates"],
@@ -1679,7 +1679,7 @@ A crawler works like the background jobs earlier: each newly found link is put i
   {
     id: "lesson-52-notifications",
     title: "Case study: a notification system",
-    level: 8,
+    level: 9,
     summary:
       "Sending emails, pushes and texts for many services: keeping urgent messages out of the way of bulk ones, respecting providers' limits, and never notifying twice.",
     concepts: ["notifications", "queues", "priorities", "rate-limits", "idempotency"],
@@ -1771,7 +1771,7 @@ Right now a campaign is going out at 1,500 emails a second, while password-reset
   {
     id: "lesson-53-video",
     title: "Case study: video streaming",
-    level: 8,
+    level: 9,
     summary:
       "Turning uploads into streams: transcoding in parallel segments, letting the player pick a quality per segment, and serving terabits a second from CDNs instead of the origin.",
     concepts: ["video-streaming", "transcoding", "workers", "adaptive-bitrate", "cdn", "estimates"],
@@ -1890,7 +1890,7 @@ Here segments arrive at 100 a second, and converting one into every quality take
   {
     id: "lesson-54-file-sync",
     title: "Case study: file storage and sync",
-    level: 8,
+    level: 9,
     summary:
       "Keeping everyone's files on every device: metadata apart from the bytes, files cut into chunks that upload once, uploads that bypass the app servers, and changes pushed to other devices.",
     concepts: ["file-sync", "object-storage", "chunking", "deduplication", "notifications"],
@@ -2058,7 +2058,7 @@ The diagram cuts a short note into chunks; highlighted ones are new and get uplo
   {
     id: "lesson-55-ad-clicks",
     title: "Case study: counting ad clicks",
-    level: 8,
+    level: 9,
     summary:
       "Counting billions of clicks per ad per minute: a stream instead of database updates, windows with late events, counting each click once, and checking the totals afterwards.",
     concepts: ["stream-processing", "windows", "late-events", "idempotency", "hot-keys", "estimates"],
@@ -2229,7 +2229,7 @@ The diagram counts twelve clicks; the letters are the clicks, in the minute they
   {
     id: "lesson-56-top-k",
     title: "Case study: leaderboards and top K",
-    level: 8,
+    level: 9,
     summary:
       "Ranking millions of players and finding the most played songs in a huge stream: sorted sets, top lists merged from shards, and counting approximately to save memory.",
     concepts: ["leaderboards", "top-k", "sorted-sets", "count-min-sketch", "sharding"],
@@ -2351,7 +2351,7 @@ The diagram feeds 50,000 plays of 5,000 songs into a sketch.`,
   {
     id: "lesson-57-collaborative-editing",
     title: "Case study: collaborative editing",
-    level: 8,
+    level: 9,
     summary:
       "Several people typing in one document at once: sending edits instead of documents, merging edits made at the same moment, one server per document, and an edit log with snapshots.",
     concepts: ["collaborative-editing", "operational-transformation", "crdt", "websockets", "event-log"],
@@ -2523,7 +2523,7 @@ The diagram feeds 50,000 plays of 5,000 songs into a sketch.`,
   {
     id: "lesson-58-metrics-monitoring",
     title: "Case study: metrics and monitoring",
-    level: 8,
+    level: 9,
     summary:
       "Collecting measurements from thousands of machines: storage built for time series, pushing or pulling, labels that multiply into millions of series, keeping years of history, and alerts worth waking up for.",
     concepts: ["monitoring", "time-series", "cardinality", "downsampling", "alerting", "observability"],
@@ -2694,7 +2694,7 @@ The diagram feeds 50,000 plays of 5,000 songs into a sketch.`,
   {
     id: "lesson-59-job-scheduler",
     title: "Case study: a job scheduler",
-    level: 8,
+    level: 9,
     summary:
       "Running millions of scheduled jobs on time: finding the due ones, spreading the top of the hour, making sure each run happens once, and what to do after an outage.",
     concepts: ["job-scheduling", "queues", "jitter", "leases", "idempotency"],
@@ -2865,7 +2865,7 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
   {
     id: "lesson-60-search",
     title: "Case study: searching posts",
-    level: 8,
+    level: 9,
     summary:
       "Finding posts by their words among billions: inverted indexes, splitting an index over machines, making new posts searchable in seconds, and ranking what comes back.",
     concepts: ["search", "inverted-index", "sharding", "indexing-lag", "ranking"],
@@ -3030,7 +3030,7 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
   {
     id: "lesson-61-message-log",
     title: "Case study: a distributed message log",
-    level: 8,
+    level: 9,
     summary:
       "A log that keeps messages for days and lets many services read it at their own pace: partitions, consumer groups, offsets, replication and retention.",
     concepts: ["event-log", "partitions", "consumer-groups", "offsets", "replication", "retention"],
@@ -3201,7 +3201,7 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
   {
     id: "lesson-62-maps",
     title: "Case study: maps and tiles",
-    level: 8,
+    level: 9,
     summary:
       "Serving a world map to millions: a pyramid of tiles, drawing them on request or ahead of time, popular places from the edge, and routes and live traffic.",
     concepts: ["maps", "cdn", "object-storage", "precomputation", "estimates"],
@@ -3337,7 +3337,7 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
   {
     id: "lesson-63-stock-exchange",
     title: "Case study: a stock exchange",
-    level: 8,
+    level: 9,
     summary:
       "Matching buy and sell orders fairly in microseconds: one matching engine per stock, an order book with price-time priority, a sequenced log that makes everything replayable, and market data for everyone watching.",
     concepts: ["matching-engine", "order-book", "event-log", "determinism", "fan-out"],
