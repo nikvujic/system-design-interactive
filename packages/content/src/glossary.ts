@@ -529,6 +529,11 @@ export const GLOSSARY = {
     definition:
       "A small table of counters that estimates how often each item appeared in a stream. Each item adds to one counter per row, picked by hashing; its estimate is the smallest of those counters, never too low and only sometimes too high.",
   },
+  hyperLogLog: {
+    term: "HyperLogLog",
+    definition:
+      "A sketch that estimates how many different items a stream contains, in a few kilobytes. It hashes each item and keeps, per register, the longest run of leading zero bits seen; the typical error is about 1.04 divided by the square root of the register count.",
+  },
   operationalTransformation: {
     term: "Operational transformation",
     definition:

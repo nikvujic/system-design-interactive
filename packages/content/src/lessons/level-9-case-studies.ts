@@ -1899,7 +1899,7 @@ The diagram counts twelve clicks; the letters are the clicks, in the minute they
     level: 9,
     summary:
       "Ranking millions of players and finding the most played songs in a huge stream: sorted sets, top lists merged from shards, and counting approximately to save memory.",
-    concepts: ["leaderboards", "top-k", "sorted-sets", "count-min-sketch", "sharding"],
+    concepts: ["leaderboards", "top-k", "sorted-sets", "count-min-sketch", "hyperloglog", "sharding"],
     unlockedComponents: [],
     startingDesign: design([], []),
     steps: [
@@ -1982,6 +1982,36 @@ The diagram feeds 50,000 plays of 5,000 songs into a sketch.`,
               correct: false,
               explanation:
                 "An estimate that is never too low and rarely much too high is enough to rank songs that are far more popular than the rest.",
+            },
+          ],
+        },
+      },
+      {
+        title: "How many different listeners?",
+        body: `The service also shows each song's number of different listeners today. A play count is one counter, but counting different people means remembering who has already been counted: a set of every listener id, which for a hit song is millions of ids. A [[hyperLogLog|HyperLogLog]] estimates the number in a few kilobytes instead. It hashes each id and keeps, in each of its registers, the longest run of leading zeros it has seen; long runs are rare, so they reveal how many different ids went by.
+
+In the diagram every listener plays the song twice; pick the number of listeners and the number of registers.`,
+        widget: "hyperLogLog",
+        question: {
+          prompt: "What counts a million different listeners to within about 2%?",
+          options: [
+            {
+              text: "4,096 registers: about 3 kB, where a list of ids takes 8 MB.",
+              correct: true,
+              explanation:
+                "The typical error is about 1.04 divided by the square root of the register count, 1.6% for 4,096 registers, whether the song has a thousand listeners or a billion. A listener who plays again changes nothing, and two days' sketches merge by taking each register's larger value.",
+            },
+            {
+              text: "16 registers: the fewer, the faster.",
+              correct: false,
+              explanation:
+                "With 16 registers the typical error is about 26%; a single unlucky hash moves the estimate a lot.",
+            },
+            {
+              text: "A register for every listener.",
+              correct: false,
+              explanation:
+                "That is as big as the list of ids. The register count sets the accuracy, not the number of listeners.",
             },
           ],
         },
