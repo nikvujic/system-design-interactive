@@ -82,7 +82,7 @@ export function TrafficEdge({
             style={{ transform: `translate(-50%, -50%) translate(${label.x}px, ${label.y}px)` }}
           >
             {rateLabel(rate)}
-            {rejectedShare >= 0.005 && <span className="bad">{Math.round(rejectedShare * 100)}% rej</span>}
+            {rejectedShare >= 0.005 && <span className="bad">{Math.round(rejectedShare * 100)}% fail</span>}
           </div>
         </EdgeLabelRenderer>
       )}

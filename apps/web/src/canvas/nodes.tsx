@@ -148,11 +148,13 @@ function ClientsNode({ data, id }: Props) {
   const timeout = node.timeoutMs > 0 ? ` · waits ${node.timeoutMs} ms` : "";
   return (
     <Card node={node} detail={`${away}${writes}${retries}${timeout}`} outputs>
-      <Figures
-        left={`${perSecond(m?.requestsPerSecond ?? node.requestsPerSecond)} sent`}
-        right={m?.retriesPerSecond === undefined ? undefined : `${perSecond(m.retriesPerSecond)} retried`}
-        rightBad={(m?.retriesPerSecond ?? 0) > 0}
-      />
+      <Figures left={`${perSecond(m?.requestsPerSecond ?? node.requestsPerSecond)} sent`} />
+      {/* One figure per row: with retries and timeouts the numbers are too wide to share a line. */}
+      {node.retries > 0 && (
+        <Figures
+          left={m?.retriesPerSecond === undefined ? "– retried" : `${perSecond(m.retriesPerSecond)} retried`}
+        />
+      )}
       {node.timeoutMs > 0 && (
         <Figures
           left={
