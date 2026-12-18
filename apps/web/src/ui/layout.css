@@ -1966,3 +1966,37 @@
 .widget .figure-table th[scope="row"] {
   text-align: left;
 }
+
+.pagination-page {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.pagination-name {
+  width: 48px;
+}
+
+.pagination-posts {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pagination-posts li {
+  min-width: 28px;
+  padding: 2px 6px;
+  text-align: center;
+  font: 500 11px / 18px var(--font-mono);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+}
+
+.pagination-posts li.repeated {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}

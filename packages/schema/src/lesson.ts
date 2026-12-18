@@ -143,6 +143,7 @@ export const WIDGETS = [
   "bulkhead",
   "tail",
   "regions",
+  "pagination",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

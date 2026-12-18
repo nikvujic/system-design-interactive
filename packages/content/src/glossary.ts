@@ -296,6 +296,26 @@ export const GLOSSARY = {
     definition:
       "Filling a new column or table with values for the rows that already existed, usually in small batches so the database keeps serving.",
   },
+  api: {
+    term: "API",
+    definition:
+      "Application programming interface: the requests a service accepts and the answers it gives, which other programs, such as a mobile app, are written against.",
+  },
+  pagination: {
+    term: "Pagination",
+    definition:
+      "Returning a long list in pages, a few items per request, so no single answer is huge. The client asks for the next page when it needs it.",
+  },
+  cursorPagination: {
+    term: "Cursor pagination",
+    definition:
+      'Asking for the next page by where the last one ended, such as "10 posts older than post 42", instead of by how many to skip. Pages stay consistent while items are added or removed.',
+  },
+  backwardCompatible: {
+    term: "Backward compatible",
+    definition:
+      "A change that existing clients keep working with, such as adding an optional field. Removing or renaming a field is not backward compatible.",
+  },
   expandContract: {
     term: "Expand and contract",
     definition:

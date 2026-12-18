@@ -13,6 +13,7 @@ import { MigrationWidget } from "./MigrationWidget";
 import { NearbyWidget } from "./NearbyWidget";
 import { OrderingWidget } from "./OrderingWidget";
 import { OutboxWidget } from "./OutboxWidget";
+import { PaginationWidget } from "./PaginationWidget";
 import { PartitionWidget } from "./PartitionWidget";
 import { QuorumWidget } from "./QuorumWidget";
 import { RateLimitWidget } from "./RateLimitWidget";
@@ -70,5 +71,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <TailWidget />;
     case "regions":
       return <RegionsWidget />;
+    case "pagination":
+      return <PaginationWidget />;
   }
 }
