@@ -233,8 +233,7 @@ export function Inspector({
     if (field.type === "number" || field.type === "integer") {
       return (
         <NumberField
-          // A new key when the value changes from outside resets what the input shows.
-          key={`${key}=${String(value)}`}
+          key={key}
           name={key}
           field={field}
           value={Number(value)}
@@ -315,6 +314,9 @@ function Help({ text }: { text: string | undefined }) {
   return <p className="hint">{text}</p>;
 }
 
+/** How long after the last keystroke a typed number is applied. */
+const COMMIT_DELAY_MS = 400;
+
 function NumberField(props: {
   name: string;
   field: JsonSchema;
@@ -325,15 +327,28 @@ function NumberField(props: {
 }) {
   const { field } = props;
   const [text, setText] = useState(String(props.value));
+  const editing = useRef(false);
   const commit = () => {
     const value = Number(text);
-    if (text.trim() !== "" && value !== props.value) props.onCommit(value);
+    if (text.trim() !== "" && Number.isFinite(value) && value !== props.value) props.onCommit(value);
   };
   // The field can disappear while it still has focus, such as when a click on the canvas closes the
   // inspector, and then it never loses focus. Applying the typed value on the way out keeps it.
   const latest = useRef(commit);
   latest.current = commit;
-  useEffect(() => () => latest.current(), []);
+  // A typed value applies shortly after typing stops, so the run reacts without leaving the field.
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      latest.current();
+    },
+    [],
+  );
+  // A change from outside, such as undo, shows unless the field is being edited.
+  useEffect(() => {
+    if (!editing.current) setText(String(props.value));
+  }, [props.value]);
   return (
     <label className="field">
       <Label field={field} name={props.name} locked={props.locked} />
@@ -345,8 +360,18 @@ function NumberField(props: {
         min={field.minimum ?? field.exclusiveMinimum}
         max={field.maximum}
         step={field.type === "integer" ? 1 : "any"}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={commit}
+        onChange={(event) => {
+          setText(event.target.value);
+          clearTimeout(timer.current);
+          timer.current = setTimeout(() => latest.current(), COMMIT_DELAY_MS);
+        }}
+        onFocus={() => {
+          editing.current = true;
+        }}
+        onBlur={() => {
+          editing.current = false;
+          commit();
+        }}
         onKeyDown={(event) => {
           if (event.key === "Enter") commit();
         }}

@@ -62,6 +62,7 @@ export function ComponentList({
                 key={kind}
                 type="button"
                 className="pal-item"
+                data-kind={kind}
                 title={`Drag onto the canvas, or click to add a ${label.toLowerCase()}`}
                 draggable
                 onDragStart={(event) => {

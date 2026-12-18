@@ -9,7 +9,7 @@
   --xy-handle-background-color: var(--bg-raised);
   --xy-handle-border-color: var(--line-control);
   --xy-edge-stroke: var(--line-control);
-  --xy-edge-stroke-selected: var(--text);
+  --xy-edge-stroke-selected: var(--select);
   --xy-connectionline-stroke: var(--text-muted);
   --xy-controls-button-background-color: var(--bg-panel);
   --xy-controls-button-background-color-hover: var(--bg-hover);
@@ -292,7 +292,7 @@
 }
 
 .react-flow__edge.selected .react-flow__edge-path {
-  stroke: var(--text);
+  stroke: var(--select);
   stroke-width: 2.5;
 }
 
@@ -320,4 +320,48 @@
 .react-flow__handle.handle-links-only {
   border-style: dashed;
   background: var(--bg-canvas);
+}
+
+/* ---------- component kinds ---------- */
+/* Each kind of component has its own hue, on its icon and the card's left edge. */
+[data-kind="clients"] {
+  --kind: var(--kind-traffic);
+}
+
+[data-kind="load_balancer"] {
+  --kind: var(--kind-edge);
+}
+
+[data-kind="server"],
+[data-kind="worker"] {
+  --kind: var(--kind-compute);
+}
+
+[data-kind="database"] {
+  --kind: var(--kind-data);
+}
+
+[data-kind="cache"] {
+  --kind: var(--kind-cache);
+}
+
+[data-kind="queue"] {
+  --kind: var(--kind-background);
+}
+
+.node[data-kind] {
+  border-left: 3px solid var(--kind);
+}
+
+.node[data-kind] .node-head svg {
+  color: var(--kind);
+}
+
+/* Delete stands out from the other toolbar buttons. */
+.quick-actions .icon-btn.danger {
+  color: var(--danger);
+}
+
+.quick-actions .icon-btn.danger:hover {
+  background: var(--danger-soft);
 }

@@ -51,7 +51,7 @@ function Card(props: {
   const locked = nodeLock(useOpenProblem(), id) !== undefined;
   const state = props.heat === "busy" ? "Busy" : props.heat === "saturated" ? "Saturated" : undefined;
   return (
-    <div className={`node ${props.heat ?? ""}`}>
+    <div className={`node ${props.heat ?? ""}`} data-kind={type}>
       <QuickActions node={props.node} />
       {props.inputs && <Handle type="target" position={Position.Left} />}
       <div className="node-head">

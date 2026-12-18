@@ -34,4 +34,23 @@ describe("Inspector number fields", () => {
     unmount();
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ maxConnections: 20 }));
   });
+
+  it("applies a typed value shortly after typing stops, without leaving the field", () => {
+    vi.useFakeTimers();
+    try {
+      const onChange = vi.fn<(node: Node) => void>();
+      inspect(onChange);
+      fireEvent.focus(maxConnections());
+      fireEvent.change(maxConnections(), { target: { value: "2" } });
+      fireEvent.change(maxConnections(), { target: { value: "25" } });
+      expect(onChange).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(500);
+      // Only the value typed last is applied, once.
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ maxConnections: 25 }));
+      expect(maxConnections()).toHaveProperty("value", "25");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

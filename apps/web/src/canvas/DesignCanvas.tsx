@@ -95,6 +95,7 @@ export const DesignCanvas = memo(function DesignCanvas({
       updateAnnotation: editing.updateAnnotation,
       labelLink: editing.labelLink,
       duplicate: editing.duplicateNode,
+      removeConnection: (key) => editing.remove([], [key]),
     }),
     [editing],
   );

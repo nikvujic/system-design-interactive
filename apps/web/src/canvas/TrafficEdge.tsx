@@ -1,4 +1,5 @@
 import { BaseEdge, EdgeLabelRenderer, type EdgeProps, getBezierPath } from "@xyflow/react";
+import { ConnectionToolbar } from "./ConnectionToolbar";
 import { useEdgeMetrics, usePlaying } from "./live-store";
 import type { TrafficCanvasEdge } from "./to-flow";
 import "./traffic-edge.css";
@@ -44,6 +45,7 @@ export function TrafficEdge({
   targetPosition,
   markerEnd,
   data,
+  selected,
 }: EdgeProps<TrafficCanvasEdge>) {
   const traffic = useEdgeMetrics(data?.index ?? -1);
   const playing = usePlaying();
@@ -72,6 +74,7 @@ export function TrafficEdge({
         markerEnd={markerEnd}
         className={flowing ? `traffic-flowing${playing ? "" : " traffic-paused"}` : undefined}
       />
+      <ConnectionToolbar id={id} x={label.x} y={label.y - 10} selected={selected} />
       {flowing && (
         <EdgeLabelRenderer>
           <div

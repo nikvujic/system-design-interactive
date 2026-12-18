@@ -16,6 +16,8 @@ export interface NodeActions {
   labelLink(linkKey: string, label: string): void;
   /** Adds a copy of the node with the same settings and connections. */
   duplicate(id: string): void;
+  /** Removes a connection or link, by its `from->to` key. */
+  removeConnection(key: string): void;
 }
 
 export const NodeActionsContext = createContext<NodeActions | undefined>(undefined);
@@ -122,7 +124,7 @@ export function QuickActions({ node }: { node: Node }) {
       {removable && (
         <button
           type="button"
-          className="icon-btn"
+          className="icon-btn danger"
           onClick={() => actions.remove(node.id)}
           aria-label={`Delete ${node.id}`}
           title="Delete (Delete key)"

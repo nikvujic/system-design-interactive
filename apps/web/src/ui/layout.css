@@ -2106,3 +2106,8 @@
     flex: 1 1 110px;
   }
 }
+
+.pal-item[data-kind] .pal-icon {
+  color: var(--kind);
+  border-color: color-mix(in srgb, var(--kind) 45%, var(--line-control));
+}
