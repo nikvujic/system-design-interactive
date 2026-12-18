@@ -3331,4 +3331,153 @@ During this contest 150 submissions arrive a second. Each takes about 2 seconds 
       },
     ],
   },
+  {
+    id: "lesson-65-llm-serving",
+    title: "Case study: serving a language model",
+    level: 9,
+    summary:
+      "Answering chat requests with a large language model: streaming, batching many answers on one GPU, working out how many GPUs, reusing earlier work, and limits counted in tokens.",
+    concepts: ["llm-serving", "batching", "streaming", "littles-law", "rate-limiting"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "An answer that takes seconds",
+        body: `"Design the backend of a chat assistant": people send a message, and a large language model writes the answer. The model reads the whole conversation, then writes the answer one [[token]] at a time, perhaps 50 tokens a second. An answer of 300 tokens takes 6 seconds, on a GPU that costs far more than an ordinary server.`,
+        question: {
+          prompt: "How can the app feel fast when a full answer takes 6 seconds?",
+          options: [
+            {
+              text: "Send each piece of the answer as soon as it is written, so reading starts almost at once.",
+              correct: true,
+              explanation:
+                "This is streaming, over a connection that stays open. People read more slowly than the model writes, so what they notice is the time to the first token, often under a second. It also lets them stop an answer that is going wrong, which saves the rest of the work.",
+            },
+            {
+              text: "Split the answer over many GPUs, each writing a part.",
+              correct: false,
+              explanation:
+                "Each token depends on the ones before it, so the parts cannot be written at the same time.",
+            },
+            {
+              text: "Cache the answers to all questions.",
+              correct: false,
+              explanation:
+                "Most conversations are different from any before, so a whole answer can rarely be reused. Parts of the work can, as a later step shows.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Many answers on one GPU",
+        body: `Writing one answer uses only a small part of a GPU, so it writes many at once, adding one token to each in turn. The simplest way is fixed batches: take some requests, write all their answers, take the next ones.
+
+The diagram has 12 requests waiting. Watch the gaps, then turn on [[continuousBatching|continuous batching]].`,
+        widget: "batching",
+        question: {
+          prompt: "With 4 answers at once, why do fixed batches leave about half of the GPU's places unused?",
+          options: [
+            {
+              text: "Answers differ in length, and the places of the short ones stay empty until the longest is done.",
+              correct: true,
+              explanation:
+                "Nobody knows beforehand how long an answer will be. Handing each free place to the next request finishes all twelve in 13 seconds instead of 24, on the same GPU.",
+            },
+            {
+              text: "The GPU is too slow for 4 answers.",
+              correct: false,
+              explanation:
+                "It writes at the same speed in both cases; with fixed batches it has less to write.",
+            },
+            {
+              text: "There are not enough requests.",
+              correct: false,
+              explanation: "Requests are waiting the whole time; they are just not let in.",
+            },
+          ],
+        },
+      },
+      {
+        title: "How many GPUs?",
+        body: `Suppose 40 messages arrive a second at the busiest time, an answer takes 5 seconds on average, and one GPU writes 32 answers at once.`,
+        question: {
+          prompt: "How many GPUs does the service need?",
+          options: [
+            {
+              text: "At least 7, and 8 or 9 in practice.",
+              correct: true,
+              explanation:
+                "By [[littlesLaw|Little's law]], 40 a second times 5 seconds is 200 answers open at once, and 200 / 32 is 6.25. Seven would be about 90% full, so short bursts would wait; eight or nine leave room for them and for a machine that fails.",
+            },
+            {
+              text: "2, since one GPU writes 32 answers and 40 arrive a second.",
+              correct: false,
+              explanation:
+                "That counts one second only. Each answer stays for five, so the arrivals of five seconds are open at once.",
+            },
+            {
+              text: "40, one for each message a second.",
+              correct: false,
+              explanation: "That ignores batching, and would leave almost every place empty.",
+            },
+          ],
+        },
+      },
+      {
+        title: "The same conversation again",
+        body: `The model must read everything said so far before it writes. What it works out while reading can be kept in the GPU's memory, so the next message in a conversation only needs its new part read. That memory holds a limited number of conversations.`,
+        question: {
+          prompt:
+            "Several GPU servers sit behind a load balancer. How should it pick one for the next message of a conversation?",
+          options: [
+            {
+              text: "Prefer the server that answered the last one, unless it is much busier than the others.",
+              correct: true,
+              explanation:
+                "That server probably still holds the earlier work, so the answer starts sooner and costs less. It must stay a preference: if the server is full or gone, any other can read the conversation again from the database and carry on.",
+            },
+            {
+              text: "Take turns, so the load is even.",
+              correct: false,
+              explanation:
+                "With eight servers, the next message would usually land on one that has to read the whole conversation again.",
+            },
+            {
+              text: "Always use the same server, and fail if it is down.",
+              correct: false,
+              explanation:
+                "What it holds is only a shortcut. The conversation itself is in the database, so there is no reason to fail.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Fair limits",
+        body: `GPUs cannot be added in seconds, so demand above the plan has to be turned down fairly. One person asks for the capital of France; another pastes a whole book and asks for a summary.`,
+        question: {
+          prompt: "What should each user's limit count?",
+          options: [
+            {
+              text: 'Tokens read and written per minute, with a short queue and a clear "try again later" beyond it.',
+              correct: true,
+              explanation:
+                "The work grows with the tokens, so that is what [[rateLimiting|rate limiting]] has to count. When the service is full, refusing at once is kinder than a minute of silence, and paying or interactive users can go ahead of background jobs.",
+            },
+            {
+              text: "Requests per minute.",
+              correct: false,
+              explanation:
+                "The book and the short question would count the same, though one is thousands of times more work.",
+            },
+            {
+              text: "Nothing: let all requests wait in a long queue.",
+              correct: false,
+              explanation:
+                "In overload the queue only grows, until people give up before their answers start, and the GPUs write for nobody.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));

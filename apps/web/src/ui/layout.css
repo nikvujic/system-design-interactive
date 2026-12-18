@@ -1999,6 +1999,15 @@ button.problem-number:hover {
   color: var(--danger);
 }
 
+.batch-answer {
+  fill: color-mix(in srgb, var(--kind-compute) 45%, transparent);
+}
+
+.batch-label {
+  fill: var(--text);
+  font-size: 9px;
+}
+
 .bulkhead-hang {
   fill: var(--warn-soft);
 }

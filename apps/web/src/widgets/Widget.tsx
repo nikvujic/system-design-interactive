@@ -1,6 +1,7 @@
 import type { Widget } from "@sdi/schema";
 import type { ReactNode } from "react";
 import { AvailabilityWidget } from "./AvailabilityWidget";
+import { BatchingWidget } from "./BatchingWidget";
 import { BloomFilterWidget } from "./BloomFilterWidget";
 import { BookingWidget } from "./BookingWidget";
 import { BreakerWidget } from "./BreakerWidget";
@@ -110,6 +111,8 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <TilesWidget />;
     case "orderBook":
       return <OrderBookWidget />;
+    case "batching":
+      return <BatchingWidget />;
     case "hyperLogLog":
       return <HyperLogLogWidget />;
   }

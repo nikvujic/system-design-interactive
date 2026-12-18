@@ -178,6 +178,7 @@ export const WIDGETS = [
   "tiles",
   "orderBook",
   "hyperLogLog",
+  "batching",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

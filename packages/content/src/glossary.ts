@@ -534,6 +534,16 @@ export const GLOSSARY = {
     definition:
       "A small table of counters that estimates how often each item appeared in a stream. Each item adds to one counter per row, picked by hashing; its estimate is the smallest of those counters, never too low and only sometimes too high.",
   },
+  token: {
+    term: "Token",
+    definition:
+      "The piece of text a language model reads and writes at a time: a short word or part of a longer one. Work, limits and prices for these models are usually counted in tokens.",
+  },
+  continuousBatching: {
+    term: "Continuous batching",
+    definition:
+      "Writing many language-model answers on one GPU at once and giving a finished answer's place to the next waiting request right away, instead of waiting for the whole batch to finish.",
+  },
   hyperLogLog: {
     term: "HyperLogLog",
     definition:
