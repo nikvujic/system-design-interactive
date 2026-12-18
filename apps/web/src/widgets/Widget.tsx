@@ -9,6 +9,7 @@ import { CardinalityWidget } from "./CardinalityWidget";
 import { ChunkingWidget } from "./ChunkingWidget";
 import { CollabWidget } from "./CollabWidget";
 import { ConsistentHashingWidget } from "./ConsistentHashingWidget";
+import { ConsumerGroupWidget } from "./ConsumerGroupWidget";
 import { CountMinWidget } from "./CountMinWidget";
 import { ErrorBudgetWidget } from "./ErrorBudgetWidget";
 import { FanoutWidget } from "./FanoutWidget";
@@ -100,5 +101,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <JitterWidget />;
     case "invertedIndex":
       return <InvertedIndexWidget />;
+    case "consumerGroups":
+      return <ConsumerGroupWidget />;
   }
 }

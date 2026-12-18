@@ -3027,4 +3027,175 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
       },
     ],
   },
+  {
+    id: "lesson-61-message-log",
+    title: "Case study: a distributed message log",
+    level: 8,
+    summary:
+      "A log that keeps messages for days and lets many services read it at their own pace: partitions, consumer groups, offsets, replication and retention.",
+    concepts: ["event-log", "partitions", "consumer-groups", "offsets", "replication", "retention"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "A log, not a queue",
+        body: `In a [[messageQueue|queue]], a message is gone once a worker takes it. A [[eventLog|log]] keeps every message for days, in order, and each reader remembers how far it has read (its [[offset|offset]]). The billing service, the search indexer and an analytics job can all read the same orders, each at its own pace.`,
+        question: {
+          prompt: "What does keeping messages after they are read make possible?",
+          options: [
+            {
+              text: "A new service can start by reading the last week's messages, and a service with a bug can rewind and process them again once it is fixed.",
+              correct: true,
+              explanation:
+                "Rewinding is just moving the offset back. A queue cannot do either: its messages are gone once handled.",
+            },
+            {
+              text: "Messages are processed faster.",
+              correct: false,
+              explanation: "Speed is similar; what changes is that reading no longer removes anything.",
+            },
+            {
+              text: "Readers no longer need to keep track of anything.",
+              correct: false,
+              explanation:
+                "The opposite: each reader keeps its own offset, since the log does not delete what it has read.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Partitions",
+        body: `One log on one machine can only take so many writes. So a topic, such as "orders", is split into [[logPartition|partitions]], spread over several machines (brokers). Each message goes to a partition picked from its key, such as the order id, so all messages about one order stay in one partition, in order.`,
+        question: {
+          prompt: "What do partitions give besides room for more writes?",
+          options: [
+            {
+              text: "Readers can work in parallel, one partition each, while every order's messages still arrive in order.",
+              correct: true,
+              explanation:
+                "Order is kept within a partition, not across them. That is enough when the key groups everything that must stay in order, like one order's events.",
+            },
+            {
+              text: "Every message arrives in the order it was written, across the whole topic.",
+              correct: false,
+              explanation: "Only within one partition; two partitions are read independently.",
+            },
+            {
+              text: "Messages are copied to every partition for safety.",
+              correct: false,
+              explanation:
+                "Each message is in one partition; copies for safety are replicas of that partition, on other brokers.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Consumers in a group",
+        body: `A service reads a topic with several consumers that form a [[consumerGroup|consumer group]]. The log gives each partition to exactly one consumer of the group, so each partition is read in order by one reader.`,
+        widget: "consumerGroups",
+        question: {
+          prompt: "The topic has 3 partitions and the service runs 6 consumers. What happens?",
+          options: [
+            {
+              text: "Three consumers read one partition each and three sit idle: the number of partitions caps how many consumers can share the work.",
+              correct: true,
+              explanation:
+                "To read faster with more consumers, the topic needs more partitions, which is why topics are often created with more partitions than first needed: adding them later moves keys to different partitions.",
+            },
+            {
+              text: "Each partition is shared by two consumers.",
+              correct: false,
+              explanation:
+                "A partition has one reader per group, or its messages would be processed out of order.",
+            },
+            {
+              text: "Every consumer reads every partition.",
+              correct: false,
+              explanation: "Then every message would be processed six times by the same service.",
+            },
+          ],
+        },
+      },
+      {
+        title: "When to record progress",
+        body: `A consumer reads a batch of messages, processes them, and records its new offset. It may crash at any point in between.`,
+        question: {
+          prompt: "It records the offset only after processing. What happens after a crash?",
+          options: [
+            {
+              text: "It restarts from the last recorded offset and processes some messages a second time, so processing must be safe to repeat.",
+              correct: true,
+              explanation:
+                "That is [[atLeastOnce|at-least-once]] processing, the usual choice, paired with [[idempotency|idempotent]] handling. Recording the offset before processing would lose the messages in flight instead.",
+            },
+            {
+              text: "Nothing is repeated or lost.",
+              correct: false,
+              explanation:
+                "Messages processed after the last recorded offset are processed again; avoiding that needs the result and the offset saved together.",
+            },
+            {
+              text: "The messages in the batch are lost.",
+              correct: false,
+              explanation: "That is what recording the offset before processing would do.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Losing a broker",
+        body: `Each partition has a leader broker that takes its writes, and copies on two other brokers that follow it.`,
+        question: {
+          prompt: "How can a producer make sure a confirmed message survives the leader's machine dying?",
+          options: [
+            {
+              text: "Wait for the leader to confirm only after the followers that are keeping up have the message too.",
+              correct: true,
+              explanation:
+                "If the leader dies, one of those followers takes over with every confirmed message. Waiting only for the leader is faster but can lose its last messages.",
+            },
+            {
+              text: "Write the message to every partition.",
+              correct: false,
+              explanation:
+                "Safety comes from replicas of the one partition, not from copies in other partitions.",
+            },
+            {
+              text: "Make the leader's disk faster.",
+              correct: false,
+              explanation:
+                "A dead machine's disk is unreachable however fast it was; the copy has to be elsewhere.",
+            },
+          ],
+        },
+      },
+      {
+        title: "How long to keep messages",
+        body: `Keeping everything forever would fill the brokers. Most topics delete messages older than a set time, say 7 days.`,
+        question: {
+          prompt: "A topic holds each customer's latest address, updated now and then. Which retention fits?",
+          options: [
+            {
+              text: "Compaction: keep only the newest message for each key, however old, so a new reader can rebuild every customer's current address.",
+              correct: true,
+              explanation:
+                "Deleting by age would lose customers who have not moved in a week. Compaction drops older messages for the same key and keeps the latest forever.",
+            },
+            {
+              text: "Delete messages after 7 days.",
+              correct: false,
+              explanation:
+                "Then a customer whose address last changed a month ago would vanish from the topic.",
+            },
+            {
+              text: "Keep every message forever.",
+              correct: false,
+              explanation:
+                "That works but stores every old address too; compaction keeps what a reader needs.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));

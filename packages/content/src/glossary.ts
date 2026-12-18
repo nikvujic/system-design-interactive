@@ -559,6 +559,16 @@ export const GLOSSARY = {
     definition:
       "For each word, the list of documents that contain it (its postings). A search reads only the lists of its words and combines them, instead of reading every document.",
   },
+  consumerGroup: {
+    term: "Consumer group",
+    definition:
+      "Consumers that share the reading of a log's partitions: each partition is read by exactly one of them, so they split the work and each partition stays in order. Different groups read the same messages independently.",
+  },
+  offset: {
+    term: "Offset",
+    definition:
+      "A message's position in a log partition. A consumer records the offset it has processed up to, so after a restart it carries on from there.",
+  },
   deduplication: {
     term: "Deduplication",
     definition:
