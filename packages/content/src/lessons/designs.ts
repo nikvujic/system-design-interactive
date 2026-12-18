@@ -127,6 +127,23 @@ export const sharedDatabase = (options: {
   );
 };
 
+/**
+ * A shop where half of 3,000 requests a second are writes, over 1,000 items, through three servers
+ * to a 2-core database split into this many shards.
+ */
+export const shardedShop = (shards: number, popularitySkew = 1) => {
+  const ids = ["api-1", "api-2", "api-3"];
+  return design(
+    [
+      { ...clients(3000), dataItems: 1000, popularitySkew, writeShare: 0.5 },
+      loadBalancer(),
+      ...ids.map((id) => server(id, 4)),
+      { ...database(2), shards },
+    ],
+    [edge("users", "lb"), ...ids.flatMap((id) => [edge("lb", id), edge(id, "db")])],
+  );
+};
+
 /** The shared database with a cache of this size that every server uses. */
 export const cachedDatabase = (
   capacityItems: number,
