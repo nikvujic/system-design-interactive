@@ -83,7 +83,8 @@ function Tile({
 }
 
 /**
- * The headline numbers under the canvas: latency, errors, throughput and cost. Run numbers are
+ * The headline numbers under the canvas: latency, errors, throughput and cost. A problem with a job
+ * wait target shows the oldest waiting job in place of throughput. Run numbers are
  * averages over the metrics window (the last few seconds of simulated time); cost follows the design.
  */
 export function MetricTiles({
@@ -110,6 +111,11 @@ export function MetricTiles({
   const rejectedPerSecond =
     metrics && metrics.windowSeconds > 0 ? metrics.requests.rejected / metrics.windowSeconds : 0;
   const latency = metrics?.latency;
+  // Right now rather than the longest so far: whether the workers are keeping up is what playing shows.
+  const jobAges = metrics?.nodes.flatMap((node) =>
+    node.oldestJobAgeMs === undefined ? [] : [node.oldestJobAgeMs],
+  );
+  const oldestJobMs = jobAges && jobAges.length > 0 ? Math.max(...jobAges) : undefined;
 
   return (
     <section className="tiles" aria-label="Metrics">
@@ -134,13 +140,29 @@ export function MetricTiles({
             : undefined,
         )}
       />
-      <Tile
-        metric="throughput"
-        value={metrics ? number(metrics.throughputPerSecond) : "–"}
-        unit="/s"
-        note={metrics ? `of ${number(sent)} sent per second` : "no requests yet"}
-        spark={columns.completedPerSecond}
-      />
+      {targets.some((target) => target.metric === "jobWaitMs") ? (
+        <Tile
+          metric="jobAge"
+          value={
+            oldestJobMs === undefined
+              ? "–"
+              : oldestJobMs < 1000
+                ? number(oldestJobMs)
+                : number(oldestJobMs / 1000, 1)
+          }
+          unit={oldestJobMs !== undefined && oldestJobMs >= 1000 ? "s" : "ms"}
+          note=""
+          target={targetFor("jobWaitMs", oldestJobMs)}
+        />
+      ) : (
+        <Tile
+          metric="throughput"
+          value={metrics ? number(metrics.throughputPerSecond) : "–"}
+          unit="/s"
+          note={metrics ? `of ${number(sent)} sent per second` : "no requests yet"}
+          spark={columns.completedPerSecond}
+        />
+      )}
       <Tile
         metric="cost"
         value={`$${number(designCost(design).monthly)}`}

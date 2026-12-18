@@ -41,7 +41,8 @@ the debrief, records the problem as solved and offers the next problem.
 During the practice run, the metric tiles show the problem's targets: each tile with a target gets a top
 line, an icon and the words "target < …" in cyan while the latest metrics window meets it, or in vermillion
 with "missed" while it does not. These live values come from the practice run; only Check solution decides
-whether the problem is solved.
+whether the problem is solved. A problem with a job wait target swaps the throughput tile for one showing how long the
+oldest waiting job has waited right now; Check solution measures the longest wait over the whole run.
 
 **Implemented so far (Sandbox):**
 
