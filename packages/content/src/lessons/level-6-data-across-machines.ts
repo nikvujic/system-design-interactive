@@ -1029,4 +1029,151 @@ The strictest level, **serializable**, makes transactions behave as if they ran 
       },
     ],
   },
+  {
+    id: "lesson-30-unique-ids",
+    title: "Unique IDs across machines",
+    level: 6,
+    summary:
+      "Giving every new row an ID that no other machine will ever hand out, without asking a central counter each time.",
+    concepts: ["unique-ids", "sharding", "clocks", "interviews"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "One counter, many machines",
+        body: `On a single database, every new order can simply take the next number: 1, 2, 3. Once orders are spread over several [[sharding|shards]], or created by many servers at once, that counter no longer exists in one place.`,
+        question: {
+          prompt: "Two shards each number their new orders 1, 2, 3 on their own. What goes wrong?",
+          options: [
+            {
+              text: "Both shards hand out order 1, order 2 and so on, so the same ID means two different orders.",
+              correct: true,
+              explanation:
+                "IDs leak out of the database into links, emails and other systems. If two orders share an ID, anything that looks an order up by ID can find the wrong one.",
+            },
+            {
+              text: "Nothing, as long as each shard has its own table.",
+              correct: false,
+              explanation:
+                "Each shard is fine on its own, but the IDs are used across the whole system: when shards are merged or split, or an ID shows up in a URL, the duplicates collide.",
+            },
+            {
+              text: "The numbers grow too fast and run out.",
+              correct: false,
+              explanation:
+                "A 64-bit number lasts practically forever at any realistic rate; the problem is duplicates, not size.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Ask a central counter",
+        body: `The simplest fix keeps one counter that every machine asks. Asking it for every single ID puts a network round trip and a [[singlePointOfFailure|single point of failure]] in front of every insert. A common refinement hands out **ranges** instead: a server asks for the next 1,000 numbers once, then uses them locally.`,
+        question: {
+          prompt: "What does handing out ranges of 1,000 IDs give up, compared with asking for every ID?",
+          options: [
+            {
+              text: "IDs are no longer in the order things were created: a server that took 1,000–1,999 may create a row after another server's 2,000.",
+              correct: true,
+              explanation:
+                "Each server works through its own range, so the IDs stay unique but only roughly follow time. A server that restarts also skips the rest of its range, leaving gaps. Both are usually acceptable.",
+            },
+            {
+              text: "IDs can now be duplicated.",
+              correct: false,
+              explanation:
+                "Ranges never overlap, because the counter hands each range to exactly one server.",
+            },
+            {
+              text: "The central counter is asked more often.",
+              correct: false,
+              explanation: "It is asked once per 1,000 IDs instead of once per ID, which is the whole point.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Random IDs",
+        body: `A [[uuid|UUID]] needs no coordination at all: 122 random bits make a collision so unlikely that every machine can pick IDs on its own. The usual complaint is not collisions but where random IDs land in an [[index]].`,
+        question: {
+          prompt: "Why can random UUIDs as the primary key make inserts slower in a B-tree index?",
+          options: [
+            {
+              text: "Each new key lands on a random page of the index, so inserts touch pages all over the tree instead of always the last one.",
+              correct: true,
+              explanation:
+                "With increasing IDs, inserts all go to the rightmost page, which stays in memory. With random IDs, the pages being written are spread over the whole [[bTree|B-tree]], so far more of it must be kept in memory or read from disk, and pages split half-empty.",
+            },
+            {
+              text: "Comparing random keys takes longer than comparing numbers.",
+              correct: false,
+              explanation: "Comparing 16 bytes is cheap either way; the cost is in which pages are touched.",
+            },
+            {
+              text: "The database has to check every existing row for a collision.",
+              correct: false,
+              explanation:
+                "The index already finds a duplicate key in a few page reads, the same as for any key; collisions are too rare to matter.",
+            },
+          ],
+        },
+      },
+      {
+        title: "IDs that start with the time",
+        body: `A popular middle way packs three parts into one 64-bit number: about 41 bits of milliseconds since a chosen start date (enough for roughly 69 years), 10 bits for the machine's number (up to 1,024 machines), and 12 bits for a counter within the millisecond (4,096 IDs per millisecond per machine). IDs sort by creation time, need no coordination per ID, and fit in an ordinary 64-bit column. Newer UUID versions use the same idea, putting the time in the first bits.`,
+        question: {
+          prompt:
+            "Time synchronization moves a machine's clock back by 5 milliseconds. What must its ID generator do?",
+          options: [
+            {
+              text: "Wait until the clock passes the last time it used, or refuse to issue IDs until then.",
+              correct: true,
+              explanation:
+                "With the clock behind, the generator would reuse milliseconds it has already issued IDs in, and its counter would start over, producing duplicates. Remembering the last timestamp and waiting is the standard guard.",
+            },
+            {
+              text: "Nothing: the machine number keeps IDs unique.",
+              correct: false,
+              explanation:
+                "The machine number separates this machine from others, but this machine's own earlier IDs used the same machine number and the same milliseconds.",
+            },
+            {
+              text: "Switch to a random machine number.",
+              correct: false,
+              explanation:
+                "A random machine number could equal another machine's, which trades one way of making duplicates for another.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Choosing",
+        body: `In an interview, say which properties the IDs need before picking a scheme. Must they be sortable by time? Fit in 64 bits? Hide how many orders exist? Be created while offline, as on a phone?`,
+        question: {
+          prompt:
+            "A mobile app lets users write notes while offline and syncs them later. Which IDs fit best?",
+          options: [
+            {
+              text: "UUIDs generated on the phone, preferably a time-ordered version.",
+              correct: true,
+              explanation:
+                "The phone cannot reach a counter while offline, and it has no assigned machine number. Random or time-ordered UUIDs can be made anywhere and never need renumbering when the note syncs.",
+            },
+            {
+              text: "Ranges from a central counter.",
+              correct: false,
+              explanation:
+                "A phone could prefetch a range, but it runs out while offline and leaves gaps when the app is deleted; UUIDs avoid both.",
+            },
+            {
+              text: "Let the server assign the ID when the note syncs.",
+              correct: false,
+              explanation:
+                "Then the note has no ID while offline, so other offline data cannot refer to it, and a retried sync can create the note twice.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));

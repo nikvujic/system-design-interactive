@@ -384,6 +384,26 @@ export const GLOSSARY = {
     definition:
       "The first seconds of a run, left out of the results while the system fills up: queues build and caches load.",
   },
+  uuid: {
+    term: "UUID",
+    definition:
+      "A 128-bit identifier that any machine can create on its own, usually mostly random, so two machines practically never pick the same one. Some versions start with the time, so they sort by when they were made.",
+  },
+  objectStorage: {
+    term: "Object storage",
+    definition:
+      "A service that stores files of any size by name and keeps several copies of each, at low cost. It suits photos, videos and backups, which are written once and read whole.",
+  },
+  cdn: {
+    term: "CDN",
+    definition:
+      "A content delivery network: servers in many cities that keep copies of files close to users. Requests travel a short distance to the nearest copy instead of to the origin data center.",
+  },
+  geohash: {
+    term: "Geohash",
+    definition:
+      "A short text name for a rectangle on the map, where each extra character picks a smaller rectangle inside the previous one. Places in the same small rectangle share a longer prefix.",
+  },
   seed: {
     term: "Seed",
     definition:

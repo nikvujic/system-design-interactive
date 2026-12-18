@@ -632,4 +632,177 @@ The first question is how a message reaches the recipient's app the moment it is
       },
     ],
   },
+  {
+    id: "lesson-32-ride-sharing",
+    title: "Case study: ride sharing",
+    level: 8,
+    summary:
+      "Tracking a million moving drivers, finding the nearest ones fast, and never giving one driver two riders.",
+    concepts: ["case-study", "geospatial", "sharding", "transactions", "interviews"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Where the load really is",
+        body: `"Design a ride-sharing service": riders ask for a ride, see nearby drivers, and get matched to one. Suppose 1 million drivers are online at the busiest time, each phone sending its location every 4 seconds, and 20 million rides are booked a day.`,
+        question: {
+          prompt: "Which part of the traffic is largest?",
+          options: [
+            {
+              text: "Location updates: 1 million drivers every 4 seconds is 250,000 writes a second.",
+              correct: true,
+              explanation:
+                '20 million rides a day is only about 230 bookings a second on average. A quick [[backOfTheEnvelope|estimate]] shows the design is mostly about absorbing location updates and answering "who is near here?".',
+            },
+            {
+              text: "Ride bookings: 20 million a day.",
+              correct: false,
+              explanation:
+                "Spread over 86,400 seconds that is about 230 a second, tiny next to a quarter of a million location updates.",
+            },
+            {
+              text: "Riders opening the app.",
+              correct: false,
+              explanation:
+                "That matters too, but each opening is one request, while every online driver sends an update every few seconds all shift long.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Keeping locations",
+        body: `For matching, only each driver's latest position matters, and a position older than a few seconds is already wrong.`,
+        question: {
+          prompt: "Where should the latest driver positions live?",
+          options: [
+            {
+              text: "In memory, one entry per driver that each update overwrites, spread over several machines.",
+              correct: true,
+              explanation:
+                "Overwriting an in-memory entry is cheap, and losing a few seconds of positions in a crash costs nothing: the next update arrives within 4 seconds. If trip history is needed, updates can also go to a log or queue and be stored in bulk.",
+            },
+            {
+              text: "As a new row in the main database for every update.",
+              correct: false,
+              explanation:
+                "That is 250,000 durable writes a second, almost all of which are never read again, kept in the same database that holds bookings and payments.",
+            },
+            {
+              text: "Only on the drivers' phones, asked when a rider requests a ride.",
+              correct: false,
+              explanation:
+                "Asking every phone nearby at request time is slow and unreliable on mobile networks, and the server would not know which phones are nearby to ask.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Who is near here?",
+        body: `Checking the distance to all million drivers for each request is far too slow. Instead, the map is divided into cells and drivers are indexed by the cell they are in. A [[geohash]] names cells so that cells inside a bigger cell share its name as a prefix; six characters give cells of about 1.2 by 0.6 km. A search looks up the rider's cell and returns the drivers in it.`,
+        question: {
+          prompt: "Why does the search also look at the eight cells around the rider's cell?",
+          options: [
+            {
+              text: "A rider near the edge of a cell can be closer to a driver just across the edge than to anyone inside the same cell.",
+              correct: true,
+              explanation:
+                "Cell edges are arbitrary lines. Two people 50 m apart can sit in different cells, and their geohashes may not even share a prefix, so the neighbours must be checked explicitly.",
+            },
+            {
+              text: "To show the rider more cars on the map.",
+              correct: false,
+              explanation: "That is a side effect; the reason is correctness at cell edges.",
+            },
+            {
+              text: "Because each driver is stored in nine cells.",
+              correct: false,
+              explanation:
+                "Each driver is in exactly one cell, which keeps updates cheap; searching nine cells is the price paid at query time.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Busy and empty places",
+        body: `A downtown cell at rush hour may hold hundreds of drivers, while a cell in the countryside has none for kilometres around.`,
+        question: {
+          prompt: "How can one design serve both a dense city center and an empty rural area?",
+          options: [
+            {
+              text: "Search outward, widening the area until enough drivers are found, or use cells that split where drivers are dense.",
+              correct: true,
+              explanation:
+                "Widening the search by shortening the geohash prefix finds the few rural drivers. A quadtree goes further and keeps splitting a cell into four whenever it holds too many drivers, so busy areas get small cells and empty areas big ones.",
+            },
+            {
+              text: "Make all cells very small.",
+              correct: false,
+              explanation: "Then a rural search has to check thousands of empty cells to find anyone.",
+            },
+            {
+              text: "Make all cells very large.",
+              correct: false,
+              explanation:
+                "Then a downtown search returns thousands of drivers that must each be checked for distance, which is the slow scan the cells were meant to avoid.",
+            },
+          ],
+        },
+      },
+      {
+        title: "One driver, one rider",
+        body: `Two riders a block apart request at the same moment, and both are matched to the same nearest driver. Matching servers each read "available", then each assign the driver: a [[lostUpdate|lost update]] with real people waiting on the street.`,
+        question: {
+          prompt: "How should a matcher claim a driver so that only one rider gets them?",
+          options: [
+            {
+              text: "With one conditional write: set the driver to busy for this ride only if they are still available, and try the next driver if that fails.",
+              correct: true,
+              explanation:
+                "The check and the change happen as one step on the store that owns the driver's state, so exactly one claim succeeds. The losing matcher offers the next nearest driver instead.",
+            },
+            {
+              text: "Read the driver's status twice before assigning.",
+              correct: false,
+              explanation:
+                'Both matchers can read twice and still both see "available"; reading more does not close the gap.',
+            },
+            {
+              text: "Let the driver's app reject the second ride.",
+              correct: false,
+              explanation:
+                "Then a rider is told they have a car that is not coming, and the phone becomes the place where consistency is decided.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Splitting by place",
+        body: `Matching is local: a rider in Paris never needs a driver in Tokyo. So locations and matching are [[sharding|sharded]] by region, each city or part of a city on its own machines.`,
+        question: {
+          prompt:
+            "A stadium empties after a concert and 40,000 people request rides in the same few cells. What is this, in sharding terms?",
+          options: [
+            {
+              text: "A hot key: one region's shard gets far more load than the others, however many shards exist.",
+              correct: true,
+              explanation:
+                "As with any [[hotKey|hot key]], adding shards elsewhere does not help. The busy region needs its own capacity, finer cells so its load can be split, or limits on how fast requests are taken in.",
+            },
+            {
+              text: "A replication lag problem.",
+              correct: false,
+              explanation:
+                "Nothing here waits for copies to catch up; one shard simply receives too much traffic.",
+            },
+            {
+              text: "A problem that consistent hashing solves on its own.",
+              correct: false,
+              explanation:
+                "[[consistentHashing|Consistent hashing]] spreads many keys evenly, but all these requests are for the same few keys, so they still land together.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));

@@ -1,5 +1,5 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
-import { sharedDatabase, withCache } from "./designs";
+import { design, sharedDatabase, withCache } from "./designs";
 
 /** Level 3: Taking load off the database. */
 export const DATABASE_LOAD: Lesson[] = [
@@ -103,6 +103,152 @@ Nine in ten requests here only read, so replicas could take most of the load.`,
           instruction: "Keep the simulation running and look at the stale reads on the database.",
           done: { kind: "nodeMetric", type: "database", metric: "staleReadShare", above: 0 },
           feedback: `A small share of reads, about 1 to 2%, returns data that a write has just changed. For a product page that is fine; for a bank balance after a transfer it may not be, so real systems send reads that must be current to the primary.`,
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-31-cdn-and-object-storage",
+    title: "Files, object storage and CDNs",
+    level: 3,
+    summary:
+      "Where photos and videos live, how they get there, and why copies near the user make pages fast.",
+    concepts: ["object-storage", "cdn", "caching", "latency"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Big files do not belong in the database",
+        body: `A photo-sharing app stores millions of photos, a few megabytes each. They are written once, read many times, and never searched by their contents. [[objectStorage|Object storage]] is built for exactly this: it stores files by name, keeps several copies, and costs a fraction of database storage. The database keeps a small row per photo with its owner, caption and the file's name.`,
+        question: {
+          prompt: "Why keep the photo itself in object storage rather than in a database row?",
+          options: [
+            {
+              text: "Serving large files would use up the database's memory, disk and connections, which the small, frequent queries need.",
+              correct: true,
+              explanation:
+                "A database is tuned for many small reads and writes with indexes and transactions. Megabyte-sized values crowd its cache and make backups and replicas slower, while object storage serves big files cheaply and in parallel.",
+            },
+            {
+              text: "Databases cannot store binary data.",
+              correct: false,
+              explanation:
+                "Most can; it just makes them slower and more expensive at what they are actually for.",
+            },
+            {
+              text: "Object storage is faster for every kind of read.",
+              correct: false,
+              explanation:
+                "Fetching an object usually takes tens of milliseconds, slower than a cached database row. It wins on cost and on serving large files, not on speed for small ones.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Uploading without the app servers",
+        body: `If every upload streams through the app servers, a few people uploading videos can keep them busy for minutes. Instead, the app server checks that the user may upload and returns a short-lived signed link. The phone uploads the file straight to object storage with that link, then tells the app server it is done.`,
+        question: {
+          prompt: "What does uploading directly to object storage with a signed link save?",
+          options: [
+            {
+              text: "The app servers never carry the file, so a slow upload does not tie up a server; they only issue the link and record the result.",
+              correct: true,
+              explanation:
+                "Object storage is built to accept huge numbers of parallel uploads. The signed link expires after a few minutes and allows only that one upload, so access stays controlled.",
+            },
+            {
+              text: "It skips checking who is allowed to upload.",
+              correct: false,
+              explanation:
+                "The check happens when the app server signs the link; the link itself is the proof that the upload was allowed.",
+            },
+            {
+              text: "It makes the file smaller.",
+              correct: false,
+              explanation:
+                "The same bytes are sent either way; the difference is which machines handle them.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Distance costs time",
+        body: `Light in fibre covers about 200 km per millisecond. A user in Sydney fetching from a data center in Virginia, roughly 16,000 km away, waits about 160 ms or more for every round trip, and opening a secure connection takes a few round trips before the first byte arrives. A [[cdn|CDN]] keeps copies of files on servers in many cities, so most requests travel a few hundred kilometres instead.`,
+        question: {
+          prompt:
+            "The origin answers in 5 ms. Why does a CDN still make a big difference for users far away?",
+          options: [
+            {
+              text: "Most of the wait is the round trips across the distance, which no amount of server speed can shorten.",
+              correct: true,
+              explanation:
+                "Several round trips of 160 ms dwarf 5 ms of work. An edge server 20 ms away turns those into a few tens of milliseconds, and it also takes load off the origin.",
+            },
+            {
+              text: "CDN servers are faster machines.",
+              correct: false,
+              explanation: "They are ordinary servers; being close is what makes them fast.",
+            },
+            {
+              text: "It compresses the files.",
+              correct: false,
+              explanation: "Compression helps a little, but it cannot remove round trips.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Changing a file that is cached everywhere",
+        body: `A CDN is a [[cache]] spread over the world, with the same question every cache has: what happens when the data changes? A user replaces their profile photo, but copies of the old one sit in hundreds of edge servers until their [[ttl|TTL]] runs out.`,
+        question: {
+          prompt: "What is the most reliable way to make everyone see the new profile photo right away?",
+          options: [
+            {
+              text: "Store the new photo under a new name, such as one that includes a version or a hash of the contents, and point the profile at it.",
+              correct: true,
+              explanation:
+                "Nobody has the new name cached, so every edge fetches the new file on first request. The old file can stay cached for a year without harm, which is why files are often given very long TTLs.",
+            },
+            {
+              text: "Ask the CDN to delete the old file from every edge server.",
+              correct: false,
+              explanation:
+                "CDNs support this, but it takes time to reach every edge and browsers may still hold their own copy; a new name sidesteps all caches at once.",
+            },
+            {
+              text: "Give all files a TTL of one second.",
+              correct: false,
+              explanation:
+                "Then edges keep going back to the origin, and the CDN no longer saves time or load.",
+            },
+          ],
+        },
+      },
+      {
+        title: "What a CDN does not help",
+        body: `CDNs shine for files that are the same for everyone: images, video, scripts, style sheets.`,
+        question: {
+          prompt: "Which response gains least from a CDN cache?",
+          options: [
+            {
+              text: "A user's own inbox, which is different for every user and changes every minute.",
+              correct: true,
+              explanation:
+                "An edge cannot reuse one user's inbox for anyone else, and it would go stale quickly. Such requests still go to the app servers; a CDN can at most keep the connection to the user short.",
+            },
+            {
+              text: "The site's logo.",
+              correct: false,
+              explanation:
+                "The logo is the same for everyone and rarely changes: an ideal file to cache at the edge.",
+            },
+            {
+              text: "A popular video.",
+              correct: false,
+              explanation:
+                "Large, identical for every viewer and requested by many: this is where a CDN saves the most.",
+            },
+          ],
         },
       },
     ],
