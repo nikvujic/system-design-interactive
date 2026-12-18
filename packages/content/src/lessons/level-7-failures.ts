@@ -1,5 +1,5 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
-import { design } from "./designs";
+import { design, retrying } from "./designs";
 
 /** Level 7: When things fail. */
 export const FAILURES: Lesson[] = [
@@ -303,6 +303,49 @@ Start with the simplest policy: retry after 100 ms.`,
               correct: false,
               explanation:
                 "Backoff is still right; the danger is doing the charge twice, which only an idempotency key prevents.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Retries in the simulation",
+        body: `The simulation's users can retry too. Here 3,000 requests a second reach a server that can answer about 1,700, so about 44% fail. Select the users: their **Retries**, **Retry delay** and **Backoff** settings decide what the app does after a failure.`,
+        design: retrying(3000, 4, 0),
+        task: {
+          instruction: "Press play, then set the users' Retries to 3.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "clients", field: "retries", atLeast: 3 },
+              { kind: "nodeMetric", type: "clients", metric: "retriesPerSecond", above: 1000 },
+            ],
+          },
+          feedback: `Almost 6,000 retries a second, and the error rate is still 44%. The server was already full: it answers the same 1,700 a second and now turns away over 7,000 tries a second instead of 1,300. The only change users notice is that failures take longer, and the p99 rises from about 70 ms to over 350 ms.`,
+          example: retrying(3000, 4, 3),
+        },
+      },
+      {
+        title: "Retries cannot add capacity",
+        body: `Retries help when failures are brief and the server has room soon after, as after the 2-second outage earlier. Under steady overload there is no later moment with room to spare.`,
+        question: {
+          prompt: "Traffic stays above what the server can answer. What actually reduces the failures?",
+          options: [
+            {
+              text: "More capacity, or turning some work away on purpose with a retry budget or rate limits, so the rest succeeds.",
+              correct: true,
+              explanation:
+                "Only capacity raises the number of requests answered. A [[retryBudget|retry budget]] at least stops retries from multiplying the load on a server that is already full.",
+            },
+            {
+              text: "Exponential backoff with jitter.",
+              correct: false,
+              explanation:
+                "Backoff spreads retries out in time, which helps after a brief failure. With overload that never ends, the retries still arrive while the server is full.",
+            },
+            {
+              text: "More retries, so each request has more chances.",
+              correct: false,
+              explanation: "Each extra retry is another try the full server must turn away.",
             },
           ],
         },

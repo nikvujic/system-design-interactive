@@ -19,6 +19,7 @@ export interface LessonMetrics {
     staleReadShare?: number;
     queueLength?: number;
     oldestJobAgeMs?: number;
+    retriesPerSecond?: number;
   }[];
 }
 

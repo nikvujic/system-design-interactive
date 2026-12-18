@@ -9,6 +9,10 @@ export const design = (nodes: object[], edges: object[]) => ({ schemaVersion: 2,
 export const single = (rate: number, cores: number) =>
   design([clients(rate), server("api", cores)], [edge("users", "api")]);
 
+/** Clients that retry each failed request this many times, 100 ms apart, sending straight to one server. */
+export const retrying = (rate: number, cores: number, retries: number) =>
+  design([{ ...clients(rate), retries }, server("api", cores)], [edge("users", "api")]);
+
 /** Clients sending straight to one 4-core server with a queue of this size. */
 export const queued = (rate: number, queueCapacity: number) =>
   design([clients(rate), { ...server("api", 4), queueCapacity }], [edge("users", "api")]);
