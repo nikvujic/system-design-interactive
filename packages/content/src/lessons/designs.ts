@@ -60,6 +60,38 @@ export const crawler = (rate: number, fetchers: number) => {
 };
 
 /**
+ * Emails sent through a provider that takes about 100 ms per message: password-reset codes at 50 a
+ * second and a marketing campaign at 1,500 a second. Shared, both go through one server, queue and
+ * 64-core sender; split, the codes get their own server, queue and 8-core sender.
+ */
+export const notifications = (split: boolean) => {
+  const sender = (id: string, cores: number) => ({
+    id,
+    type: "worker" as const,
+    cores,
+    serviceTime: { kind: "lognormal" as const, medianMs: 100, p99Ms: 400 },
+  });
+  const shared = [
+    { ...clients(50), id: "codes", writeShare: 0 },
+    { ...clients(1500), id: "campaign", writeShare: 0 },
+    server("api", 4),
+    { id: "emails", type: "queue" as const, maxDepth: 10_000_000 },
+    sender("sender-1", 64),
+  ];
+  const edges = [edge("campaign", "api"), edge("api", "emails"), edge("emails", "sender-1")];
+  if (!split) return design(shared, [edge("codes", "api"), ...edges]);
+  return design(
+    [
+      ...shared,
+      server("api-urgent", 2),
+      { id: "urgent", type: "queue" as const, maxDepth: 100_000 },
+      sender("sender-urgent", 8),
+    ],
+    [...edges, edge("codes", "api-urgent"), edge("api-urgent", "urgent"), edge("urgent", "sender-urgent")],
+  );
+};
+
+/**
  * The same uploads with the resizing handed to 4-core workers through a queue; the server keeps
  * only its 2 ms. Without `connected`, the queue and the first worker are placed but not connected.
  * `maxDepth` limits the jobs that can wait in the queue.

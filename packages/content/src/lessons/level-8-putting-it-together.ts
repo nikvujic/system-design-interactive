@@ -1,5 +1,5 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
-import { crawler, design, urlShortener } from "./designs";
+import { crawler, design, notifications, urlShortener } from "./designs";
 
 /** Level 8: Putting it together. */
 export const PUTTING_IT_TOGETHER: Lesson[] = [
@@ -1670,6 +1670,97 @@ A crawler works like the background jobs earlier: each newly found link is put i
               text: "Fetch each page twice and compare.",
               correct: false,
               explanation: "That doubles the work and still follows the trap's endless links.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-52-notifications",
+    title: "Case study: a notification system",
+    level: 8,
+    summary:
+      "Sending emails, pushes and texts for many services: keeping urgent messages out of the way of bulk ones, respecting providers' limits, and never notifying twice.",
+    concepts: ["notifications", "queues", "priorities", "rate-limits", "idempotency"],
+    startingDesign: notifications(false),
+    steps: [
+      {
+        title: "One queue for everything",
+        body: `A notification service sends messages for the rest of the company: password-reset codes, order updates, marketing campaigns. Each message goes into a queue, and sender workers hand it to an email provider, which takes about 100 ms per message.
+
+Right now a campaign is going out at 1,500 emails a second, while password-reset codes trickle in at 50 a second. They share one queue.`,
+        task: {
+          instruction: "Press play and select the emails queue.",
+          done: { kind: "nodeMetric", type: "queue", metric: "oldestJobAgeMs", above: 5000 },
+          feedback: `The sender is full and the campaign's backlog grows. Every password-reset code waits behind it, more than ten seconds already and rising. A user waiting for a code to log in cannot wait for a newsletter.`,
+        },
+      },
+      {
+        title: "A lane for urgent messages",
+        body: `Messages differ in urgency. Bulk mail can arrive minutes later; a login code is useless after a minute. Giving urgent messages their own queue and senders keeps them out of the bulk backlog.`,
+        task: {
+          instruction:
+            "Give the codes their own lane: add a server, a queue and a worker (8 cores is plenty), connect codes to the new server instead of api (select the old connection and press Delete), the server to the new queue, and the queue to the new worker.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "node", type: "queue", min: 2 },
+              { kind: "nodeMetric", type: "queue", metric: "oldestJobAgeMs", below: 1000 },
+            ],
+          },
+          feedback: `Codes now wait about 40 ms, while the campaign's backlog keeps growing in its own queue, which is fine for a newsletter. Real systems often have a few priority levels, each with its own queue and workers, so one sender cannot be taken over by bulk traffic.`,
+          example: notifications(true),
+        },
+      },
+      {
+        title: "Providers have limits",
+        body: `Email, push and text providers cap how fast each customer may send, and refuse the rest. A campaign that ignores the cap gets most of its messages refused, and may get the sender's account throttled or blocked.`,
+        question: {
+          prompt: "How should the senders deal with a provider's limit of 1,000 messages a second?",
+          options: [
+            {
+              text: "Rate-limit the senders to stay under it, let the queue hold the rest, and retry refused messages with backoff.",
+              correct: true,
+              explanation:
+                "The queue absorbs the difference: the campaign takes longer, but nothing is refused or lost. This is [[rateLimiting|rate limiting]] on the sending side, the mirror image of the provider's.",
+            },
+            {
+              text: "Send as fast as possible and drop what the provider refuses.",
+              correct: false,
+              explanation:
+                "Dropped messages are lost, and providers penalise customers who keep hitting their limit.",
+            },
+            {
+              text: "Add more senders.",
+              correct: false,
+              explanation: "The limit is the provider's, not the senders'. More senders only hit it harder.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Never twice",
+        body: `Queues deliver at least once: a sender can crash after the provider accepted a message but before marking it done, and the message is sent again. A duplicate newsletter is annoying; a duplicate "your payment failed" is alarming.`,
+        question: {
+          prompt: "How does the service avoid sending the same notification twice?",
+          options: [
+            {
+              text: "Give each notification an id, and have the sender record which ids it has sent and skip repeats; many providers also accept an idempotency key.",
+              correct: true,
+              explanation:
+                "The id travels with the message from the service that requested it, so a retry anywhere along the way is recognised. This is [[idempotency]] applied to sending.",
+            },
+            {
+              text: "Use a queue that delivers exactly once.",
+              correct: false,
+              explanation:
+                "Between a queue and an outside provider, exactly-once delivery cannot be guaranteed; the sender can always crash between sending and recording it. Deduplication makes repeats harmless instead.",
+            },
+            {
+              text: "Never retry failed sends.",
+              correct: false,
+              explanation: "Then a brief provider outage loses messages, including password-reset codes.",
             },
           ],
         },
