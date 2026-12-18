@@ -42,6 +42,8 @@ function measure(metric: TargetMetric, run: RunResult, design: Design): number |
       return run.longestJobWaitMs;
     case "jobErrorRate":
       return run.jobErrorRate;
+    case "staleReadShare":
+      return run.staleReadShare;
   }
 }
 

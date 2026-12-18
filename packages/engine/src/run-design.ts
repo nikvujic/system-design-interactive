@@ -84,6 +84,11 @@ export interface RunResult {
   jobs: { completed: number; failed: number };
   /** Share of finished jobs that failed, from 0 to 1; 0 without jobs. */
   jobErrorRate: number;
+  /**
+   * Share of database reads answered after the warm-up that returned out-of-date data, from 0 to 1,
+   * over every database with read replicas. 0 without replicas, since a primary is always current.
+   */
+  staleReadShare: number;
   /** Simulation work done; useful for performance reporting. */
   eventsProcessed: number;
 }
@@ -139,8 +144,14 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
       onJobResult: recordJob,
     },
   );
+  // Reads counted before the warm-up ends, subtracted at the end so only measured reads count.
+  const readsAtWarmup = { reads: 0, staleReads: 0 };
   sim.schedule(warmupEnd, () => {
     for (const queue of queues.values()) queue.resetLongestWait();
+    for (const replication of replications.values()) {
+      readsAtWarmup.reads += replication.totals.reads;
+      readsAtWarmup.staleReads += replication.totals.staleReads;
+    }
   });
   for (const step of trafficSchedule(design, options.traffic ?? [])) {
     sim.schedule(step.atMicros, () => sources.get(step.clients)?.setRate(step.requestsPerSecond));
@@ -149,6 +160,12 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
   sim.run(seconds(options.durationSeconds));
 
   const measuredSeconds = options.durationSeconds - warmupSeconds;
+  let reads = -readsAtWarmup.reads;
+  let staleReads = -readsAtWarmup.staleReads;
+  for (const replication of replications.values()) {
+    reads += replication.totals.reads;
+    staleReads += replication.totals.staleReads;
+  }
   const finished = completed + rejected;
   return {
     durationSeconds: options.durationSeconds,
@@ -214,6 +231,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     longestJobWaitMs: Math.max(0, ...[...queues.values()].map((q) => q.longestWait / MICROS_PER_MS)),
     jobs,
     jobErrorRate: share(jobs.failed, jobs.completed + jobs.failed) ?? 0,
+    staleReadShare: share(staleReads, reads) ?? 0,
     eventsProcessed: sim.eventsProcessed,
   };
 }

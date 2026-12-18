@@ -90,6 +90,11 @@ export interface LiveMetrics {
    * cache refused it). Clients never see these failures. 0 with no jobs finished; absent without workers.
    */
   jobErrorRate?: number;
+  /**
+   * With read replicas: the share of database reads answered in the window that returned
+   * out-of-date data, over every database with replicas. Absent without replicas.
+   */
+  staleReadShare?: number;
   nodes: LiveNodeMetrics[];
   /** One entry per connection, in the order of `design.edges`. */
   edges: LiveEdgeMetrics[];
@@ -240,6 +245,7 @@ export class LiveRun {
     }
     const finished = completed + rejected;
 
+    const reads = { all: 0, stale: 0, replicated: false };
     const result: LiveMetrics = {
       timeSeconds: now / MICROS_PER_SECOND,
       windowSeconds: covered,
@@ -298,6 +304,13 @@ export class LiveRun {
         const replication = this.replications.get(node.id);
         const replicas = replication?.totals;
         const replicasAtStart = start.replicas;
+        const replicaReads = replicas ? replicas.reads - replicasAtStart!.reads : 0;
+        const staleReads = replicas ? replicas.staleReads - replicasAtStart!.staleReads : 0;
+        if (replicas) {
+          reads.replicated = true;
+          reads.all += replicaReads;
+          reads.stale += staleReads;
+        }
         // Requests served by the node: the primary's, plus the replicas' reads.
         const completed =
           stats.completed -
@@ -328,10 +341,7 @@ export class LiveRun {
                   : (replicas.busyCoreMicros - replicasAtStart!.busyCoreMicros) /
                     (now - first.start) /
                     (server.cores * replication.replicaCount),
-              staleReadShare: share(
-                replicas.staleReads - replicasAtStart!.staleReads,
-                replicas.reads - replicasAtStart!.reads,
-              ),
+              staleReadShare: share(staleReads, replicaReads),
               replicationLagMs: replication.lag / MICROS_PER_MS,
             }),
           ...(cache && {
@@ -348,6 +358,7 @@ export class LiveRun {
       })),
       eventsProcessed: this.sim.eventsProcessed,
     };
+    if (reads.replicated) result.staleReadShare = share(reads.stale, reads.all) ?? 0;
     const workers = result.nodes.filter((node) => node.type === "worker");
     if (workers.length > 0) {
       const done = workers.reduce((sum, node) => sum + (node.completedPerSecond ?? 0), 0);

@@ -89,8 +89,9 @@ Submit ─► validate design (schema, unlocked components, locked nodes untouch
 
 **Implemented so far:** the check itself, in the engine (`checkDesign`). Targets are JSON
 (`TargetSchema` in `@sdi/schema`): a metric (`latencyP99Ms`, `errorRate` as a share from 0 to 1, or
-`monthlyCost`, `jobWaitMs`, the longest a queued job waited for a worker, or `jobErrorRate`, the share of
-jobs whose work failed after leaving the queue) and a `max` the value must stay
+`monthlyCost`, `jobWaitMs`, the longest a queued job waited for a worker, `jobErrorRate`, the share of
+jobs whose work failed after leaving the queue, or `staleReadShare`, the share of database reads after the
+warm-up that a read replica answered with out-of-date data) and a `max` the value must stay
 below. The check runs the design through each scenario with
 each seed, measures at the clients after the warm-up, and keeps each target's worst value over the seeds. A
 scenario passes when every target holds; the design passes when every scenario does. A latency target with
@@ -175,7 +176,8 @@ Ride sharing (geo), Web crawler, Notification system, Payment system (idempotenc
 idea above), an eighth on sizing for peak traffic (a smaller take on "Black Friday") a ninth on sizing
 queue workers for bursts, and a tenth on absorbing a flash sale with a queue while workers write no faster than
 the database allows (`jobErrorRate` catches workers that exceed its connection limit), and an eleventh on a
-write-heavy database whose machine cannot grow, where read replicas fail at the evening peak and shards pass, in `packages/content/src/problems/foundations.ts`. Problem 4 uses
+write-heavy database whose machine cannot grow, where read replicas fail at the evening peak and shards pass, and a twelfth on stale reads, where replicas
+that every write keeps busy fall behind at the peak and one larger primary passes (`staleReadShare`), in `packages/content/src/problems/foundations.ts`. Problem 4 uses
 servers of different sizes rather than uneven request costs, which shows the same weakness of round robin
 more clearly. Each problem's hidden scenarios run 5 to 10% more traffic than the visible one, and its story
 says so. Problem 8's scenarios replay a short peak instead of steady traffic; its users' request rate is left
@@ -185,7 +187,10 @@ longest any job waited for a worker after the warm-up, counting jobs still waiti
 targets cannot see a backlog, because users never wait for queued jobs. For the same reason they cannot see
 a job whose work fails after it left the queue, such as a database write refused by an overloaded database;
 `jobErrorRate` covers that, so a problem with workers that write to a database can require that jobs are
-not lost.
+not lost. Stale reads are also invisible to clients, which get an answer either way, so `staleReadShare`
+lets a problem require that reads return current data. The simulation sends every read to a replica when a
+database has them, so it cannot model read-your-writes routing; problem 12's guide covers that with a
+question.
 
 Problems come in two shapes. Most start from a working design with a flaw to fix. Problem 6 is built from
 scratch: its starting design holds only the users and a database, with nothing between them, so it cannot

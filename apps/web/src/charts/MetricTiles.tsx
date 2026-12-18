@@ -175,6 +175,15 @@ export function MetricTiles({
           target={targetFor("jobErrorRate", metrics?.jobErrorRate)}
         />
       )}
+      {targets.some((target) => target.metric === "staleReadShare") && (
+        <Tile
+          metric="staleReads"
+          value={metrics?.staleReadShare === undefined ? "–" : number(metrics.staleReadShare * 100, 2)}
+          unit="%"
+          note=""
+          target={targetFor("staleReadShare", metrics?.staleReadShare)}
+        />
+      )}
       <Tile
         metric="cost"
         value={`$${number(designCost(design).monthly)}`}

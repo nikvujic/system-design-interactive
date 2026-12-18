@@ -387,6 +387,7 @@ describe("LiveRun with read replicas", () => {
     expect(db.replicaUtilization).toBeCloseTo(0.475, 1);
     expect(db.replicationLagMs).toBeLessThan(20);
     expect(db.staleReadShare).toBeLessThan(0.05);
+    expect(run.metrics().staleReadShare).toBe(db.staleReadShare);
     expect(db.completedPerSecond).toBeCloseTo(2000, -2);
   });
 
@@ -401,6 +402,7 @@ describe("LiveRun with read replicas", () => {
     expect(db.replicaUtilization).toBeGreaterThan(0.99);
     expect(db.replicationLagMs).toBeGreaterThan(300);
     expect(db.staleReadShare).toBeGreaterThan(0.3);
+    expect(run.metrics().staleReadShare).toBe(db.staleReadShare);
     // The replica refuses reads it has no room for; replicated changes are never refused, and as
     // they cost the replica what they cost the primary, they always fit.
     expect(db.rejectedPerSecond).toBeGreaterThan(100);

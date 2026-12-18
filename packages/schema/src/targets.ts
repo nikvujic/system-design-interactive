@@ -4,10 +4,11 @@ import { z } from "zod";
  * A target a design must meet, measured after the warm-up: the value must stay below `max`. Latency
  * (at the clients) is in milliseconds, the error rate is a share from 0 to 1, cost is dollars per
  * month, the job wait is the longest any queued job waited for a worker, in milliseconds, and the job
- * error rate is the share of jobs whose work failed after they left the queue, from 0 to 1.
+ * error rate is the share of jobs whose work failed after they left the queue, from 0 to 1. Stale reads
+ * are the share of database reads that returned out-of-date data from a read replica, from 0 to 1.
  */
 export const TargetSchema = z.object({
-  metric: z.enum(["latencyP99Ms", "errorRate", "monthlyCost", "jobWaitMs", "jobErrorRate"]),
+  metric: z.enum(["latencyP99Ms", "errorRate", "monthlyCost", "jobWaitMs", "jobErrorRate", "staleReadShare"]),
   max: z.number().positive(),
 });
 
