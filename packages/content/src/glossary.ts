@@ -226,6 +226,16 @@ export const GLOSSARY = {
     definition:
       "Time to live: how long a cached item may be kept before it expires and the next read fetches it again.",
   },
+  cacheStampede: {
+    term: "Cache stampede",
+    definition:
+      "When a popular cached item expires and every request for it misses at the same moment, so each one runs the same database query. If the query is slow, enough of them pile up to overload the database.",
+  },
+  requestCoalescing: {
+    term: "Request coalescing",
+    definition:
+      "Combining identical requests that arrive while one is already in progress: only the first goes to the database, and the others wait for its answer. Also called single flight.",
+  },
   atLeastOnce: {
     term: "At-least-once delivery",
     definition:

@@ -177,7 +177,8 @@ idea above), an eighth on sizing for peak traffic (a smaller take on "Black Frid
 queue workers for bursts, and a tenth on absorbing a flash sale with a queue while workers write no faster than
 the database allows (`jobErrorRate` catches workers that exceed its connection limit), and an eleventh on a
 write-heavy database whose machine cannot grow, where read replicas fail at the evening peak and shards pass, and a twelfth on stale reads, where replicas
-that every write keeps busy fall behind at the peak and one larger primary passes (`staleReadShare`), in `packages/content/src/problems/foundations.ts`. Problem 4 uses
+that every write keeps busy fall behind at the peak and one larger primary passes (`staleReadShare`), and a thirteenth on a cache stampede, where a hot article's
+expiry sends dozens of identical slow queries and request coalescing passes, in `packages/content/src/problems/foundations.ts`. Problem 4 uses
 servers of different sizes rather than uneven request costs, which shows the same weakness of round robin
 more clearly. Each problem's hidden scenarios run 5 to 10% more traffic than the visible one, and its story
 says so. Problem 8's scenarios replay a short peak instead of steady traffic; its users' request rate is left
