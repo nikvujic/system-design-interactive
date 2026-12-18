@@ -414,6 +414,21 @@ export const GLOSSARY = {
     definition:
       "A change spread over several services as a series of local transactions, each with an action that undoes it. If a step fails, the steps already done are undone in reverse order.",
   },
+  linearizability: {
+    term: "Linearizability",
+    definition:
+      "The strongest common consistency guarantee: the system behaves as if there were one copy of the data. Once a write has finished, every later read, on any replica, returns it or something newer.",
+  },
+  eventualConsistency: {
+    term: "Eventual consistency",
+    definition:
+      "The guarantee that replicas end up with the same data once writes stop. Until then, a read may return an old value, with no promise of how old.",
+  },
+  causalConsistency: {
+    term: "Causal consistency",
+    definition:
+      "The guarantee that a write is never seen before the writes it depends on, such as a reply before its question. Unrelated writes may appear in different orders on different replicas.",
+  },
   seed: {
     term: "Seed",
     definition:
