@@ -95,7 +95,13 @@ right. Dragging a node saves its new position. Positions do not affect the simul
 restarts a run.
 
 **Accessibility:** color is never the only signal. Errors also use shape (× marks), and status uses icons.
-Provide a color-blind-safe palette.
+
+**Theme:** "Clay", warm near-black greys with warm off-white text and a clay orange accent for the primary
+button, selection and focus (tokens in `apps/web/src/ui/tokens.css`). Each kind of component has its own hue on
+its icon and the left edge of its card (clients clay, load balancers teal, servers and workers blue, databases
+violet, caches pink, queues sand), so a design reads at a glance; load states keep their own colors (green, amber,
+red) with text labels. Delete buttons are red wherever they appear. Chart lines come from the theme too
+(`--series-1` to `--series-8`), chosen for contrast on the panel and separation with color blindness.
 
 ## 6.3 Time controls
 
@@ -135,8 +141,8 @@ Provide a color-blind-safe palette.
   The Sandbox currently shows three of these: latency (p50 and p99), completed against rejected requests
   per second, and utilization per server. Each point is the metrics window's average (the last few seconds
   of simulated time), and the charts keep about the last ten minutes of samples. Lines use a fixed color
-  order, and the legend names every line with its value under the cursor, so no line is identified by
-  color alone.
+  order, and the legend names every line with its value under the cursor, or its latest value, so no line is
+  identified by color alone.
 - **Click a node → its own dashboard** (like a Grafana panel for that service).
 - **Traces tab:** list of sampled requests (slowest first, failed first). Click → waterfall view showing
   time spent per hop (queueing vs compute vs network). This answers *"where did the 900 ms go?"*
