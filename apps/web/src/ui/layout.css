@@ -1699,3 +1699,7 @@
 .canvas-stage .geo-map {
   max-width: 360px;
 }
+
+.canvas-stage .hash-layout {
+  grid-template-columns: 180px 1fr;
+}
