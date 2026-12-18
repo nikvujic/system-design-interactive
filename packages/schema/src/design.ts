@@ -483,6 +483,7 @@ export const SKETCH_COMPONENTS = [
   "externalService",
   "mobileApp",
   "dataWarehouse",
+  "logging",
 ] as const;
 export type SketchComponent = (typeof SKETCH_COMPONENTS)[number];
 

@@ -15,6 +15,7 @@ export const SKETCH_KIND: Record<SketchComponent, { label: string; description: 
   },
   mobileApp: { label: "Mobile app", description: "A client on a phone", icon: "mobile" },
   dataWarehouse: { label: "Data warehouse", description: "Stores history for analysis", icon: "warehouse" },
+  logging: { label: "Logging", description: "Collects logs, metrics and traces", icon: "logs" },
 };
 
 /** The id prefix for a planned component: its name in lower case with dashes, such as "object-storage". */

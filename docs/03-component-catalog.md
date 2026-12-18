@@ -219,8 +219,11 @@ Partitions, consumer groups, ordering per partition, retention, throughput per p
 
 ## 3.7 Observability blocks (optional, maybe never)
 
-Real systems have monitoring, but here **the app itself is the monitoring**: every node shows metrics.
-No block needed.
+Real systems have monitoring, but here **the app itself is the monitoring**: every node shows metrics,
+so no simulated block is needed to see what happens. A design can still show where its logs, metrics and
+traces go: **Logging** is a planned component (drawn, not simulated). Shipping logs is usually done off the
+request path, in batches, so leaving it out of the simulation changes little; a log pipeline that slows
+or blocks requests would be a reason to simulate it later.
 
 ---
 
