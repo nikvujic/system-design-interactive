@@ -183,6 +183,66 @@ describe("annotations", () => {
     expect(edges).toContainEqual({ from: copy, to: "api-2" });
   });
 
+  it("breaks no rule for existing components when a cache, database or queue is duplicated", () => {
+    // Servers and workers use at most one of each, so the copies are left for the learner to connect.
+    const withData = {
+      schemaVersion: 2,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: 100, writeShare: 0 },
+        { id: "api", type: "server", cores: 2, queueCapacity: 10, serviceTime: { kind: "constant", ms: 1 } },
+        {
+          id: "cache",
+          type: "cache",
+          capacityItems: 10,
+          maxConnections: 10,
+          lookupTime: { kind: "constant", ms: 0.01 },
+        },
+        {
+          id: "db",
+          type: "database",
+          cores: 2,
+          maxConnections: 10,
+          readTime: { kind: "constant", ms: 1 },
+          writeTime: { kind: "constant", ms: 1 },
+        },
+        { id: "jobs", type: "queue", maxDepth: 100 },
+        { id: "worker-1", type: "worker", cores: 1, serviceTime: { kind: "constant", ms: 1 } },
+      ],
+      edges: [
+        { from: "users", to: "api" },
+        { from: "api", to: "cache" },
+        { from: "api", to: "db" },
+        { from: "api", to: "jobs" },
+        { from: "jobs", to: "worker-1" },
+      ],
+    };
+    const parsed = parseDesign(withData);
+    if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
+    for (const id of ["cache", "db", "jobs"]) {
+      store().setDesign(parsed.design);
+      const copy = store().duplicateNode(id)!;
+      const result = parseDesign(store().design);
+      // Only the copy may still need wiring, as a new queue from the palette does (it needs workers).
+      const errors = result.ok ? [] : result.errors;
+      expect(
+        errors.filter((error) => !error.includes(`"${copy}"`)),
+        id,
+      ).toEqual([]);
+    }
+  });
+
+  it("keeps a copy's id within the 64 characters an id may have", () => {
+    const long = "a".repeat(64);
+    store().setDesign({
+      ...twoServers,
+      nodes: twoServers.nodes.map((n) => (n.id === "api-2" ? { ...n, id: long } : n)),
+      edges: twoServers.edges.map((e) => (e.to === "api-2" ? { ...e, to: long } : e)),
+    });
+    const copy = store().duplicateNode(long)!;
+    expect(copy.length).toBeLessThanOrEqual(64);
+    expect(parseDesign(store().design).ok).toBe(true);
+  });
+
   it("labels a link, and removes the label when it is cleared, each as one undo step", () => {
     const cdn = store().addAnnotation("sketch", { x: 0, y: 0 }, "cdn");
     store().connect("users", cdn);

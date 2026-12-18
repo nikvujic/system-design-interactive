@@ -170,11 +170,15 @@ export function nextNodeId(design: Design, kind: NodeKind): string {
   return freeId(design, ID_PREFIX[kind]);
 }
 
-/** The first id like `prefix-3` that no node or annotation uses. */
+/** Ids are at most this long (the design schema's limit). */
+const MAX_ID_LENGTH = 64;
+
+/** The first id like `prefix-3` that no node or annotation uses, shortening the prefix to fit. */
 function freeId(design: Design, prefix: string): string {
   const taken = new Set([...design.nodes, ...design.annotations].map((item) => item.id));
   for (let i = 1; ; i++) {
-    const id = `${prefix}-${i}`;
+    const suffix = `-${i}`;
+    const id = `${prefix.slice(0, MAX_ID_LENGTH - suffix.length)}${suffix}`;
     if (!taken.has(id)) return id;
   }
 }
@@ -436,9 +440,12 @@ export const useDesignStore = create<DesignState>()(
           };
           // The same connections as the original, where the design rules allow them.
           for (const edge of design.edges) {
-            // Clients send along exactly one connection, so a connection from them is not copied.
-            const fromClients = design.nodes.find((node) => node.id === edge.from)?.type === "clients";
-            if (edge.to === id && fromClients) continue;
+            const other = design.nodes.find((node) => node.id === (edge.to === id ? edge.from : edge.to));
+            // Clients send along exactly one connection, and servers and workers use at most one
+            // database, cache and queue: the other end already uses the original, so it keeps that.
+            if (other?.type === "clients") continue;
+            const oneEach = ["database", "cache", "queue"].includes(original.type);
+            if (oneEach && (other?.type === "server" || other?.type === "worker")) continue;
             const copied =
               edge.to === id
                 ? { from: edge.from, to: copyId }

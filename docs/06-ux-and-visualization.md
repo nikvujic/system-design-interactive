@@ -71,7 +71,7 @@ oldest waiting job has waited right now; Check solution measures the longest wai
   The palette's Annotate group adds them; a new boundary surrounds the whole design, and a new note goes below it.
   They are saved with the design and ignored by the simulation and by problem rules. Loading a design fits it into view, and so does adding a node that would land outside the view. The view keeps refitting when the canvas resizes until the user pans or zooms it. While a problem or lesson is being chosen, the canvas is dimmed behind a hint and the breadcrumb says what to do. The selected node gets a small toolbar above it that steps its
   main setting (cores for servers and databases, capacity for caches), duplicates it (a copy with the same settings,
-  placed below and connected to and from the same components, except a second connection from users) and deletes it. Connections thicken under the pointer;
+  placed below and connected to and from the same components; a second connection from users is not made, and a copied database, cache or queue is left for the learner to connect, since a server or worker uses only one of each) and deletes it. Connections thicken under the pointer;
   clicking one selects it, and the side panel shows what travels along it (requests, queries or cache
   lookups), its live traffic and the share turned away, with a button to remove it.
 
