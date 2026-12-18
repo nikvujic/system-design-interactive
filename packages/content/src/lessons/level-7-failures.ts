@@ -1,5 +1,5 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
-import { design, retrying } from "./designs";
+import { design, gatewayInFront, retrying } from "./designs";
 
 /** Level 7: When things fail. */
 export const FAILURES: Lesson[] = [
@@ -418,6 +418,32 @@ The diagram limits one client that normally sends 10 requests a second, with a b
                 "The limit is there for clients that misbehave, such as a bug that loops; well-behaved ones never notice a well-chosen limit.",
             },
           ],
+        },
+      },
+      {
+        title: "A flood at the front door",
+        body: `Here users send 4,000 requests a second through an [[apiGateway|API gateway]] with no limit, to two servers that can finish about 3,300 a second together.`,
+        design: gatewayInFront(4000, 0),
+        task: {
+          instruction: "Press play and select one of the servers.",
+          done: { kind: "nodeMetric", type: "server", metric: "utilization", above: 0.95 },
+          feedback: `Both servers are full and their queues stay full: every request waits in line, so half of them take about 60 ms instead of 3, and about one in six is refused anyway because the queues have no room. The servers finish as much as they can, but slowly for everyone.`,
+        },
+      },
+      {
+        title: "A limit just under capacity",
+        body: `The gateway can refuse what goes over a rate limit before it reaches any server, using a token bucket like the one above.`,
+        task: {
+          instruction: "Select the gateway and set its rate limit to 3,000 requests a second.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "api_gateway", field: "rateLimitPerSecond", atLeast: 1, atMost: 3100 },
+              { kind: "metric", metric: "latencyP99Ms", below: 15 },
+            ],
+          },
+          feedback: `The gateway now refuses about a quarter of the requests at once, and the servers, about 90% busy, keep almost no queue: the requests let through take about 4 ms instead of 60. The system finishes a little less (3,000 a second instead of about 3,400), but every request it takes is fast, and the refused ones can be told when to try again. A limit just below capacity trades a little throughput for predictable latency; set it much lower and you refuse work the servers could have done.`,
+          example: gatewayInFront(4000, 3000),
         },
       },
       {

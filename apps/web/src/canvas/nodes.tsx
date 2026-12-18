@@ -382,7 +382,7 @@ function ApiGatewayNode({ data, id }: Props) {
       <Bar value={used ?? 0} label={limit > 0 ? percentOrDash(used) : "–"} className="load" />
       <Figures
         left={m?.completedPerSecond === undefined ? "– passed" : `${perSecond(m.completedPerSecond)} passed`}
-        right={refused > 0 ? `${perSecond(refused)} limited` : undefined}
+        right={refused > 0 ? `${perSecond(refused)} rej` : undefined}
         rightBad
       />
     </Card>

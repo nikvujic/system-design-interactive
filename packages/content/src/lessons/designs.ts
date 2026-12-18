@@ -312,3 +312,19 @@ export const farImages = (cdn?: { capacityItems: number; cacheableShare: number 
     [edge("users", "cdn"), edge("cdn", "images")],
   );
 };
+
+/**
+ * Clients sending `rate` requests a second through an API gateway with this rate limit (0: none) to
+ * a load balancer and two 4-core servers, which can finish about 3,000 a second together.
+ */
+export const gatewayInFront = (rate: number, rateLimitPerSecond: number) =>
+  design(
+    [
+      { ...clients(rate), writeShare: 0 },
+      { id: "gateway", type: "api_gateway" as const, rateLimitPerSecond, burst: 200, overheadMs: 1 },
+      loadBalancer(),
+      server("api-1", 4),
+      server("api-2", 4),
+    ],
+    [edge("users", "gateway"), edge("gateway", "lb"), edge("lb", "api-1"), edge("lb", "api-2")],
+  );

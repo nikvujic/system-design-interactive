@@ -514,6 +514,11 @@ export const GLOSSARY = {
     definition:
       "A service that stores files of any size by name and keeps several copies of each, at low cost. It suits photos, videos and backups, which are written once and read whole.",
   },
+  apiGateway: {
+    term: "API gateway",
+    definition:
+      "The single entry point in front of a system's services. It checks who is calling, enforces rate limits and routes each request to the right service, so the services behind it do not each have to.",
+  },
   cdn: {
     term: "CDN",
     definition:
