@@ -26,6 +26,7 @@ import { ShardKeysWidget } from "./ShardKeysWidget";
 import { StorageLayoutWidget } from "./StorageLayoutWidget";
 import { TailWidget } from "./TailWidget";
 import { VersionVectorWidget } from "./VersionVectorWidget";
+import { WindowsWidget } from "./WindowsWidget";
 
 /** The interactive diagram a lesson step names. */
 export function StepWidget({ widget }: { widget: Widget }): ReactNode {
@@ -82,5 +83,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <BookingWidget />;
     case "chunking":
       return <ChunkingWidget />;
+    case "windows":
+      return <WindowsWidget />;
   }
 }

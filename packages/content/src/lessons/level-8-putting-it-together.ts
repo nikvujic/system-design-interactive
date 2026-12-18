@@ -2055,4 +2055,175 @@ The diagram cuts a short note into chunks; highlighted ones are new and get uplo
       },
     ],
   },
+  {
+    id: "lesson-55-ad-clicks",
+    title: "Case study: counting ad clicks",
+    level: 8,
+    summary:
+      "Counting billions of clicks per ad per minute: a stream instead of database updates, windows with late events, counting each click once, and checking the totals afterwards.",
+    concepts: ["stream-processing", "windows", "late-events", "idempotency", "hot-keys", "estimates"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "How many clicks",
+        body: `An ad network shows advertisers how often each ad was clicked, per minute, and bills them for it. Say there are a billion clicks a day. A day has about 86,000 seconds, so that is about 12,000 clicks a second on average, and several times that at the evening peak.`,
+        question: {
+          prompt:
+            'Each click could update a row "ad 42, minute 12:07" in a database, adding 1. What goes wrong?',
+          options: [
+            {
+              text: "Tens of thousands of updates a second land on a few rows, and every update to the same row has to wait for the one before it.",
+              correct: true,
+              explanation:
+                "A popular ad's current minute is one row that every one of its clicks must lock and change. Updates queue on it however many machines the database has. Counting in memory and writing one total per ad per minute turns thousands of updates into one.",
+            },
+            {
+              text: "Databases cannot add numbers.",
+              correct: false,
+              explanation: "They can; the trouble is how many updates hit the same rows at once.",
+            },
+            {
+              text: "Nothing, as long as the database has enough disk space.",
+              correct: false,
+              explanation: "Space is not the limit here: contention on the busiest rows is.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A stream of clicks",
+        body: `Instead, each click is written once to a log, such as a partitioned [[eventLog|event log]], which takes appends very fast. Counters read the log, keep running totals in memory for each ad and minute, and write one row per ad per minute when the minute is done. This is [[streamProcessing|stream processing]]. The log also keeps every raw click for a few days.`,
+        question: {
+          prompt: "Why partition the log by ad id?",
+          options: [
+            {
+              text: "All clicks for one ad then reach the same counter, which can total them alone, while different ads are counted in parallel.",
+              correct: true,
+              explanation:
+                "Each counter owns some ads and needs no coordination with the others. Adding partitions and counters scales the counting out.",
+            },
+            {
+              text: "So every counter sees every click.",
+              correct: false,
+              explanation: "That would make every counter do all the work; partitioning gives each a share.",
+            },
+            {
+              text: "It keeps the clicks in the order they happened.",
+              correct: false,
+              explanation:
+                "A partition keeps the order in which clicks arrived, which is not always the order they happened, as the next step shows.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Late clicks",
+        body: `A click has two times: when the user clicked and when it reached the counter. A phone that lost its connection sends its clicks later. If a minute's count should mean "clicks that happened in that minute", the counter must decide how long to wait for stragglers before publishing it. It tracks a [[watermark|watermark]]: the latest click time it has seen, minus the time it is willing to wait.
+
+The diagram counts twelve clicks; the letters are the clicks, in the minute they were counted.`,
+        widget: "windows",
+        question: {
+          prompt: "Counting by the minute users clicked, what does waiting 30 seconds instead of 0 change?",
+          options: [
+            {
+              text: "No click is dropped as late, but the first minute's count is published 46 seconds later.",
+              correct: true,
+              explanation:
+                "Waiting trades freshness for completeness. Counting by arrival time needs no waiting at all, but puts delayed clicks in the wrong minute, which is wrong for billing.",
+            },
+            {
+              text: "More clicks are counted in the wrong minute.",
+              correct: false,
+              explanation:
+                "By event time, every click counted is in the minute it happened; waiting only decides whether late ones are counted at all.",
+            },
+            {
+              text: "Nothing: the counts are the same either way.",
+              correct: false,
+              explanation:
+                "Without waiting, clicks d, h and j arrive after their minute was published and are dropped.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Counting each click once",
+        body: `Delivery between services is usually at least once: if a counter crashes after counting some clicks but before recording how far it read, it reads them again after restarting. A user's app may also send the same click twice when a request times out.`,
+        question: {
+          prompt: "How can the counts stay right?",
+          options: [
+            {
+              text: "Give each click an id when it is made, and have the counter save its totals together with how far it has read, in one step; duplicates of an id seen recently are skipped.",
+              correct: true,
+              explanation:
+                "Saving the totals and the read position together means a restart resumes exactly where the saved totals left off. The click id catches the app's own repeats. Together they make counting effectively once, which billing needs.",
+            },
+            {
+              text: "Make sure the network never delivers anything twice.",
+              correct: false,
+              explanation: "No network promises that; duplicates have to be handled by the receiver.",
+            },
+            {
+              text: "Count clicks only once a day, in a batch.",
+              correct: false,
+              explanation:
+                "A daily batch still meets duplicates, and advertisers want to see their numbers within minutes.",
+            },
+          ],
+        },
+      },
+      {
+        title: "One ad goes viral",
+        body: `Partitioning by ad id sends all of one ad's clicks to one counter. A single ad in a huge campaign can draw more clicks than one counter can handle: a [[hotKey|hot key]].`,
+        question: {
+          prompt: "How can the hot ad's clicks be spread out?",
+          options: [
+            {
+              text: "Partition its clicks by ad id plus a small random number, say 0 to 9, so ten counters share them, and add their ten totals when the minute is published.",
+              correct: true,
+              explanation:
+                "Counts can be added in any order, so splitting and adding back gives the same total. Only hot ads need the split, which keeps the rest simple.",
+            },
+            {
+              text: "Give that counter more memory.",
+              correct: false,
+              explanation: "The limit is how many clicks one counter can process a second, not memory.",
+            },
+            {
+              text: "Count only every tenth click of the hot ad and multiply by ten.",
+              correct: false,
+              explanation: "Advertisers are billed on these counts; sampling would make them approximate.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Checking the totals",
+        body: `Streams are fast but complicated: a bug, a late spike beyond the waiting time or a replayed partition can leave a minute's count slightly off.`,
+        question: {
+          prompt: "How do ad systems usually make sure the billed numbers are right?",
+          options: [
+            {
+              text: "A batch job recounts each day from the raw clicks kept in the log or storage, and corrects any minute where the stream's count differs.",
+              correct: true,
+              explanation:
+                "The stream gives fresh numbers within a minute; the batch gives final numbers once all late clicks are in. Advertisers see the fresh numbers and are billed on the final ones.",
+            },
+            {
+              text: "Trust the stream; it saw every click.",
+              correct: false,
+              explanation:
+                "It saw every click that arrived in time, and only if the code had no bugs; raw data lets you check.",
+            },
+            {
+              text: "Ask advertisers to report their own clicks.",
+              correct: false,
+              explanation: "They cannot see the clicks; the network is the only one that can count them.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));

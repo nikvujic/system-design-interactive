@@ -168,6 +168,7 @@ export const WIDGETS = [
   "storageLayout",
   "booking",
   "chunking",
+  "windows",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

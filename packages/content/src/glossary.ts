@@ -509,6 +509,16 @@ export const GLOSSARY = {
     definition:
       "A 128-bit identifier that any machine can create on its own, usually mostly random, so two machines practically never pick the same one. Some versions start with the time, so they sort by when they were made.",
   },
+  streamProcessing: {
+    term: "Stream processing",
+    definition:
+      "Handling events continuously as they arrive, such as counting clicks per minute, instead of collecting them and processing a whole day at once later (batch processing).",
+  },
+  watermark: {
+    term: "Watermark",
+    definition:
+      "In stream processing, the point in event time up to which a counter assumes it has seen every event. Once it passes the end of a window, that window's result is published, and events for it that arrive later are late.",
+  },
   deduplication: {
     term: "Deduplication",
     definition:

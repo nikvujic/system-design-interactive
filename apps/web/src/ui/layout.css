@@ -2092,6 +2092,26 @@ button.problem-number:hover {
   background: var(--accent-soft);
 }
 
+/* One row per minute: its span, count, which clicks, and when the count was published. */
+.window-list {
+  display: grid;
+  gap: 4px;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.window-list li {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+}
+
 .layout-compare {
   display: grid;
   grid-template-columns: 1fr 1fr;
