@@ -7,6 +7,7 @@ import { WORK_LATER } from "./level-5-work-later";
 import { DATA_ACROSS_MACHINES } from "./level-6-data-across-machines";
 import { FAILURES } from "./level-7-failures";
 import { PUTTING_IT_TOGETHER } from "./level-8-putting-it-together";
+import { CASE_STUDIES } from "./level-9-case-studies";
 
 /** Every lesson, in the order the app lists them: by level, from first steps to advanced. */
 export const LESSONS: readonly Lesson[] = [
@@ -18,6 +19,7 @@ export const LESSONS: readonly Lesson[] = [
   ...DATA_ACROSS_MACHINES,
   ...FAILURES,
   ...PUTTING_IT_TOGETHER,
+  ...CASE_STUDIES,
 ];
 
 /** What each lesson level covers, as the lesson list heads its groups. */
