@@ -1,45 +1,13 @@
 import { Handle, type NodeProps, NodeResizer, type NodeTypes, Position } from "@xyflow/react";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext } from "react";
 import { BOUNDARY_SIZE } from "../design/design-store";
 import { SKETCH_KIND } from "../design/sketch-kinds";
 import { Icon } from "../ui/Icon";
 import { NodeActionsContext } from "./QuickActions";
+import { useSavedText } from "./saved-text";
 import type { AnnotationNode } from "./to-flow";
 
 type Props = NodeProps<AnnotationNode>;
-
-function saveIfChanged({ text, saved, save }: { text: string; saved: string; save: (text: string) => void }) {
-  if (text !== saved) save(text);
-}
-
-/**
- * Text that is edited in place and saved when the field loses focus, or when it disappears while it
- * still has focus (as when the annotation is deleted or the canvas reloads), so typing is never lost.
- * When the saved text changes from outside, such as by undo, the field shows it unless it is being
- * edited.
- */
-function useSavedText(saved: string, save: (text: string) => void) {
-  const [text, setText] = useState(saved);
-  const editing = useRef(false);
-  const latest = useRef({ text, saved, save });
-  latest.current = { text, saved, save };
-  useEffect(() => {
-    if (!editing.current) setText(saved);
-  }, [saved]);
-  useEffect(() => () => saveIfChanged(latest.current), []);
-  const field = {
-    value: text,
-    onChange: (event: { target: { value: string } }) => setText(event.target.value),
-    onFocus: () => {
-      editing.current = true;
-    },
-    onBlur: () => {
-      editing.current = false;
-      saveIfChanged(latest.current);
-    },
-  };
-  return field;
-}
 
 function NoteNode({ data, selected }: Props) {
   const actions = useContext(NodeActionsContext);

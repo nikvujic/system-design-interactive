@@ -466,6 +466,9 @@ const TYPE_NAME: Record<Node["type"], string> = {
 
 export const EdgeSchema = z.object({ from: NodeId, to: NodeId });
 
+/** A drawn link to or from a planned component, optionally labelled with what travels along it. */
+export const LinkSchema = EdgeSchema.extend({ label: z.string().max(40).optional() });
+
 /**
  * Components that can be drawn to plan a design but are not simulated (yet), shown with their own
  * icon and name so a sketch reads like a real architecture.
@@ -570,7 +573,7 @@ export const DraftDesignSchema = z
     edges: z.array(EdgeSchema),
     annotations: z.array(AnnotationSchema).default([]),
     /** Drawn arrows to and from planned components; the simulation ignores them. */
-    links: z.array(EdgeSchema).default([]),
+    links: z.array(LinkSchema).default([]),
   })
   .superRefine((design, ctx) => {
     checkAnnotationIds(design, ctx);
@@ -615,7 +618,7 @@ export const DesignSchema = z
     edges: z.array(EdgeSchema),
     annotations: z.array(AnnotationSchema).default([]),
     /** Drawn arrows to and from planned components; the simulation ignores them. */
-    links: z.array(EdgeSchema).default([]),
+    links: z.array(LinkSchema).default([]),
   })
   .superRefine((design, ctx) => {
     checkAnnotationIds(design, ctx);

@@ -330,6 +330,20 @@ describe("annotations", () => {
       links: [{ from: "lb", to: "cdn-1" }],
     });
     expect(linked.ok && linked.design.links).toEqual([{ from: "lb", to: "cdn-1" }]);
+    // A link may carry a short label, such as what travels along it.
+    const labelled = parseDesign({
+      ...validDesign(),
+      annotations: [cdn],
+      links: [{ from: "lb", to: "cdn-1", label: "images" }],
+    });
+    expect(labelled.ok && labelled.design.links[0]?.label).toBe("images");
+    expect(
+      errorsOf({
+        ...validDesign(),
+        annotations: [cdn],
+        links: [{ from: "lb", to: "cdn-1", label: "x".repeat(41) }],
+      }),
+    ).not.toEqual([]);
     const plain = parseDesign(validDesign());
     expect(plain.ok && plain.design.links).toEqual([]);
     // A link needs a planned component at one end, and both ends must exist.

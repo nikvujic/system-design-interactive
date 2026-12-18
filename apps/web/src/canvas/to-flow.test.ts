@@ -40,11 +40,31 @@ describe("toFlow", () => {
       ["api-1", "server"],
       ["api-2", "server"],
     ]);
-    expect(edges.map((e) => [e.id, e.type, e.data?.index])).toEqual([
+    expect(edges.map((e) => [e.id, e.type, e.type === "traffic" ? e.data?.index : undefined])).toEqual([
       ["users->lb", "traffic", 0],
       ["lb->api-1", "traffic", 1],
       ["lb->api-2", "traffic", 2],
     ]);
+  });
+});
+
+describe("toFlow with planned components", () => {
+  it("draws a link as a link edge carrying its label", () => {
+    const design = {
+      ...twoServers,
+      annotations: [
+        {
+          id: "cdn-1",
+          kind: "sketch" as const,
+          component: "cdn" as const,
+          label: "CDN",
+          position: { x: 0, y: 0 },
+        },
+      ],
+      links: [{ from: "users", to: "cdn-1", label: "images" }],
+    };
+    const link = toFlow(design).edges.find((e) => e.type === "link");
+    expect(link).toMatchObject({ id: "users->cdn-1", data: { label: "images" } });
   });
 });
 

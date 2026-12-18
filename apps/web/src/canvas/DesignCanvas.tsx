@@ -43,6 +43,8 @@ export interface DesignEditing {
   addAnnotation(kind: Annotation["kind"], position: { x: number; y: number }, sketch?: SketchComponent): void;
   /** Saves a note's text or a boundary's label, position or size. */
   updateAnnotation(annotation: Annotation): void;
+  /** Saves a link's label, by its `from->to` key. */
+  labelLink(linkKey: string, label: string): void;
   /** A node or connection was clicked, even one already selected, so its details should show. */
   inspect(): void;
 }
@@ -89,6 +91,7 @@ export const DesignCanvas = memo(function DesignCanvas({
       update: editing.updateNode,
       remove: (id) => editing.remove([id], []),
       updateAnnotation: editing.updateAnnotation,
+      labelLink: editing.labelLink,
     }),
     [editing],
   );

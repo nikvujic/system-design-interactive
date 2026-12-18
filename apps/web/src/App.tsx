@@ -51,6 +51,7 @@ const editing: DesignEditing = {
   addNode: (kind, position) => useDesignStore.getState().addNode(kind, position),
   addAnnotation: (kind, position, sketch) => useDesignStore.getState().addAnnotation(kind, position, sketch),
   updateAnnotation: (annotation) => useDesignStore.getState().updateAnnotation(annotation),
+  labelLink: (linkKey, label) => useDesignStore.getState().labelLink(linkKey, label),
   inspect: () => useLayoutStore.getState().setSideTab("inspect"),
 };
 

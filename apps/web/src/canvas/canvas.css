@@ -295,3 +295,23 @@
   stroke: var(--text);
   stroke-width: 2.5;
 }
+
+/* A link's label sits on the line, quiet until it is edited. */
+.link-label {
+  position: absolute;
+  pointer-events: all;
+  padding: 1px 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  color: var(--text-muted);
+  font: 500 10px / 14px var(--font-mono);
+  text-align: center;
+}
+
+.link-label:hover,
+.link-label:focus {
+  border-color: var(--line);
+  color: var(--text);
+  outline: none;
+}

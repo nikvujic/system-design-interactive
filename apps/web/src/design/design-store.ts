@@ -239,6 +239,8 @@ export interface DesignState {
   updateAnnotation(annotation: Annotation): void;
   /** Connects two nodes, unless they are connected already. */
   connect(from: string, to: string): void;
+  /** Sets the label of the link with this `from->to` key; an empty label removes it. */
+  labelLink(linkKey: string, label: string): void;
   /** Removes nodes (with their connections) and connections, by node id and `from->to` key. */
   remove(nodeIds: readonly string[], edgeKeys: readonly string[]): void;
   /** Replaces the whole design, for example when loading one. Can be undone like any edit. */
@@ -403,6 +405,18 @@ export const useDesignStore = create<DesignState>()(
           }
           if (design.edges.some((edge) => edge.from === from && edge.to === to)) return;
           commit({ ...design, edges: [...design.edges, { from, to }] });
+        },
+
+        labelLink: (linkKey, label) => {
+          const { design } = get();
+          const text = label.trim().slice(0, 40);
+          const link = design.links.find((l) => `${l.from}->${l.to}` === linkKey);
+          if (!link || (link.label ?? "") === text) return;
+          const { label: _old, ...plain } = link;
+          commit({
+            ...design,
+            links: design.links.map((l) => (l === link ? (text ? { ...plain, label: text } : plain) : l)),
+          });
         },
 
         remove: (nodeIds, edgeKeys) => {

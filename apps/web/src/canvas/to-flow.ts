@@ -37,7 +37,7 @@ export function labelPosition(sourceFansOut: boolean, targetFansIn: boolean): nu
 
 export type TrafficCanvasEdge = Edge<TrafficEdgeData, "traffic">;
 /** A drawn link to or from a planned component, which carries no simulated traffic. */
-export type LinkCanvasEdge = Edge<Record<string, never>, "link">;
+export type LinkCanvasEdge = Edge<{ label?: string }, "link">;
 export type CanvasEdge = TrafficCanvasEdge | LinkCanvasEdge;
 
 /**
@@ -92,7 +92,7 @@ export function toFlow(design: Design): { nodes: CanvasNode[]; edges: CanvasEdge
       source: link.from,
       target: link.to,
       type: "link",
-      data: {},
+      data: link.label ? { label: link.label } : {},
       markerEnd: { type: MarkerType.ArrowClosed },
     }),
   );

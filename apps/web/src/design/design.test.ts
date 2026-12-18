@@ -157,6 +157,19 @@ describe("annotations", () => {
     expect(store().design.links).toEqual([]);
   });
 
+  it("labels a link, and removes the label when it is cleared, each as one undo step", () => {
+    const cdn = store().addAnnotation("sketch", { x: 0, y: 0 }, "cdn");
+    store().connect("users", cdn);
+    store().labelLink(`users->${cdn}`, "  static files ");
+    expect(store().design.links).toEqual([{ from: "users", to: cdn, label: "static files" }]);
+    store().labelLink(`users->${cdn}`, "static files");
+    store().undo();
+    expect(store().design.links).toEqual([{ from: "users", to: cdn }]);
+    store().redo();
+    store().labelLink(`users->${cdn}`, "");
+    expect(store().design.links).toEqual([{ from: "users", to: cdn }]);
+  });
+
   it("removes a link on its own by its key", () => {
     const cdn = store().addAnnotation("sketch", { x: 0, y: 0 }, "cdn");
     store().connect("users", cdn);

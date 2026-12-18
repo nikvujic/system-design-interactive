@@ -25,7 +25,12 @@ function show(annotation: Annotation, actions: NodeActions) {
   );
 }
 
-const actions = (): NodeActions => ({ update: vi.fn(), remove: vi.fn(), updateAnnotation: vi.fn() });
+const actions = (): NodeActions => ({
+  update: vi.fn(),
+  remove: vi.fn(),
+  updateAnnotation: vi.fn(),
+  labelLink: vi.fn(),
+});
 
 describe("a note on the canvas", () => {
   it("saves typed text when it loses focus", () => {

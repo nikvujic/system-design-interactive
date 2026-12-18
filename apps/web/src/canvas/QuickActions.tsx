@@ -12,6 +12,8 @@ export interface NodeActions {
   remove(id: string): void;
   /** Saves a note's text or a boundary's label or size. */
   updateAnnotation(annotation: Annotation): void;
+  /** Saves the label of a link to or from a planned component, by its `from->to` key. */
+  labelLink(linkKey: string, label: string): void;
 }
 
 export const NodeActionsContext = createContext<NodeActions | undefined>(undefined);
