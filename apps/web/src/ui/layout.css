@@ -53,16 +53,6 @@
   white-space: nowrap;
 }
 
-.wordmark-mark {
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  border: 1.5px solid var(--text);
-  display: grid;
-  place-items: center;
-  font: 600 9px / 1 var(--font-mono);
-}
-
 .divider-v {
   width: 1px;
   height: 24px;
@@ -679,6 +669,31 @@
   color: var(--ok);
 }
 
+/* A lesson's number is its own button, beside the button that opens the lesson. */
+.lesson-row {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 2px;
+  align-items: center;
+  padding-left: 6px;
+}
+
+.lesson-row > .problem-item {
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+
+button.problem-number {
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+
+button.problem-number:hover {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
 .link-button {
   padding: 0;
   border: 0;
@@ -923,18 +938,24 @@
   min-height: 100%;
 }
 
+/* Between Back and Next: the dots shrink when a lesson has many steps, so the bar stays one line. */
 .lesson-progress {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
 }
 
 .lesson-progress .caption {
   margin-left: 6px;
+  white-space: nowrap;
 }
 
 .lesson-dot {
-  width: 14px;
+  flex: 0 1 14px;
+  min-width: 4px;
   height: 4px;
   border-radius: 2px;
   background: var(--line);
@@ -989,15 +1010,21 @@
   margin-bottom: 0;
 }
 
+/* At the top of the steps and kept there while they scroll, so moving on never needs a scroll down. */
 .lesson-nav {
   position: sticky;
-  bottom: 0;
-  margin-top: auto;
+  top: 0;
+  z-index: 1;
   display: flex;
+  align-items: center;
   gap: var(--space-2);
-  padding: var(--space-3);
-  border-top: 1px solid var(--line);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
   background: var(--bg-panel);
+}
+
+.lesson-close {
+  float: right;
 }
 
 .task-banner {
@@ -2050,7 +2077,8 @@
 }
 
 @media (max-width: 1280px) {
-  .wordmark-text,
+  .wordmark,
+  .wordmark + .divider-v,
   .crumb-saved {
     display: none;
   }

@@ -1,6 +1,5 @@
 /*
- * Design tokens: every color, size and font the interface uses. Dark is the default theme; the light
- * theme uses the same names. Components refer to these variables, never to raw values.
+ * Design tokens: every color, size and font the interface uses. The app has one theme, a dark one. Components refer to these variables, never to raw values.
  */
 :root,
 [data-theme="dark"] {
@@ -53,53 +52,6 @@
   --series-6: #e07b9f;
   --series-7: #d4a44f;
   --series-8: #5fb3a6;
-}
-
-[data-theme="light"] {
-  color-scheme: light;
-  --bg-canvas: #f5f4ef;
-  --bg-panel: #faf9f5;
-  --bg-raised: #f0eee6;
-  --bg-hover: #e8e6dc;
-  --bg-scrim: #14141366;
-  --line: #dedcd1;
-  --line-control: #8a887f;
-  --text: #141413;
-  --text-muted: #5e5d59;
-  --text-faint: #75736c;
-  --primary: #c96442;
-  --on-primary: #ffffff;
-  --accent: #b5532f;
-  --accent-soft: #f6e4dc;
-  --focus: #b5532f;
-  --select: #b5532f;
-  --ok: #2f7d4a;
-  --ok-soft: #e2f1e6;
-  --warn: #8f5600;
-  --warn-soft: #fbefdc;
-  --danger: #c2320f;
-  --danger-soft: #fbe5df;
-  --on-status: #ffffff;
-  --learn: #5f43d1;
-  --learn-soft: #eeeafd;
-  --dot-flight: #5e5d59;
-  --shadow-pop: 0 8px 24px rgba(20, 20, 19, 0.14);
-  --kind-traffic: #b5532f;
-  --kind-edge: #2f8577;
-  --kind-compute: #3c6fa8;
-  --kind-data: #7a52a8;
-  --kind-cache: #a8487a;
-  --kind-background: #85703f;
-  --kind-plan: #75736c;
-  /* Chart lines: over 4:1 contrast on the panel, neighbours apart with deuteranopia. */
-  --series-1: #b5532f;
-  --series-2: #3c6fa8;
-  --series-3: #3f7f3a;
-  --series-4: #a8487a;
-  --series-5: #8a6a1e;
-  --series-6: #2f8577;
-  --series-7: #7a52a8;
-  --series-8: #6b6960;
 }
 
 :root {

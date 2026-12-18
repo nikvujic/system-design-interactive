@@ -22,12 +22,13 @@ const conceptList = (lesson: Lesson) => lesson.concepts.map((c) => c.replaceAll(
 
 /**
  * Every lesson in order, grouped by level, with which ones are finished and how far a started one
- * got; choosing one opens it where it was left. A search box narrows the list.
+ * got; choosing one opens it where it was left. A lesson's number marks it finished, or not, by hand.
+ * A search box narrows the list.
  */
 export function LessonList() {
   const finished = useWorkspaceStore((state) => state.finished);
   const progress = useWorkspaceStore((state) => state.progress);
-  const openLesson = useWorkspaceStore((state) => state.openLesson);
+  const { openLesson, toggleFinished } = useWorkspaceStore.getState();
   const [query, setQuery] = useState("");
   const shown = searchLessons(LESSONS, query);
   return (
@@ -67,11 +68,18 @@ export function LessonList() {
                     <span className="faint">{levelProgress(lesson.level, finished)}</span>
                   </h3>
                 )}
-                <button type="button" className="problem-item" onClick={() => openLesson(lesson.id)}>
-                  <span className={done ? "problem-number done" : "problem-number"}>
+                <div className="lesson-row">
+                  <button
+                    type="button"
+                    className={done ? "problem-number done" : "problem-number"}
+                    aria-pressed={done}
+                    aria-label={`Lesson ${number} finished`}
+                    title={done ? "Finished; click to mark it not finished" : "Click to mark it finished"}
+                    onClick={() => toggleFinished(lesson.id)}
+                  >
                     {done ? <Icon name="check" small /> : number}
-                  </span>
-                  <span>
+                  </button>
+                  <button type="button" className="problem-item" onClick={() => openLesson(lesson.id)}>
                     <span className="pal-name" style={{ display: "block" }}>
                       {lesson.title}
                     </span>
@@ -81,8 +89,8 @@ export function LessonList() {
                         : ""}
                       {conceptList(lesson)}
                     </span>
-                  </span>
-                </button>
+                  </button>
+                </div>
               </li>
             );
           })}
@@ -201,8 +209,16 @@ export function StepGuide({
 
   return (
     <section aria-label="Lesson step" className="lesson-guide">
-      <div className="section">
-        <div className="lesson-progress">
+      <div className="lesson-nav">
+        <button
+          type="button"
+          className="btn btn-ghost"
+          disabled={index === 0}
+          onClick={() => goTo(index - 1)}
+        >
+          Back
+        </button>
+        <span className="lesson-progress">
           {walkthrough.steps.map((s, i) => (
             <span
               key={s.title}
@@ -213,15 +229,29 @@ export function StepGuide({
           <span className="caption">
             Step {index + 1} of {walkthrough.steps.length}
           </span>
-          {onClose && (
-            <>
-              <span className="spacer" />
-              <button type="button" className="link-button caption" onClick={onClose}>
-                Close guide
-              </button>
-            </>
-          )}
-        </div>
+        </span>
+        {last ? (
+          <button type="button" className="btn btn-primary" disabled={!done} onClick={finish.action}>
+            {finish.label}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={!done}
+            onClick={() => goTo(index + 1)}
+            title={done ? undefined : "Complete the task first"}
+          >
+            Next
+          </button>
+        )}
+      </div>
+      <div className="section">
+        {onClose && (
+          <button type="button" className="link-button caption lesson-close" onClick={onClose}>
+            Close guide
+          </button>
+        )}
         <h2 className="brief-title">{step.title}</h2>
         {step.design && (
           <p className="hint lesson-phase">
@@ -283,32 +313,6 @@ export function StepGuide({
           )}
         </div>
       )}
-      <div className="lesson-nav">
-        <button
-          type="button"
-          className="btn btn-ghost"
-          disabled={index === 0}
-          onClick={() => goTo(index - 1)}
-        >
-          Back
-        </button>
-        <span className="spacer" />
-        {last ? (
-          <button type="button" className="btn btn-primary" disabled={!done} onClick={finish.action}>
-            {finish.label}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={!done}
-            onClick={() => goTo(index + 1)}
-            title={done ? undefined : "Complete the task first"}
-          >
-            Next
-          </button>
-        )}
-      </div>
     </section>
   );
 }

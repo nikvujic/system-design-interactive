@@ -55,6 +55,8 @@ export interface WorkspaceState {
   /** Closes a problem's guide, forgetting how far it got. */
   closeGuide(problemId: string): void;
   markFinished(lessonId: string): void;
+  /** Marks a lesson finished, or no longer finished, by hand; its steps' progress stays as it is. */
+  toggleFinished(lessonId: string): void;
 }
 
 export const WORKSPACE_STORAGE_KEY = "sdi.workspace";
@@ -180,6 +182,10 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         },
         markFinished: (id) => {
           if (!get().finished.includes(id)) set({ finished: [...get().finished, id] });
+        },
+        toggleFinished: (id) => {
+          const { finished } = get();
+          set({ finished: finished.includes(id) ? finished.filter((f) => f !== id) : [...finished, id] });
         },
       };
     },

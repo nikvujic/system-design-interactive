@@ -139,6 +139,16 @@ describe("lessons", () => {
     expect(workspace().progress[first.id]).toBeUndefined();
   });
 
+  it("marks a lesson finished by hand, and unmarks it, without touching its progress", () => {
+    workspace().openLesson(lesson.id);
+    workspace().markStepDone(lesson.id, 0);
+    workspace().toggleFinished(lesson.id);
+    expect(workspace().finished).toEqual([lesson.id]);
+    workspace().toggleFinished(lesson.id);
+    expect(workspace().finished).toEqual([]);
+    expect(workspace().progress[lesson.id]?.done).toEqual([0]);
+  });
+
   it("keeps any restored design for a lesson, which has no rules", () => {
     expect(designForSlot(lessonSlot(lesson.id), twoServers, {}, false)).toBeUndefined();
   });

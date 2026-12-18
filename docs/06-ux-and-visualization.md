@@ -46,7 +46,7 @@ oldest waiting job has waited right now; Check solution measures the longest wai
 
 **Implemented so far (Sandbox):**
 
-- **Top bar:** the glossary, the light or dark theme, undo and redo, New, an example list, Import and Export.
+- **Top bar:** undo and redo, New, an example list, Import and Export.
 - **Left panel:** the component palette, grouped by role (traffic, edge, compute, data), with each
   component's monthly price at its starting size. A component is dragged onto the canvas and placed where
   it is dropped; clicking one adds it to the right of the design. Components from later catalog waves are listed as
@@ -101,9 +101,7 @@ button, selection and focus (tokens in `apps/web/src/ui/tokens.css`). Each kind 
 its icon and the left edge of its card (clients clay, load balancers teal, servers and workers blue, databases
 violet, caches pink, queues sand), so a design reads at a glance; load states keep their own colors (green, amber,
 red) with text labels. Delete buttons are red wherever they appear. Chart lines come from the theme too
-(`--series-1` to `--series-8`), chosen for contrast on the panel and separation with color blindness. A light
-version of the theme, with darker chart colors of its own, is one click away in the top bar; the choice is saved
-on the device.
+(`--series-1` to `--series-8`), chosen for contrast on the panel and separation with color blindness.
 
 ## 6.3 Time controls
 
@@ -178,10 +176,11 @@ to play or pause and R to restart, autosave and export/import. Run shortcuts are
 - **Lessons** (format in [Problems & grading §5.8](05-problems-and-grading.md)): the mode switch in the top
   bar has Sandbox, Lessons and Problems. Lessons mode lists the lessons grouped by level (each level showing how
   many of its lessons are finished) under a search box that matches titles, concepts and step text, with which ones are
-  finished and how far a started one got; an
+  finished and how far a started one got (clicking a lesson's number marks it finished or not by hand); an
   open lesson shows its title, summary and the components it uses on the left, and its current step in the
   right panel's Lesson tab: the explanation, the task, a "Show me" button that puts a design completing the
-  task on the canvas (as one edit, so it can be undone), and Back and Next. Next waits until the task is
+  task on the canvas (as one edit, so it can be undone), and Back and Next in a bar at the top of the panel
+  with the step count, which stays in view while the step scrolls. Next waits until the task is
   done, which the app detects from the design and the live run; the step's comment then appears below the
   task. The current task also shows in a banner at the top of the canvas, so it stays in view while the
   panel shows something else. The panel follows the learner: selecting a node or connection switches to
@@ -228,7 +227,7 @@ to play or pause and R to restart, autosave and export/import. Run shortcuts are
 
 ## 6.8 Visual design direction
 
-Calm, technical, high-contrast dark theme by default (light theme available). Think Linear/Vercel
+Calm, technical, high-contrast dark theme (the only theme). Think Linear/Vercel
 dashboard rather than a game. Icons: neutral, vendor-agnostic shapes (no AWS icon set: licensing,
 plus we're vendor-neutral). Motion is purposeful: traffic on connections and node heat, no decorative animation.
 

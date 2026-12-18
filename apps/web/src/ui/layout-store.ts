@@ -3,9 +3,6 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 export type PanelSide = "left" | "right";
 
-/** The color theme; both use the same tokens (`tokens.css`). */
-export type Theme = "dark" | "light";
-
 /** The right panel's tabs: a lesson's or problem guide's steps, and the inspector. */
 export type SideTab = "guide" | "inspect";
 
@@ -32,14 +29,9 @@ export interface LayoutState {
   /** The right panel's tab, when it has more than one. Not saved: each visit starts on the steps. */
   sideTab: SideTab;
   setSideTab(tab: SideTab): void;
-  theme: Theme;
-  setTheme(theme: Theme): void;
 }
 
-/**
- * How the editor's panels are arranged, and its theme, saved on the device so the layout stays as the
- * user left it.
- */
+/** How the editor's panels are arranged, saved on the device so the layout stays as the user left it. */
 export const useLayoutStore = create<LayoutState>()(
   persist(
     (set) => ({
@@ -59,27 +51,18 @@ export const useLayoutStore = create<LayoutState>()(
       setRightCollapsed: (collapsed) => set({ rightCollapsed: collapsed }),
       sideTab: "guide",
       setSideTab: (tab) => set({ sideTab: tab }),
-      theme: "dark",
-      setTheme: (theme) => set({ theme }),
     }),
     {
       name: "sdi.layout",
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ leftWidth, rightWidth, rightCollapsed, theme }) => ({
-        leftWidth,
-        rightWidth,
-        rightCollapsed,
-        theme,
-      }),
-      // Saved widths from outside the current ranges are brought back inside them, and anything
-      // but a known theme means the default one.
+      partialize: ({ leftWidth, rightWidth, rightCollapsed }) => ({ leftWidth, rightWidth, rightCollapsed }),
+      // Saved widths from outside the current ranges are brought back inside them.
       merge: (saved, current) => {
         const state = { ...current, ...(saved as Partial<LayoutState>) };
         return {
           ...state,
           leftWidth: clampWidth("left", Number(state.leftWidth) || PANEL_WIDTH.left.initial),
           rightWidth: clampWidth("right", Number(state.rightWidth) || PANEL_WIDTH.right.initial),
-          theme: state.theme === "light" ? "light" : "dark",
         };
       },
     },

@@ -18,7 +18,6 @@ import { isTyping } from "../design/History";
 import { ANNOTATION_DRAG_TYPE, NODE_KIND_DRAG_TYPE, SKETCH_DRAG_TYPE } from "../design/Palette";
 import { nodeLock } from "../problems/locks";
 import { useOpenProblem } from "../problems/workspace-store";
-import { useLayoutStore } from "../ui/layout-store";
 import { annotationTypes } from "./annotations";
 import { LinkEdge } from "./LinkEdge";
 import { type LiveStore, LiveStoreContext } from "./live-store";
@@ -95,7 +94,6 @@ export const DesignCanvas = memo(function DesignCanvas({
 }) {
   const flow = useMemo(() => toFlow(design), [design]);
   const problem = useOpenProblem();
-  const theme = useLayoutStore((state) => state.theme);
   const actions = useMemo<NodeActions>(
     () => ({
       update: editing.updateNode,
@@ -282,7 +280,7 @@ export const DesignCanvas = memo(function DesignCanvas({
             if (edge.type === "traffic") editing.inspect();
           }}
           deleteKeyCode={["Delete", "Backspace"]}
-          forceColorMode={theme}
+          forceColorMode="dark"
           fitView
           fitViewOptions={FIT_OPTIONS}
           minZoom={MIN_ZOOM}
