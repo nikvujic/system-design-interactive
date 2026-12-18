@@ -810,6 +810,34 @@ It is an array of bits, all 0 at first, and a few hash functions. Adding an item
         },
       },
       {
+        title: "Waiting for the copies",
+        body: `A leader can also wait for followers before confirming a write. **Asynchronous** replication confirms as soon as the leader has the write; **synchronous** replication waits until every follower has it too; **semi-synchronous** waits for one. Try each with the author reloading at once, then put follower 2 under load.`,
+        widget: "replication",
+        question: {
+          prompt:
+            "With synchronous replication, what happens to writes when one follower falls 2 seconds behind?",
+          options: [
+            {
+              text: "Every write waits about 2 seconds for that follower, and if it stops answering, writes stop altogether.",
+              correct: true,
+              explanation:
+                "Synchronous replication makes every copy current at the cost of tying write latency, and availability, to the slowest follower. Semi-synchronous replication is the usual compromise: one follower is always current, so a confirmed write survives the leader failing, while a slow follower only lags.",
+            },
+            {
+              text: "Nothing: synchronous replication is always fast.",
+              correct: false,
+              explanation: "The confirmation cannot come before the slowest follower has the write.",
+            },
+            {
+              text: "Readers see stale data from that follower.",
+              correct: false,
+              explanation:
+                "That is the asynchronous trade-off. Synchronous replication avoids stale reads by making the writer wait instead.",
+            },
+          ],
+        },
+      },
+      {
         title: "More than one leader",
         body: `A company with users in Europe and America can run a leader in each region, so every user writes to one nearby. Each leader passes its changes to the other.`,
         question: {

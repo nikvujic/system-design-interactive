@@ -1637,3 +1637,40 @@
   display: grid;
   gap: 4px;
 }
+
+.widget .btn[aria-pressed="true"] {
+  border-color: var(--learn);
+  background: var(--learn-soft);
+}
+
+.replication-timeline {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: var(--space-2);
+}
+
+.replication-track {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.replication-waiting {
+  stroke: var(--text-faint);
+  stroke-width: 2;
+}
+
+.replication-applied {
+  fill: var(--text);
+}
+
+.replication-confirmed {
+  stroke: var(--ok);
+  stroke-width: 1.5;
+}
+
+.replication-read {
+  stroke: var(--learn);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2;
+}

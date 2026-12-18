@@ -8,6 +8,7 @@ import { LsmTreeWidget } from "./LsmTreeWidget";
 import { NearbyWidget } from "./NearbyWidget";
 import { QuorumWidget } from "./QuorumWidget";
 import { RateLimitWidget } from "./RateLimitWidget";
+import { ReplicationWidget } from "./ReplicationWidget";
 import { RetriesWidget } from "./RetriesWidget";
 import { ShardKeysWidget } from "./ShardKeysWidget";
 
@@ -34,5 +35,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <BloomFilterWidget />;
     case "lsmTree":
       return <LsmTreeWidget />;
+    case "replication":
+      return <ReplicationWidget />;
   }
 }
