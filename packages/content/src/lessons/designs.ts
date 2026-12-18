@@ -115,6 +115,29 @@ export const transcoding = (rate: number, transcoders: number) => {
 };
 
 /**
+ * An online judge: contestants send `rate` submissions a second to an api server, which queues each
+ * one; judge workers with 64 cores compile and run it against the problem's tests in a sandbox,
+ * about 2 s of one core per submission.
+ */
+export const codeJudge = (rate: number, judges: number) => {
+  const ids = Array.from({ length: judges }, (_, i) => `judge-${i + 1}`);
+  return design(
+    [
+      { ...clients(rate), id: "contestants", writeShare: 0 },
+      server("api", 4),
+      { id: "submissions", type: "queue" as const, maxDepth: 1_000_000 },
+      ...ids.map((id) => ({
+        id,
+        type: "worker" as const,
+        cores: 64,
+        serviceTime: { kind: "lognormal" as const, medianMs: 2000, p99Ms: 6000 },
+      })),
+    ],
+    [edge("contestants", "api"), edge("api", "submissions"), ...ids.map((id) => edge("submissions", id))],
+  );
+};
+
+/**
  * The same uploads with the resizing handed to 4-core workers through a queue; the server keeps
  * only its 2 ms. Without `connected`, the queue and the first worker are placed but not connected.
  * `maxDepth` limits the jobs that can wait in the queue.
