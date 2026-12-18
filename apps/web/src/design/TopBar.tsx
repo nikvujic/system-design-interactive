@@ -1,4 +1,4 @@
-import type { Design, Lesson, Problem } from "@sdi/schema";
+import type { Design, Lesson, PhasedProblem } from "@sdi/schema";
 import { DESIGN_SCHEMA_VERSION } from "@sdi/schema";
 import { type ReactNode, useRef, useState } from "react";
 import { EXAMPLES } from "../examples";
@@ -32,8 +32,8 @@ export function TopBar({
   children,
 }: {
   design: Design;
-  /** The open problem, or `undefined` in the sandbox. */
-  problem: Problem | undefined;
+  /** The open problem in its current phase, or `undefined` in the sandbox. */
+  problem: PhasedProblem | undefined;
   /** The open lesson, if any. */
   lesson?: Lesson | undefined;
   onLoad: (design: Design) => void;
@@ -122,7 +122,11 @@ export function TopBar({
           type="button"
           className="btn btn-ghost"
           onClick={() => load(problem.startingDesign)}
-          title="Go back to the problem's starting design (can be undone)"
+          title={
+            problem.phaseIndex > 0
+              ? "Go back to the design this phase started from (can be undone)"
+              : "Go back to the problem's starting design (can be undone)"
+          }
           aria-label="Starting design"
         >
           <Icon name="reset" small />

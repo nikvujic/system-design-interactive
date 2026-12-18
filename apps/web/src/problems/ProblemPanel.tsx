@@ -120,6 +120,19 @@ function Brief({ problem, onAllProblems }: { problem: PhasedProblem; onAllProble
         {problem.phaseCount > 1 && (
           <p className="caption phase-label">
             Phase {problem.phaseIndex + 1} of {problem.phaseCount} · {phaseTitle(problem, problem.phaseIndex)}
+            {problem.phaseIndex > 0 && (
+              <>
+                {" · "}
+                <button
+                  type="button"
+                  className="link-button caption"
+                  onClick={() => useWorkspaceStore.getState().restartProblem(problem.id)}
+                  title="Go back to the first phase and its starting design"
+                >
+                  Start over from phase 1
+                </button>
+              </>
+            )}
           </p>
         )}
         <RichText text={problem.story} />

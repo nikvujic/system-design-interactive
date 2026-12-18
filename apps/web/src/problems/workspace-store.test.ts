@@ -2,7 +2,7 @@ import { LESSONS, PROBLEMS } from "@sdi/content";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDesignStore } from "../design/design-store";
 import { twoServers } from "../examples";
-import { designForSlot, lessonSlot, SANDBOX, useWorkspaceStore } from "./workspace-store";
+import { designForSlot, findPhasedProblem, lessonSlot, SANDBOX, useWorkspaceStore } from "./workspace-store";
 
 const workspace = () => useWorkspaceStore.getState();
 const designs = () => useDesignStore.getState();
@@ -18,6 +18,7 @@ beforeEach(() => {
     progress: {},
     finished: [],
     phases: {},
+    phaseStarts: {},
   });
   designs().replaceDesign(twoServers);
 });
@@ -174,6 +175,31 @@ describe("phases", () => {
       expect(designs().design.nodes.find((n) => n.id === id)).toMatchObject({ requestsPerSecond: rate });
     expect(designs().design.nodes.some((n) => n.id === "server-1")).toBe(true);
     expect(users()).toBeDefined();
+  });
+
+  it("cannot undo back into the previous phase's traffic", () => {
+    workspace().openProblem(phased.id);
+    designs().addNode("server");
+    workspace().advancePhase(phased.id);
+    expect(designs().past).toEqual([]);
+  });
+
+  it("starts a later phase from the design brought into it", () => {
+    workspace().openProblem(phased.id);
+    designs().addNode("server");
+    workspace().advancePhase(phased.id);
+    const brought = designs().design;
+    designs().addNode("cache");
+    expect(findPhasedProblem(phased.id, 1)?.startingDesign).toEqual(brought);
+  });
+
+  it("starts the problem over from its first phase", () => {
+    workspace().openProblem(phased.id);
+    workspace().advancePhase(phased.id);
+    workspace().restartProblem(phased.id);
+    expect(workspace().phases[phased.id] ?? 0).toBe(0);
+    expect(designs().design).toEqual(phased.startingDesign);
+    expect(findPhasedProblem(phased.id, 0)?.phaseIndex).toBe(0);
   });
 
   it("goes no further than the last phase", () => {

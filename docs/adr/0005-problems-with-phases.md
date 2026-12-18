@@ -18,8 +18,11 @@ from its own design instead of the one the learner built.
   Everything that already reads a problem (rule checks, locks, Check solution, the brief, the guide) works per
   phase without knowing about phases. Locked traffic is compared with the phase's own rate.
 - **The design carries over.** Passing a phase offers "Next phase", which applies the new traffic to the open
-  design and moves the problem on; its phase is saved with the other workspace state. The problem counts as
-  solved when its last phase passes.
+  design and moves the problem on, with a fresh undo history (undoing into the previous phase would bring back
+  traffic the new phase's locks no longer allow). The design brought into a phase is that phase's starting
+  design, so "Starting design" never throws away earlier phases' work. The phase and its starting design are
+  saved with the other workspace state, "Start over from phase 1" resets them, and the problem counts as solved
+  when its last phase passes.
 - **Content tests check each phase.** Its reference solutions pass, and the previous phase's first reference
   solution, with the new traffic, keeps the rules but misses the new targets, so every phase asks for a change.
 

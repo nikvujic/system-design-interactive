@@ -47,6 +47,10 @@ export interface WorkspaceState {
   finished: string[];
   /** The phase each problem with phases is in, by problem id; 0, the first, when absent. */
   phases: Record<string, number>;
+  /** The design each problem's current later phase started from, by problem id: its "starting design". */
+  phaseStarts: Record<string, Design>;
+  /** Starts a problem over from its first phase and starting design, forgetting its phases and draft. */
+  restartProblem(problemId: string): void;
   /**
    * Moves a problem to its next phase, if it has one: the open design keeps everything built so far
    * and takes the new phase's traffic, and the previous phase's guide is closed.
@@ -111,16 +115,46 @@ export function designForSlot(
   drafts: Record<string, Design>,
   fellBackToSandbox: boolean,
   phases: Record<string, number> = {},
+  phaseStarts: Record<string, Design> = {},
 ): Design | undefined {
   if (open === SANDBOX) return fellBackToSandbox ? (restoreDraft(drafts[SANDBOX]) ?? twoServers) : undefined;
   // Lessons have no rules, so any design fits.
   if (findLesson(open)) return undefined;
-  const found = findProblem(open);
-  if (!found) return undefined;
   // The rules of the phase the problem is in, whose locks expect its traffic.
-  const problem = problemPhase(found, phases[open] ?? 0);
+  const problem = findPhasedProblem(open, phases[open] ?? 0, phaseStarts);
+  if (!problem) return undefined;
   if (ruleViolations(problem, design).length === 0) return undefined;
   return restoreDraft(drafts[open]) ?? problem.startingDesign;
+}
+
+/** Each problem's phases, made once, so components see the same object until the phase changes. */
+const phased = new Map<string, PhasedProblem>();
+
+/** Forgets a problem's phases made so far, after it moves to another phase or starts over. */
+function forgetPhases(id: string) {
+  for (const key of [...phased.keys()]) if (key.startsWith(`${id}#`)) phased.delete(key);
+}
+
+/**
+ * A problem as it stands in a phase, the same object every time for the same problem and phase. A
+ * later phase starts from the design the learner brought into it, when the workspace has it.
+ */
+export function findPhasedProblem(
+  id: string,
+  phase: number,
+  phaseStarts: Record<string, Design> = useWorkspaceStore.getState().phaseStarts,
+): PhasedProblem | undefined {
+  const problem = findProblem(id);
+  if (!problem) return undefined;
+  const key = `${id}#${phase}`;
+  let known = phased.get(key);
+  if (!known) {
+    const view = problemPhase(problem, phase);
+    const brought = view.phaseIndex > 0 ? phaseStarts[id] : undefined;
+    known = brought ? { ...view, startingDesign: brought } : view;
+    phased.set(key, known);
+  }
+  return known;
 }
 
 /** Set while loading when the saved open problem or lesson no longer exists. */
@@ -150,6 +184,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         progress: {},
         finished: [],
         phases: {},
+        phaseStarts: {},
         openSandbox: () => {
           if (get().open === SANDBOX) {
             set({ choosing: undefined });
@@ -165,20 +200,41 @@ export const useWorkspaceStore = create<WorkspaceState>()(
             set({ choosing: undefined });
             return;
           }
-          switchTo(id, problemPhase(problem, get().phases[id] ?? 0).startingDesign);
+          switchTo(
+            id,
+            findPhasedProblem(id, get().phases[id] ?? 0)?.startingDesign ?? problem.startingDesign,
+          );
         },
         advancePhase: (id) => {
           const problem = findProblem(id);
           if (!problem) return;
           const current = get().phases[id] ?? 0;
           if (current >= problem.phases.length) return;
-          const next = problemPhase(problem, current + 1);
+          const traffic = problem.phases[current]!.traffic;
+          const design = get().open === id ? useDesignStore.getState().design : get().drafts[id];
+          const brought = withTraffic(design ?? problem.startingDesign, traffic);
           const { [id]: _closed, ...progress } = get().progress;
-          set({ phases: { ...get().phases, [id]: next.phaseIndex }, progress });
-          if (get().open === id) {
-            const traffic = problem.phases[current]!.traffic;
-            useDesignStore.getState().setDesign(withTraffic(useDesignStore.getState().design, traffic));
-          }
+          forgetPhases(id);
+          set({
+            phases: { ...get().phases, [id]: current + 1 },
+            phaseStarts: { ...get().phaseStarts, [id]: brought },
+            drafts: { ...get().drafts, [id]: brought },
+            progress,
+          });
+          // A fresh history: undoing into the previous phase would bring back its traffic, which the
+          // new phase's locks no longer allow.
+          if (get().open === id) useDesignStore.getState().replaceDesign(brought);
+        },
+        restartProblem: (id) => {
+          const problem = findProblem(id);
+          if (!problem) return;
+          const { [id]: _phase, ...phases } = get().phases;
+          const { [id]: _start, ...phaseStarts } = get().phaseStarts;
+          const { [id]: _draft, ...drafts } = get().drafts;
+          const { [id]: _guide, ...progress } = get().progress;
+          forgetPhases(id);
+          set({ phases, phaseStarts, drafts, progress });
+          if (get().open === id) useDesignStore.getState().replaceDesign(problem.startingDesign);
         },
         markSolved: (id) => {
           if (!get().solved.includes(id)) set({ solved: [...get().solved, id] });
@@ -226,13 +282,14 @@ export const useWorkspaceStore = create<WorkspaceState>()(
     {
       name: WORKSPACE_STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ open, drafts, solved, progress, finished, phases }) => ({
+      partialize: ({ open, drafts, solved, progress, finished, phases, phaseStarts }) => ({
         open,
         drafts,
         solved,
         progress,
         finished,
         phases,
+        phaseStarts,
       }),
       // A problem or lesson that no longer exists falls back to the sandbox.
       merge: (saved, current) => {
@@ -250,25 +307,13 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           state.drafts,
           fellBackToSandbox,
           state.phases,
+          state.phaseStarts,
         );
         if (replacement) useDesignStore.getState().replaceDesign(replacement);
       },
     },
   ),
 );
-
-/** Each problem's phases, made once, so components see the same object until the phase changes. */
-const phased = new Map<string, PhasedProblem>();
-
-/** A problem as it stands in a phase, the same object every time for the same problem and phase. */
-export function findPhasedProblem(id: string, phase: number): PhasedProblem | undefined {
-  const problem = findProblem(id);
-  if (!problem) return undefined;
-  const key = `${id}#${phase}`;
-  const known = phased.get(key) ?? problemPhase(problem, phase);
-  phased.set(key, known);
-  return known;
-}
 
 /** The open problem as it stands in its current phase, or `undefined` in the sandbox. */
 export function useOpenProblem(): PhasedProblem | undefined {
