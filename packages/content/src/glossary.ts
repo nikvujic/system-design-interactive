@@ -569,6 +569,11 @@ export const GLOSSARY = {
     definition:
       "A message's position in a log partition. A consumer records the offset it has processed up to, so after a restart it carries on from there.",
   },
+  orderBook: {
+    term: "Order book",
+    definition:
+      "The list of buy and sell orders waiting for one stock, each at its limit price. A new order trades with the best-priced orders on the other side first, and among equal prices, the earliest.",
+  },
   deduplication: {
     term: "Deduplication",
     definition:

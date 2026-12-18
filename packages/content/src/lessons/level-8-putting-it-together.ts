@@ -3334,4 +3334,149 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
       },
     ],
   },
+  {
+    id: "lesson-63-stock-exchange",
+    title: "Case study: a stock exchange",
+    level: 8,
+    summary:
+      "Matching buy and sell orders fairly in microseconds: one matching engine per stock, an order book with price-time priority, a sequenced log that makes everything replayable, and market data for everyone watching.",
+    concepts: ["matching-engine", "order-book", "event-log", "determinism", "fan-out"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "One engine per stock",
+        body: `An exchange matches buyers with sellers for thousands of stocks. Orders must be handled strictly in the order they arrive, in microseconds, and none may ever be lost.`,
+        question: {
+          prompt:
+            "Why do exchanges usually match each stock on a single thread, rather than spreading one stock's orders over many machines?",
+          options: [
+            {
+              text: "Fairness needs one exact order of arrival per stock, and a single thread processes orders one after another without any locks or coordination between machines.",
+              correct: true,
+              explanation:
+                "One thread handling one stock's orders in memory can do millions a second. Different stocks are independent, so the exchange scales by giving each engine its own set of stocks.",
+            },
+            {
+              text: "Matching is too complicated to run in parallel.",
+              correct: false,
+              explanation:
+                "The rules are simple; what matters is that everyone agrees on one order of events for each stock.",
+            },
+            {
+              text: "Exchanges have few orders.",
+              correct: false,
+              explanation:
+                "Busy stocks see huge volumes; a single in-memory thread is simply very fast when it never waits.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Matching orders",
+        body: `Each stock has an [[orderBook|order book]]: buy orders (bids) and sell orders (asks) waiting at their prices. A new order trades with the best price on the other side first, and among orders at the same price, with the one that arrived first: price-time priority.`,
+        widget: "orderBook",
+        question: {
+          prompt:
+            "A new order buys 40 shares at up to 101. Two sell orders wait at 101: A1 (30 shares, earlier) and A3 (20 shares). What trades?",
+          options: [
+            {
+              text: "30 shares with A1, then 10 with A3, both at 101.",
+              correct: true,
+              explanation:
+                "A1 was first at that price, so it fills completely before A3 gets anything. A3 keeps its other 10 shares in the book.",
+            },
+            {
+              text: "20 shares with each.",
+              correct: false,
+              explanation:
+                "Orders at the same price are not shared equally here; the earlier one goes first.",
+            },
+            {
+              text: "40 shares with A2 at 102.",
+              correct: false,
+              explanation: "102 is above the buyer's limit of 101, and cheaper shares are available.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A log in front of the engine",
+        body: `Before matching, every order passes a sequencer that stamps it with the next number and writes it to a log. The engine reads the log in that order.`,
+        question: {
+          prompt:
+            "What does that log, together with matching that always gives the same result for the same orders, make possible?",
+          options: [
+            {
+              text: "A standby engine reads the same log and holds the same book, ready to take over at once, and any day can be replayed exactly to check a dispute.",
+              correct: true,
+              explanation:
+                "Because matching is deterministic, the log of orders is the whole truth: the book and every trade can be rebuilt from it. This is the same idea as replaying an [[eventLog|event log]].",
+            },
+            {
+              text: "Orders can skip the queue if they pay more.",
+              correct: false,
+              explanation: "The sequence number is what makes arrival order fair and visible to all.",
+            },
+            {
+              text: "The engine no longer needs memory.",
+              correct: false,
+              explanation: "The book still lives in memory for speed; the log is how it survives a crash.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Not a database per order",
+        body: `A matching step takes a few microseconds in memory. Writing each order to a database and committing it would take a millisecond or more.`,
+        question: {
+          prompt: "How do exchanges stay that fast without losing orders?",
+          options: [
+            {
+              text: "Persist the sequenced log quickly (appending to fast storage and replicating it to the standby), and keep the book only in memory, rebuilt from the log after a crash.",
+              correct: true,
+              explanation:
+                "Appending to a log is far cheaper than updating database rows, and copies on other machines protect it. Trades and balances flow to databases afterwards, outside the time-critical path.",
+            },
+            {
+              text: "Skip saving orders; exchanges rarely crash.",
+              correct: false,
+              explanation: "Losing an order is unacceptable; the log is what makes recovery exact.",
+            },
+            {
+              text: "Use a bigger database.",
+              correct: false,
+              explanation: "A commit per order still costs far more than the matching itself.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Telling everyone what traded",
+        body: `Thousands of trading firms want every trade and every change to the book the moment it happens.`,
+        question: {
+          prompt: "How does an exchange publish market data fairly to all of them?",
+          options: [
+            {
+              text: "Publish one stream of sequenced updates that every subscriber receives the same way, often by network multicast, so nobody gets an earlier view than anyone else.",
+              correct: true,
+              explanation:
+                "It is fan-out at its most demanding: the same data to many, at the same moment. Sequence numbers let a subscriber notice a missed update and ask for it again.",
+            },
+            {
+              text: "Let each firm query the order book when it wants.",
+              correct: false,
+              explanation:
+                "Thousands of firms polling would slow the engine and give whoever polls fastest an edge.",
+            },
+            {
+              text: "Email a summary at the end of the day.",
+              correct: false,
+              explanation: "Traders need each update within microseconds, not hours.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));

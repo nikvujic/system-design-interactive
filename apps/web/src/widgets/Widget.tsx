@@ -19,6 +19,7 @@ import { LostUpdateWidget } from "./LostUpdateWidget";
 import { LsmTreeWidget } from "./LsmTreeWidget";
 import { MigrationWidget } from "./MigrationWidget";
 import { NearbyWidget } from "./NearbyWidget";
+import { OrderBookWidget } from "./OrderBookWidget";
 import { OrderingWidget } from "./OrderingWidget";
 import { OutboxWidget } from "./OutboxWidget";
 import { PaginationWidget } from "./PaginationWidget";
@@ -106,5 +107,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <ConsumerGroupWidget />;
     case "tiles":
       return <TilesWidget />;
+    case "orderBook":
+      return <OrderBookWidget />;
   }
 }

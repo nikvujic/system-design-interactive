@@ -176,6 +176,7 @@ export const WIDGETS = [
   "invertedIndex",
   "consumerGroups",
   "tiles",
+  "orderBook",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 
