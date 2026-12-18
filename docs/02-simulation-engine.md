@@ -396,6 +396,7 @@ tests check specific behaviors and do not prove correctness for every topology o
 | Load balancer, round robin, 2 equal single-core servers | Each server is an E2/M/1 queue (every second Poisson arrival), mean time from the GI/M/1 result | within 3% |
 | Load balancer, least connections, same servers | Mean time below round robin, above one shared queue (M/M/2) | bounds only |
 | Saturated server (4 cores, 2 ms fixed service) with and without client retries | Throughput c / S = 2,000 per second either way | within 1% |
+| Rate limit (token bucket at 600/s) with 400, 1,000 and 3,000 requests/s offered | Throughput = min(offered, limit) | within 1% |
 | CDN with Zipf + LRU at the edge (a whole design: users → CDN → server) | Che's approximation | within 3% |
 | Cache stampede: one item at λ = 1,000/s, 100 ms fetch, 5 s time to live | 1 + λD = 101 queries per expiry; exactly 1 with request coalescing | within 7%; exact |
 

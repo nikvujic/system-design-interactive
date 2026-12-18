@@ -338,6 +338,7 @@
 }
 
 [data-kind="load_balancer"],
+[data-kind="api_gateway"],
 [data-kind="cdn"] {
   --kind: var(--kind-edge);
 }

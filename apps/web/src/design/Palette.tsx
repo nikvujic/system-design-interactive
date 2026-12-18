@@ -22,7 +22,7 @@ const ANNOTATIONS: { kind: Annotation["kind"]; icon: IconName; label: string; de
 
 const GROUPS: { title: string; kinds: NodeKind[] }[] = [
   { title: "Traffic", kinds: ["clients"] },
-  { title: "Edge", kinds: ["load_balancer", "cdn"] },
+  { title: "Edge", kinds: ["load_balancer", "api_gateway", "cdn"] },
   { title: "Compute", kinds: ["server"] },
   { title: "Data", kinds: ["cache", "database", "object_storage"] },
   { title: "Background work", kinds: ["queue", "worker"] },

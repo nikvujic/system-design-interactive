@@ -265,6 +265,35 @@ describe("CDN with Zipf popularity: Che's approximation at the edge", () => {
   });
 });
 
+describe("Rate limit (token bucket): throughput is the smaller of the offered rate and the limit", () => {
+  for (const offered of [400, 1_000, 3_000]) {
+    it(`lets ${Math.min(offered, 600)} of ${offered} requests a second through a 600 per second limit`, () => {
+      const parsed = parseDesign({
+        schemaVersion: 2,
+        nodes: [
+          { id: "users", type: "clients", requestsPerSecond: offered, writeShare: 0 },
+          { id: "gateway", type: "api_gateway", rateLimitPerSecond: 600, burst: 200, overheadMs: 0 },
+          {
+            id: "api",
+            type: "server",
+            cores: 256,
+            queueCapacity: 10_000,
+            serviceTime: { kind: "constant", ms: 1 },
+          },
+        ],
+        edges: [
+          { from: "users", to: "gateway" },
+          { from: "gateway", to: "api" },
+        ],
+      });
+      if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
+      const result = runDesign(parsed.design, { durationSeconds: 120, warmupSeconds: 10, seed: 5 });
+      const expected = Math.min(offered, 600);
+      expect(Math.abs(result.throughputPerSecond - expected) / expected).toBeLessThan(0.01);
+    });
+  }
+});
+
 describe("Read replicas: where the work goes", () => {
   // The primary does every write; each replica does every write too (replication) plus its share
   // of the reads. Expected busy share = work per second / cores.

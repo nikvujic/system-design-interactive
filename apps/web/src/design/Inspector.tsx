@@ -84,6 +84,11 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
           `${(m.storedItems ?? 0).toLocaleString("en-US")} / ${node.capacityItems.toLocaleString("en-US")}`,
         ],
       ];
+    case "api_gateway":
+      return [
+        ["Passed on", perSecond(m.completedPerSecond)],
+        ["Refused by the limit", perSecond(m.rejectedPerSecond)],
+      ];
     case "object_storage":
       return [["Served", perSecond(m.completedPerSecond)]];
     case "cache":

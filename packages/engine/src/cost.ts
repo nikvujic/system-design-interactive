@@ -23,6 +23,8 @@ export const PRICES = {
   queue: 10,
   /** A CDN at a flat price; real ones charge mostly for data delivered, which is not modeled. */
   cdn: 20,
+  /** A managed API gateway at a flat price; real ones charge per million requests, which is not modeled. */
+  apiGateway: 25,
   /** Object storage at a flat price, about a terabyte stored; requests and data sent out are not modeled. */
   objectStorage: 25,
 } as const;
@@ -54,6 +56,8 @@ export function nodeCost(node: Node): NodeCost {
       return { id, monthly: PRICES.loadBalancer, explanation: `flat ${dollars(PRICES.loadBalancer)}` };
     case "queue":
       return { id, monthly: PRICES.queue, explanation: `flat ${dollars(PRICES.queue)}` };
+    case "api_gateway":
+      return { id, monthly: PRICES.apiGateway, explanation: `flat ${dollars(PRICES.apiGateway)}` };
     case "cdn":
       return {
         id,

@@ -18,6 +18,7 @@ const TUNABLE: Record<Node["type"], readonly string[]> = {
   worker: ["cores", "serviceTime"],
   cdn: ["edgeRoundTripMs", "cacheableShare", "capacityItems", "ttlSeconds"],
   object_storage: ["responseTime"],
+  api_gateway: ["rateLimitPerSecond", "burst", "overheadMs"],
 };
 
 /**

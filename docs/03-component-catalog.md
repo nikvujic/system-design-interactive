@@ -108,6 +108,14 @@ modeled.
 ### API Gateway
 LB plus **rate limiting** (token bucket per client / global), auth cost (CPU per request), request routing by operation.
 
+**Implemented so far:** clients or a CDN connect to an API gateway, and it connects to one or more load balancers
+or servers, which it sends requests to in turn. A global token bucket enforces `rateLimitPerSecond` (0: no
+limit) with room for a `burst` of requests after a quiet spell; a request over the limit is refused at once and
+fails at the client, which may retry it. `overheadMs` is the gateway's own time per request (checking the
+caller, routing), added to latency without a capacity limit, since gateways scale out. Per-client limits and
+routing by operation are not modeled yet. Live metrics: requests passed on and refused per second; the card's
+bar shows how close the traffic it passes is to the limit.
+
 ---
 
 ## 3.4 Compute
@@ -286,6 +294,7 @@ Displayed as "$/month at this traffic level". Cost is part of every problem's sc
 | Worker | $30 per core, like a server |
 | Queue | $10 flat; per-message charges are not modeled |
 | CDN | $20 flat; charges for data delivered are not modeled |
+| API gateway | $25 flat; per-request charges are not modeled |
 | Object storage | $25 flat, about 1 TB stored; request and data transfer charges are not modeled |
 | Load balancer | $20 |
 | Clients | none (they are the users) |

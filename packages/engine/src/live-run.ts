@@ -156,6 +156,7 @@ export class LiveRun {
   private readonly servers: Map<string, Server>;
   private readonly caches: Map<string, LruCache>;
   private readonly cdns: Map<string, CdnEdge>;
+  private readonly gateways: Map<string, { passed: number; refused: number }>;
   private readonly replications: Map<string, Replication>;
   private readonly shardings: Map<string, Sharding>;
   private readonly queues: Map<string, MessageQueue>;
@@ -193,6 +194,7 @@ export class LiveRun {
     this.servers = built.servers;
     this.caches = built.caches;
     this.cdns = built.cdns;
+    this.gateways = built.gateways;
     this.replications = built.replications;
     this.shardings = built.shardings;
     this.queues = built.queues;
@@ -307,6 +309,16 @@ export class LiveRun {
                 window.reduce((sum, bucket) => sum + (bucket.retries.get(node.id) ?? 0), 0),
               ),
             }),
+          };
+        }
+        const gateway = this.gateways.get(node.id);
+        if (gateway) {
+          const start = first.servers.get(node.id)!;
+          return {
+            id: node.id,
+            type: node.type,
+            completedPerSecond: perSecond(gateway.passed - start.completed),
+            rejectedPerSecond: perSecond(gateway.refused - start.rejected),
           };
         }
         const edge = this.cdns.get(node.id);
@@ -461,6 +473,17 @@ export class LiveRun {
     for (const [id, sharding] of this.shardings) {
       sharding.totals.forEach((shard, i) => {
         servers.set(`${id}#shard-${i + 1}`, { ...shard, failed: 0, hits: 0, misses: 0 });
+      });
+    }
+    for (const [id, gateway] of this.gateways) {
+      servers.set(id, {
+        completed: gateway.passed,
+        rejected: gateway.refused,
+        failed: 0,
+        busyCoreMicros: 0,
+        capacityMicros: 0,
+        hits: 0,
+        misses: 0,
       });
     }
     for (const [id, edge] of this.cdns) {

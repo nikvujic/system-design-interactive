@@ -138,15 +138,10 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     else jobs.failed++;
   };
 
-  const { servers, caches, cdns, replications, shardings, queues, sources, waitingToRetry } = buildDesign(
-    sim,
-    design,
-    options.seed,
-    record,
-    {
+  const { servers, caches, cdns, gateways, replications, shardings, queues, sources, waitingToRetry } =
+    buildDesign(sim, design, options.seed, record, {
       onJobResult: recordJob,
-    },
-  );
+    });
   // Reads counted before the warm-up ends, subtracted at the end so only measured reads count.
   const readsAtWarmup = { reads: 0, staleReads: 0 };
   sim.schedule(warmupEnd, () => {
@@ -208,6 +203,9 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
           shards,
         };
       }
+      const gateway = gateways.get(node.id);
+      if (gateway)
+        return { id: node.id, type: node.type, completed: gateway.passed, rejected: gateway.refused };
       const edge = cdns.get(node.id);
       if (edge) {
         // Requests answered at the edge; the rest went on to the origin.

@@ -546,3 +546,26 @@ describe("migrateDesign", () => {
     expect(migrateDesign("not a design", DESIGN_SCHEMA_VERSION)).toBe("not a design");
   });
 });
+
+describe("parseDesign with an API gateway", () => {
+  const gateway = { id: "gateway", type: "api_gateway", rateLimitPerSecond: 500, burst: 50, overheadMs: 1 };
+  const users = { id: "users", type: "clients", requestsPerSecond: 100, writeShare: 0 };
+
+  it("sits between users (or a CDN) and the load balancers or servers", () => {
+    expect(canSendTo("clients", "api_gateway")).toBe(true);
+    expect(canSendTo("cdn", "api_gateway")).toBe(true);
+    expect(canSendTo("api_gateway", "server")).toBe(true);
+    expect(canSendTo("api_gateway", "load_balancer")).toBe(true);
+    expect(canSendTo("api_gateway", "database")).toBe(false);
+    expect(canSendTo("server", "api_gateway")).toBe(false);
+  });
+
+  it("needs somewhere to send requests", () => {
+    const design = {
+      schemaVersion: 2,
+      nodes: [users, gateway],
+      edges: [{ from: "users", to: "gateway" }],
+    };
+    expect(errorsOf(design)).toEqual([expect.stringContaining('API gateway "gateway" must connect')]);
+  });
+});

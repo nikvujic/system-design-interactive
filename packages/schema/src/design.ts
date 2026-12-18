@@ -509,6 +509,57 @@ export const CdnNodeSchema = z.object({
 });
 
 /**
+ * An API gateway: the one entry point in front of a system's servers. It can refuse requests above a
+ * rate limit, adds a little work of its own to every request (checking who is calling, routing), and
+ * passes the rest to its targets in turn.
+ */
+export const ApiGatewayNodeSchema = z.object({
+  ...NodeBase,
+  type: z.literal("api_gateway"),
+  /** Requests per second it lets through, refilling a token bucket; 0 means no limit. */
+  rateLimitPerSecond: z
+    .number()
+    .int()
+    .min(0)
+    .max(1_000_000)
+    .meta(
+      field({
+        title: "Rate limit",
+        unit: "req/s",
+        description:
+          "Requests per second it lets through for all users together; the rest are refused at once, before they reach any server. 0: no limit.",
+      }),
+    ),
+  /** Requests it lets through at once after a quiet spell: the token bucket's size. */
+  burst: z
+    .number()
+    .int()
+    .min(1)
+    .max(1_000_000)
+    .meta(
+      field({
+        title: "Burst",
+        unit: "requests",
+        description:
+          "How many requests can go through in a quick bunch after a quieter moment, above the steady rate (the size of the token bucket). Only matters with a rate limit.",
+      }),
+    ),
+  /** Time it spends on every request, such as checking who is calling; it adds latency but no limit. */
+  overheadMs: z
+    .number()
+    .min(0)
+    .max(100)
+    .meta(
+      field({
+        title: "Overhead",
+        unit: "ms",
+        description:
+          "Time the gateway spends on every request, such as checking the caller's key and picking a route. It adds to latency; gateways scale out, so it does not run out of room.",
+      }),
+    ),
+});
+
+/**
  * Object storage: files kept by a managed service with practically unlimited room and throughput,
  * but a slow first byte compared with a database or cache.
  */
@@ -534,19 +585,21 @@ export const NodeSchema = z.discriminatedUnion("type", [
   WorkerNodeSchema,
   CdnNodeSchema,
   ObjectStorageNodeSchema,
+  ApiGatewayNodeSchema,
 ]);
 
 /** Which node types each node type can send requests to. */
 const SENDS_TO: Record<Node["type"], readonly Node["type"][]> = {
-  clients: ["load_balancer", "server", "cdn", "object_storage"],
+  clients: ["load_balancer", "server", "cdn", "object_storage", "api_gateway"],
   load_balancer: ["load_balancer", "server"],
   server: ["cache", "database", "queue"],
   database: [],
   cache: [],
   queue: ["worker"],
   worker: ["database"],
-  cdn: ["load_balancer", "server", "object_storage"],
+  cdn: ["load_balancer", "server", "object_storage", "api_gateway"],
   object_storage: [],
+  api_gateway: ["load_balancer", "server"],
 };
 
 /** Whether a connection between these node types is allowed. Used by validation and the editor. */
@@ -564,6 +617,7 @@ const TYPE_NAME: Record<Node["type"], string> = {
   worker: "worker",
   cdn: "CDN",
   object_storage: "object storage",
+  api_gateway: "API gateway",
 };
 
 export const EdgeSchema = z.object({ from: NodeId, to: NodeId });
@@ -784,6 +838,13 @@ export const DesignSchema = z
           path,
         });
       }
+      if (node.type === "api_gateway" && count === 0) {
+        ctx.addIssue({
+          code: "custom",
+          message: `API gateway "${node.id}" must connect to at least one load balancer or server`,
+          path,
+        });
+      }
       if (node.type === "load_balancer" && count === 0) {
         ctx.addIssue({
           code: "custom",
@@ -907,6 +968,7 @@ export type QueueNode = z.infer<typeof QueueNodeSchema>;
 export type WorkerNode = z.infer<typeof WorkerNodeSchema>;
 export type CdnNode = z.infer<typeof CdnNodeSchema>;
 export type ObjectStorageNode = z.infer<typeof ObjectStorageNodeSchema>;
+export type ApiGatewayNode = z.infer<typeof ApiGatewayNodeSchema>;
 export type Node = z.infer<typeof NodeSchema>;
 export type Annotation = z.infer<typeof AnnotationSchema>;
 export type Edge = z.infer<typeof EdgeSchema>;
@@ -963,6 +1025,7 @@ export function nodeJsonSchema(type: Node["type"]): JsonSchema {
     worker: WorkerNodeSchema,
     cdn: CdnNodeSchema,
     object_storage: ObjectStorageNodeSchema,
+    api_gateway: ApiGatewayNodeSchema,
   }[type];
   return z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as JsonSchema;
 }

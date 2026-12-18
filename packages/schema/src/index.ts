@@ -1,6 +1,8 @@
 export {
   type Annotation,
   AnnotationSchema,
+  type ApiGatewayNode,
+  ApiGatewayNodeSchema,
   type CacheNode,
   CacheNodeSchema,
   type CdnNode,

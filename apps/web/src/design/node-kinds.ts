@@ -11,4 +11,5 @@ export const NODE_KIND: Record<Node["type"], { label: string; description: strin
   worker: { label: "Worker", description: "Does queued jobs" },
   cdn: { label: "CDN", description: "Serves files near the users" },
   object_storage: { label: "Object storage", description: "Holds files and images" },
+  api_gateway: { label: "API gateway", description: "One entry point, with a rate limit" },
 };

@@ -363,6 +363,32 @@ function CdnNode({ data, id }: Props) {
   );
 }
 
+function ApiGatewayNode({ data, id }: Props) {
+  const m = useNodeMetrics(id);
+  const { node } = data;
+  if (node.type !== "api_gateway") return null;
+  const limit = node.rateLimitPerSecond;
+  const refused = m?.rejectedPerSecond ?? 0;
+  // How close the traffic it passes is to the limit; refusing means it is at the limit.
+  const used = limit > 0 && m?.completedPerSecond !== undefined ? m.completedPerSecond / limit : undefined;
+  return (
+    <Card
+      node={node}
+      detail={limit > 0 ? `limit ${limit.toLocaleString("en-US")}/s` : "no rate limit"}
+      heat={refused > 0 ? "saturated" : heat(used)}
+      inputs
+      outputs
+    >
+      <Bar value={used ?? 0} label={limit > 0 ? percentOrDash(used) : "–"} className="load" />
+      <Figures
+        left={m?.completedPerSecond === undefined ? "– passed" : `${perSecond(m.completedPerSecond)} passed`}
+        right={refused > 0 ? `${perSecond(refused)} limited` : undefined}
+        rightBad
+      />
+    </Card>
+  );
+}
+
 function ObjectStorageNode({ data, id }: Props) {
   const m = useNodeMetrics(id);
   const { node } = data;
@@ -387,4 +413,5 @@ export const nodeTypes = {
   worker: WorkerNode,
   cdn: CdnNode,
   object_storage: ObjectStorageNode,
+  api_gateway: ApiGatewayNode,
 } satisfies NodeTypes;

@@ -16,6 +16,7 @@ import { Sharding } from "./sharding";
 import type { Simulation } from "./simulation";
 import { type PoissonSource, startPoissonSource } from "./source";
 import { ms, seconds } from "./time";
+import { TokenBucket } from "./token-bucket";
 
 /** The running pieces of a design, by node id. */
 export interface BuiltDesign {
@@ -29,6 +30,8 @@ export interface BuiltDesign {
   replications: Map<string, Replication>;
   /** The shards of each database that has more than one. Such a database is not in `servers`. */
   shardings: Map<string, Sharding>;
+  /** Each API gateway's counts: requests passed on and requests refused by its rate limit. */
+  gateways: Map<string, { passed: number; refused: number }>;
   /** Message queues, by node id. Their workers are in `servers`. */
   queues: Map<string, MessageQueue>;
   sources: Map<string, PoissonSource>;
@@ -139,6 +142,7 @@ export function buildDesign(
   /** Each cache's current settings, read on every lookup so they can change while running. */
   const cacheSettings = new Map<string, { onMiss: string }>();
   const cdns = new Map<string, CdnEdge>();
+  const gateways = new Map<string, { passed: number; refused: number }>();
   const retune = new Map<string, (node: Node) => void>();
   for (const node of design.nodes) {
     if (node.type === "cache") {
@@ -450,6 +454,33 @@ export function buildDesign(
         });
         break;
       }
+      case "api_gateway": {
+        const outgoing = edgesFrom(node.id);
+        const counts = { passed: 0, refused: 0 };
+        gateways.set(node.id, counts);
+        let current = node;
+        const bucket = new TokenBucket(node.rateLimitPerSecond, node.burst, sim.now);
+        let next = 0;
+        receivers.set(node.id, (request) => {
+          if (current.rateLimitPerSecond > 0 && !bucket.take(sim.now)) {
+            counts.refused++;
+            finish(request, node.id, "rejected");
+            return;
+          }
+          counts.passed++;
+          // Gateways scale out, so their own work adds latency without a capacity limit, like travel.
+          if (current.overheadMs > 0) request.travel = (request.travel ?? 0) + ms(current.overheadMs);
+          const edgeIndex = outgoing[next]!;
+          next = (next + 1) % outgoing.length;
+          deliver(edgeIndex, request);
+        });
+        retune.set(node.id, (n) => {
+          if (n.type !== "api_gateway") return;
+          current = n;
+          bucket.retune(n.rateLimitPerSecond, n.burst, sim.now);
+        });
+        break;
+      }
       case "load_balancer": {
         const outgoing = edgesFrom(node.id);
         let next = 0;
@@ -556,5 +587,16 @@ export function buildDesign(
       }
     }
   }
-  return { servers, caches, cdns, replications, shardings, queues, sources, waitingToRetry, retune };
+  return {
+    servers,
+    caches,
+    cdns,
+    gateways,
+    replications,
+    shardings,
+    queues,
+    sources,
+    waitingToRetry,
+    retune,
+  };
 }

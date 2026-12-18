@@ -75,6 +75,7 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     capacityItems: 10_000,
     ttlSeconds: 3600,
   }),
+  api_gateway: (id) => ({ id, type: "api_gateway", rateLimitPerSecond: 0, burst: 100, overheadMs: 1 }),
   object_storage: (id) => ({
     id,
     type: "object_storage",
@@ -180,6 +181,7 @@ const ID_PREFIX: Record<NodeKind, string> = {
   worker: "worker",
   cdn: "cdn",
   object_storage: "storage",
+  api_gateway: "gateway",
 };
 
 /** The first free id like `server-3` for a new node of this kind. */

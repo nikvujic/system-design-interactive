@@ -12,9 +12,9 @@ export interface SimRequest {
   /** Whether it changes data rather than reading it. */
   write?: boolean;
   /**
-   * Time spent travelling over networks, such as between the users and the servers, there and back.
-   * It adds to the latency the client sees but not to any node's work, so the request is not held
-   * up on its way; only its measured latency grows.
+   * Time that adds to the latency the client sees but that no node's capacity limits: travel over
+   * networks, such as between the users and the servers and back, and an API gateway's own work. The
+   * request is not held up on its way; only its measured latency grows.
    */
   travel?: Micros;
   /** The users' round trip to the servers, carried so a CDN can add it to a request it passes on. */
