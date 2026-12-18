@@ -1909,4 +1909,99 @@ In an interview, whenever a design writes to a database and also publishes, send
       },
     ],
   },
+  {
+    id: "lesson-49-oltp-olap",
+    title: "Transactions and analytics",
+    level: 6,
+    summary:
+      "Why the database that runs an app is a poor place for big reports, how column stores answer them by reading less, and how data gets from one to the other.",
+    concepts: ["oltp", "olap", "column-stores", "data-warehouses", "etl"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Two kinds of query",
+        body: `The database behind an app answers many small queries: show order 42, save a new order. That is [[oltp|OLTP]]. Analysts ask different questions: total sales per country this year. That is [[olap|OLAP]]: one query that scans millions of rows but needs only a couple of columns.
+
+The diagram runs both against a normal, row-by-row database, and against a [[columnStore|column store]]. Start with the sales total.`,
+        widget: "storageLayout",
+        question: {
+          prompt: "Why does the row store read ten times as much for the sales total?",
+          options: [
+            {
+              text: "It keeps each order's 20 values together, so to get country and amount it has to read all 20 columns of every row.",
+              correct: true,
+              explanation:
+                "The column store keeps each column together and reads just the two it needs: 160 MB instead of 1.6 GB. Values in one column are also alike, so they compress well, which shrinks the read further.",
+            },
+            {
+              text: "Row stores cannot add up numbers.",
+              correct: false,
+              explanation: "They can; they just read far more data to do it.",
+            },
+            {
+              text: "The row store has more rows.",
+              correct: false,
+              explanation: "Both hold the same 10 million orders, laid out differently on disk.",
+            },
+          ],
+        },
+      },
+      {
+        title: "And the other way round",
+        body: `Now pick "Show order 42".`,
+        widget: "storageLayout",
+        question: {
+          prompt: "Why don't apps simply use a column store for everything?",
+          options: [
+            {
+              text: "Fetching or saving one whole order means visiting every column's file, 20 places instead of one.",
+              correct: true,
+              explanation:
+                "The small, frequent queries of an app touch whole rows, which a row store keeps in one place. Writes are worse still: a column store prefers large batches over many single-row inserts.",
+            },
+            {
+              text: "Column stores cannot hold text.",
+              correct: false,
+              explanation: "They hold any type. The issue is how one row's values are spread out.",
+            },
+            {
+              text: "Column stores are always slower.",
+              correct: false,
+              explanation:
+                "For the sales total it read a tenth as much. Each layout wins for its own kind of query.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Keep reports off production",
+        body: `A big report on the production database competes with customers for its disks and cores; one heavy query can slow every checkout. So analytics usually runs on a separate [[dataWarehouse|data warehouse]], a column store fed with copies of the production data.`,
+        widget: "storageLayout",
+        question: {
+          prompt: "How does production data usually reach the warehouse?",
+          options: [
+            {
+              text: "By ETL jobs or a stream of changes (change data capture) that copy it over, minutes to hours behind.",
+              correct: true,
+              explanation:
+                "[[etl|ETL]] copies and reshapes data in batches; [[changeDataCapture|change data capture]] streams each change as it happens. Either way, reports see slightly old data, which is fine for analysis.",
+            },
+            {
+              text: "The app writes every order to both databases in the same request.",
+              correct: false,
+              explanation:
+                "That is a dual write: if one write fails, the two disagree, as the outbox lesson showed. Copying from the production database's log avoids it.",
+            },
+            {
+              text: "Analysts query a read replica of production instead.",
+              correct: false,
+              explanation:
+                "That keeps reports off the primary, and small teams often start there, but a replica is still a row store, so large scans stay slow.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));

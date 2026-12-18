@@ -144,6 +144,7 @@ export const WIDGETS = [
   "tail",
   "regions",
   "pagination",
+  "storageLayout",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

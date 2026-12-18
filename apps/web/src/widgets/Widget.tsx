@@ -21,6 +21,7 @@ import { RegionsWidget } from "./RegionsWidget";
 import { ReplicationWidget } from "./ReplicationWidget";
 import { RetriesWidget } from "./RetriesWidget";
 import { ShardKeysWidget } from "./ShardKeysWidget";
+import { StorageLayoutWidget } from "./StorageLayoutWidget";
 import { TailWidget } from "./TailWidget";
 import { VersionVectorWidget } from "./VersionVectorWidget";
 
@@ -73,5 +74,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <RegionsWidget />;
     case "pagination":
       return <PaginationWidget />;
+    case "storageLayout":
+      return <StorageLayoutWidget />;
   }
 }

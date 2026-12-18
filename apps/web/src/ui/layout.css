@@ -2000,3 +2000,41 @@
   border-color: var(--danger);
   background: var(--danger-soft);
 }
+
+.layout-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.layout-store {
+  margin: 0;
+}
+
+.layout-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  max-width: 160px;
+  margin: 4px 0;
+}
+
+/* Rows sit together in a row store, columns in a column store: the gaps show what is stored together. */
+.layout-grid.rows {
+  row-gap: 5px;
+}
+
+.layout-grid.columns {
+  column-gap: 6px;
+}
+
+.layout-cell {
+  height: 12px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.layout-cell.read {
+  background: var(--learn);
+}

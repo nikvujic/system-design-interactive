@@ -568,6 +568,31 @@ export const GLOSSARY = {
     definition:
       "Saving an event in an outbox table in the same transaction as the change it describes, so both commit or neither does. A separate relay publishes unsent outbox rows to a message queue.",
   },
+  oltp: {
+    term: "OLTP",
+    definition:
+      "Online transaction processing: the many small reads and writes of a running app, such as placing an order or showing a profile, each touching a few rows.",
+  },
+  olap: {
+    term: "OLAP",
+    definition:
+      "Online analytical processing: queries that summarise large amounts of data, such as sales per country this year, each scanning many rows but few columns.",
+  },
+  columnStore: {
+    term: "Column store",
+    definition:
+      "A database that stores each column's values together instead of each row's. Scans of a few columns read much less, and similar values compress well; fetching one whole row is slower.",
+  },
+  dataWarehouse: {
+    term: "Data warehouse",
+    definition:
+      "A separate database, usually a column store, that collects data from the production systems for analysis, so heavy reports do not slow the app.",
+  },
+  etl: {
+    term: "ETL",
+    definition:
+      "Extract, transform, load: copying data out of production systems, reshaping it, and loading it into a data warehouse, in batches or continuously.",
+  },
   changeDataCapture: {
     term: "Change data capture",
     definition:
