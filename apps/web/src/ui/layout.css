@@ -1443,3 +1443,23 @@
 .lesson-no-canvas {
   margin: var(--space-3);
 }
+
+/* While a problem or lesson is being chosen, the canvas behind steps back. */
+.canvas-choosing {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--bg-canvas) 75%, transparent);
+}
+
+.canvas-choosing .hint {
+  max-width: 320px;
+  margin: 0;
+  padding: 12px 16px;
+  text-align: center;
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}

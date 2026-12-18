@@ -37,6 +37,7 @@ export function TopBar({
   const input = useRef<HTMLInputElement>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const choosing = useWorkspaceStore((state) => state.choosing);
   const canUndo = useDesignStore((state) => state.past.length > 0);
   const canRedo = useDesignStore((state) => state.future.length > 0);
   const { undo, redo } = useDesignStore.getState();
@@ -62,7 +63,12 @@ export function TopBar({
       <span className="divider-v" />
       <ModeSwitch />
       <span className="crumb">
-        {problem ? (
+        {choosing ? (
+          <>
+            {choosing === "lesson" ? "Lessons" : "Problems"} <span className="faint">›</span>{" "}
+            <b>choose one from the list</b>
+          </>
+        ) : problem ? (
           <>
             Foundations <span className="faint">›</span> <b>{problem.title}</b>
           </>

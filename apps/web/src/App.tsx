@@ -164,6 +164,15 @@ export function App() {
                 live={simulation.live}
                 editing={editing}
               />
+              {choosing && (
+                <div className="canvas-choosing">
+                  <p className="hint">
+                    {choosing === "lesson"
+                      ? "Choose a lesson from the list on the left. Each keeps its own progress and design."
+                      : "Choose a problem from the list on the left. Each keeps its own design."}
+                  </p>
+                </div>
+              )}
               <div className="canvas-overlays">
                 {solving && (
                   <span className="canvas-tag">
