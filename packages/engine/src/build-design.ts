@@ -96,6 +96,8 @@ export interface BuildObservers {
    * request's final outcome comes later.
    */
   onRetry?: (request: SimRequest, clients: string) => void;
+  /** Called for each try a client gives up waiting for, with the clients node's id. */
+  onTimeout?: (request: SimRequest, clients: string) => void;
 }
 
 /**
@@ -108,7 +110,7 @@ export function buildDesign(
   design: Design,
   seed: number,
   onClientResult: (request: SimRequest, outcome: Outcome) => void,
-  { particles, onHop, onJobResult, onRetry }: BuildObservers = {},
+  { particles, onHop, onJobResult, onRetry, onTimeout }: BuildObservers = {},
 ): BuiltDesign {
   /** Indexes in `design.edges` of the connections leaving `id`, in order. */
   const edgesFrom = (id: string) => design.edges.flatMap((edge, index) => (edge.from === id ? [index] : []));
@@ -134,6 +136,7 @@ export function buildDesign(
   const giveUp = (request: SimRequest) => {
     request.timedOut = true;
     request.settled = true;
+    onTimeout?.(request, request.patience!.clients);
     if (request.retry?.()) return;
     onClientResult(request, "rejected");
   };
@@ -585,7 +588,12 @@ export function buildDesign(
             if (!viaCdn) request.travel = (request.travel ?? 0) + trip;
           }
           if (current.timeoutMs > 0) {
-            request.patience = { start: sim.now, travelBefore, limit: ms(current.timeoutMs) };
+            request.patience = {
+              start: sim.now,
+              travelBefore,
+              limit: ms(current.timeoutMs),
+              clients: node.id,
+            };
             const check = () => {
               if (request.settled) return;
               const left = request.patience!.limit - waited(request);

@@ -42,7 +42,8 @@ Sandbox allows a "Custom" tier for experiments.
 Timeout: `timeoutMs` (0 to 60,000 ms, default 0, meaning wait for ever) is how long a user's app waits for each
 try. A try that takes longer counts as failed at that moment and is retried if the clients retry; the servers do
 not know and finish the work anyway, so timed-out requests still load them, and a timeout with retries can
-multiply the load on a slow system. The time includes network travel.
+multiply the load on a slow system. The time includes network travel. Live runs report the tries given up on
+per second on the clients node.
 
 Network round trip: `networkRoundTripMs` (0 to 1,000 ms, default 0) is the time a request spends travelling
 from the users to the data center and back. It is added to every request's latency without delaying its

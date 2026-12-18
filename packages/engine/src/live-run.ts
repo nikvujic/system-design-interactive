@@ -27,6 +27,8 @@ export interface LiveNodeMetrics {
   requestsPerSecond?: number;
   /** Clients that retry, over the window: failed tries sent again, per second. */
   retriesPerSecond?: number;
+  /** Clients with a timeout, over the window: tries they gave up waiting for, per second. */
+  timedOutPerSecond?: number;
   /** Servers, databases and caches, over the window: requests answered and turned away per second. */
   completedPerSecond?: number;
   rejectedPerSecond?: number;
@@ -134,6 +136,8 @@ interface Bucket {
   edgeRejected: number[];
   /** Failed tries sent again, by clients node id. */
   retries: Map<string, number>;
+  /** Tries given up on, by clients node id. */
+  timeouts: Map<string, number>;
 }
 
 /** Share of available core time that was busy between two readings, from 0 to 1. */
@@ -188,6 +192,10 @@ export class LiveRun {
           // The try failed on every connection it travelled, as a final rejection would have.
           for (const edgeIndex of request.route ?? []) bucket.edgeRejected[edgeIndex]!++;
           bucket.retries.set(clients, (bucket.retries.get(clients) ?? 0) + 1);
+        },
+        onTimeout: (_request, clients) => {
+          const bucket = this.currentBucket();
+          bucket.timeouts.set(clients, (bucket.timeouts.get(clients) ?? 0) + 1);
         },
       },
     );
@@ -307,6 +315,11 @@ export class LiveRun {
             ...(node.retries > 0 && {
               retriesPerSecond: perSecond(
                 window.reduce((sum, bucket) => sum + (bucket.retries.get(node.id) ?? 0), 0),
+              ),
+            }),
+            ...(node.timeoutMs > 0 && {
+              timedOutPerSecond: perSecond(
+                window.reduce((sum, bucket) => sum + (bucket.timeouts.get(node.id) ?? 0), 0),
               ),
             }),
           };
@@ -519,6 +532,7 @@ export class LiveRun {
       edgeRequests: this.design.edges.map(() => 0),
       edgeRejected: this.design.edges.map(() => 0),
       retries: new Map(),
+      timeouts: new Map(),
     });
     if (this.buckets.length > MAX_BUCKETS + 1) this.buckets.shift();
   }

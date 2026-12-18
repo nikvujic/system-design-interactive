@@ -145,13 +145,21 @@ function ClientsNode({ data, id }: Props) {
   const writes = node.writeShare > 0 ? `${Math.round(node.writeShare * 100)}% writes` : "reads only";
   const retries = node.retries > 0 ? ` · ${node.retries} ${node.retries === 1 ? "retry" : "retries"}` : "";
   const away = node.networkRoundTripMs > 0 ? `${node.networkRoundTripMs} ms away · ` : "";
+  const timeout = node.timeoutMs > 0 ? ` · waits ${node.timeoutMs} ms` : "";
   return (
-    <Card node={node} detail={`${away}${writes}${retries}`} outputs>
+    <Card node={node} detail={`${away}${writes}${retries}${timeout}`} outputs>
       <Figures
         left={`${perSecond(m?.requestsPerSecond ?? node.requestsPerSecond)} sent`}
         right={m?.retriesPerSecond === undefined ? undefined : `${perSecond(m.retriesPerSecond)} retried`}
         rightBad={(m?.retriesPerSecond ?? 0) > 0}
       />
+      {node.timeoutMs > 0 && (
+        <Figures
+          left={
+            m?.timedOutPerSecond === undefined ? "– timed out" : `${perSecond(m.timedOutPerSecond)} timed out`
+          }
+        />
+      )}
     </Card>
   );
 }

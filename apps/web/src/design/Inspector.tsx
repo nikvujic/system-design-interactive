@@ -17,8 +17,12 @@ const percent = (value: number | undefined) => (value === undefined ? "–" : `$
 /** The live numbers worth watching for one node, as label and value pairs. */
 export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean): [string, string][] {
   switch (node.type) {
-    case "clients":
-      return [["Sending", perSecond(m.requestsPerSecond)]];
+    case "clients": {
+      const figures: [string, string][] = [["Sending", perSecond(m.requestsPerSecond)]];
+      if (m.retriesPerSecond !== undefined) figures.push(["Retried", perSecond(m.retriesPerSecond)]);
+      if (m.timedOutPerSecond !== undefined) figures.push(["Timed out", perSecond(m.timedOutPerSecond)]);
+      return figures;
+    }
     case "load_balancer":
       return [];
     case "server": {

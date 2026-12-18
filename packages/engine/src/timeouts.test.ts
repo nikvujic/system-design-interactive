@@ -1,6 +1,8 @@
 import { type Design, parseDesign } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
+import { LiveRun } from "./live-run";
 import { type RunResult, runDesign } from "./run-design";
+import { seconds } from "./time";
 
 /** Users -> one server; `serviceTime` and the clients' timeout and retries vary. */
 const design = (
@@ -61,5 +63,22 @@ describe("client timeouts", () => {
     // Each request now reaches the server three times, and still fails.
     expect(api(retried).completed! / api(once).completed!).toBeGreaterThan(2.5);
     expect(retried.errorRate).toBe(1);
+  });
+});
+
+describe("timeouts in a live run", () => {
+  it("are counted per second on the clients node", () => {
+    // Every request takes 50 ms against a 20 ms timeout, at 5 a second.
+    const live = new LiveRun(design(5, 64, { kind: "constant", ms: 50 }, { timeoutMs: 20 }), { seed: 2 });
+    live.advance(seconds(20));
+    const users = live.metrics(10).nodes.find((n) => n.id === "users")!;
+    expect(users.timedOutPerSecond).toBeGreaterThan(4);
+    expect(users.timedOutPerSecond).toBeLessThan(6);
+  });
+
+  it("are not reported for clients without a timeout", () => {
+    const live = new LiveRun(design(5, 64, { kind: "constant", ms: 50 }), { seed: 2 });
+    live.advance(seconds(5));
+    expect(live.metrics().nodes.find((n) => n.id === "users")!.timedOutPerSecond).toBeUndefined();
   });
 });
