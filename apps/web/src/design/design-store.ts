@@ -130,8 +130,9 @@ function newAnnotation(
   if (kind === "sketch") {
     const label = SKETCH_KIND[sketch].label;
     if (position) return { id, kind, component: sketch, label, position: at(position.x, position.y) };
-    // Without a position, planned components go in a column to the right of the design.
-    const x = right + 80;
+    // Without a position, planned components go in a column to the right of the design, one column
+    // past where the next component added by click would go.
+    const x = right - CARD.width + 2 * COLUMN_WIDTH;
     let y = top;
     while (design.annotations.some((a) => a.kind === "sketch" && a.position.x === x && a.position.y === y))
       y += CARD.height + 30;
@@ -344,10 +345,13 @@ export const useDesignStore = create<DesignState>()(
           const place = () => {
             if (position) return { x: Math.round(position.x), y: Math.round(position.y) };
             const x = Math.max(0, ...nodes.map((node) => node.position.x)) + COLUMN_WIDTH;
+            // Planned components sit on the canvas too, so a new card steps around them as well.
+            const taken = [
+              ...nodes.map((node) => node.position),
+              ...design.annotations.flatMap((a) => (a.kind === "sketch" ? [a.position] : [])),
+            ];
             let y = 0;
-            while (
-              nodes.some((node) => Math.abs(node.position.x - x) < 50 && Math.abs(node.position.y - y) < 50)
-            ) {
+            while (taken.some((p) => Math.abs(p.x - x) < 50 && Math.abs(p.y - y) < 50)) {
               y += ROW_HEIGHT;
             }
             return { x, y };

@@ -243,13 +243,16 @@ export const DesignCanvas = memo(function DesignCanvas({
               selectedNodes.length === 0 && selectedEdges.length === 1 ? selectedEdges[0]?.id : undefined,
             );
           }}
-          // Notes and boundaries have nothing to inspect, so clicking one leaves the side panel as it is.
+          // Annotations have nothing to inspect, so clicking one leaves the side panel as it is.
           onNodeClick={(_event, node) => {
-            if (node.type !== "note" && node.type !== "boundary") editing.inspect();
+            if (node.type !== "note" && node.type !== "boundary" && node.type !== "sketch") editing.inspect();
           }}
           // Selection must not lift a boundary above the components drawn inside it.
           elevateNodesOnSelect={false}
-          onEdgeClick={() => editing.inspect()}
+          // Links to planned components carry no traffic, so only connections have something to inspect.
+          onEdgeClick={(_event, edge) => {
+            if (edge.type === "traffic") editing.inspect();
+          }}
           deleteKeyCode={["Delete", "Backspace"]}
           forceColorMode="dark"
           fitView

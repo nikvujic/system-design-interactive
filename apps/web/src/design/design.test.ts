@@ -165,6 +165,19 @@ describe("annotations", () => {
     expect(store().design.annotations).toHaveLength(1);
   });
 
+  it("never places a component added by click on top of a planned component", () => {
+    for (let i = 0; i < 3; i++) {
+      store().addAnnotation("sketch", undefined, "cdn");
+      const id = store().addNode("server");
+      const server = store().design.nodes.find((node) => node.id === id)!.position!;
+      for (const sketch of store().design.annotations) {
+        const apart =
+          Math.abs(sketch.position.x - server.x) >= 50 || Math.abs(sketch.position.y - server.y) >= 50;
+        expect(apart).toBe(true);
+      }
+    }
+  });
+
   it("does not restart the simulation when only annotations change", () => {
     const before = simulationKey(store().design);
     store().addAnnotation("note");
