@@ -80,6 +80,21 @@ describe("designForSlot", () => {
     expect(designForSlot(SANDBOX, first.startingDesign, {}, true)).toBe(twoServers);
   });
 
+  it("keeps a design whose only fault is its work times, with the problem's times", () => {
+    const worker = PROBLEMS.find((p) => p.id.startsWith("found-09"))!;
+    const own = worker.startingDesign.nodes.find((n) => n.type === "worker")!;
+    if (own.type !== "worker") throw new Error("expected a worker");
+    const added = { ...own, id: "extra", cores: 7 };
+    const quick = { kind: "constant" as const, ms: 1 };
+    const nodes = worker.startingDesign.nodes;
+    const saved = { ...worker.startingDesign, nodes: [...nodes, { ...added, serviceTime: quick }] };
+    const corrected = { ...worker.startingDesign, nodes: [...nodes, added] };
+    expect(designForSlot(worker.id, saved, {}, false)).toEqual(corrected);
+    useWorkspaceStore.setState({ drafts: { [worker.id]: saved } });
+    workspace().openProblem(worker.id);
+    expect(designs().design).toEqual(corrected);
+  });
+
   it("replaces a design that breaks the open problem's rules with the problem's own", () => {
     // The default sandbox design lacks the problem's locked nodes, as after a failed restore.
     expect(designForSlot(second.id, twoServers, {}, false)).toBe(second.startingDesign);

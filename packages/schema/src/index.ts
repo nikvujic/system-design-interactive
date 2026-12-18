@@ -69,6 +69,7 @@ export {
   ruleViolations,
   unreachedNodes,
   withTraffic,
+  withWorkSettings,
   workSettings,
 } from "./problem";
 export {

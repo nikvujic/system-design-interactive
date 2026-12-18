@@ -217,6 +217,19 @@ export function workSettings(problem: Problem, type: Node["type"]): Partial<Node
   return Object.fromEntries(Object.entries(node ?? {}).filter(([field]) => isWorkSetting(field)));
 }
 
+/** The times a problem sets for a component: its own in the starting design, or its kind's when added. */
+function timesFor(problem: Problem, node: Node): Partial<Node> {
+  const own = problem.startingDesign.nodes.find((n) => n.id === node.id && n.type === node.type);
+  return own
+    ? Object.fromEntries(Object.entries(own).filter(([field]) => isWorkSetting(field)))
+    : workSettings(problem, node.type);
+}
+
+/** The design with every component's work taking as long as the problem says, such as an older saved one. */
+export function withWorkSettings(problem: Problem, design: Design): Design {
+  return { ...design, nodes: design.nodes.map((node) => ({ ...node, ...timesFor(problem, node) }) as Node) };
+}
+
 /**
  * The problem's rules a design breaks, in plain words: components the problem has not unlocked,
  * locked nodes or settings that were removed or changed from the starting design, and work made to
@@ -234,11 +247,9 @@ export function ruleViolations(problem: Problem, design: Design): string[] {
   }
   for (const node of design.nodes) {
     const lock = problem.locks.find((l) => l.node === node.id);
-    const own = starting.get(node.id);
-    const expected = own?.type === node.type ? own : workSettings(problem, node.type);
-    const changed = Object.entries(expected)
+    const changed = Object.entries(timesFor(problem, node))
       // Settings the problem locks by name are reported with its locks below.
-      .filter(([field]) => isWorkSetting(field) && !(lock && (!lock.fields || lock.fields.includes(field))))
+      .filter(([field]) => !(lock && (!lock.fields || lock.fields.includes(field))))
       .filter(([field, value]) => JSON.stringify(settings(node)[field]) !== JSON.stringify(value))
       .map(([field]) => field);
     if (changed.length > 0) violations.push(setByProblem(node.id, changed));

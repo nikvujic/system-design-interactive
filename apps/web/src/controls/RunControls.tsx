@@ -8,15 +8,14 @@ import { Icon } from "../ui/Icon";
 /** Simulated seconds per wall-clock second. */
 export const SPEEDS = [0.5, 1, 2, 5, 10, 20] as const;
 
-/** The traffic slider moves in steps of this many requests per second, starting from one step. */
-const SLIDER_STEP = 100;
-
-/** The traffic slider goes up to at least this many requests per second. */
-const MIN_SLIDER_MAX = 10_000;
-
-/** The slider's upper end: room for several times the design's own traffic. */
-export function sliderMax(requestsPerSecond: number): number {
-  return Math.max(MIN_SLIDER_MAX, Math.ceil((requestsPerSecond * 5) / 1000) * 1000);
+/**
+ * The traffic slider's steps, which it also starts from, and its upper end: fine steps for designs with
+ * little traffic, and room for several times the design's own.
+ */
+export function sliderRange(requestsPerSecond: number): { step: number; max: number } {
+  if (requestsPerSecond < 100) return { step: 1, max: 500 };
+  if (requestsPerSecond < 1000) return { step: 10, max: 5000 };
+  return { step: 100, max: Math.max(10_000, Math.ceil((requestsPerSecond * 5) / 1000) * 1000) };
 }
 
 /** Simulated time as `m:ss.s`. */
@@ -172,6 +171,7 @@ function TrafficSlider({
 }) {
   const [rate, setRate] = useState(node.requestsPerSecond);
   const locked = isSettingLocked(useOpenProblem(), node.id, "requestsPerSecond");
+  const range = sliderRange(node.requestsPerSecond);
   const release = () => {
     if (rate !== node.requestsPerSecond) onRelease(rate);
   };
@@ -189,9 +189,9 @@ function TrafficSlider({
       </span>
       <input
         type="range"
-        min={SLIDER_STEP}
-        max={sliderMax(node.requestsPerSecond)}
-        step={SLIDER_STEP}
+        min={range.step}
+        max={range.max}
+        step={range.step}
         value={rate}
         disabled={disabled || locked}
         onChange={(event) => {

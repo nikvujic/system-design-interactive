@@ -8,6 +8,7 @@ import {
   problemPhase,
   ruleViolations,
   withTraffic,
+  withWorkSettings,
 } from "@sdi/schema";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -124,7 +125,11 @@ export function designForSlot(
   const problem = findPhasedProblem(open, phases[open] ?? 0, phaseStarts);
   if (!problem) return undefined;
   if (ruleViolations(problem, design).length === 0) return undefined;
-  return restoreDraft(drafts[open]) ?? problem.startingDesign;
+  // A design saved when times could still be edited keeps everything else.
+  const corrected = withWorkSettings(problem, design);
+  if (ruleViolations(problem, corrected).length === 0) return corrected;
+  const draft = restoreDraft(drafts[open]);
+  return draft ? withWorkSettings(problem, draft) : problem.startingDesign;
 }
 
 /** Each problem's phases, made once, so components see the same object until the phase changes. */
@@ -151,7 +156,7 @@ export function findPhasedProblem(
   if (!known) {
     const view = problemPhase(problem, phase);
     const brought = view.phaseIndex > 0 ? phaseStarts[id] : undefined;
-    known = brought ? { ...view, startingDesign: brought } : view;
+    known = brought ? { ...view, startingDesign: withWorkSettings(view, brought) } : view;
     phased.set(key, known);
   }
   return known;
@@ -169,7 +174,11 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         const current = useDesignStore.getState().design;
         const saved = { ...drafts, [open]: current };
         set({ open: next, choosing: undefined, drafts: saved });
-        useDesignStore.getState().replaceDesign(restoreDraft(saved[next]) ?? fallback);
+        const draft = restoreDraft(saved[next]);
+        const problem = findPhasedProblem(next, get().phases[next] ?? 0);
+        useDesignStore
+          .getState()
+          .replaceDesign(draft ? (problem ? withWorkSettings(problem, draft) : draft) : fallback);
       };
       /** Changes the progress of one lesson or guide. */
       const update = (id: string, change: (current: StepProgress) => StepProgress) => {

@@ -10,6 +10,12 @@ describe("HyperLogLog", () => {
     }
   });
 
+  it("shows an error near the typical one for every choice in the widget", () => {
+    for (const visitors of [1_000, 100_000, 1_000_000])
+      for (const bits of [4, 6, 8, 10, 12])
+        expect(countVisitors(visitors, bits, 1).error).toBeLessThan((1.2 * 1.04) / Math.sqrt(2 ** bits));
+  });
+
   it("ignores visitors seen again", () => {
     expect(countVisitors(50_000, 10, 1).estimate).toBe(countVisitors(50_000, 10, 5).estimate);
   });

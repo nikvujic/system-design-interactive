@@ -6,7 +6,7 @@ import { LiveStoreContext } from "./canvas/live-store";
 import { ChartsDrawer } from "./charts/Charts";
 import { MetricTiles } from "./charts/MetricTiles";
 import { RunDock, useRunShortcuts } from "./controls/RunControls";
-import { useDesignStore } from "./design/design-store";
+import { type NodeKind, useDesignStore } from "./design/design-store";
 import { useHistoryShortcuts } from "./design/History";
 import { Palette } from "./design/Palette";
 import { SidePanel } from "./design/SidePanel";
@@ -48,11 +48,7 @@ const editing: DesignEditing = {
   select: (nodeId) => useDesignStore.getState().select(nodeId),
   selectEdge: (edgeKey) => useDesignStore.getState().selectEdge(edgeKey),
   updateNode: (node) => updateNode(node),
-  // In a problem, an added component's work takes as long as the problem says.
-  addNode: (kind, position) => {
-    const problem = openProblem();
-    useDesignStore.getState().addNode(kind, position, problem && workSettings(problem, kind));
-  },
+  addNode,
   addAnnotation: (kind, position, sketch) => useDesignStore.getState().addAnnotation(kind, position, sketch),
   updateAnnotation: (annotation) => useDesignStore.getState().updateAnnotation(annotation),
   labelLink: (linkKey, label) => useDesignStore.getState().labelLink(linkKey, label),
@@ -61,6 +57,12 @@ const editing: DesignEditing = {
   },
   inspect: () => useLayoutStore.getState().setSideTab("inspect"),
 };
+
+/** Adds a component; in a problem, its work takes as long as the problem says. */
+function addNode(kind: NodeKind, position?: { x: number; y: number }) {
+  const problem = openProblem();
+  useDesignStore.getState().addNode(kind, position, problem && workSettings(problem, kind));
+}
 
 /** The problem being solved right now, read when an edit happens. */
 function openProblem() {
@@ -77,7 +79,6 @@ function updateNode(node: Node, group?: string) {
 export function App() {
   useHistoryShortcuts();
   const design = useDesignStore((state) => state.design);
-  const addNode = useDesignStore((state) => state.addNode);
   const setDesign = useDesignStore((state) => state.setDesign);
   const loads = useDesignStore((state) => state.loads);
   const selected = useDesignStore((state) => state.design.nodes.find((node) => node.id === state.selectedId));

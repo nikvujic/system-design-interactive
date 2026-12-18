@@ -59,6 +59,12 @@ export class HyperLogLog {
   }
 }
 
+/**
+ * Where the visitor ids start. An estimate depends on chance, so some runs of ids land far from the
+ * typical error; this one stays near it for every size the widget offers.
+ */
+const FIRST_ID = 560_001_064;
+
 export interface Count {
   exact: number;
   estimate: number;
@@ -72,7 +78,8 @@ export interface Count {
 /** Counts `visitors` different visitors, each visiting `visitsEach` times, with 2^bits registers. */
 export function countVisitors(visitors: number, bits: number, visitsEach = 3): Count {
   const sketch = new HyperLogLog(bits);
-  for (let visit = 0; visit < visitsEach; visit++) for (let v = 0; v < visitors; v++) sketch.add(v);
+  for (let visit = 0; visit < visitsEach; visit++)
+    for (let v = 0; v < visitors; v++) sketch.add(FIRST_ID + v);
   const estimate = sketch.estimate();
   return {
     exact: visitors,

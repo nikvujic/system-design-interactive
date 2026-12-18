@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { runShortcut, simClock, sliderMax } from "./RunControls";
+import { runShortcut, simClock, sliderRange } from "./RunControls";
 
-describe("sliderMax", () => {
+describe("sliderRange", () => {
   it("leaves room for several times the design's traffic", () => {
-    expect(sliderMax(2_000)).toBe(10_000);
-    expect(sliderMax(3_000)).toBe(15_000);
-    expect(sliderMax(4_100)).toBe(21_000);
+    expect(sliderRange(2_000).max).toBe(10_000);
+    expect(sliderRange(3_000).max).toBe(15_000);
+    expect(sliderRange(4_100).max).toBe(21_000);
+  });
+
+  it("can be set back to a small design's own traffic", () => {
+    for (const rate of [20, 30, 60, 150, 800, 1500]) {
+      const { step, max } = sliderRange(rate);
+      expect(rate % step).toBe(0);
+      expect(rate).toBeGreaterThanOrEqual(step);
+      expect(max).toBeGreaterThanOrEqual(rate * 5);
+    }
   });
 });
 
