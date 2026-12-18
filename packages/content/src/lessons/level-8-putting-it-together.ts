@@ -2226,4 +2226,126 @@ The diagram counts twelve clicks; the letters are the clicks, in the minute they
       },
     ],
   },
+  {
+    id: "lesson-56-top-k",
+    title: "Case study: leaderboards and top K",
+    level: 8,
+    summary:
+      "Ranking millions of players and finding the most played songs in a huge stream: sorted sets, top lists merged from shards, and counting approximately to save memory.",
+    concepts: ["leaderboards", "top-k", "sorted-sets", "count-min-sketch", "sharding"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Your rank among millions",
+        body: `A game shows each of its 50 million players their rank: "you are number 1,204,577". With scores in a database table, a rank is "count the players with a higher score than mine".`,
+        question: {
+          prompt: "Why does that query struggle when millions of players ask often?",
+          options: [
+            {
+              text: "Counting higher scores reads a large part of the score index every time, so each rank costs work proportional to how many players are ahead.",
+              correct: true,
+              explanation:
+                "An index finds where a score sits quickly, but counting everything above it still walks that part of the index. A [[sortedSet|sorted set]] keeps counts inside its structure, so a rank takes a few steps however many players are ahead.",
+            },
+            {
+              text: "Databases cannot sort numbers.",
+              correct: false,
+              explanation: "Sorting is not the problem; counting millions of rows on every request is.",
+            },
+            {
+              text: "Scores change too rarely to rank.",
+              correct: false,
+              explanation:
+                "Scores change all the time in a game, which is part of why ranks are expensive to keep.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Splitting the leaderboard",
+        body: `One sorted set in memory holds tens of millions of players, but a bigger game may split them over 10 shards by player id, each with its own sorted set.`,
+        question: {
+          prompt: "How do you get the overall top 10?",
+          options: [
+            {
+              text: "Take the top 10 from each shard and keep the best 10 of those 100.",
+              correct: true,
+              explanation:
+                "Any player in the overall top 10 is in the top 10 of their own shard, so the merge cannot miss anyone. A player's exact overall rank is harder: it needs the count above their score from every shard.",
+            },
+            {
+              text: "Take the top shard's top 10.",
+              correct: false,
+              explanation:
+                "Shards are split by player id, not by score, so every shard holds some of the best players.",
+            },
+            {
+              text: "Take the top 1 from each shard.",
+              correct: false,
+              explanation:
+                "Two of the best ten players may well sit on the same shard; one per shard would miss the second.",
+            },
+          ],
+        },
+      },
+      {
+        title: "The most played songs",
+        body: `A music service wants its top songs of the last hour, from billions of plays a day across tens of millions of songs. An exact counter per song for every hour adds up to a lot of memory, and most songs are played rarely. A [[countMinSketch|count-min sketch]] keeps a small table of counters instead, and a short list of the songs with the highest estimates.
+
+The diagram feeds 50,000 plays of 5,000 songs into a sketch.`,
+        widget: "countMin",
+        question: {
+          prompt: "Which shape finds the real top 5 here, with fewer counters than songs?",
+          options: [
+            {
+              text: "500 counters per row and 2 rows: 1,000 counters, a fifth of one per song.",
+              correct: true,
+              explanation:
+                "Each estimate is a few percent high at most, because few plays share each counter, and taking the smallest of two rows removes most of the rest. The popular songs stand far enough apart that the order comes out right.",
+            },
+            {
+              text: "20 counters in one row: as small as possible.",
+              correct: false,
+              explanation:
+                "Every counter collects plays of about 250 songs, so estimates come out double or triple and the order goes wrong.",
+            },
+            {
+              text: "None: only exact counting finds the top songs.",
+              correct: false,
+              explanation:
+                "An estimate that is never too low and rarely much too high is enough to rank songs that are far more popular than the rest.",
+            },
+          ],
+        },
+      },
+      {
+        title: "The last hour, every minute",
+        body: `"Top songs of the last hour" changes every minute, as new plays come in and old ones drop out of the hour.`,
+        question: {
+          prompt: "How can the service keep it up to date cheaply?",
+          options: [
+            {
+              text: "Keep one sketch per minute and add the last 60 together, counter by counter; drop the oldest each minute.",
+              correct: true,
+              explanation:
+                "Sketches of the same shape add up counter by counter, so a window of any length is a sum of small sketches. Where exact numbers matter, such as royalties, a batch job counts precisely afterwards.",
+            },
+            {
+              text: "Rebuild one sketch from all of the last hour's plays every minute.",
+              correct: false,
+              explanation:
+                "That reads an hour of plays sixty times an hour; per-minute sketches read each play once.",
+            },
+            {
+              text: "Subtract old plays from a single sketch.",
+              correct: false,
+              explanation:
+                "That would need every play of the hour kept to subtract it later, which is the memory the sketch was meant to save.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));

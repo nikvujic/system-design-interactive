@@ -519,6 +519,16 @@ export const GLOSSARY = {
     definition:
       "In stream processing, the point in event time up to which a counter assumes it has seen every event. Once it passes the end of a window, that window's result is published, and events for it that arrive later are late.",
   },
+  sortedSet: {
+    term: "Sorted set",
+    definition:
+      "A set kept in order by a score, as in Redis, built on a skip list or tree. It adds or updates a member, finds a member's rank and lists the top members in a few steps each, even with millions of members.",
+  },
+  countMinSketch: {
+    term: "Count-min sketch",
+    definition:
+      "A small table of counters that estimates how often each item appeared in a stream. Each item adds to one counter per row, picked by hashing; its estimate is the smallest of those counters, never too low and only sometimes too high.",
+  },
   deduplication: {
     term: "Deduplication",
     definition:

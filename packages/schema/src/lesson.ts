@@ -169,6 +169,7 @@ export const WIDGETS = [
   "booking",
   "chunking",
   "windows",
+  "countMin",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

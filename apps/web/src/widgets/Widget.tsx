@@ -7,6 +7,7 @@ import { BreakerWidget } from "./BreakerWidget";
 import { BulkheadWidget } from "./BulkheadWidget";
 import { ChunkingWidget } from "./ChunkingWidget";
 import { ConsistentHashingWidget } from "./ConsistentHashingWidget";
+import { CountMinWidget } from "./CountMinWidget";
 import { ErrorBudgetWidget } from "./ErrorBudgetWidget";
 import { FanoutWidget } from "./FanoutWidget";
 import { LostUpdateWidget } from "./LostUpdateWidget";
@@ -85,5 +86,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <ChunkingWidget />;
     case "windows":
       return <WindowsWidget />;
+    case "countMin":
+      return <CountMinWidget />;
   }
 }
