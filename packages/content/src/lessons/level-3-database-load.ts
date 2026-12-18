@@ -1,5 +1,5 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
-import { design, sharedDatabase, withCache } from "./designs";
+import { design, farImages, sharedDatabase, withCache } from "./designs";
 
 /** Level 3: Taking load off the database. */
 export const DATABASE_LOAD: Lesson[] = [
@@ -114,7 +114,7 @@ Nine in ten requests here only read, so replicas could take most of the load.`,
     summary:
       "Where photos and videos live, how they get there, and why copies near the user make pages fast.",
     concepts: ["object-storage", "cdn", "caching", "latency"],
-    unlockedComponents: [],
+    unlockedComponents: ["cdn"],
     startingDesign: design([], []),
     steps: [
       {
@@ -195,6 +195,51 @@ Nine in ten requests here only read, so replicas could take most of the load.`,
               explanation: "Compression helps a little, but it cannot remove round trips.",
             },
           ],
+        },
+      },
+      {
+        title: "Users far away",
+        body: `Here users load images straight from object storage. They are 150 ms away from the data center (the users' **network round trip**, a setting on the users), and the storage takes about 30 ms to start answering.`,
+        design: farImages(),
+        task: {
+          instruction: "Press play and look at the latency tiles below the canvas.",
+          done: { kind: "metric", metric: "latencyP99Ms", above: 150 },
+          feedback: `Half the requests take about 180 ms, and almost all of it is the trip: the storage's own 30 ms is the small part. Making the storage faster could never bring this under 150 ms.`,
+        },
+      },
+      {
+        title: "A CDN in front",
+        body: `A [[cdn|CDN]] answers from an edge location near the users, here 15 ms away. A file the edge holds is answered there; any other request travels on to the storage (the origin) and back, and the edge keeps the answer for next time.`,
+        task: {
+          instruction:
+            "Drag a CDN onto the canvas. Remove the connection from users to images, then connect users to the CDN and the CDN to images.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "connection", from: "clients", to: "cdn" },
+              { kind: "connection", from: "cdn", to: "object_storage" },
+              { kind: "nodeMetric", type: "cdn", metric: "hitRate", above: 0.5 },
+            ],
+          },
+          feedback: `The typical request now takes 15 ms instead of 180: the CDN's card shows its [[hitRate|hit rate]], the share answered at the edge. The p99 barely moves, though, because the requests the edge cannot answer still make the long trip.`,
+          example: farImages({ capacityItems: 10_000, cacheableShare: 0.8 }),
+        },
+      },
+      {
+        title: "Room for every image",
+        body: `Two settings hold the hit rate back. The CDN starts by assuming 80% of files are the same for every user (its **cacheable share**), but every one of these images is. And its edge holds 10,000 files, half of the 20,000 images.`,
+        task: {
+          instruction: "Select the CDN and set its cacheable share to 1 and its size to 20,000.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "cdn", field: "cacheableShare", atLeast: 1 },
+              { kind: "setting", type: "cdn", field: "capacityItems", atLeast: 20_000 },
+              { kind: "nodeMetric", type: "cdn", metric: "hitRate", above: 0.8 },
+            ],
+          },
+          feedback: `The hit rate climbs past 80% as the edge fills, and keeps climbing: each image misses only the first time it is asked for, then stays for its hour-long time to live. Fewer misses also means fewer requests reach the storage, which is what makes CDNs cheap at scale as well as fast.`,
+          example: farImages({ capacityItems: 20_000, cacheableShare: 1 }),
         },
       },
       {

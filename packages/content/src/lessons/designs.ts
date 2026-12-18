@@ -293,3 +293,22 @@ export const LATENCY_BY_UTILIZATION = {
     { x: 96, y: 41.2 },
   ],
 };
+
+/**
+ * Users 150 ms away from the data center loading 20,000 images, some far more popular than others,
+ * from object storage that answers in about 30 ms. With `cdn`, a CDN 15 ms from the users sits in
+ * front, with that size and cacheable share.
+ */
+export const farImages = (cdn?: { capacityItems: number; cacheableShare: number }) => {
+  const users = { ...clients(2000), dataItems: 20_000, writeShare: 0, networkRoundTripMs: 150 };
+  const images = {
+    id: "images",
+    type: "object_storage" as const,
+    responseTime: { kind: "lognormal" as const, medianMs: 30, p99Ms: 100 },
+  };
+  if (!cdn) return design([users, images], [edge("users", "images")]);
+  return design(
+    [users, { id: "cdn", type: "cdn" as const, edgeRoundTripMs: 15, ttlSeconds: 3600, ...cdn }, images],
+    [edge("users", "cdn"), edge("cdn", "images")],
+  );
+};
