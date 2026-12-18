@@ -5,6 +5,7 @@ import { EXAMPLES } from "../examples";
 import { GlossarySheet } from "../learn/GlossarySheet";
 import { SANDBOX, useWorkspaceStore } from "../problems/workspace-store";
 import { Icon } from "../ui/Icon";
+import { useLayoutStore } from "../ui/layout-store";
 import { useDesignStore } from "./design-store";
 import { downloadDesign, readDesignFile } from "./files";
 
@@ -47,6 +48,8 @@ export function TopBar({
   const canUndo = useDesignStore((state) => state.past.length > 0);
   const canRedo = useDesignStore((state) => state.future.length > 0);
   const { undo, redo } = useDesignStore.getState();
+  const theme = useLayoutStore((state) => state.theme);
+  const otherTheme = theme === "dark" ? "light" : "dark";
 
   const load = (next: Design) => {
     setErrors([]);
@@ -99,6 +102,15 @@ export function TopBar({
         <span className="btn-text">Glossary</span>
       </button>
       {glossaryOpen && <GlossarySheet onClose={() => setGlossaryOpen(false)} />}
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={() => useLayoutStore.getState().setTheme(otherTheme)}
+        aria-label={`Switch to the ${otherTheme} theme`}
+        title={`Switch to the ${otherTheme} theme`}
+      >
+        <Icon name={theme === "dark" ? "sun" : "moon"} />
+      </button>
       <button
         type="button"
         className="icon-btn"

@@ -46,7 +46,7 @@ oldest waiting job has waited right now; Check solution measures the longest wai
 
 **Implemented so far (Sandbox):**
 
-- **Top bar:** undo and redo, New, an example list, Import and Export.
+- **Top bar:** the glossary, the light or dark theme, undo and redo, New, an example list, Import and Export.
 - **Left panel:** the component palette, grouped by role (traffic, edge, compute, data), with each
   component's monthly price at its starting size. A component is dragged onto the canvas and placed where
   it is dropped; clicking one adds it to the right of the design. Components from later catalog waves are listed as
@@ -101,7 +101,9 @@ button, selection and focus (tokens in `apps/web/src/ui/tokens.css`). Each kind 
 its icon and the left edge of its card (clients clay, load balancers teal, servers and workers blue, databases
 violet, caches pink, queues sand), so a design reads at a glance; load states keep their own colors (green, amber,
 red) with text labels. Delete buttons are red wherever they appear. Chart lines come from the theme too
-(`--series-1` to `--series-8`), chosen for contrast on the panel and separation with color blindness.
+(`--series-1` to `--series-8`), chosen for contrast on the panel and separation with color blindness. A light
+version of the theme, with darker chart colors of its own, is one click away in the top bar; the choice is saved
+on the device.
 
 ## 6.3 Time controls
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
+import { useLayoutStore } from "../ui/layout-store";
 import type { Column, HistoryColumns, MetricsHistory } from "./metrics-history";
 
 /** How many lines a chart can draw: the theme has a color for each (`--series-1` to `--series-8`). */
@@ -58,7 +59,10 @@ export function TimeChart({
   // once, even though the functions passed in are new on every render.
   const options = useRef({ series, formatValue, maxY });
   options.current = { series, formatValue, maxY };
+  // The chart takes its colors from the theme when it is built, so a new theme builds it again.
+  const theme = useLayoutStore((state) => state.theme);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the theme's colors are read from its tokens.
   useEffect(() => {
     const target = container.current!;
     let chart: uPlot | undefined;
@@ -128,7 +132,7 @@ export function TimeChart({
       resize.disconnect();
       chart?.destroy();
     };
-  }, [history]);
+  }, [history, theme]);
 
   return (
     <figure className="time-chart" style={{ margin: 0, minWidth: 0 }}>
