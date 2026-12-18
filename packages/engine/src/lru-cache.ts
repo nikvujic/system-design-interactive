@@ -88,7 +88,7 @@ export class LruCache {
 
   /**
    * Changes the size and time to live while running. A smaller cache drops its least recently used
-   * items until they fit; items already stored when a time to live is first set get it from `now`.
+   * items until they fit; stored items expire at most a time to live after `now`.
    */
   retune(capacity: number, ttl: Micros | undefined, now: Micros): void {
     if (!Number.isInteger(capacity) || capacity < 1) {
@@ -96,9 +96,15 @@ export class LruCache {
     }
     this.capacity = capacity;
     while (this.count > this.capacity) this.remove(this.oldest);
-    if (ttl && !this.expiresAt) {
-      this.expiresAt = new Float64Array(this.itemCount);
-      for (let item = this.newest; item !== NONE; item = this.older[item]!) this.expiresAt[item] = now + ttl;
+    if (ttl) {
+      const first = !this.expiresAt;
+      if (!this.expiresAt) this.expiresAt = new Float64Array(this.itemCount);
+      const expiresAt = this.expiresAt;
+      // Stored items live at most `ttl` from now: all of them when a time to live is first set, and
+      // those that would otherwise outlive a shortened one.
+      for (let item = this.newest; item !== NONE; item = this.older[item]!) {
+        expiresAt[item] = first ? now + ttl : Math.min(expiresAt[item]!, now + ttl);
+      }
     }
     if (!ttl) this.expiresAt = undefined;
     this.ttl = ttl;

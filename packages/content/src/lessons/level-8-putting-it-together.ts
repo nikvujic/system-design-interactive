@@ -1706,6 +1706,7 @@ Right now a campaign is going out at 1,500 emails a second, while password-reset
             kind: "all",
             conditions: [
               { kind: "node", type: "queue", min: 2 },
+              { kind: "connectionBetween", from: "codes", to: "api", exists: false },
               { kind: "nodeMetric", type: "queue", metric: "oldestJobAgeMs", below: 1000 },
             ],
           },

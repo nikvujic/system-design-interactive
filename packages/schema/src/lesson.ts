@@ -15,6 +15,8 @@ export type Condition =
   | { kind: "node"; type: Node["type"]; min?: number }
   /** A connection from a node of one kind to a node of another; with `every`, from every node of that kind. */
   | { kind: "connection"; from: Node["type"]; to: Node["type"]; every?: boolean }
+  /** The connection between two named nodes exists, or with `exists: false`, does not. */
+  | { kind: "connectionBetween"; from: string; to: string; exists: boolean }
   /** Some node of a kind whose setting equals a value, or is at least or at most a number. */
   | {
       kind: "setting";
@@ -56,6 +58,12 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
   z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("node"), type: NodeType, min: z.number().int().positive().optional() }),
     z.object({ kind: z.literal("connection"), from: NodeType, to: NodeType, every: z.boolean().optional() }),
+    z.object({
+      kind: z.literal("connectionBetween"),
+      from: z.string().min(1),
+      to: z.string().min(1),
+      exists: z.boolean(),
+    }),
     z.object({
       kind: z.literal("setting"),
       type: NodeType,

@@ -3,22 +3,14 @@ import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import type { Column, HistoryColumns, MetricsHistory } from "./metrics-history";
 
-/**
- * Line colors for the Clay theme, used in this order and never cycled: series 1 is always clay
- * orange, series 2 blue. Checked as a set against the panel color: every color has over 5:1
- * contrast, and neighbours stay apart for normal vision and with deuteranopia. Every line is also
- * named, with its current value, in the legend.
- */
-export const SERIES_COLORS = [
-  "#d97757",
-  "#7aa7d9",
-  "#8fbf7f",
-  "#b391d9",
-  "#c9c6bb",
-  "#e07b9f",
-  "#d4a44f",
-  "#5fb3a6",
-] as const;
+/** How many lines a chart can draw: the theme has a color for each (`--series-1` to `--series-8`). */
+export const SERIES_COUNT = 8;
+
+/** The theme's line colors, in order; the chart draws on a canvas, so it needs the values. */
+function seriesColors(): string[] {
+  const style = getComputedStyle(document.documentElement);
+  return Array.from({ length: SERIES_COUNT }, (_, i) => style.getPropertyValue(`--series-${i + 1}`).trim());
+}
 
 export interface ChartSeries {
   label: string;
@@ -54,7 +46,7 @@ export function TimeChart({
 }: {
   title: string;
   history: MetricsHistory;
-  /** Picks the lines to draw from the history; at most `SERIES_COLORS.length`. */
+  /** Picks the lines to draw from the history; at most `SERIES_COUNT`. */
   series: (columns: HistoryColumns) => ChartSeries[];
   /** Text for a value, used on the y-axis and in the legend. */
   formatValue: (value: number) => string;
@@ -76,6 +68,7 @@ export function TimeChart({
       chart?.destroy();
       const { formatValue: format, maxY: top } = options.current;
       const axis = axisStyle();
+      const colors = seriesColors();
       const opts: uPlot.Options = {
         width: target.clientWidth,
         height: PLOT_HEIGHT,
@@ -91,12 +84,12 @@ export function TimeChart({
           { label: "time", value: (_u, v) => (v == null ? "-" : `${v.toFixed(1)} s`) },
           ...lines.map((line, i) => ({
             label: line.label,
-            stroke: SERIES_COLORS[i],
+            stroke: colors[i],
             width: 2,
             points: { show: false },
             // Under the pointer, the value at that moment; otherwise the latest one.
             value: (u: uPlot, v: number | null, seriesIndex: number) => {
-              const shown = v ?? latest(u.data[seriesIndex]);
+              const shown = u.cursor.idx == null ? latest(u.data[seriesIndex]) : v;
               return shown == null ? "-" : format(shown);
             },
           })),
@@ -108,7 +101,7 @@ export function TimeChart({
 
     const update = () => {
       const columns = history.current();
-      const lines = options.current.series(columns).slice(0, SERIES_COLORS.length);
+      const lines = options.current.series(columns).slice(0, SERIES_COUNT);
       const next = lines.map((line) => line.label).join("\n");
       if (!chart || next !== labels) {
         labels = next;

@@ -162,12 +162,13 @@ export function Inspector({
   /** Whether the open problem fixes the top-level setting a field belongs to. */
   const isLocked = (path: string[]) => isSettingLocked(problem, node.id, path[0]!);
 
-  const commit = (path: string[], value: unknown) => {
+  /** Applies a field's value; with `quiet`, an invalid one is skipped without showing an error. */
+  const commit = (path: string[], value: unknown, quiet = false) => {
     const result = editNode(node, path, value);
     if (result.ok) {
       setRejected(undefined);
       onChange(result.node);
-    } else {
+    } else if (!quiet) {
       setRejected({ node, errors: result.errors });
     }
   };
@@ -239,7 +240,7 @@ export function Inspector({
           value={Number(value)}
           error={errors.get(key)}
           locked={locked}
-          onCommit={(next) => commit(path, next)}
+          onCommit={(next, quiet) => commit(path, next, quiet)}
         />
       );
     }
@@ -323,14 +324,15 @@ function NumberField(props: {
   value: number;
   error: string | undefined;
   locked: boolean;
-  onCommit: (value: number) => void;
+  /** `quiet` while typing: a value that is not valid yet is skipped rather than reported. */
+  onCommit: (value: number, quiet?: boolean) => void;
 }) {
   const { field } = props;
   const [text, setText] = useState(String(props.value));
   const editing = useRef(false);
-  const commit = () => {
+  const commit = (quiet = false) => {
     const value = Number(text);
-    if (text.trim() !== "" && Number.isFinite(value) && value !== props.value) props.onCommit(value);
+    if (text.trim() !== "" && Number.isFinite(value) && value !== props.value) props.onCommit(value, quiet);
   };
   // The field can disappear while it still has focus, such as when a click on the canvas closes the
   // inspector, and then it never loses focus. Applying the typed value on the way out keeps it.
@@ -363,7 +365,7 @@ function NumberField(props: {
         onChange={(event) => {
           setText(event.target.value);
           clearTimeout(timer.current);
-          timer.current = setTimeout(() => latest.current(), COMMIT_DELAY_MS);
+          timer.current = setTimeout(() => latest.current(true), COMMIT_DELAY_MS);
         }}
         onFocus={() => {
           editing.current = true;

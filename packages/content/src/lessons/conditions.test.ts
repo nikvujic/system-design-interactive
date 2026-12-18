@@ -86,6 +86,14 @@ describe("conditionMet", () => {
     expect(conditionMet({ ...toCache, every: true }, halfCached, undefined)).toBe(false);
   });
 
+  it("checks whether two named nodes are connected", () => {
+    const between = (from: string, to: string, exists: boolean) =>
+      conditionMet({ kind: "connectionBetween", from, to, exists }, balanced, undefined);
+    expect(between("lb", "api-1", true)).toBe(true);
+    expect(between("lb", "api-1", false)).toBe(false);
+    expect(between("api-1", "lb", false)).toBe(true);
+  });
+
   it("checks settings by value or range", () => {
     const algorithm = { kind: "setting", type: "load_balancer", field: "algorithm" } as const;
     expect(conditionMet({ ...algorithm, equals: "least_connections" }, balanced, undefined)).toBe(true);

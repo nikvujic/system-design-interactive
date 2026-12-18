@@ -119,4 +119,13 @@ describe("LruCache with a time-to-live", () => {
     cache.store(4, 0);
     expect(cache.lookup(4, Number.MAX_SAFE_INTEGER)).toBe(true);
   });
+
+  it("brings stored items' expiry forward when the time to live is shortened while running", () => {
+    const cache = new LruCache(10, 10, 1_000_000);
+    cache.store(4, 0);
+    cache.retune(10, 1_000, 500);
+    // Item 4 was stored to live until 1,000,000; now it expires 1,000 after the change.
+    expect(cache.lookup(4, 1_400)).toBe(true);
+    expect(cache.lookup(4, 1_500)).toBe(false);
+  });
 });

@@ -41,6 +41,18 @@
   --kind-cache: #d48bb0;
   --kind-background: #c2a878;
   --kind-plan: #8e8c84;
+  /*
+   * Chart lines, in this order, never cycled. Each has over 5:1 contrast on the panel, and neighbours
+   * stay apart for normal vision and with deuteranopia.
+   */
+  --series-1: #d97757;
+  --series-2: #7aa7d9;
+  --series-3: #8fbf7f;
+  --series-4: #b391d9;
+  --series-5: #c9c6bb;
+  --series-6: #e07b9f;
+  --series-7: #d4a44f;
+  --series-8: #5fb3a6;
 }
 
 [data-theme="light"] {
@@ -79,6 +91,15 @@
   --kind-cache: #a8487a;
   --kind-background: #85703f;
   --kind-plan: #75736c;
+  /* Chart lines: over 4:1 contrast on the panel, neighbours apart with deuteranopia. */
+  --series-1: #b5532f;
+  --series-2: #3c6fa8;
+  --series-3: #3f7f3a;
+  --series-4: #a8487a;
+  --series-5: #8a6a1e;
+  --series-6: #2f8577;
+  --series-7: #7a52a8;
+  --series-8: #6b6960;
 }
 
 :root {

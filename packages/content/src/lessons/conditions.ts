@@ -53,6 +53,11 @@ export function conditionMet(
         ? sources.length > 0 && sources.every((node) => connects(node.id))
         : sources.some((node) => connects(node.id));
     }
+    case "connectionBetween":
+      return (
+        design.edges.some((edge) => edge.from === condition.from && edge.to === condition.to) ===
+        condition.exists
+      );
     case "setting":
       return design.nodes.some((node) => {
         if (node.type !== condition.type) return false;

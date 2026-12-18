@@ -30,7 +30,12 @@ function practiceRun(draft: Design, condition: Condition): { design: Design; met
 /** Whether a condition looks at the design itself, rather than only at the run. */
 function asksForChange(condition: Condition): boolean {
   if (condition.kind === "all") return condition.conditions.some(asksForChange);
-  return condition.kind === "node" || condition.kind === "connection" || condition.kind === "setting";
+  return (
+    condition.kind === "node" ||
+    condition.kind === "connection" ||
+    condition.kind === "connectionBetween" ||
+    condition.kind === "setting"
+  );
 }
 
 /**
