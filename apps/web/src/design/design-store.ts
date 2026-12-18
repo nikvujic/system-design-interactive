@@ -31,6 +31,7 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     retries: 0,
     retryDelayMs: 100,
     retryBackoff: "fixed",
+    networkRoundTripMs: 0,
   }),
   load_balancer: (id) => ({ id, type: "load_balancer", algorithm: "round_robin" }),
   server: (id) => ({
@@ -65,6 +66,19 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     lookupTime: { kind: "constant", ms: 0.01 },
     ttlSeconds: 0,
     onMiss: "every_request_fetches",
+  }),
+  cdn: (id) => ({
+    id,
+    type: "cdn",
+    edgeRoundTripMs: 15,
+    cacheableShare: 0.8,
+    capacityItems: 10_000,
+    ttlSeconds: 3600,
+  }),
+  object_storage: (id) => ({
+    id,
+    type: "object_storage",
+    responseTime: { kind: "lognormal", medianMs: 30, p99Ms: 100 },
   }),
 };
 
@@ -164,6 +178,8 @@ const ID_PREFIX: Record<NodeKind, string> = {
   cache: "cache",
   queue: "queue",
   worker: "worker",
+  cdn: "cdn",
+  object_storage: "storage",
 };
 
 /** The first free id like `server-3` for a new node of this kind. */

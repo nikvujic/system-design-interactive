@@ -44,6 +44,7 @@ export function quickSetting(node: Node): QuickSetting | undefined {
         up: node.cores + 1,
       };
     case "cache":
+    case "cdn":
       return {
         field: "capacityItems",
         value: node.capacityItems,

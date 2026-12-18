@@ -66,8 +66,10 @@ five people remains.
 
 Some items from later phases were brought forward because problems and lessons needed them: database sharding
 (wave 4), client retries with backoff and jitter, and cache expiry with request coalescing (Phase 4 reliability
-mechanics), each with validation tests. Wave 2-3 components such as a CDN, object storage and an API gateway can be
-drawn as planned components for sketching a system, but they are not simulated yet.
+mechanics), each with validation tests. A CDN and object storage (wave 2) are simulated too, with a simple
+network round trip between users and the data center
+([ADR 0004](adr/0004-cdn-object-storage-and-network-round-trips.md)). Other components, such as an API gateway,
+DNS or a search index, can be drawn as planned components for sketching a system, but are not simulated yet.
 
 ---
 
@@ -86,9 +88,9 @@ drawn as planned components for sketching a system, but they are not simulated y
 
 ## Phase 4: Depth (ongoing)
 
-- Wave 2-3 components: CDN, Object storage, API Gateway, Regions/AZs, Autoscaling. (Queue and Worker were
-  brought forward into Phase 2 so lessons can teach background work; see
-  [ADR 0003](adr/0003-background-work-through-queues.md).)
+- Wave 2-3 components: API Gateway, Regions/AZs, Autoscaling. (Queue and Worker, then CDN and Object storage,
+  were brought forward into Phase 2; see [ADR 0003](adr/0003-background-work-through-queues.md) and
+  [ADR 0004](adr/0004-cdn-object-storage-and-network-round-trips.md).)
 - Chaos events and failure scenarios.
 - Reliability mechanics: retries, circuit breakers, health checks.
 - Traces + waterfall view.

@@ -1,4 +1,4 @@
-import type { SketchComponent } from "@sdi/schema";
+import { SKETCH_COMPONENTS, type SketchComponent } from "@sdi/schema";
 import type { IconName } from "../ui/Icon";
 
 /** How each planned (not simulated) component is named and drawn. */
@@ -17,6 +17,14 @@ export const SKETCH_KIND: Record<SketchComponent, { label: string; description: 
   dataWarehouse: { label: "Data warehouse", description: "Stores history for analysis", icon: "warehouse" },
   logging: { label: "Logging", description: "Collects logs, metrics and traces", icon: "logs" },
 };
+
+/**
+ * The planned components the palette offers. A CDN and object storage are simulated components now;
+ * their planned versions still load and show in older designs, but are no longer offered.
+ */
+export const DRAWN_ONLY = SKETCH_COMPONENTS.filter(
+  (component) => component !== "cdn" && component !== "objectStorage",
+);
 
 /** The id prefix for a planned component: its name in lower case with dashes, such as "object-storage". */
 export const sketchIdPrefix = (component: SketchComponent) =>

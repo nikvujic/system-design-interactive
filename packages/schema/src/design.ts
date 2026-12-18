@@ -159,6 +159,21 @@ export const ClientsNodeSchema = z.object({
           "Share of requests that change data, from 0 to 1 (0.1 is 10%), such as placing an order. The rest only read. Only matters with a database.",
       }),
     ),
+  /** Time a request spends travelling between the users and the servers and back. */
+  networkRoundTripMs: z
+    .number()
+    .int()
+    .min(0)
+    .max(1000)
+    .default(0)
+    .meta(
+      field({
+        title: "Network round trip",
+        unit: "ms",
+        description:
+          "Time a request spends travelling from the users to the servers' data center and back, added to every request's latency. 0: the users are right next to it. Users in the same country are often 10 to 40 ms away; users on another continent 100 to 250 ms.",
+      }),
+    ),
   /** How many more times a client sends a request that failed. */
   retries: z
     .number()
@@ -429,6 +444,86 @@ export const WorkerNodeSchema = z.object({
   ),
 });
 
+/**
+ * A content delivery network: copies of files kept at edge locations near the users. A request for a
+ * file it holds is answered at the edge; anything else travels on to its origin, and the answer is
+ * kept for the next request.
+ */
+export const CdnNodeSchema = z.object({
+  ...NodeBase,
+  type: z.literal("cdn"),
+  /** Time a request spends travelling between the users and the nearest edge location and back. */
+  edgeRoundTripMs: z
+    .number()
+    .int()
+    .min(0)
+    .max(500)
+    .meta(
+      field({
+        title: "Round trip to the edge",
+        unit: "ms",
+        description:
+          "Time a request spends travelling from the users to the nearest edge location and back. Edges are close to users, so usually 5 to 30 ms. A miss also travels on to the origin, as far as the users' own round trip to it.",
+      }),
+    ),
+  /** Share of data items that are the same for every user, so the edge may keep them. */
+  cacheableShare: z
+    .number()
+    .min(0)
+    .max(1)
+    .meta(
+      field({
+        title: "Cacheable share",
+        description:
+          "Share of the data items that are the same for every user, such as images, videos and scripts, from 0 to 1. The edge can keep only those; pages made for one user, and every write, go to the origin.",
+      }),
+    ),
+  /** Items the edge can hold; when full, the least recently used one is dropped. */
+  capacityItems: z
+    .number()
+    .int()
+    .min(1)
+    .max(10_000_000)
+    .meta(
+      field({
+        title: "Size",
+        unit: "items",
+        description:
+          "Files the edge can hold. When it is full, the one that was not used for the longest time is dropped.",
+      }),
+    ),
+  /** How long a kept item stays valid; 0 keeps it until it is dropped to make room. */
+  ttlSeconds: z
+    .number()
+    .int()
+    .min(0)
+    .max(86_400)
+    .meta(
+      field({
+        title: "Time to live",
+        unit: "s",
+        description:
+          "How long the edge keeps a file before asking the origin again. A change at the origin reaches users only after this. 0 keeps files until the edge needs the room.",
+      }),
+    ),
+});
+
+/**
+ * Object storage: files kept by a managed service with practically unlimited room and throughput,
+ * but a slow first byte compared with a database or cache.
+ */
+export const ObjectStorageNodeSchema = z.object({
+  ...NodeBase,
+  type: z.literal("object_storage"),
+  responseTime: ServiceTimeSchema.meta(
+    field({
+      title: "Time to first byte",
+      description:
+        "How long the service takes to start answering a request. It handles any number of requests at once, so nothing ever waits.",
+    }),
+  ),
+});
+
 export const NodeSchema = z.discriminatedUnion("type", [
   ClientsNodeSchema,
   LoadBalancerNodeSchema,
@@ -437,17 +532,21 @@ export const NodeSchema = z.discriminatedUnion("type", [
   CacheNodeSchema,
   QueueNodeSchema,
   WorkerNodeSchema,
+  CdnNodeSchema,
+  ObjectStorageNodeSchema,
 ]);
 
 /** Which node types each node type can send requests to. */
 const SENDS_TO: Record<Node["type"], readonly Node["type"][]> = {
-  clients: ["load_balancer", "server"],
+  clients: ["load_balancer", "server", "cdn", "object_storage"],
   load_balancer: ["load_balancer", "server"],
   server: ["cache", "database", "queue"],
   database: [],
   cache: [],
   queue: ["worker"],
   worker: ["database"],
+  cdn: ["load_balancer", "server", "object_storage"],
+  object_storage: [],
 };
 
 /** Whether a connection between these node types is allowed. Used by validation and the editor. */
@@ -463,6 +562,8 @@ const TYPE_NAME: Record<Node["type"], string> = {
   cache: "cache",
   queue: "queue",
   worker: "worker",
+  cdn: "CDN",
+  object_storage: "object storage",
 };
 
 export const EdgeSchema = z.object({ from: NodeId, to: NodeId });
@@ -690,6 +791,13 @@ export const DesignSchema = z
           path,
         });
       }
+      if (node.type === "cdn" && count !== 1) {
+        ctx.addIssue({
+          code: "custom",
+          message: `CDN "${node.id}" must connect to exactly one origin, where it fetches what it does not hold`,
+          path,
+        });
+      }
       if (node.type === "queue" && count === 0) {
         ctx.addIssue({
           code: "custom",
@@ -797,6 +905,8 @@ export type DatabaseNode = z.infer<typeof DatabaseNodeSchema>;
 export type CacheNode = z.infer<typeof CacheNodeSchema>;
 export type QueueNode = z.infer<typeof QueueNodeSchema>;
 export type WorkerNode = z.infer<typeof WorkerNodeSchema>;
+export type CdnNode = z.infer<typeof CdnNodeSchema>;
+export type ObjectStorageNode = z.infer<typeof ObjectStorageNodeSchema>;
 export type Node = z.infer<typeof NodeSchema>;
 export type Annotation = z.infer<typeof AnnotationSchema>;
 export type Edge = z.infer<typeof EdgeSchema>;
@@ -851,6 +961,8 @@ export function nodeJsonSchema(type: Node["type"]): JsonSchema {
     cache: CacheNodeSchema,
     queue: QueueNodeSchema,
     worker: WorkerNodeSchema,
+    cdn: CdnNodeSchema,
+    object_storage: ObjectStorageNodeSchema,
   }[type];
   return z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as JsonSchema;
 }

@@ -35,6 +35,10 @@ export function lag(ms: number): string {
   return `${(ms / 1000).toFixed(1)} s`;
 }
 
+/** A time to live in the largest whole unit: 90 s, 5 min, 1 h. */
+const duration = (seconds: number) =>
+  seconds % 3600 === 0 ? `${seconds / 3600} h` : seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`;
+
 const cores = (count: number) => `${count} ${count === 1 ? "core" : "cores"}`;
 
 /** The card every node is drawn as: icon, name and kind, a load state label, then its rows. */
@@ -140,8 +144,9 @@ function ClientsNode({ data, id }: Props) {
   if (node.type !== "clients") return null;
   const writes = node.writeShare > 0 ? `${Math.round(node.writeShare * 100)}% writes` : "reads only";
   const retries = node.retries > 0 ? ` · ${node.retries} ${node.retries === 1 ? "retry" : "retries"}` : "";
+  const away = node.networkRoundTripMs > 0 ? `${node.networkRoundTripMs} ms away · ` : "";
   return (
-    <Card node={node} detail={`${writes}${retries}`} outputs>
+    <Card node={node} detail={`${away}${writes}${retries}`} outputs>
       <Figures
         left={`${perSecond(m?.requestsPerSecond ?? node.requestsPerSecond)} sent`}
         right={m?.retriesPerSecond === undefined ? undefined : `${perSecond(m.retriesPerSecond)} retried`}
@@ -335,6 +340,42 @@ function WorkerNode({ data, id }: Props) {
   );
 }
 
+function CdnNode({ data, id }: Props) {
+  const m = useNodeMetrics(id);
+  const { node } = data;
+  if (node.type !== "cdn") return null;
+  const detail = [
+    node.cacheableShare < 1 && `${Math.round(node.cacheableShare * 100)}% cacheable`,
+    node.ttlSeconds > 0 && `TTL ${duration(node.ttlSeconds)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <Card node={node} detail={detail || "keeps files until full"} inputs outputs>
+      <Bar value={m?.hitRate ?? 0} label={`hit ${percentOrDash(m?.hitRate)}`} className="load" />
+      <Figures
+        left={
+          m?.completedPerSecond === undefined ? "– at edge" : `${perSecond(m.completedPerSecond)} at edge`
+        }
+        right={`${(m?.storedItems ?? 0).toLocaleString("en-US")} kept`}
+      />
+    </Card>
+  );
+}
+
+function ObjectStorageNode({ data, id }: Props) {
+  const m = useNodeMetrics(id);
+  const { node } = data;
+  if (node.type !== "object_storage") return null;
+  return (
+    <Card node={node} detail="unlimited" inputs outputs="links">
+      <Figures
+        left={m?.completedPerSecond === undefined ? "– served" : `${perSecond(m.completedPerSecond)} served`}
+      />
+    </Card>
+  );
+}
+
 /** One component per design node type. React Flow picks the component by the node's `type`. */
 export const nodeTypes = {
   clients: ClientsNode,
@@ -344,4 +385,6 @@ export const nodeTypes = {
   cache: CacheNode,
   queue: QueueNode,
   worker: WorkerNode,
+  cdn: CdnNode,
+  object_storage: ObjectStorageNode,
 } satisfies NodeTypes;

@@ -23,6 +23,7 @@ describe("form helpers", () => {
       "dataItems",
       "popularitySkew",
       "writeShare",
+      "networkRoundTripMs",
       "retries",
       "retryDelayMs",
       "retryBackoff",

@@ -1,5 +1,6 @@
 import { type Design, parseDesign } from "@sdi/schema";
 import backgroundJobs from "../../../examples/background-jobs.json";
+import cdnImages from "../../../examples/cdn-images.json";
 import databaseBottleneck from "../../../examples/database-bottleneck.json";
 import databaseWithCache from "../../../examples/database-with-cache.json";
 import oneServerOverloaded from "../../../examples/one-server-overloaded.json";
@@ -32,6 +33,7 @@ export const EXAMPLES: readonly Example[] = [
   { file: "read-replicas.json", title: "Database with read replicas", json: readReplicas },
   { file: "sharded-database.json", title: "Database split into shards", json: shardedDatabase },
   { file: "background-jobs.json", title: "Background jobs through a queue", json: backgroundJobs },
+  { file: "cdn-images.json", title: "Images served through a CDN", json: cdnImages },
   { file: "photo-sharing-plan.json", title: "A planned photo-sharing system", json: photoSharingPlan },
 ].map(({ file, title, json }) => ({ file, title, design: load(file, json) }));
 

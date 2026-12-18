@@ -205,6 +205,8 @@ export const NODE_ICON: Record<Node["type"], IconName> = {
   cache: "cache",
   queue: "queue",
   worker: "worker",
+  cdn: "cdn",
+  object_storage: "storage",
 };
 
 /** A decorative icon; buttons that hold only an icon carry their own `aria-label`. */

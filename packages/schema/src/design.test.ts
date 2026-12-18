@@ -273,6 +273,64 @@ describe("parseDesign with background work", () => {
   });
 });
 
+describe("parseDesign with a CDN and object storage", () => {
+  const cdn = (id: string) => ({
+    id,
+    type: "cdn",
+    edgeRoundTripMs: 10,
+    cacheableShare: 1,
+    capacityItems: 10_000,
+    ttlSeconds: 3600,
+  });
+  const storage = (id: string) => ({
+    id,
+    type: "object_storage",
+    responseTime: { kind: "lognormal", medianMs: 30, p99Ms: 100 },
+  });
+  /** Users -> CDN -> object storage, the usual way to serve files. */
+  const files = () => ({
+    schemaVersion: 2,
+    nodes: [
+      { id: "users", type: "clients", requestsPerSecond: 500, writeShare: 0, networkRoundTripMs: 150 },
+      cdn("edge"),
+      storage("files"),
+    ],
+    edges: [
+      { from: "users", to: "edge" },
+      { from: "edge", to: "files" },
+    ],
+  });
+
+  it("accepts users reaching files through a CDN, and a CDN in front of servers", () => {
+    expect(parseDesign(files()).ok).toBe(true);
+    expect(canSendTo("cdn", "load_balancer")).toBe(true);
+    expect(canSendTo("cdn", "server")).toBe(true);
+    expect(canSendTo("clients", "object_storage")).toBe(true);
+  });
+
+  it("keeps CDNs at the edge and object storage at the end", () => {
+    expect(canSendTo("load_balancer", "cdn")).toBe(false);
+    expect(canSendTo("server", "cdn")).toBe(false);
+    expect(canSendTo("cdn", "database")).toBe(false);
+    expect(canSendTo("object_storage", "server")).toBe(false);
+  });
+
+  it("needs exactly one origin for a CDN", () => {
+    const design = files();
+    const noOrigin = { ...design, edges: design.edges.filter((edge) => edge.from !== "edge") };
+    expect(errorsOf(noOrigin)).toEqual([
+      expect.stringContaining('CDN "edge" must connect to exactly one origin'),
+    ]);
+  });
+
+  it("puts users next to the servers unless told otherwise, so older designs keep their latency", () => {
+    const result = parseDesign(backgroundWork());
+    expect(result.ok && result.design.nodes.find((n) => n.type === "clients")).toMatchObject({
+      networkRoundTripMs: 0,
+    });
+  });
+});
+
 describe("annotations", () => {
   const note = {
     id: "note-1",

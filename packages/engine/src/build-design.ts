@@ -23,6 +23,8 @@ export interface BuiltDesign {
   servers: Map<string, Server>;
   /** What each cache holds. */
   caches: Map<string, LruCache>;
+  /** What each CDN's edge holds. */
+  cdns: Map<string, LruCache>;
   /** The read replicas of each database that has them. */
   replications: Map<string, Replication>;
   /** The shards of each database that has more than one. Such a database is not in `servers`. */
@@ -40,6 +42,20 @@ export interface BuiltDesign {
 }
 
 type Receiver = (request: SimRequest) => void;
+
+/**
+ * Object storage serves any number of requests at once; it is modeled as a server with this many
+ * cores, which nothing in a browser-sized simulation can fill.
+ */
+const OBJECT_STORAGE_PARALLEL = 1_000_000;
+
+/**
+ * Whether a data item is one a CDN may keep, given the share of items that are: decided by the item,
+ * spread evenly over popular and unpopular items by a multiplicative hash.
+ */
+function isCacheable(item: number, share: number): boolean {
+  return Math.imul(item + 1, 2_654_435_761) >>> 0 < share * 2 ** 32;
+}
 
 function toServiceTime(spec: ServiceTimeSpec): ServiceTime {
   switch (spec.kind) {
@@ -90,6 +106,16 @@ export function buildDesign(
     receivers.get(edge.to)!(request);
   };
   const servers = new Map<string, Server>();
+  /**
+   * Ends a client's request at the node that answered or refused it: anything waiting for its end
+   * hears the outcome, and a refused try may be sent again instead of counting as final.
+   */
+  const finish = (request: SimRequest, nodeId: string, outcome: Outcome) => {
+    if (request.whenFinished) for (const finished of request.whenFinished) finished(outcome);
+    particles?.done(request, nodeId, outcome, sim.now);
+    if (outcome === "rejected" && request.retry?.()) return;
+    onClientResult(request, outcome);
+  };
   // Caches are filled in before the other nodes, so servers can refer to them.
   const caches = new Map<string, LruCache>();
   const itemCount = Math.max(
@@ -100,6 +126,7 @@ export function buildDesign(
   const queues = new Map<string, MessageQueue>();
   /** Each cache's current settings, read on every lookup so they can change while running. */
   const cacheSettings = new Map<string, { onMiss: string }>();
+  const cdns = new Map<string, LruCache>();
   const retune = new Map<string, (node: Node) => void>();
   for (const node of design.nodes) {
     if (node.type === "cache") {
@@ -108,6 +135,10 @@ export function buildDesign(
       cacheSettings.set(node.id, { onMiss: node.onMiss });
     }
     if (node.type === "queue") queues.set(node.id, new MessageQueue(sim, node.maxDepth));
+    if (node.type === "cdn") {
+      const ttl = node.ttlSeconds > 0 ? seconds(node.ttlSeconds) : undefined;
+      cdns.set(node.id, new LruCache(node.capacityItems, itemCount, ttl));
+    }
   }
   /** Jobs get their own ids, below zero, so they never share one with a client's request. */
   let lastJobId = 0;
@@ -200,6 +231,7 @@ export function buildDesign(
   // or shards decide where an item lives.
   const needsItems =
     caches.size > 0 ||
+    cdns.size > 0 ||
     design.nodes.some((node) => node.type === "database" && (node.readReplicas > 0 || node.shards > 1));
 
   for (const node of design.nodes) {
@@ -214,13 +246,7 @@ export function buildDesign(
             call: callFrom(node.id),
           },
           createStream(seed, node.id),
-          (request, outcome) => {
-            // Requests from clients always end at a server.
-            if (request.whenFinished) for (const finished of request.whenFinished) finished();
-            particles?.done(request, node.id, outcome, sim.now);
-            if (outcome === "rejected" && request.retry?.()) return;
-            onClientResult(request, outcome);
-          },
+          (request, outcome) => finish(request, node.id, outcome),
         );
         servers.set(node.id, server);
         receivers.set(node.id, (request) => server.receive(request));
@@ -361,6 +387,55 @@ export function buildDesign(
         });
         break;
       }
+      case "cdn": {
+        const origin = edgesFrom(node.id)[0]!;
+        const edge = cdns.get(node.id)!;
+        let current = node;
+        receivers.set(node.id, (request) => {
+          // Users reach the nearest edge rather than the servers, so this trip replaces theirs.
+          request.travel = (request.travel ?? 0) + ms(current.edgeRoundTripMs);
+          const item = request.item!;
+          const keepable = !request.write && isCacheable(item, current.cacheableShare);
+          if (keepable && edge.lookup(item, sim.now)) {
+            finish(request, node.id, "ok");
+            return;
+          }
+          // A miss travels on from the edge to the origin, about as far as the users are from it.
+          request.travel += request.originTrip ?? 0;
+          if (keepable) {
+            request.whenFinished ??= [];
+            request.whenFinished.push((outcome) => {
+              if (outcome === "ok") edge.store(item, sim.now);
+            });
+          }
+          deliver(origin, request);
+        });
+        retune.set(node.id, (n) => {
+          if (n.type !== "cdn") return;
+          current = n;
+          edge.retune(n.capacityItems, n.ttlSeconds > 0 ? seconds(n.ttlSeconds) : undefined, sim.now);
+        });
+        break;
+      }
+      case "object_storage": {
+        const storage = new Server(
+          sim,
+          {
+            cores: OBJECT_STORAGE_PARALLEL,
+            queueCapacity: 0,
+            serviceTime: toServiceTime(node.responseTime),
+          },
+          createStream(seed, node.id),
+          (request, outcome) => finish(request, node.id, outcome),
+        );
+        servers.set(node.id, storage);
+        receivers.set(node.id, (request) => storage.receive(request));
+        retune.set(node.id, (n) => {
+          if (n.type === "object_storage")
+            storage.reconfigure({ serviceTime: toServiceTime(n.responseTime) });
+        });
+        break;
+      }
       case "load_balancer": {
         const outgoing = edgesFrom(node.id);
         let next = 0;
@@ -394,6 +469,8 @@ export function buildDesign(
       }
       case "clients": {
         const edgeIndex = edgesFrom(node.id)[0]!;
+        // A CDN in front adds its own, shorter trip, and the users' trip only for what it passes on.
+        const viaCdn = design.nodes.find((n) => n.id === design.edges[edgeIndex]!.to)?.type === "cdn";
         // Items come from their own random stream ("#" cannot appear in a node id), so adding a
         // cache does not change when requests arrive.
         const pickItem = needsItems ? zipfPicker(node.dataItems, node.popularitySkew) : undefined;
@@ -429,10 +506,17 @@ export function buildDesign(
                 const again: SimRequest = { id: request.id, createdAt: request.createdAt };
                 if (request.item !== undefined) again.item = request.item;
                 if (request.write) again.write = true;
+                // Earlier tries travelled too, and the user waited for them.
+                if (request.travel !== undefined) again.travel = request.travel;
                 send(again, tries + 1);
               });
               return true;
             };
+          }
+          const trip = ms(current.networkRoundTripMs);
+          if (trip > 0) {
+            request.originTrip = trip;
+            if (!viaCdn) request.travel = (request.travel ?? 0) + trip;
           }
           deliver(edgeIndex, request);
         };
@@ -458,5 +542,5 @@ export function buildDesign(
       }
     }
   }
-  return { servers, caches, replications, shardings, queues, sources, waitingToRetry, retune };
+  return { servers, caches, cdns, replications, shardings, queues, sources, waitingToRetry, retune };
 }

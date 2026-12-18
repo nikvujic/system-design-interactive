@@ -82,6 +82,7 @@ describe("cost", () => {
           retries: 0,
           retryDelayMs: 100,
           retryBackoff: "fixed",
+          networkRoundTripMs: 0,
         },
         { id: "lb", type: "load_balancer", algorithm: "round_robin" },
         server("api-1", 4),

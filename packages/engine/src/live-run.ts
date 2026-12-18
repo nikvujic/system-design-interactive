@@ -7,7 +7,7 @@ import { type Particle, ParticleSampler } from "./particles";
 import { createStream } from "./random";
 import type { ReplicaTotals, Replication } from "./replication";
 import { hitRate, type LatencySummary, share, summarizeLatency } from "./run-design";
-import type { Server, SimRequest } from "./server";
+import { latencyOf, type Server, type SimRequest } from "./server";
 import type { Sharding } from "./sharding";
 import { Simulation } from "./simulation";
 import type { PoissonSource } from "./source";
@@ -153,6 +153,7 @@ export class LiveRun {
   private readonly sim = new Simulation();
   private readonly servers: Map<string, Server>;
   private readonly caches: Map<string, LruCache>;
+  private readonly cdns: Map<string, LruCache>;
   private readonly replications: Map<string, Replication>;
   private readonly shardings: Map<string, Sharding>;
   private readonly queues: Map<string, MessageQueue>;
@@ -189,6 +190,7 @@ export class LiveRun {
     );
     this.servers = built.servers;
     this.caches = built.caches;
+    this.cdns = built.cdns;
     this.replications = built.replications;
     this.shardings = built.shardings;
     this.queues = built.queues;
@@ -305,6 +307,19 @@ export class LiveRun {
             }),
           };
         }
+        const edge = this.cdns.get(node.id);
+        if (edge) {
+          const start = first.servers.get(node.id)!;
+          return {
+            id: node.id,
+            type: node.type,
+            // Requests answered at the edge; the rest show on the connection to the origin.
+            completedPerSecond: perSecond(edge.hits - start.hits),
+            rejectedPerSecond: 0,
+            hitRate: hitRate(edge.hits - start.hits, edge.misses - start.misses),
+            storedItems: edge.size,
+          };
+        }
         const queue = this.queues.get(node.id);
         if (queue) {
           const { accepted, rejected } = queue.stats;
@@ -410,7 +425,7 @@ export class LiveRun {
     const bucket = this.currentBucket();
     if (outcome === "ok") {
       bucket.completed++;
-      bucket.latencies.record(this.sim.now - request.createdAt);
+      bucket.latencies.record(latencyOf(request, this.sim.now));
     } else {
       bucket.rejected++;
       for (const edgeIndex of request.route ?? []) bucket.edgeRejected[edgeIndex]!++;
@@ -439,6 +454,17 @@ export class LiveRun {
     for (const [id, sharding] of this.shardings) {
       sharding.totals.forEach((shard, i) => {
         servers.set(`${id}#shard-${i + 1}`, { ...shard, failed: 0, hits: 0, misses: 0 });
+      });
+    }
+    for (const [id, edge] of this.cdns) {
+      servers.set(id, {
+        completed: edge.hits,
+        rejected: 0,
+        failed: 0,
+        busyCoreMicros: 0,
+        capacityMicros: 0,
+        hits: edge.hits,
+        misses: edge.misses,
       });
     }
     for (const [id, queue] of this.queues) {

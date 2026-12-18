@@ -2,13 +2,22 @@ import type { Design, Node } from "@sdi/schema";
 
 /** The settings of each kind of node that a running simulation can take without starting over. */
 const TUNABLE: Record<Node["type"], readonly string[]> = {
-  clients: ["requestsPerSecond", "writeShare", "retries", "retryDelayMs", "retryBackoff"],
+  clients: [
+    "requestsPerSecond",
+    "writeShare",
+    "retries",
+    "retryDelayMs",
+    "retryBackoff",
+    "networkRoundTripMs",
+  ],
   load_balancer: [],
   server: ["cores", "queueCapacity", "serviceTime"],
   database: ["cores", "maxConnections", "readTime", "writeTime"],
   cache: ["capacityItems", "maxConnections", "lookupTime", "ttlSeconds", "onMiss"],
   queue: ["maxDepth"],
   worker: ["cores", "serviceTime"],
+  cdn: ["edgeRoundTripMs", "cacheableShare", "capacityItems", "ttlSeconds"],
+  object_storage: ["responseTime"],
 };
 
 /**

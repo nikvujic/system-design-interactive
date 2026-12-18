@@ -245,6 +245,12 @@ the canvas), and link latency is derived from placement. Users don't type latenc
 
 Optional per link: packet loss % (triggers TCP-ish retransmit delay), and partition events (link down) from chaos scenarios.
 
+**Implemented so far:** one round trip per clients node (`networkRoundTripMs`) and per CDN (`edgeRoundTripMs`).
+A request carries the travel time it has gathered, and it is added when the request's latency is measured, so
+the request is not delayed inside the simulation and no load moves in time. A CDN miss adds the users' round trip
+to the origin. Links inside the data center take no time. See
+[ADR 0004](adr/0004-cdn-object-storage-and-network-round-trips.md).
+
 ---
 
 ## 2.7 Reliability mechanics (where the real lessons are)
@@ -390,6 +396,7 @@ tests check specific behaviors and do not prove correctness for every topology o
 | Load balancer, round robin, 2 equal single-core servers | Each server is an E2/M/1 queue (every second Poisson arrival), mean time from the GI/M/1 result | within 3% |
 | Load balancer, least connections, same servers | Mean time below round robin, above one shared queue (M/M/2) | bounds only |
 | Saturated server (4 cores, 2 ms fixed service) with and without client retries | Throughput c / S = 2,000 per second either way | within 1% |
+| CDN with Zipf + LRU at the edge (a whole design: users → CDN → server) | Che's approximation | within 3% |
 | Cache stampede: one item at λ = 1,000/s, 100 ms fetch, 5 s time to live | 1 + λD = 101 queries per expiry; exactly 1 with request coalescing | within 7%; exact |
 
 Plus:

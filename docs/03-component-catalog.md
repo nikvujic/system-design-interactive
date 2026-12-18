@@ -39,6 +39,11 @@ Sandbox allows a "Custom" tier for experiments.
 | Timeout | 10 s | Client-side |
 | Retry policy | none | Configurable: count, backoff, jitter |
 
+Network round trip: `networkRoundTripMs` (0 to 1,000 ms, default 0) is the time a request spends travelling
+from the users to the data center and back. It is added to every request's latency without delaying its
+arrival, so it adds no load ([ADR 0004](adr/0004-cdn-object-storage-and-network-round-trips.md)). With a CDN in
+front, the edge's own shorter round trip replaces it for requests answered at the edge.
+
 **Implemented so far:** Poisson traffic at a set rate, the number of different data items requested (default
 100,000), their popularity skew (default 1) and the share of requests that write (default 0.1). These defaults
 are initial estimates.
@@ -69,6 +74,16 @@ Routes users to a region (latency-based, geo, or weighted). Adds ~one-time resol
 | Edge latency to user | 5-20 ms |
 
 Behavior: hit → served at edge (fast, cheap); miss → forwarded to origin. Teaches static asset offloading and egress cost savings.
+
+**Implemented so far** ([ADR 0004](adr/0004-cdn-object-storage-and-network-round-trips.md)): clients connect to
+a CDN, and a CDN to exactly one origin (a load balancer, a server or object storage). Settings: the users'
+round trip to the nearest edge (`edgeRoundTripMs`, starting at 15 ms), the share of data items that are the same
+for every user and may be kept (`cacheableShare`, starting at 0.8, decided per item), the edge's size in items
+(starting at 10,000) and the time to live (starting at 1 hour; 0 keeps items until the room is needed). The edge
+is an LRU cache like the cache component. A request costs the edge round trip; a hit is answered there, and a
+miss travels on to the origin, adding the users' own round trip, and its answer is kept. Writes always go to the
+origin. The edge has no capacity limit, and changes at the origin are not pushed to it. Live metrics: requests
+answered at the edge per second, hit rate and files kept. These starting values are initial estimates.
 
 ### Load Balancer
 | Config | Default | Options |
@@ -187,6 +202,10 @@ tunable consistency (read your quorum: latency vs staleness).
 High latency (~20-100 ms first byte), effectively infinite throughput and capacity, cheap storage,
 **egress cost**. Usually paired with a CDN.
 
+**Implemented so far:** clients or a CDN connect to object storage; it sends nothing on. Each request takes the
+time to first byte (starting at a median of 30 ms with a p99 of 100 ms, an initial estimate), and any number run
+at once, so it never queues or refuses. Request rate limits and data transfer pricing are not modeled.
+
 ### Search Index (later)
 Elasticsearch-like: expensive queries, indexing lag.
 
@@ -265,6 +284,8 @@ Displayed as "$/month at this traffic level". Cost is part of every problem's sc
 | Cache | $25, plus $15 per GB of memory, estimated at 10 KB per item |
 | Worker | $30 per core, like a server |
 | Queue | $10 flat; per-message charges are not modeled |
+| CDN | $20 flat; charges for data delivered are not modeled |
+| Object storage | $25 flat, about 1 TB stored; request and data transfer charges are not modeled |
 | Load balancer | $20 |
 | Clients | none (they are the users) |
 

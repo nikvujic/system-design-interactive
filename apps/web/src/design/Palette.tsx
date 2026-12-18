@@ -1,9 +1,9 @@
 import { formatMonthly, nodeCost } from "@sdi/engine";
-import { type Annotation, SKETCH_COMPONENTS, type SketchComponent } from "@sdi/schema";
+import type { Annotation, SketchComponent } from "@sdi/schema";
 import { Icon, type IconName, NODE_ICON } from "../ui/Icon";
 import { type NodeKind, startingNode, useDesignStore } from "./design-store";
 import { NODE_KIND } from "./node-kinds";
-import { SKETCH_KIND } from "./sketch-kinds";
+import { DRAWN_ONLY, SKETCH_KIND } from "./sketch-kinds";
 
 /** The drag-and-drop data type that carries a component kind from the palette to the canvas. */
 export const NODE_KIND_DRAG_TYPE = "application/x-sdi-node-kind";
@@ -22,9 +22,9 @@ const ANNOTATIONS: { kind: Annotation["kind"]; icon: IconName; label: string; de
 
 const GROUPS: { title: string; kinds: NodeKind[] }[] = [
   { title: "Traffic", kinds: ["clients"] },
-  { title: "Edge", kinds: ["load_balancer"] },
+  { title: "Edge", kinds: ["load_balancer", "cdn"] },
   { title: "Compute", kinds: ["server"] },
-  { title: "Data", kinds: ["cache", "database"] },
+  { title: "Data", kinds: ["cache", "database", "object_storage"] },
   { title: "Background work", kinds: ["queue", "worker"] },
 ];
 
@@ -118,7 +118,7 @@ export function ComponentList({
         <div className="pal-group">
           <span className="caption">Plan · drawn, not simulated</span>
           <div className="pal-sketches">
-            {SKETCH_COMPONENTS.map((component: SketchComponent) => {
+            {DRAWN_ONLY.map((component: SketchComponent) => {
               const { label, description, icon } = SKETCH_KIND[component];
               return (
                 <button

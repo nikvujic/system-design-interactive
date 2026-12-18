@@ -12,6 +12,14 @@ export interface SimRequest {
   /** Whether it changes data rather than reading it. */
   write?: boolean;
   /**
+   * Time spent travelling over networks, such as between the users and the servers, there and back.
+   * It adds to the latency the client sees but not to any node's work, so the request is not held
+   * up on its way; only its measured latency grows.
+   */
+  travel?: Micros;
+  /** The users' round trip to the servers, carried so a CDN can add it to a request it passes on. */
+  originTrip?: Micros;
+  /**
    * Work a node does for itself rather than for a client, such as applying a replicated change.
    * It is never refused, waits without taking a connection, and is not counted as served.
    */
@@ -26,7 +34,7 @@ export interface SimRequest {
    * Called once the request has its final outcome, answered or rejected. Load balancers that pick
    * the target with the fewest requests in progress use it to count them.
    */
-  whenFinished?: (() => void)[];
+  whenFinished?: ((outcome: Outcome) => void)[];
   /**
    * Set by clients that retry: called when the request was rejected, and returns true if the
    * client will send it again, so this outcome is not its final one.
@@ -35,6 +43,11 @@ export interface SimRequest {
 }
 
 export type Outcome = "ok" | "rejected";
+
+/** The latency a client sees for a request answered at `now`: time inside the system plus travel. */
+export function latencyOf(request: SimRequest, now: Micros): Micros {
+  return now - request.createdAt + (request.travel ?? 0);
+}
 
 export interface ServerConfig {
   /** Requests that can be worked on at the same time. */

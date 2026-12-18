@@ -21,6 +21,10 @@ export const PRICES = {
   loadBalancer: 20,
   /** A managed message queue, at a flat price; real ones also charge per message, which is not modeled. */
   queue: 10,
+  /** A CDN at a flat price; real ones charge mostly for data delivered, which is not modeled. */
+  cdn: 20,
+  /** Object storage at a flat price, about a terabyte stored; requests and data sent out are not modeled. */
+  objectStorage: 25,
 } as const;
 
 export interface NodeCost {
@@ -50,6 +54,18 @@ export function nodeCost(node: Node): NodeCost {
       return { id, monthly: PRICES.loadBalancer, explanation: `flat ${dollars(PRICES.loadBalancer)}` };
     case "queue":
       return { id, monthly: PRICES.queue, explanation: `flat ${dollars(PRICES.queue)}` };
+    case "cdn":
+      return {
+        id,
+        monthly: PRICES.cdn,
+        explanation: `flat ${dollars(PRICES.cdn)}`,
+      };
+    case "object_storage":
+      return {
+        id,
+        monthly: PRICES.objectStorage,
+        explanation: `flat ${dollars(PRICES.objectStorage)}, 1 TB`,
+      };
     case "server":
     case "worker":
       return {

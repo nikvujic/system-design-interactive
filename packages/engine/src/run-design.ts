@@ -1,7 +1,7 @@
 import type { Design, Node, Scenario, TrafficEvent } from "@sdi/schema";
 import { buildDesign } from "./build-design";
 import { Histogram } from "./histogram";
-import type { SimRequest } from "./server";
+import { latencyOf, type SimRequest } from "./server";
 import { Simulation } from "./simulation";
 import { MICROS_PER_MS, seconds } from "./time";
 import { trafficSchedule } from "./traffic";
@@ -125,7 +125,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     if (request.createdAt < warmupEnd) return;
     if (outcome === "ok") {
       completed++;
-      latencies.record(sim.now - request.createdAt);
+      latencies.record(latencyOf(request, sim.now));
     } else {
       rejected++;
     }
@@ -138,7 +138,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     else jobs.failed++;
   };
 
-  const { servers, caches, replications, shardings, queues, sources, waitingToRetry } = buildDesign(
+  const { servers, caches, cdns, replications, shardings, queues, sources, waitingToRetry } = buildDesign(
     sim,
     design,
     options.seed,
@@ -206,6 +206,16 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
           utilization: Math.max(...shards.map((shard) => shard.utilization)),
           averageInFlight: sharding.shards.reduce((sum, shard) => sum + shard.stats.averageInFlight, 0),
           shards,
+        };
+      }
+      const edge = cdns.get(node.id);
+      if (edge) {
+        // Requests answered at the edge; the rest went on to the origin.
+        return {
+          id: node.id,
+          type: node.type,
+          completed: edge.hits,
+          hitRate: hitRate(edge.hits, edge.misses),
         };
       }
       const server = servers.get(node.id);

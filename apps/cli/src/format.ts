@@ -52,8 +52,8 @@ export function formatResult({ file, design, scenario, run, seed, wallMs }: Repo
   );
   lines.push("");
 
-  // Only caches have a hit rate, so designs without one do not get the column.
-  const hasCache = run.nodes.some((node) => node.type === "cache");
+  // Only caches and CDNs have a hit rate, so designs without one do not get the column.
+  const hasCache = run.nodes.some((node) => node.type === "cache" || node.type === "cdn");
   const percent = (value: number | undefined) => (value === undefined ? "-" : `${Math.round(value * 100)}%`);
   const rows = [
     ["Node", "Type", "Busy", "Completed", "Rejected", ...(hasCache ? ["Hit rate"] : [])],

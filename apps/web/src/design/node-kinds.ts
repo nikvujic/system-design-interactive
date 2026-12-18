@@ -9,4 +9,6 @@ export const NODE_KIND: Record<Node["type"], { label: string; description: strin
   database: { label: "Database", description: "Stores the data" },
   queue: { label: "Queue", description: "Holds jobs for later" },
   worker: { label: "Worker", description: "Does queued jobs" },
+  cdn: { label: "CDN", description: "Serves files near the users" },
+  object_storage: { label: "Object storage", description: "Holds files and images" },
 };

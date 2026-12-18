@@ -337,7 +337,8 @@
   --kind: var(--kind-traffic);
 }
 
-[data-kind="load_balancer"] {
+[data-kind="load_balancer"],
+[data-kind="cdn"] {
   --kind: var(--kind-edge);
 }
 
@@ -346,7 +347,8 @@
   --kind: var(--kind-compute);
 }
 
-[data-kind="database"] {
+[data-kind="database"],
+[data-kind="object_storage"] {
   --kind: var(--kind-data);
 }
 

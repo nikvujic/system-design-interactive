@@ -75,6 +75,17 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
       if (fetchesData) figures.push(["Failed by data", perSecond(m.failedPerSecond)]);
       return figures;
     }
+    case "cdn":
+      return [
+        ["Hit rate", percent(m.hitRate)],
+        ["Answered at the edge", perSecond(m.completedPerSecond)],
+        [
+          "Files kept",
+          `${(m.storedItems ?? 0).toLocaleString("en-US")} / ${node.capacityItems.toLocaleString("en-US")}`,
+        ],
+      ];
+    case "object_storage":
+      return [["Served", perSecond(m.completedPerSecond)]];
     case "cache":
       return [
         ["Hit rate", percent(m.hitRate)],

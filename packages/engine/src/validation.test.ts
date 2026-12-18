@@ -217,6 +217,54 @@ describe("LRU cache with Zipf popularity: Che's approximation", () => {
   }
 });
 
+describe("CDN with Zipf popularity: Che's approximation at the edge", () => {
+  // The edge is an LRU cache in front of the origin, so the share of requests it answers should match
+  // Che's approximation like the cache's. A file is kept only once its first fetch returns, so
+  // requests that miss the same file at once lower it slightly; with a 1 ms origin that is tiny.
+  const items = 10_000;
+  const capacity = 1_000;
+  const parsed = parseDesign({
+    schemaVersion: 2,
+    nodes: [
+      {
+        id: "users",
+        type: "clients",
+        requestsPerSecond: 2_000,
+        dataItems: items,
+        popularitySkew: 1,
+        writeShare: 0,
+      },
+      {
+        id: "edge",
+        type: "cdn",
+        edgeRoundTripMs: 10,
+        cacheableShare: 1,
+        capacityItems: capacity,
+        ttlSeconds: 0,
+      },
+      {
+        id: "origin",
+        type: "server",
+        cores: 64,
+        queueCapacity: 1_000,
+        serviceTime: { kind: "constant", ms: 1 },
+      },
+    ],
+    edges: [
+      { from: "users", to: "edge" },
+      { from: "edge", to: "origin" },
+    ],
+  });
+  if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
+
+  it("answers the share of requests Che's approximation predicts", () => {
+    const result = runDesign(parsed.design, { durationSeconds: 300, seed: 7 });
+    const measured = result.nodes.find((n) => n.id === "edge")!.hitRate!;
+    const expected = cheHitRate(zipfShares(items, 1), capacity);
+    expect(Math.abs(measured - expected) / expected).toBeLessThan(0.03);
+  });
+});
+
 describe("Read replicas: where the work goes", () => {
   // The primary does every write; each replica does every write too (replication) plus its share
   // of the reads. Expected busy share = work per second / cores.
