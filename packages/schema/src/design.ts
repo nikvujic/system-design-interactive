@@ -158,6 +158,45 @@ export const ClientsNodeSchema = z.object({
           "Share of requests that change data, from 0 to 1 (0.1 is 10%), such as placing an order. The rest only read. Only matters with a database.",
       }),
     ),
+  /** How many more times a client sends a request that failed. */
+  retries: z
+    .number()
+    .int()
+    .min(0)
+    .max(5)
+    .default(0)
+    .meta(
+      field({
+        title: "Retries",
+        description:
+          "How many more times a user's app sends a request that failed, before showing the error. Latency is counted from the first try, and only the last try decides whether the request failed.",
+      }),
+    ),
+  /** The wait before the first retry. */
+  retryDelayMs: z
+    .number()
+    .min(1)
+    .max(10_000)
+    .default(100)
+    .meta(
+      field({
+        title: "Retry delay",
+        unit: "ms",
+        description:
+          "How long the app waits after a failure before the first retry. Only matters with retries.",
+      }),
+    ),
+  /** How the wait changes from one retry to the next. */
+  retryBackoff: z
+    .enum(["fixed", "exponential", "exponential_with_jitter"])
+    .default("fixed")
+    .meta(
+      field({
+        title: "Backoff",
+        description:
+          "Fixed: every retry waits the retry delay. Exponential: each wait is twice the one before. Exponential with jitter: each wait is a random time from zero up to that doubled wait, so apps that failed together do not all retry together. Only matters with retries.",
+      }),
+    ),
 });
 
 export const LoadBalancerNodeSchema = z.object({

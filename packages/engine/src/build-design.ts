@@ -53,6 +53,8 @@ export interface BuildObservers {
   onHop?: (request: SimRequest, edgeIndex: number) => void;
   /** Called once per job a worker finishes: "ok", or "rejected" when a node it called refused the work. */
   onJobResult?: (job: SimRequest, outcome: Outcome) => void;
+  /** Called for each rejected try that the client will send again; its final outcome comes later. */
+  onRetry?: (request: SimRequest) => void;
 }
 
 /**
@@ -65,7 +67,7 @@ export function buildDesign(
   design: Design,
   seed: number,
   onClientResult: (request: SimRequest, outcome: Outcome) => void,
-  { particles, onHop, onJobResult }: BuildObservers = {},
+  { particles, onHop, onJobResult, onRetry }: BuildObservers = {},
 ): BuiltDesign {
   /** Indexes in `design.edges` of the connections leaving `id`, in order. */
   const edgesFrom = (id: string) => design.edges.flatMap((edge, index) => (edge.from === id ? [index] : []));
@@ -201,6 +203,10 @@ export function buildDesign(
             // Requests from clients always end at a server.
             if (request.whenFinished) for (const finished of request.whenFinished) finished();
             particles?.done(request, node.id, outcome, sim.now);
+            if (outcome === "rejected" && request.retry?.()) {
+              onRetry?.(request);
+              return;
+            }
             onClientResult(request, outcome);
           },
         );
@@ -347,6 +353,32 @@ export function buildDesign(
         const hasDatabase = design.nodes.some((n) => n.type === "database");
         const writes =
           node.writeShare > 0 && hasDatabase ? createStream(seed, `${node.id}#writes`) : undefined;
+        const retryWaits = node.retries > 0 ? createStream(seed, `${node.id}#retries`) : undefined;
+        /** The wait before retry number `retry` (1 for the first), in microseconds. */
+        const waitBefore = (retry: number): number => {
+          const base = ms(node.retryDelayMs);
+          if (node.retryBackoff === "fixed") return base;
+          const doubled = base * 2 ** (retry - 1);
+          // Full jitter: anywhere from no wait up to the doubled wait.
+          return node.retryBackoff === "exponential" ? doubled : Math.round(retryWaits!.next() * doubled);
+        };
+        /** Sends a try of a request; `tries` counts the ones before it. */
+        const send = (request: SimRequest, tries: number) => {
+          if (retryWaits) {
+            request.retry = () => {
+              if (tries >= node.retries) return false;
+              sim.schedule(waitBefore(tries + 1), () => {
+                // A fresh try of the same request: same item, same send time for measuring latency.
+                const again: SimRequest = { id: request.id, createdAt: request.createdAt };
+                if (request.item !== undefined) again.item = request.item;
+                if (request.write) again.write = true;
+                send(again, tries + 1);
+              });
+              return true;
+            };
+          }
+          deliver(edgeIndex, request);
+        };
         const source = startPoissonSource(
           sim,
           createStream(seed, node.id),
@@ -355,7 +387,7 @@ export function buildDesign(
             if (pickItem) request.item = pickItem(items);
             if (writes && writes.next() < node.writeShare) request.write = true;
             particles?.sample(request, source.ratePerSecond);
-            deliver(edgeIndex, request);
+            send(request, 0);
           },
         );
         sources.set(node.id, source);

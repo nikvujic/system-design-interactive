@@ -23,6 +23,9 @@ describe("form helpers", () => {
       "dataItems",
       "popularitySkew",
       "writeShare",
+      "retries",
+      "retryDelayMs",
+      "retryBackoff",
     ]);
   });
 

@@ -43,6 +43,14 @@ Sandbox allows a "Custom" tier for experiments.
 100,000), their popularity skew (default 1) and the share of requests that write (default 0.1). These defaults
 are initial estimates.
 
+Retries: `retries` (0 to 5, default 0) is how many more times a client sends a request that was rejected,
+`retryDelayMs` (default 100) the wait before the first retry, and `retryBackoff` how later waits grow:
+`fixed` (always the delay), `exponential` (doubling each time) or `exponential_with_jitter` (a random wait
+from zero up to the doubled one, known as full jitter). A retry is a new try of the same request: it goes
+through the whole design again and adds load, its latency is counted from the first try, and only the last
+try decides whether the request failed. Without client timeouts, only rejections are retried; slow answers
+are not. Live runs report the failed tries sent again per second on the clients node.
+
 Output metric that matters most: **client-observed latency and success rate**. This is "what the user feels".
 
 ---

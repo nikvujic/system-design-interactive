@@ -24,6 +24,8 @@ export interface LiveNodeMetrics {
   type: Node["type"];
   /** Clients only: the traffic they currently send, in requests per second. */
   requestsPerSecond?: number;
+  /** Clients that retry, over the window: failed tries sent again, per second. */
+  retriesPerSecond?: number;
   /** Servers, databases and caches, over the window: requests answered and turned away per second. */
   completedPerSecond?: number;
   rejectedPerSecond?: number;
@@ -126,6 +128,8 @@ interface Bucket {
   /** Per connection (index in `design.edges`): requests that travelled it, and of those, rejections. */
   edgeRequests: number[];
   edgeRejected: number[];
+  /** Failed tries sent again, by clients node id. */
+  retries: Map<string, number>;
 }
 
 /**
@@ -162,6 +166,13 @@ export class LiveRun {
           this.currentBucket().edgeRequests[edgeIndex]!++;
           if (request.route) request.route.push(edgeIndex);
           else request.route = [edgeIndex];
+        },
+        onRetry: (request) => {
+          const bucket = this.currentBucket();
+          // The try failed on every connection it travelled, as a final rejection would have.
+          for (const edgeIndex of request.route ?? []) bucket.edgeRejected[edgeIndex]!++;
+          const clients = this.design.edges[request.route![0]!]!.from;
+          bucket.retries.set(clients, (bucket.retries.get(clients) ?? 0) + 1);
         },
       },
     );
@@ -259,6 +270,11 @@ export class LiveRun {
             id: node.id,
             type: node.type,
             requestsPerSecond: this.sources.get(node.id)!.ratePerSecond,
+            ...(node.retries > 0 && {
+              retriesPerSecond: perSecond(
+                window.reduce((sum, bucket) => sum + (bucket.retries.get(node.id) ?? 0), 0),
+              ),
+            }),
           };
         }
         const queue = this.queues.get(node.id);
@@ -411,6 +427,7 @@ export class LiveRun {
       servers,
       edgeRequests: this.design.edges.map(() => 0),
       edgeRejected: this.design.edges.map(() => 0),
+      retries: new Map(),
     });
     if (this.buckets.length > MAX_BUCKETS + 1) this.buckets.shift();
   }

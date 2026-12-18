@@ -27,6 +27,9 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     dataItems: 100_000,
     popularitySkew: 1,
     writeShare: 0.1,
+    retries: 0,
+    retryDelayMs: 100,
+    retryBackoff: "fixed",
   }),
   load_balancer: (id) => ({ id, type: "load_balancer", algorithm: "round_robin" }),
   server: (id) => ({

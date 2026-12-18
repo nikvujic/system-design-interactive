@@ -27,6 +27,11 @@ export interface SimRequest {
    * the target with the fewest requests in progress use it to count them.
    */
   whenFinished?: (() => void)[];
+  /**
+   * Set by clients that retry: called when the request was rejected, and returns true if the
+   * client will send it again, so this outcome is not its final one.
+   */
+  retry?: () => boolean;
 }
 
 export type Outcome = "ok" | "rejected";

@@ -123,9 +123,14 @@ function ClientsNode({ data, id }: Props) {
   const { node } = data;
   if (node.type !== "clients") return null;
   const writes = node.writeShare > 0 ? `${Math.round(node.writeShare * 100)}% writes` : "reads only";
+  const retries = node.retries > 0 ? ` · ${node.retries} ${node.retries === 1 ? "retry" : "retries"}` : "";
   return (
-    <Card node={node} detail={writes} outputs>
-      <Figures left={`${perSecond(m?.requestsPerSecond ?? node.requestsPerSecond)} sent`} />
+    <Card node={node} detail={`${writes}${retries}`} outputs>
+      <Figures
+        left={`${perSecond(m?.requestsPerSecond ?? node.requestsPerSecond)} sent`}
+        right={m?.retriesPerSecond === undefined ? undefined : `${perSecond(m.retriesPerSecond)} retried`}
+        rightBad={(m?.retriesPerSecond ?? 0) > 0}
+      />
     </Card>
   );
 }
@@ -235,7 +240,7 @@ function CacheNode({ data, id }: Props) {
   return (
     <Card
       node={node}
-      detail={`${node.capacityItems.toLocaleString("en-US")} items${node.ttlSeconds > 0 ? ` · expire after ${node.ttlSeconds} s` : ""}${node.onMiss === "first_request_fetches" ? " · coalesced" : ""}`}
+      detail={`${node.capacityItems.toLocaleString("en-US")} items${node.ttlSeconds > 0 ? ` · TTL ${node.ttlSeconds} s` : ""}${node.onMiss === "first_request_fetches" ? " · coalesced" : ""}`}
       heat={heat(m?.utilization)}
       inputs
     >
