@@ -24,6 +24,7 @@ describe("form helpers", () => {
       "popularitySkew",
       "writeShare",
       "networkRoundTripMs",
+      "timeoutMs",
       "retries",
       "retryDelayMs",
       "retryBackoff",

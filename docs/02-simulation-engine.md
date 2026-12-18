@@ -287,7 +287,8 @@ after the warm-up that a replica answered with out-of-date data, over every data
 an exponentially growing one, or a random wait up to the exponential one (full jitter). Each retry is a new try of
 the same request: it goes through the whole design again and adds load. Latency is measured from the first try, and
 only the last try decides whether the request failed; a request still waiting to retry when a run ends counts as
-failed, so long waits cannot hide failures. Without client timeouts, only rejections are retried. The validation
+failed, so long waits cannot hide failures. Rejected tries are retried, and with a client timeout, so are tries that
+took too long; a timed-out try keeps loading the servers, which do not know it was abandoned. The validation
 suite checks that retries cannot raise the number of requests a full server answers (§2.10); behaviour tests check
 that retries which wait out a short burst recover nearly all the requests it refused, far more with jitter than
 with one fixed wait.
@@ -396,6 +397,7 @@ tests check specific behaviors and do not prove correctness for every topology o
 | Load balancer, round robin, 2 equal single-core servers | Each server is an E2/M/1 queue (every second Poisson arrival), mean time from the GI/M/1 result | within 3% |
 | Load balancer, least connections, same servers | Mean time below round robin, above one shared queue (M/M/2) | bounds only |
 | Saturated server (4 cores, 2 ms fixed service) with and without client retries | Throughput c / S = 2,000 per second either way | within 1% |
+| Client timeout T on an M/M/1 queue (μ = 1,000/s; λ = 800/s with T = 10 ms, λ = 500/s with T = 5 ms) | Share timed out = e^−(μ−λ)T, since timed-out requests stay in the queue | within 5%, averaged over 3 seeds |
 | Rate limit (token bucket at 600/s) with 400, 1,000 and 3,000 requests/s offered | Throughput = min(offered, limit) | within 1% |
 | CDN with Zipf + LRU at the edge (a whole design: users → CDN → server) | Che's approximation | within 3% |
 | Cache stampede: one item at λ = 1,000/s, 100 ms fetch, 5 s time to live | 1 + λD = 101 queries per expiry; exactly 1 with request coalescing | within 7%; exact |

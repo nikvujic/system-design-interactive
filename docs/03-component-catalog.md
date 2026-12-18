@@ -39,6 +39,11 @@ Sandbox allows a "Custom" tier for experiments.
 | Timeout | 10 s | Client-side |
 | Retry policy | none | Configurable: count, backoff, jitter |
 
+Timeout: `timeoutMs` (0 to 60,000 ms, default 0, meaning wait for ever) is how long a user's app waits for each
+try. A try that takes longer counts as failed at that moment and is retried if the clients retry; the servers do
+not know and finish the work anyway, so timed-out requests still load them, and a timeout with retries can
+multiply the load on a slow system. The time includes network travel.
+
 Network round trip: `networkRoundTripMs` (0 to 1,000 ms, default 0) is the time a request spends travelling
 from the users to the data center and back. It is added to every request's latency without delaying its
 arrival, so it adds no load ([ADR 0004](adr/0004-cdn-object-storage-and-network-round-trips.md)). With a CDN in
@@ -53,8 +58,8 @@ Retries: `retries` (0 to 5, default 0) is how many more times a client sends a r
 `fixed` (always the delay), `exponential` (doubling each time) or `exponential_with_jitter` (a random wait
 from zero up to the doubled one, known as full jitter). A retry is a new try of the same request: it goes
 through the whole design again and adds load, its latency is counted from the first try, and only the last
-try decides whether the request failed. Without client timeouts, only rejections are retried; slow answers
-are not. Live runs report the failed tries sent again per second on the clients node.
+try decides whether the request failed. Rejected tries are retried, and with a timeout (below), so are tries that
+take too long. Live runs report the failed tries sent again per second on the clients node.
 
 Output metric that matters most: **client-observed latency and success rate**. This is "what the user feels".
 

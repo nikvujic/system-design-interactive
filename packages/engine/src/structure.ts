@@ -9,6 +9,7 @@ const TUNABLE: Record<Node["type"], readonly string[]> = {
     "retryDelayMs",
     "retryBackoff",
     "networkRoundTripMs",
+    "timeoutMs",
   ],
   load_balancer: [],
   server: ["cores", "queueCapacity", "serviceTime"],

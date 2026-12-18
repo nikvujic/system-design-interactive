@@ -174,6 +174,21 @@ export const ClientsNodeSchema = z.object({
           "Time a request spends travelling from the users to the servers' data center and back, added to every request's latency. 0: the users are right next to it. Users in the same country are often 10 to 40 ms away; users on another continent 100 to 250 ms.",
       }),
     ),
+  /** How long a user's app waits for an answer before giving up; 0 waits for ever. */
+  timeoutMs: z
+    .number()
+    .int()
+    .min(0)
+    .max(60_000)
+    .default(0)
+    .meta(
+      field({
+        title: "Timeout",
+        unit: "ms",
+        description:
+          "How long the app waits for an answer before giving up and counting the request as failed (and retrying it, with retries). The servers do not know and keep working on it. 0: wait for ever.",
+      }),
+    ),
   /** How many more times a client sends a request that failed. */
   retries: z
     .number()

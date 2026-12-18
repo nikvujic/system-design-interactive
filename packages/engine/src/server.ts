@@ -24,6 +24,13 @@ export interface SimRequest {
    * It is never refused, waits without taking a connection, and is not counted as served.
    */
   background?: boolean;
+  /** Set once the client has the request's outcome, so a timeout firing later does nothing. */
+  settled?: boolean;
+  /**
+   * Set when the client gave up waiting. The nodes still working on it finish their work, but its
+   * outcome no longer reaches the client, which counted it as failed when it gave up.
+   */
+  timedOut?: boolean;
   /** Set when the request was sampled for animation (see `ParticleSampler`). */
   particleId?: number;
   /** Live runs only: indexes of the connections the request travelled, in order. */

@@ -294,6 +294,45 @@ describe("Rate limit (token bucket): throughput is the smaller of the offered ra
   }
 });
 
+describe("Client timeout on an M/M/1 queue: the share that times out", () => {
+  // In an M/M/1 queue served first come, first served, time in the system is exponential with rate
+  // mu - lambda. Timed-out requests stay in the queue (the server does not know), so the queue is
+  // unchanged, and the share timing out is P(W > T) = exp(-(mu - lambda) T).
+  const mu = 1_000;
+  for (const { lambda, timeoutMs } of [
+    { lambda: 800, timeoutMs: 10 },
+    { lambda: 500, timeoutMs: 5 },
+  ]) {
+    it(`matches exp(-(mu - lambda) T) at lambda = ${lambda}/s with a ${timeoutMs} ms timeout`, () => {
+      const parsed = parseDesign({
+        schemaVersion: 2,
+        nodes: [
+          { id: "users", type: "clients", requestsPerSecond: lambda, writeShare: 0, timeoutMs },
+          {
+            id: "api",
+            type: "server",
+            cores: 1,
+            queueCapacity: 1_000_000,
+            serviceTime: { kind: "exponential", meanMs: 1 },
+          },
+        ],
+        edges: [{ from: "users", to: "api" }],
+      });
+      if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
+      // Waits in a busy queue are strongly correlated, so three long runs are averaged.
+      const seeds = [11, 12, 13];
+      const measured =
+        seeds
+          .map(
+            (seed) => runDesign(parsed.design, { durationSeconds: 600, warmupSeconds: 20, seed }).errorRate,
+          )
+          .reduce((sum, rate) => sum + rate, 0) / seeds.length;
+      const expected = Math.exp(-(mu - lambda) * (timeoutMs / 1000));
+      expect(Math.abs(measured - expected) / expected).toBeLessThan(0.05);
+    });
+  }
+});
+
 describe("Read replicas: where the work goes", () => {
   // The primary does every write; each replica does every write too (replication) plus its share
   // of the reads. Expected busy share = work per second / cores.

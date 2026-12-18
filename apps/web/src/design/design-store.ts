@@ -32,6 +32,7 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     retryDelayMs: 100,
     retryBackoff: "fixed",
     networkRoundTripMs: 0,
+    timeoutMs: 0,
   }),
   load_balancer: (id) => ({ id, type: "load_balancer", algorithm: "round_robin" }),
   server: (id) => ({

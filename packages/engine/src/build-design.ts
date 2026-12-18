@@ -128,6 +128,9 @@ export function buildDesign(
   const finish = (request: SimRequest, nodeId: string, outcome: Outcome) => {
     if (request.whenFinished) for (const finished of request.whenFinished) finished(outcome);
     particles?.done(request, nodeId, outcome, sim.now);
+    // The client already gave up on it and counted it then.
+    if (request.timedOut) return;
+    request.settled = true;
     if (outcome === "rejected" && request.retry?.()) return;
     onClientResult(request, outcome);
   };
@@ -558,10 +561,29 @@ export function buildDesign(
               return true;
             };
           }
+          const travelBefore = request.travel ?? 0;
           const trip = ms(current.networkRoundTripMs);
           if (trip > 0) {
             request.originTrip = trip;
             if (!viaCdn) request.travel = (request.travel ?? 0) + trip;
+          }
+          if (current.timeoutMs > 0) {
+            const limit = ms(current.timeoutMs);
+            const start = sim.now;
+            // This try's time so far: time inside the system plus travel it has gathered on the way.
+            const check = () => {
+              if (request.settled) return;
+              const spent = sim.now - start + (request.travel ?? 0) - travelBefore;
+              if (spent < limit) {
+                sim.schedule(limit - spent, check);
+                return;
+              }
+              request.timedOut = true;
+              request.settled = true;
+              if (request.retry?.()) return;
+              onClientResult(request, "rejected");
+            };
+            sim.schedule(limit, check);
           }
           deliver(edgeIndex, request);
         };
