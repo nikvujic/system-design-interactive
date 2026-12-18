@@ -13,6 +13,7 @@ import { RateLimitWidget } from "./RateLimitWidget";
 import { ReplicationWidget } from "./ReplicationWidget";
 import { RetriesWidget } from "./RetriesWidget";
 import { ShardKeysWidget } from "./ShardKeysWidget";
+import { VersionVectorWidget } from "./VersionVectorWidget";
 
 /** The interactive diagram a lesson step names. */
 export function StepWidget({ widget }: { widget: Widget }): ReactNode {
@@ -43,5 +44,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <PartitionWidget />;
     case "breaker":
       return <BreakerWidget />;
+    case "versionVectors":
+      return <VersionVectorWidget />;
   }
 }

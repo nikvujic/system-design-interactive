@@ -1782,3 +1782,8 @@
 .breaker-open {
   fill: var(--warn);
 }
+
+.vv-vector {
+  background: var(--learn-soft);
+  color: var(--learn);
+}

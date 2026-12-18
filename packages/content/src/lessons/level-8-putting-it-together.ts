@@ -1051,7 +1051,10 @@ The first question is how a message reaches the recipient's app the moment it is
       },
       {
         title: "Two versions of one cart",
-        body: `During a network problem, a customer adds a book on their phone, which reaches one copy, and a lamp on their laptop, which reaches another. Later both copies are reachable again, with different carts.`,
+        body: `During a network problem, a customer adds a book on their phone, which reaches one copy, and a lamp on their laptop, which reaches another. Later both copies are reachable again, with different carts.
+
+Try it on the diagram: add an item on A and another on B, then sync. Each version carries a version vector, a count of the writes each replica had made. Then start over and do the same with last write wins.`,
+        widget: "versionVectors",
         question: {
           prompt: "Why not keep the version with the later timestamp?",
           options: [
