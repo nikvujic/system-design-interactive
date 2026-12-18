@@ -140,6 +140,13 @@ bar shows how close the traffic it passes is to the limit.
 
 Realistic throughput intuition: a typical CRUD API endpoint needs ~2-10 ms CPU per request, so ~400-2,000 RPS per 4 vCPU box.
 
+**Implemented so far:** cores (default 4), queue size (default 100), service time (default median 2 ms, p99 8 ms) and
+a limit on requests in progress (`maxInProgress`, default 0 for none). A request gives its core back while it waits
+for a cache, database or external service, but still counts as in progress, as a thread or connection held open
+does. At the limit, new requests wait in the queue even with idle cores. The inspector offers the limit on servers
+that call something ([ADR 0006](adr/0006-external-services-and-requests-in-progress.md)). A server can call one
+database, one cache, one queue and one external service.
+
 ### Server Group (Auto Scaling Group)
 A server with `replicas` plus scaling policy: target CPU %, min/max instances, cooldown, boot time. Teaches scaling lag.
 
@@ -150,7 +157,7 @@ Per-invocation billing, near-unlimited concurrency, **cold starts** (100 ms-1 s+
 Like a server, but pulls from a queue at its own pace. Configured with concurrency and handlers.
 
 **Implemented so far:** cores (default 2) and job time (default median 20 ms, p99 80 ms). A worker takes jobs from
-exactly one queue, one per core at a time, and may write to one database. A job keeps its core until it is
+exactly one queue, one per core at a time, and may call one external service and write to one database. A job keeps its core until it is
 completely done, including the database write, as a worker thread blocked on a query does (servers, by
 contrast, free the core while waiting). See [ADR 0003](adr/0003-background-work-through-queues.md).
 
@@ -259,6 +266,16 @@ traces go: **Logging** is a planned component (drawn, not simulated). Shipping l
 request path, in batches, so leaving it out of the simulation changes little; a log pipeline that slows
 or blocks requests would be a reason to simulate it later.
 
+### External service
+
+A service run by someone else, such as a payment or email provider. **Implemented so far**
+([ADR 0006](adr/0006-external-services-and-requests-in-progress.md)): servers and workers call it, before their
+database. Settings: response time (default median 150 ms, p99 800 ms), a limit on calls per second (default 0 for
+none, with room for one second's worth at once), the share of calls that fail (default 0), and how long callers
+wait before giving up (`timeoutMs`, default 0 for as long as it takes). It never runs out of room. A call that is
+refused, fails or times out fails the request or job that made it. Live metrics: calls answered, failed and
+refused per second. The default response times are initial estimates.
+
 ---
 
 ## 3.8 Failure modes per component (for chaos & scenarios)
@@ -302,6 +319,7 @@ Displayed as "$/month at this traffic level". Cost is part of every problem's sc
 | CDN | $20 flat; charges for data delivered are not modeled |
 | API gateway | $25 flat; per-request charges are not modeled |
 | Object storage | $25 flat, about 1 TB stored; request and data transfer charges are not modeled |
+| External service | none; providers charge per call, which is not modeled |
 | Load balancer | $20 |
 | Clients | none (they are the users) |
 

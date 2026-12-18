@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 2,
+  "nodes": [
+    {
+      "id": "shoppers",
+      "type": "clients",
+      "requestsPerSecond": 300,
+      "dataItems": 100000,
+      "popularitySkew": 1,
+      "writeShare": 1,
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "lb",
+      "type": "load_balancer",
+      "algorithm": "round_robin",
+      "position": {
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "checkout-1",
+      "type": "server",
+      "cores": 4,
+      "queueCapacity": 50,
+      "maxInProgress": 100,
+      "serviceTime": {
+        "kind": "lognormal",
+        "medianMs": 2,
+        "p99Ms": 8
+      },
+      "position": {
+        "x": 600,
+        "y": -90
+      }
+    },
+    {
+      "id": "checkout-2",
+      "type": "server",
+      "cores": 4,
+      "queueCapacity": 50,
+      "maxInProgress": 100,
+      "serviceTime": {
+        "kind": "lognormal",
+        "medianMs": 2,
+        "p99Ms": 8
+      },
+      "position": {
+        "x": 600,
+        "y": 90
+      }
+    },
+    {
+      "id": "payments",
+      "type": "external_service",
+      "responseTime": {
+        "kind": "lognormal",
+        "medianMs": 150,
+        "p99Ms": 800
+      },
+      "rateLimitPerSecond": 0,
+      "failureShare": 0.01,
+      "timeoutMs": 1000,
+      "position": {
+        "x": 920,
+        "y": -120
+      }
+    },
+    {
+      "id": "orders",
+      "type": "database",
+      "cores": 2,
+      "maxConnections": 100,
+      "readReplicas": 0,
+      "shards": 1,
+      "readTime": {
+        "kind": "lognormal",
+        "medianMs": 0.5,
+        "p99Ms": 2.5
+      },
+      "writeTime": {
+        "kind": "lognormal",
+        "medianMs": 2,
+        "p99Ms": 6
+      },
+      "position": {
+        "x": 920,
+        "y": 120
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "shoppers",
+      "to": "lb"
+    },
+    {
+      "from": "lb",
+      "to": "checkout-1"
+    },
+    {
+      "from": "lb",
+      "to": "checkout-2"
+    },
+    {
+      "from": "checkout-1",
+      "to": "payments"
+    },
+    {
+      "from": "checkout-1",
+      "to": "orders"
+    },
+    {
+      "from": "checkout-2",
+      "to": "payments"
+    },
+    {
+      "from": "checkout-2",
+      "to": "orders"
+    }
+  ]
+}

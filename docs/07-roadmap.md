@@ -57,7 +57,7 @@ what is happening without additional explanation.
 
 **Progress:** the problem format, the content package with its validation tests, problem mode in the editor
 (brief, locks, targets on the tiles, hints), Check solution against the visible and hidden scenarios with
-three seeds, bottleneck detection v1 with a result report, and problems 1 to 20 are built (problem 6 is built
+three seeds, bottleneck detection v1 with a result report, and problems 1 to 21 are built (problem 6 is built
 from scratch). The local check goes
 further than planned: it also runs the hidden scenarios, in the browser. In place of learn cards, the concepts
 are taught by interactive lessons: step-by-step explanations with tasks on the canvas that the app detects,
@@ -68,7 +68,8 @@ Some items from later phases were brought forward because problems and lessons n
 (wave 4), client retries with backoff and jitter, and cache expiry with request coalescing (Phase 4 reliability
 mechanics), each with validation tests. A CDN, object storage and an API gateway with a rate limit (wave 2) are
 simulated too, with a simple network round trip between users and the data center
-([ADR 0004](adr/0004-cdn-object-storage-and-network-round-trips.md)). Other components, such as DNS or a
+([ADR 0004](adr/0004-cdn-object-storage-and-network-round-trips.md)), and so are external services that servers
+and workers call ([ADR 0006](adr/0006-external-services-and-requests-in-progress.md)). Other components, such as DNS or a
 search index, can be drawn as planned components for sketching a system, but are not simulated yet.
 
 ---

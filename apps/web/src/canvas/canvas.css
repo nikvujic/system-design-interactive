@@ -333,7 +333,8 @@
 
 /* ---------- component kinds ---------- */
 /* Each kind of component has its own hue, on its icon and the card's left edge. */
-[data-kind="clients"] {
+[data-kind="clients"],
+[data-kind="external_service"] {
   --kind: var(--kind-traffic);
 }
 

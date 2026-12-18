@@ -31,7 +31,10 @@ export interface LatencySummary {
 export interface NodeResult {
   id: string;
   type: Node["type"];
-  /** Servers, databases and caches: requests answered and turned away, utilization and average requests inside. */
+  /**
+   * Servers, databases and caches: requests answered and turned away, utilization and average requests
+   * inside. External services: calls answered, and calls refused or failed.
+   */
   completed?: number;
   rejected?: number;
   utilization?: number;
@@ -138,10 +141,20 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     else jobs.failed++;
   };
 
-  const { servers, caches, cdns, gateways, replications, shardings, queues, sources, waitingToRetry } =
-    buildDesign(sim, design, options.seed, record, {
-      onJobResult: recordJob,
-    });
+  const {
+    servers,
+    caches,
+    cdns,
+    gateways,
+    externals,
+    replications,
+    shardings,
+    queues,
+    sources,
+    waitingToRetry,
+  } = buildDesign(sim, design, options.seed, record, {
+    onJobResult: recordJob,
+  });
   // Reads counted before the warm-up ends, subtracted at the end so only measured reads count.
   const readsAtWarmup = { reads: 0, staleReads: 0 };
   sim.schedule(warmupEnd, () => {
@@ -206,6 +219,11 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
       const gateway = gateways.get(node.id);
       if (gateway)
         return { id: node.id, type: node.type, completed: gateway.passed, rejected: gateway.refused };
+      const external = externals.get(node.id);
+      if (external) {
+        const { answered, failed, refused } = external.counts;
+        return { id: node.id, type: node.type, completed: answered, rejected: failed + refused };
+      }
       const edge = cdns.get(node.id);
       if (edge) {
         // Requests answered at the edge; the rest went on to the origin.

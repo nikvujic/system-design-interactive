@@ -263,6 +263,31 @@ describe("parseDesign with background work", () => {
     );
   });
 
+  it("lets servers and workers call one external service each, and the service call nothing", () => {
+    const provider = (id: string) => ({
+      id,
+      type: "external_service" as const,
+      responseTime: { kind: "constant" as const, ms: 100 },
+    });
+    const design = backgroundWork();
+    design.nodes.push(provider("payments") as never);
+    design.edges.push({ from: "api", to: "payments" }, { from: "worker-1", to: "payments" });
+    expect(parseDesign(design)).toMatchObject({ ok: true });
+    design.nodes.push(provider("email") as never);
+    design.edges.push(
+      { from: "api", to: "email" },
+      { from: "worker-1", to: "email" },
+      { from: "email", to: "api" },
+    );
+    expect(errorsOf(design)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('Server "api" can connect to only one external service for now'),
+        expect.stringContaining('Worker "worker-1" can connect to only one external service for now'),
+        expect.stringContaining('External service "email" cannot connect to server "api"'),
+      ]),
+    );
+  });
+
   it("lets a worker write to only one database", () => {
     const design = backgroundWork();
     design.nodes.push(database("db-2"));

@@ -34,9 +34,14 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
       ];
       if (fetchesData)
         figures.push(
-          ["Waiting for data", String(m.waitingOnCalls ?? 0)],
-          ["Failed by data", perSecond(m.failedPerSecond)],
+          ["Waiting for calls", String(m.waitingOnCalls ?? 0)],
+          ["Failed calls", perSecond(m.failedPerSecond)],
         );
+      if (node.maxInProgress > 0)
+        figures.push([
+          "In progress",
+          `${(m.inService ?? 0) + (m.waitingOnCalls ?? 0)} / ${node.maxInProgress}`,
+        ]);
       return figures;
     }
     case "database": {
@@ -76,7 +81,7 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
         ["Busy", percent(m.utilization)],
         ["Jobs done", perSecond(m.completedPerSecond)],
       ];
-      if (fetchesData) figures.push(["Failed by data", perSecond(m.failedPerSecond)]);
+      if (fetchesData) figures.push(["Failed calls", perSecond(m.failedPerSecond)]);
       return figures;
     }
     case "cdn":
@@ -92,6 +97,12 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
       return [
         ["Passed on", perSecond(m.completedPerSecond)],
         ["Refused by the limit", perSecond(m.rejectedPerSecond)],
+      ];
+    case "external_service":
+      return [
+        ["Answered", perSecond(m.completedPerSecond)],
+        ["Failed or too slow", perSecond(m.failedPerSecond)],
+        ["Refused by its limit", perSecond(m.rejectedPerSecond)],
       ];
     case "object_storage":
       return [["Served", perSecond(m.completedPerSecond)]];
@@ -316,9 +327,10 @@ export function Inspector({
       <LiveFigures node={node} fetchesData={fetchesData} />
       <div className="section">
         <span className="caption">Settings</span>
-        {editableFields(schema).map(([name, field]) =>
-          renderField([name], field, (node as Record<string, unknown>)[name]),
-        )}
+        {editableFields(schema)
+          // Only a server that waits for calls can fill its limit on requests in progress.
+          .filter(([name]) => name !== "maxInProgress" || fetchesData || limitsProgress(node))
+          .map(([name, field]) => renderField([name], field, (node as Record<string, unknown>)[name]))}
         {errors.get("") && <p className="field-error">{errors.get("")}</p>}
       </div>
       <div className="section" style={{ borderBottom: 0 }}>
@@ -331,6 +343,8 @@ export function Inspector({
     </section>
   );
 }
+
+const limitsProgress = (node: Node) => node.type === "server" && node.maxInProgress > 0;
 
 /** The node's name as a heading that can be edited: applied on Enter or leaving it, put back on Escape. */
 function NameField({ name, onRename }: { name: string; onRename: (name: string) => string | undefined }) {

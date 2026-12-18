@@ -19,12 +19,11 @@ export const SKETCH_KIND: Record<SketchComponent, { label: string; description: 
 };
 
 /**
- * The planned components the palette offers. A CDN, object storage and an API gateway are simulated components now;
- * their planned versions still load and show in older designs, but are no longer offered.
+ * The planned components the palette offers. A CDN, object storage, an API gateway and an external
+ * service are simulated components now; their planned versions still load and show in older designs, but are no longer offered.
  */
-export const DRAWN_ONLY = SKETCH_COMPONENTS.filter(
-  (component) => component !== "cdn" && component !== "objectStorage" && component !== "apiGateway",
-);
+const SIMULATED_NOW = new Set<SketchComponent>(["cdn", "objectStorage", "apiGateway", "externalService"]);
+export const DRAWN_ONLY = SKETCH_COMPONENTS.filter((component) => !SIMULATED_NOW.has(component));
 
 /** The id prefix for a planned component: its name in lower case with dashes, such as "object-storage". */
 export const sketchIdPrefix = (component: SketchComponent) =>

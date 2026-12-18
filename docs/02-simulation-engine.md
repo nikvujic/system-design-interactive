@@ -283,6 +283,12 @@ does not wait behind queued reads, so the lag of a busy replica is overstated he
 the same cost as the original write. A check can require current data: `staleReadShare` is the share of database reads
 after the warm-up that a replica answered with out-of-date data, over every database with replicas.
 
+**Implemented so far: calls to external services.** Servers and workers can call an external service with a
+response time, a rate limit, a share of failing calls and a timeout after which callers give up, and a server can
+limit its requests in progress, so a slow dependency can fill it while its cores are idle
+([ADR 0006](adr/0006-external-services-and-requests-in-progress.md)). Retries and circuit breakers on these calls
+are not simulated yet.
+
 **Implemented so far: client retries.** Clients can retry a rejected request up to five times, after a fixed wait,
 an exponentially growing one, or a random wait up to the exponential one (full jitter). Each retry is a new try of
 the same request: it goes through the whole design again and adds load. Latency is measured from the first try, and

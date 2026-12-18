@@ -70,6 +70,8 @@ export function nodeCost(node: Node): NodeCost {
         monthly: PRICES.objectStorage,
         explanation: `flat ${dollars(PRICES.objectStorage)}, 1 TB`,
       };
+    case "external_service":
+      return { id, monthly: 0, explanation: "billed per call by its provider; not modeled" };
     case "server":
     case "worker":
       return {

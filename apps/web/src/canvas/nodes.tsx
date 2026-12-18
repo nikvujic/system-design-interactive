@@ -46,6 +46,8 @@ function Card(props: {
   node: ComponentNode["data"]["node"];
   detail: string;
   heat?: Heat;
+  /** The state label in place of "Busy" or "Saturated", for trouble that is not load. */
+  trouble?: string;
   inputs?: boolean;
   /** "links": the handle only draws links to planned components, since nothing sends traffic on. */
   outputs?: boolean | "links";
@@ -53,7 +55,8 @@ function Card(props: {
 }) {
   const { id, type } = props.node;
   const locked = nodeLock(useOpenProblem(), id) !== undefined;
-  const state = props.heat === "busy" ? "Busy" : props.heat === "saturated" ? "Saturated" : undefined;
+  const load = props.heat === "busy" ? "Busy" : props.heat === "saturated" ? "Saturated" : undefined;
+  const state = load && (props.trouble ?? load);
   return (
     <div className={`node ${props.heat ?? ""}`} data-kind={type}>
       <QuickActions node={props.node} />
@@ -75,7 +78,7 @@ function Card(props: {
       )}
       {state && (
         <span className="node-state">
-          <Icon name={state === "Busy" ? "warn" : "fail"} small />
+          <Icon name={props.heat === "busy" ? "warn" : "fail"} small />
           {state}
         </span>
       )}
@@ -177,14 +180,11 @@ function ServerNode({ data, id }: Props) {
   const { node } = data;
   if (node.type !== "server") return null;
   const queue = m?.queueLength ?? 0;
+  const limit = node.maxInProgress;
+  const open = (m?.inService ?? 0) + (m?.waitingOnCalls ?? 0);
+  const full = (limit > 0 && open >= limit) || (node.queueCapacity > 0 && queue >= node.queueCapacity);
   return (
-    <Card
-      node={node}
-      detail={cores(node.cores)}
-      heat={heat(m?.utilization, node.queueCapacity > 0 && queue >= node.queueCapacity)}
-      inputs
-      outputs
-    >
+    <Card node={node} detail={cores(node.cores)} heat={heat(m?.utilization, full)} inputs outputs>
       <LoadRows metrics={m} />
       {node.queueCapacity > 0 && (
         <Bar
@@ -193,6 +193,7 @@ function ServerNode({ data, id }: Props) {
           className="queue"
         />
       )}
+      {limit > 0 && <Bar value={open / limit} label={`open ${open}/${limit}`} className="queue" />}
       {data.fetchesData && (
         <Figures
           left={m?.waitingOnCalls === undefined ? "– waiting" : `${m.waitingOnCalls} waiting`}
@@ -399,6 +400,32 @@ function ApiGatewayNode({ data, id }: Props) {
   );
 }
 
+function ExternalServiceNode({ data, id }: Props) {
+  const m = useNodeMetrics(id);
+  const { node } = data;
+  if (node.type !== "external_service") return null;
+  const limit = node.rateLimitPerSecond;
+  const bad = (m?.failedPerSecond ?? 0) + (m?.rejectedPerSecond ?? 0);
+  const answered = m?.completedPerSecond ?? 0;
+  return (
+    <Card
+      node={node}
+      detail={`not yours${limit > 0 ? ` · limit ${limit.toLocaleString("en-US")}/s` : ""}`}
+      // A few failing calls are normal for a service over the internet; from a tenth on it is in trouble.
+      heat={!m ? "idle" : bad > answered ? "saturated" : bad * 9 > answered ? "busy" : "ok"}
+      trouble="Failing"
+      inputs
+      outputs="links"
+    >
+      <Figures
+        left={m?.completedPerSecond === undefined ? "– answered" : `${perSecond(answered)} answered`}
+        right={bad > 0 ? `${perSecond(bad)} failed` : undefined}
+        rightBad
+      />
+    </Card>
+  );
+}
+
 function ObjectStorageNode({ data, id }: Props) {
   const m = useNodeMetrics(id);
   const { node } = data;
@@ -424,4 +451,5 @@ export const nodeTypes = {
   cdn: CdnNode,
   object_storage: ObjectStorageNode,
   api_gateway: ApiGatewayNode,
+  external_service: ExternalServiceNode,
 } satisfies NodeTypes;

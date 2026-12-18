@@ -1,5 +1,6 @@
 import type { Design, Node } from "@sdi/schema";
 import { buildDesign, type CdnEdge, edgeHitRate } from "./build-design";
+import type { ExternalService } from "./external-service";
 import { Histogram } from "./histogram";
 import type { LruCache } from "./lru-cache";
 import type { MessageQueue } from "./message-queue";
@@ -32,7 +33,10 @@ export interface LiveNodeMetrics {
   /** Servers, databases and caches, over the window: requests answered and turned away per second. */
   completedPerSecond?: number;
   rejectedPerSecond?: number;
-  /** Servers and workers, over the window: requests or jobs per second that failed because the cache or database refused them. */
+  /**
+   * Over the window. Servers and workers: requests or jobs per second that failed because something they
+   * called refused or failed them. External services: accepted calls per second that failed or timed out.
+   */
   failedPerSecond?: number;
   /** Servers, databases and caches, over the window: average share of busy cores, from 0 to 1. */
   utilization?: number;
@@ -161,6 +165,7 @@ export class LiveRun {
   private readonly caches: Map<string, LruCache>;
   private readonly cdns: Map<string, CdnEdge>;
   private readonly gateways: Map<string, { passed: number; refused: number }>;
+  private readonly externals: Map<string, ExternalService>;
   private readonly replications: Map<string, Replication>;
   private readonly shardings: Map<string, Sharding>;
   private readonly queues: Map<string, MessageQueue>;
@@ -203,6 +208,7 @@ export class LiveRun {
     this.caches = built.caches;
     this.cdns = built.cdns;
     this.gateways = built.gateways;
+    this.externals = built.externals;
     this.replications = built.replications;
     this.shardings = built.shardings;
     this.queues = built.queues;
@@ -332,6 +338,18 @@ export class LiveRun {
             type: node.type,
             completedPerSecond: perSecond(gateway.passed - start.completed),
             rejectedPerSecond: perSecond(gateway.refused - start.rejected),
+          };
+        }
+        const external = this.externals.get(node.id);
+        if (external) {
+          const { answered, failed, refused } = external.counts;
+          const start = first.servers.get(node.id)!;
+          return {
+            id: node.id,
+            type: node.type,
+            completedPerSecond: perSecond(answered - start.completed),
+            rejectedPerSecond: perSecond(refused - start.rejected),
+            failedPerSecond: perSecond(failed - start.failed),
           };
         }
         const edge = this.cdns.get(node.id);
@@ -493,6 +511,17 @@ export class LiveRun {
         completed: gateway.passed,
         rejected: gateway.refused,
         failed: 0,
+        busyCoreMicros: 0,
+        capacityMicros: 0,
+        hits: 0,
+        misses: 0,
+      });
+    }
+    for (const [id, external] of this.externals) {
+      servers.set(id, {
+        completed: external.counts.answered,
+        rejected: external.counts.refused,
+        failed: external.counts.failed,
         busyCoreMicros: 0,
         capacityMicros: 0,
         hits: 0,

@@ -40,6 +40,7 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     type: "server",
     cores: 4,
     queueCapacity: 100,
+    maxInProgress: 0,
     serviceTime: { kind: "lognormal", medianMs: 2, p99Ms: 8 },
   }),
   database: (id) => ({
@@ -77,6 +78,14 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     ttlSeconds: 3600,
   }),
   api_gateway: (id) => ({ id, type: "api_gateway", rateLimitPerSecond: 0, burst: 100, overheadMs: 1 }),
+  external_service: (id) => ({
+    id,
+    type: "external_service",
+    responseTime: { kind: "lognormal", medianMs: 150, p99Ms: 800 },
+    rateLimitPerSecond: 0,
+    failureShare: 0,
+    timeoutMs: 0,
+  }),
   object_storage: (id) => ({
     id,
     type: "object_storage",
@@ -183,6 +192,7 @@ const ID_PREFIX: Record<NodeKind, string> = {
   cdn: "cdn",
   object_storage: "storage",
   api_gateway: "gateway",
+  external_service: "provider",
 };
 
 /** The first free id like `server-3` for a new node of this kind. */

@@ -8,6 +8,10 @@ export function connectionCarries(design: Design, edge: Edge): string {
   const to = design.nodes.find((node) => node.id === edge.to)?.type;
   if (to === "database") return "Queries: the server asks the database for data, or sends it a change.";
   if (to === "cache") return "Lookups: the server checks the cache before asking the database.";
+  if (to === "external_service")
+    return "Calls to a service run by someone else, whose answer the caller waits for.";
+  if (to === "queue") return "Jobs: work handed over to be done later.";
+  if (to === "worker") return "Jobs taken from the queue, one per free core.";
   return "Requests from users, on their way to be processed.";
 }
 

@@ -66,6 +66,8 @@ export interface ServerConfig {
   cores: number;
   /** Requests that can wait for a free core. Beyond this, new requests are rejected. */
   queueCapacity: number;
+  /** Requests open at once, on a core or waiting for a node they called; beyond this they queue. No limit without it. */
+  maxInProgress?: number;
   /** Draws how long one request takes to process; it may depend on the request, such as reads and writes. */
   serviceTime: (rng: RandomStream, request: SimRequest) => Micros;
   /**
@@ -214,13 +216,15 @@ export class Server {
    * cores start waiting work at once; with fewer cores, running work finishes and no new work starts
    * until fewer than the new number are busy. Utilization counts the cores there were at each moment.
    */
-  reconfigure(changes: Partial<Pick<ServerConfig, "cores" | "queueCapacity" | "serviceTime">>): void {
+  reconfigure(
+    changes: Partial<Pick<ServerConfig, "cores" | "queueCapacity" | "maxInProgress" | "serviceTime">>,
+  ): void {
     if (changes.cores !== undefined && (!Number.isInteger(changes.cores) || changes.cores < 1)) {
       throw new RangeError(`cores must be a positive integer, got ${changes.cores}`);
     }
     this.accumulate();
     this.config = { ...this.config, ...changes };
-    while (this.busyCores < this.config.cores) {
+    while (this.hasRoom) {
       const busy = this.busyCores;
       this.startNext();
       if (this.busyCores === busy) break;
@@ -229,7 +233,7 @@ export class Server {
 
   receive(request: SimRequest): void {
     this.accumulate();
-    if (this.busyCores < this.config.cores) {
+    if (this.hasRoom) {
       this.start(request);
     } else if (request.background) {
       this.waitingBackground++;
@@ -269,6 +273,8 @@ export class Server {
         this.accumulate();
         this.calling--;
         this.settle(request, outcome);
+        // Without a limit on requests in progress, an answer frees nothing a waiting request needs.
+        if (this.config.maxInProgress !== undefined) this.startNext();
       });
     } else {
       this.completed++;
@@ -287,7 +293,7 @@ export class Server {
   /** A core has become free: give it the next waiting request, or say it is free. */
   private startNext(): void {
     // After the cores were reduced, running work drains before anything new starts.
-    if (this.busyCores >= this.config.cores) return;
+    if (!this.hasRoom) return;
     const next = this.waiting.shift();
     if (next !== undefined) {
       if (next.background) this.waitingBackground--;
@@ -295,6 +301,12 @@ export class Server {
     } else {
       this.config.onCoreFree?.();
     }
+  }
+
+  /** Whether another request can start: a core is free and the limit on requests in progress allows it. */
+  private get hasRoom(): boolean {
+    const { cores, maxInProgress = Number.POSITIVE_INFINITY } = this.config;
+    return this.busyCores < cores && this.busyCores + this.calling < maxInProgress;
   }
 
   private get inFlight(): number {

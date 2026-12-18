@@ -12,7 +12,7 @@ const TUNABLE: Record<Node["type"], readonly string[]> = {
     "timeoutMs",
   ],
   load_balancer: [],
-  server: ["cores", "queueCapacity", "serviceTime"],
+  server: ["cores", "queueCapacity", "maxInProgress", "serviceTime"],
   database: ["cores", "maxConnections", "readTime", "writeTime"],
   cache: ["capacityItems", "maxConnections", "lookupTime", "ttlSeconds", "onMiss"],
   queue: ["maxDepth"],
@@ -20,6 +20,7 @@ const TUNABLE: Record<Node["type"], readonly string[]> = {
   cdn: ["edgeRoundTripMs", "cacheableShare", "capacityItems", "ttlSeconds"],
   object_storage: ["responseTime"],
   api_gateway: ["rateLimitPerSecond", "burst", "overheadMs"],
+  external_service: ["responseTime", "rateLimitPerSecond", "failureShare", "timeoutMs"],
 };
 
 /**

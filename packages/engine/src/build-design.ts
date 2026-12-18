@@ -1,4 +1,5 @@
 import type { Design, Node, ServiceTimeSpec } from "@sdi/schema";
+import { ExternalService } from "./external-service";
 import { LruCache } from "./lru-cache";
 import { type Consumer, MessageQueue } from "./message-queue";
 import type { ParticleSampler } from "./particles";
@@ -32,6 +33,8 @@ export interface BuiltDesign {
   shardings: Map<string, Sharding>;
   /** Each API gateway's counts: requests passed on and requests refused by its rate limit. */
   gateways: Map<string, { passed: number; refused: number }>;
+  /** Services run by someone else, which servers and workers call. */
+  externals: Map<string, ExternalService>;
   /** Message queues, by node id. Their workers are in `servers`. */
   queues: Map<string, MessageQueue>;
   sources: Map<string, PoissonSource>;
@@ -166,6 +169,7 @@ export function buildDesign(
   const cacheSettings = new Map<string, { onMiss: string }>();
   const cdns = new Map<string, CdnEdge>();
   const gateways = new Map<string, { passed: number; refused: number }>();
+  const externals = new Map<string, ExternalService>();
   const retune = new Map<string, (node: Node) => void>();
   for (const node of design.nodes) {
     if (node.type === "cache") {
@@ -197,7 +201,7 @@ export function buildDesign(
    * removing are not simulated as work: a real server does them without making the client wait.
    */
   const callFrom = (id: string): ServerConfig["call"] => {
-    const data = dataCallFrom(id);
+    const data = workCallFrom(id);
     const queueEdge = edgeTo(id, "queue");
     if (queueEdge === undefined) return data;
     // A server with a queue hands each request's remaining work to it as a job, then answers the
@@ -215,6 +219,18 @@ export function buildDesign(
     if (!data) return publish;
     return (request, reply) =>
       data(request, (outcome) => (outcome === "ok" ? publish(request, reply) : reply(outcome)));
+  };
+  /**
+   * The calls a server or worker waits for: an external service first, then the database, which saves
+   * or reads what belongs to it. A failed call ends the work there, so nothing is saved for it.
+   */
+  const workCallFrom = (id: string): ServerConfig["call"] => {
+    const data = dataCallFrom(id);
+    const externalEdge = edgeTo(id, "external_service");
+    if (externalEdge === undefined) return data;
+    if (!data) return (request, reply) => ask(externalEdge, request, reply);
+    return (request, reply) =>
+      ask(externalEdge, request, (outcome) => (outcome === "ok" ? data(request, reply) : reply(outcome)));
   };
   /** The database and cache calls a server or worker makes, following cache-aside with a cache. */
   const dataCallFrom = (id: string): ServerConfig["call"] => {
@@ -281,6 +297,7 @@ export function buildDesign(
           {
             cores: node.cores,
             queueCapacity: node.queueCapacity,
+            maxInProgress: node.maxInProgress || undefined,
             serviceTime: toServiceTime(node.serviceTime),
             call: callFrom(node.id),
           },
@@ -294,6 +311,7 @@ export function buildDesign(
           server.reconfigure({
             cores: n.cores,
             queueCapacity: n.queueCapacity,
+            maxInProgress: n.maxInProgress || undefined,
             serviceTime: toServiceTime(n.serviceTime),
           });
         });
@@ -381,7 +399,7 @@ export function buildDesign(
               // Jobs wait in the queue, not in the worker.
               queueCapacity: 0,
               serviceTime: toServiceTime(node.serviceTime),
-              call: dataCallFrom(node.id),
+              call: workCallFrom(node.id),
               holdCoreWhileCalling: true,
               onCoreFree: () => queue.pull(consumer),
             },
@@ -474,6 +492,22 @@ export function buildDesign(
         retune.set(node.id, (n) => {
           if (n.type === "object_storage")
             storage.reconfigure({ serviceTime: toServiceTime(n.responseTime) });
+        });
+        break;
+      }
+      case "external_service": {
+        const settings = (n: typeof node) => ({ ...n, responseTime: toServiceTime(n.responseTime) });
+        const external = new ExternalService(
+          sim,
+          settings(node),
+          createStream(seed, node.id),
+          // "#" cannot appear in a node id, so this stream never coincides with a node's.
+          createStream(seed, `${node.id}#failures`),
+        );
+        externals.set(node.id, external);
+        receivers.set(node.id, (request) => external.receive(request));
+        retune.set(node.id, (n) => {
+          if (n.type === "external_service") external.retune(settings(n));
         });
         break;
       }
@@ -631,6 +665,7 @@ export function buildDesign(
     caches,
     cdns,
     gateways,
+    externals,
     replications,
     shardings,
     queues,

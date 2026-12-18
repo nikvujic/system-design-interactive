@@ -294,6 +294,72 @@ describe("Rate limit (token bucket): throughput is the smaller of the offered ra
   }
 });
 
+describe("A server's in-progress limit against the Erlang B formula", () => {
+  // Requests that hold one of N places while an outside service answers, with nowhere to wait, are the
+  // classic loss system: the share refused is B(N, a) with a = arrival rate x holding time, whatever
+  // the distribution of the holding time. Tabulated values: B(10, 10) = 0.2146, B(20, 15) = 0.0456.
+  for (const { places, rate, expected } of [
+    { places: 10, rate: 100, expected: 0.2146 },
+    { places: 20, rate: 150, expected: 0.0456 },
+  ]) {
+    it(`refuses ${expected} with ${places} places and ${rate / 10} erlangs`, () => {
+      const parsed = parseDesign({
+        schemaVersion: 2,
+        nodes: [
+          { id: "users", type: "clients", requestsPerSecond: rate, writeShare: 0 },
+          {
+            id: "api",
+            type: "server",
+            cores: 64,
+            queueCapacity: 0,
+            maxInProgress: places,
+            serviceTime: { kind: "constant", ms: 0.001 },
+          },
+          { id: "provider", type: "external_service", responseTime: { kind: "exponential", meanMs: 100 } },
+        ],
+        edges: [
+          { from: "users", to: "api" },
+          { from: "api", to: "provider" },
+        ],
+      });
+      if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
+      const result = runDesign(parsed.design, { durationSeconds: 2000, warmupSeconds: 10, seed: 6 });
+      expect(Math.abs(result.errorRate - expected)).toBeLessThan(0.005);
+    });
+  }
+});
+
+describe("A caller's timeout on an outside service", () => {
+  it("fails exp(-T / mean) of the calls when response times are exponential", () => {
+    const parsed = parseDesign({
+      schemaVersion: 2,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: 200, writeShare: 0 },
+        {
+          id: "api",
+          type: "server",
+          cores: 8,
+          queueCapacity: 100,
+          serviceTime: { kind: "constant", ms: 1 },
+        },
+        {
+          id: "provider",
+          type: "external_service",
+          responseTime: { kind: "exponential", meanMs: 100 },
+          timeoutMs: 200,
+        },
+      ],
+      edges: [
+        { from: "users", to: "api" },
+        { from: "api", to: "provider" },
+      ],
+    });
+    if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
+    const result = runDesign(parsed.design, { durationSeconds: 600, warmupSeconds: 5, seed: 6 });
+    expect(Math.abs(result.errorRate - Math.exp(-2))).toBeLessThan(0.005);
+  });
+});
+
 describe("Client timeout on an M/M/1 queue: the share that times out", () => {
   // In an M/M/1 queue served first come, first served, time in the system is exponential with rate
   // mu - lambda. Timed-out requests stay in the queue (the server does not know), so the queue is

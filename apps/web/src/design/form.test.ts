@@ -7,6 +7,7 @@ const server: Node = {
   type: "server",
   cores: 4,
   queueCapacity: 100,
+  maxInProgress: 0,
   serviceTime: { kind: "lognormal", medianMs: 2, p99Ms: 8 },
   position: { x: 1, y: 2 },
 };
@@ -16,6 +17,7 @@ describe("form helpers", () => {
     expect(editableFields(nodeJsonSchema("server")).map(([name]) => name)).toEqual([
       "cores",
       "queueCapacity",
+      "maxInProgress",
       "serviceTime",
     ]);
     expect(editableFields(nodeJsonSchema("clients")).map(([name]) => name)).toEqual([

@@ -18,6 +18,8 @@ export {
   DraftDesignSchema,
   type Edge,
   EdgeSchema,
+  type ExternalServiceNode,
+  ExternalServiceNodeSchema,
   type FieldMeta,
   type JsonSchema,
   type LoadBalancerNode,

@@ -5,6 +5,7 @@ import { designCost, formatMonthly, nodeCost, PRICES } from "./cost";
 const server = (id: string, cores: number): Node => ({
   id,
   type: "server",
+  maxInProgress: 0,
   cores,
   queueCapacity: 100,
   serviceTime: { kind: "constant", ms: 2 },

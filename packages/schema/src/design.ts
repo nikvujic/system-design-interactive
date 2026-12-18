@@ -268,6 +268,21 @@ export const ServerNodeSchema = z.object({
           "Requests that can wait for a free core. When the queue is full, new requests are rejected.",
       }),
     ),
+  /** Requests it has open at once, worked on or waiting for a node it calls; 0 means no limit. */
+  maxInProgress: z
+    .number()
+    .int()
+    .min(0)
+    .max(1_000_000)
+    .default(0)
+    .meta(
+      field({
+        title: "Max in progress",
+        unit: "requests",
+        description:
+          "Requests it can have open at once: worked on, or waiting for an answer from something it calls. Each one holds a thread or memory, so real servers have such a limit. When it is reached, new requests wait in the queue. 0: no limit.",
+      }),
+    ),
   serviceTime: ServiceTimeSchema,
 });
 
@@ -590,6 +605,65 @@ export const ObjectStorageNodeSchema = z.object({
   ),
 });
 
+/**
+ * A service run by someone else that servers and workers call over the internet, such as a payment or
+ * email provider. It has room for any number of calls but may be slow, refuse calls above an agreed
+ * rate, or fail, and nothing in the design can make it faster.
+ */
+export const ExternalServiceNodeSchema = z.object({
+  ...NodeBase,
+  type: z.literal("external_service"),
+  responseTime: ServiceTimeSchema.meta(
+    field({
+      title: "Response time",
+      description: "How long it takes to answer a call, including the trip there and back.",
+    }),
+  ),
+  /** Calls per second it accepts, with a burst of one second's worth; 0 means no limit. */
+  rateLimitPerSecond: z
+    .number()
+    .int()
+    .min(0)
+    .max(1_000_000)
+    .default(0)
+    .meta(
+      field({
+        title: "Rate limit",
+        unit: "calls/s",
+        description:
+          "Calls per second it accepts from you; it refuses the rest at once, and the work that made them fails. 0: no limit.",
+      }),
+    ),
+  /** Share of accepted calls that end in an error, from 0 to 1. */
+  failureShare: z
+    .number()
+    .min(0)
+    .max(1)
+    .default(0)
+    .meta(
+      field({
+        title: "Failing calls",
+        description:
+          "The share of calls it answers with an error, such as 0.05 for one in twenty. Set it to 1 to see what an outage does.",
+      }),
+    ),
+  /** How long callers wait for an answer before they give up and fail; 0 means as long as it takes. */
+  timeoutMs: z
+    .number()
+    .int()
+    .min(0)
+    .max(600_000)
+    .default(0)
+    .meta(
+      field({
+        title: "Callers give up after",
+        unit: "ms",
+        description:
+          "How long your servers and workers wait for an answer. After that the call counts as failed and they move on. 0: they wait as long as it takes.",
+      }),
+    ),
+});
+
 export const NodeSchema = z.discriminatedUnion("type", [
   ClientsNodeSchema,
   LoadBalancerNodeSchema,
@@ -601,20 +675,22 @@ export const NodeSchema = z.discriminatedUnion("type", [
   CdnNodeSchema,
   ObjectStorageNodeSchema,
   ApiGatewayNodeSchema,
+  ExternalServiceNodeSchema,
 ]);
 
 /** Which node types each node type can send requests to. */
 const SENDS_TO: Record<Node["type"], readonly Node["type"][]> = {
   clients: ["load_balancer", "server", "cdn", "object_storage", "api_gateway"],
   load_balancer: ["load_balancer", "server"],
-  server: ["cache", "database", "queue"],
+  server: ["cache", "database", "queue", "external_service"],
   database: [],
   cache: [],
   queue: ["worker"],
-  worker: ["database"],
+  worker: ["database", "external_service"],
   cdn: ["load_balancer", "server", "object_storage", "api_gateway"],
   object_storage: [],
   api_gateway: ["load_balancer", "server"],
+  external_service: [],
 };
 
 /** Whether a connection between these node types is allowed. Used by validation and the editor. */
@@ -633,6 +709,7 @@ const TYPE_NAME: Record<Node["type"], string> = {
   cdn: "CDN",
   object_storage: "object storage",
   api_gateway: "API gateway",
+  external_service: "external service",
 };
 
 export const EdgeSchema = z.object({ from: NodeId, to: NodeId });
@@ -906,6 +983,13 @@ export const DesignSchema = z
             path,
           });
         }
+        if (callsTo(node.id, "external_service") > 1) {
+          ctx.addIssue({
+            code: "custom",
+            message: `Worker "${node.id}" can connect to only one external service for now`,
+            path,
+          });
+        }
       }
       if (node.type === "server") {
         const databases = callsTo(node.id, "database");
@@ -914,6 +998,7 @@ export const DesignSchema = z
           ["database", databases],
           ["cache", caches],
           ["queue", callsTo(node.id, "queue")],
+          ["external service", callsTo(node.id, "external_service")],
         ] as const) {
           if (calls > 1) {
             ctx.addIssue({
@@ -984,6 +1069,7 @@ export type WorkerNode = z.infer<typeof WorkerNodeSchema>;
 export type CdnNode = z.infer<typeof CdnNodeSchema>;
 export type ObjectStorageNode = z.infer<typeof ObjectStorageNodeSchema>;
 export type ApiGatewayNode = z.infer<typeof ApiGatewayNodeSchema>;
+export type ExternalServiceNode = z.infer<typeof ExternalServiceNodeSchema>;
 export type Node = z.infer<typeof NodeSchema>;
 export type Annotation = z.infer<typeof AnnotationSchema>;
 export type Edge = z.infer<typeof EdgeSchema>;
@@ -1041,6 +1127,7 @@ export function nodeJsonSchema(type: Node["type"]): JsonSchema {
     cdn: CdnNodeSchema,
     object_storage: ObjectStorageNodeSchema,
     api_gateway: ApiGatewayNodeSchema,
+    external_service: ExternalServiceNodeSchema,
   }[type];
   return z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as JsonSchema;
 }

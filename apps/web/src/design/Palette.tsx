@@ -26,10 +26,12 @@ const GROUPS: { title: string; kinds: NodeKind[] }[] = [
   { title: "Compute", kinds: ["server"] },
   { title: "Data", kinds: ["cache", "database", "object_storage"] },
   { title: "Background work", kinds: ["queue", "worker"] },
+  { title: "Outside", kinds: ["external_service"] },
 ];
 
 /** What a component costs per month with its starting settings. */
 function startingPrice(kind: NodeKind): string {
+  if (kind === "external_service") return "per call";
   const monthly = nodeCost(startingNode(kind, kind)).monthly;
   return monthly === 0 ? "free" : formatMonthly(monthly).replace("/month", "");
 }
