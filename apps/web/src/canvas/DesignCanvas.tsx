@@ -54,10 +54,15 @@ export interface DesignEditing {
 /** Every canvas node component: components of the design and annotations. */
 const nodeTypes = { ...componentTypes, ...annotationTypes };
 
+/**
+ * How far the canvas zooms out. Low enough that a design seven or eight columns wide still fits a
+ * laptop screen whole; the cards are small then, but the shape of the design is visible.
+ */
+const MIN_ZOOM = 0.25;
 /** Fitting a small design into view zooms in no further than this, so its cards keep a normal size. */
 const MAX_FIT_ZOOM = 1.1;
 // A plain number would be read as pixels and rounded down, so the margin is given with its unit.
-const FIT_OPTIONS: FitViewOptions = { padding: "40px", maxZoom: MAX_FIT_ZOOM };
+const FIT_OPTIONS: FitViewOptions = { padding: "40px", maxZoom: MAX_FIT_ZOOM, minZoom: MIN_ZOOM };
 
 /** Where a dropped card goes, relative to the pointer: centered across, the pointer on its title row. */
 const DROP_OFFSET = { x: 100, y: 20 };
@@ -264,6 +269,7 @@ export const DesignCanvas = memo(function DesignCanvas({
           forceColorMode="dark"
           fitView
           fitViewOptions={FIT_OPTIONS}
+          minZoom={MIN_ZOOM}
           onMoveStart={(event) => {
             // Moves without an event are fits, or the zoom buttons, which mark the view themselves.
             if (event) userMovedView.current = true;
