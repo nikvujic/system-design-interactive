@@ -806,4 +806,156 @@ The first question is how a message reaches the recipient's app the moment it is
       },
     ],
   },
+  {
+    id: "lesson-33-payments",
+    title: "Case study: payments without double charges",
+    level: 8,
+    summary:
+      "Charging a card exactly once when networks time out, requests repeat and servers crash halfway.",
+    concepts: ["case-study", "idempotency", "transactions", "delivery-guarantees", "interviews"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "The timeout that matters most",
+        body: `"Design the checkout for an online shop." Most of it is ordinary, but one moment is not: the shop's payment service asks an outside card processor to charge the customer, and after 10 seconds there is still no answer.`,
+        question: {
+          prompt: "The request to charge the card timed out. What do you know?",
+          options: [
+            {
+              text: "Nothing about the outcome: the charge may have failed, or succeeded with the answer lost on the way back.",
+              correct: true,
+              explanation:
+                "A [[timeout]] only says no answer arrived in time. Treating it as a failure and charging again risks charging twice; treating it as success risks shipping unpaid orders. The design has to find out, or make a repeat harmless.",
+            },
+            {
+              text: "The charge failed, so it is safe to try again.",
+              correct: false,
+              explanation:
+                "The processor may have charged the card and only the reply was lost. A plain retry would then charge the customer a second time.",
+            },
+            {
+              text: "The charge succeeded, because the processor received the request.",
+              correct: false,
+              explanation:
+                "The request may have been lost on the way there, or rejected; there is no way to tell from silence.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Making a repeat harmless",
+        body: `The usual answer is an **idempotency key**: a unique value sent with the charge request. The processor remembers each key it has seen with its result, and a request repeating a known key gets the stored result back instead of a second charge. That makes the request [[idempotency|idempotent]], so the payment service can safely [[retry]] after a timeout.`,
+        question: {
+          prompt: "When should the idempotency key for a payment be created?",
+          options: [
+            {
+              text: "Once, when the payment attempt is created, and stored so every retry of that attempt sends the same key.",
+              correct: true,
+              explanation:
+                "The key names the intended payment, not one request. Storing it with the order before the first call means even a payment service that crashes and restarts retries with the same key.",
+            },
+            {
+              text: "Fresh for every request, so each one is unique.",
+              correct: false,
+              explanation:
+                "Then a retry looks like a brand-new payment to the processor, which charges again: exactly what the key was meant to prevent.",
+            },
+            {
+              text: "After the charge succeeds, to record it.",
+              correct: false,
+              explanation:
+                "By then it is too late: the key has to travel with the request that might be repeated.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Two copies at the same moment",
+        body: `The shop's own API accepts idempotency keys from its apps too, because phones retry when a network drops. A customer taps "Pay" and the app, unsure whether the first tap went through, sends the same request again 50 ms later. Two servers receive the two copies at almost the same time.`,
+        question: {
+          prompt:
+            'Both servers check "have we seen this key?", both find no, and both charge. How is this prevented?',
+          options: [
+            {
+              text: "Insert the key first, in a table where keys must be unique, marked as in progress. Only the server whose insert succeeds goes on to charge.",
+              correct: true,
+              explanation:
+                "Checking and then acting is the same gap as a [[lostUpdate|lost update]]. A unique constraint makes claiming the key a single step: the second insert fails, and that server waits for the first one's result or reports that the payment is in progress.",
+            },
+            {
+              text: "Check for the key twice before charging.",
+              correct: false,
+              explanation:
+                "Both servers can check twice before either one writes; more reads never close the gap.",
+            },
+            {
+              text: "Ask apps never to retry.",
+              correct: false,
+              explanation:
+                "Then a dropped connection leaves the customer not knowing whether they paid. Retries are needed; the server must make them safe.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Recording money",
+        body: `Payment systems usually keep a **ledger**: an append-only list of entries, each moving an amount from one account to another. A customer's payment is one entry debiting the customer and crediting the shop. A refund is a new entry going the other way, never an edit of the old one. A balance is the sum of an account's entries.`,
+        question: {
+          prompt: "Why add entries instead of updating a balance column in place?",
+          options: [
+            {
+              text: "Every change stays on record: balances can be recomputed and checked, and a mistake is fixed by a new entry that shows what happened.",
+              correct: true,
+              explanation:
+                "With only a balance column, a bug or a lost update silently changes money and leaves no trace. An append-only record lets the system, auditors and support staff see how every balance came about.",
+            },
+            {
+              text: "Appending is the only way to store money values exactly.",
+              correct: false,
+              explanation:
+                "Exact amounts come from storing whole cents (or decimals), not floating point; that applies to either design.",
+            },
+            {
+              text: "It uses less storage.",
+              correct: false,
+              explanation: "It uses more; the history is worth the space.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Telling the rest of the system",
+        body: `Once a payment succeeds, the warehouse must hear about it through a [[messageQueue|message queue]]. The payment service records the payment in its database and publishes a "paid" message. A crash can happen between those two steps.`,
+        question: {
+          prompt:
+            "How can the record and the message never disagree, even if the service crashes between them?",
+          options: [
+            {
+              text: "Write the message into an outbox table in the same transaction as the payment; a separate process publishes outbox rows and marks them sent.",
+              correct: true,
+              explanation:
+                "The [[transaction]] makes the payment and its message appear together or not at all. If the publisher crashes after sending but before marking a row, it sends again, so delivery is [[atLeastOnce|at least once]] and the warehouse ignores messages it has already handled.",
+            },
+            {
+              text: "Publish the message first, then record the payment.",
+              correct: false,
+              explanation:
+                "A crash after publishing leaves the warehouse shipping an order whose payment was never recorded.",
+            },
+            {
+              text: "Record the payment, then publish, and retry publishing if it fails.",
+              correct: false,
+              explanation:
+                "Retrying covers a failed publish, but not a crash right after the record is saved: the retry dies with the process, and the message is never sent.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Checking against the outside world",
+        body: `Even with all of this, the shop's records and the processor's can drift apart: a bug, a manual refund made in the processor's dashboard, a charge that was never confirmed. So payment systems run **reconciliation**: regularly comparing their ledger with the processor's settlement reports and flagging every difference for a fix. In an interview, mentioning reconciliation shows you expect failures that no single mechanism prevents.`,
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));
