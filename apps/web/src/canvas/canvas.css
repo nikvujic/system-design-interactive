@@ -243,12 +243,17 @@
   border: 1px dashed var(--line-control);
   background: var(--bg-canvas);
   color: var(--text-muted);
+  text-align: center;
   white-space: nowrap;
   pointer-events: none;
 }
 
+/* Under the rate rather than beside it, so the label stays narrow enough for short connections. */
 .edge-label .bad {
+  display: block;
   color: var(--danger);
+  line-height: 13px;
+  padding-bottom: 1px;
 }
 
 /* ---------- selected node's toolbar ---------- */
