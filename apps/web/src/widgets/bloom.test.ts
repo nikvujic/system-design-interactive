@@ -23,6 +23,15 @@ describe("Bloom filter", () => {
     expect(lookUp(filter, "only").positions).toHaveLength(3);
   });
 
+  it("keeps every position inside the filter", () => {
+    const filter = buildBloomFilter([], 80, 8);
+    for (let i = 0; i < 500; i++)
+      for (const position of lookUp(filter, `name-${i}`).positions) {
+        expect(position).toBeGreaterThanOrEqual(0);
+        expect(position).toBeLessThan(80);
+      }
+  });
+
   it("gives false positives close to the textbook estimate (1 - e^(-kn/m))^k", () => {
     // 256 bits, 3 hash functions, 40 items: (1 - e^(-0.469))^3 ≈ 5.2%.
     const share = falsePositiveShare(buildBloomFilter(names, 256, 3));

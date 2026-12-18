@@ -11,7 +11,8 @@ export interface BloomFilter {
  */
 function positionsOf(item: string, size: number, hashes: number): number[] {
   const h1 = hash32(item);
-  const h2 = hash32(`${item}#`) | 1;
+  // Odd, so the positions step through the whole filter; `>>> 0` keeps it unsigned after the `|`.
+  const h2 = (hash32(`${item}#`) | 1) >>> 0;
   return Array.from({ length: hashes }, (_, i) => (h1 + i * h2) % size);
 }
 
