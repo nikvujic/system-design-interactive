@@ -74,6 +74,22 @@ describe("findBottleneck", () => {
     });
   });
 
+  it("names an API gateway whose rate limit refuses requests", () => {
+    const limited = design({
+      schemaVersion: 2,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: 2000, writeShare: 0 },
+        { id: "gateway", type: "api_gateway", rateLimitPerSecond: 1500, burst: 100, overheadMs: 0 },
+        server("api", 8),
+      ],
+      edges: [
+        { from: "users", to: "gateway" },
+        { from: "gateway", to: "api" },
+      ],
+    });
+    expect(findBottleneck(run(limited))).toMatchObject({ nodeId: "gateway", kind: "rejecting" });
+  });
+
   it("finds nothing in a design with room to spare", () => {
     // Two servers about 60% busy.
     const two = [

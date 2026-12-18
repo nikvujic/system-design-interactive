@@ -54,6 +54,12 @@ describe("describeBottleneck", () => {
       describeBottleneck({ nodeId: "api-1", kind: "saturated", utilization: 0.93, rejected: 0 }),
     ).toContain("api-1 was 93% busy");
   });
+
+  it("leaves out how busy a node was when it has no cores, such as a gateway refusing over its limit", () => {
+    expect(describeBottleneck({ nodeId: "gateway", kind: "rejecting", utilization: 0, rejected: 500 })).toBe(
+      "gateway turned requests away, so they failed.",
+    );
+  });
 });
 
 describe("runCheck", () => {

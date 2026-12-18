@@ -36,7 +36,8 @@ const BUSY = 0.7;
  */
 export function findBottleneck(run: { nodes: readonly NodeLoad[] }): Bottleneck | undefined {
   const loads = run.nodes
-    .filter((node) => node.utilization !== undefined)
+    // A node with no cores to be busy, such as an API gateway, still counts when it refuses requests.
+    .filter((node) => node.utilization !== undefined || (node.rejected ?? 0) > 0)
     .map((node) => ({
       nodeId: node.id,
       utilization: Math.max(node.utilization ?? 0, node.replicas?.utilization ?? 0),

@@ -26,12 +26,16 @@ export class TokenBucket {
     return true;
   }
 
-  /** Changes the rate and size from `now` on, keeping the tokens saved so far (up to the new size). */
+  /**
+   * Changes the rate and size from `now` on, keeping the tokens saved so far (up to the new size). A
+   * rate of 0 means no limit, so a limit switched back on starts full, like a new one.
+   */
   retune(ratePerSecond: number, size: number, now: Micros): void {
     this.refill(now);
+    const switchedOn = this.ratePerSecond === 0 && ratePerSecond > 0;
     this.ratePerSecond = ratePerSecond;
     this.size = size;
-    this.tokens = Math.min(this.tokens, size);
+    this.tokens = switchedOn ? size : Math.min(this.tokens, size);
   }
 
   private refill(now: Micros): void {

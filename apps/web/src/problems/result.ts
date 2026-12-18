@@ -35,6 +35,8 @@ export function describeBottleneck(bottleneck: Bottleneck): string {
   const busy = `${Math.round(bottleneck.utilization * 100)}% busy`;
   switch (bottleneck.kind) {
     case "rejecting":
+      // A node without cores, such as an API gateway at its rate limit, refuses by rule, not for lack of room.
+      if (bottleneck.utilization === 0) return `${bottleneck.nodeId} turned requests away, so they failed.`;
       return `${bottleneck.nodeId} turned requests away (${busy}): it had no room left for them, so they failed.`;
     case "saturated":
       return `${bottleneck.nodeId} was ${busy}, so requests waited in its queue and the slowest ones took much longer.`;
