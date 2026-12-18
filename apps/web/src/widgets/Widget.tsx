@@ -19,6 +19,7 @@ import { RateLimitWidget } from "./RateLimitWidget";
 import { ReplicationWidget } from "./ReplicationWidget";
 import { RetriesWidget } from "./RetriesWidget";
 import { ShardKeysWidget } from "./ShardKeysWidget";
+import { TailWidget } from "./TailWidget";
 import { VersionVectorWidget } from "./VersionVectorWidget";
 
 /** The interactive diagram a lesson step names. */
@@ -64,5 +65,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <MigrationWidget />;
     case "bulkhead":
       return <BulkheadWidget />;
+    case "tail":
+      return <TailWidget />;
   }
 }

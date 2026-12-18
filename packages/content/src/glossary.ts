@@ -335,6 +335,26 @@ export const GLOSSARY = {
     definition:
       "How long one request takes, from the moment it is sent until its answer arrives. It includes any time spent waiting in queues.",
   },
+  tailLatency: {
+    term: "Tail latency",
+    definition:
+      "The latency of the slowest requests, such as the p99 or p99.9, rather than the typical one. It decides how the worst-served users experience a service.",
+  },
+  hedgedRequest: {
+    term: "Hedged request",
+    definition:
+      "A second copy of a call, sent to another replica when the first has not answered in the usual time; whichever answers first is used. It trims the slow tail for a little extra load.",
+  },
+  observability: {
+    term: "Observability",
+    definition:
+      "How well a system's behaviour can be understood from what it reports: metrics (numbers over time), logs (records of events) and traces (one request's path through every service).",
+  },
+  distributedTrace: {
+    term: "Distributed trace",
+    definition:
+      "The record of one request's path through every service it touched, with how long each step took, so a slow request can be traced to the step that made it slow.",
+  },
   percentile: {
     term: "Percentile",
     definition:

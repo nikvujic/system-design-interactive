@@ -1949,3 +1949,16 @@
 .figure-table td.bad {
   color: var(--danger);
 }
+
+.widget-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: var(--space-2);
+}
+
+.widget-slider input[type="range"] {
+  width: 100%;
+  max-width: 320px;
+  accent-color: var(--learn);
+}
