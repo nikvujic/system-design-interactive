@@ -21,7 +21,7 @@ import {
   TaskBanner,
 } from "./lessons/LessonPanel";
 import { useCurrentStep } from "./lessons/use-lesson-step";
-import { keepsLocks, nodeLock } from "./problems/locks";
+import { keepsLocks, keepsName, nodeLock } from "./problems/locks";
 import { ProblemList, ProblemPanel } from "./problems/ProblemPanel";
 import { ResultSheet } from "./problems/ResultSheet";
 import { useCheck } from "./problems/use-check";
@@ -269,6 +269,11 @@ export function App() {
             onCollapse={useLayoutStore.getState().setRightCollapsed}
             onChange={updateNode}
             onDelete={(id) => editing.remove([id], [])}
+            onRename={
+              selected && !keepsName(openLesson ?? problem, selected.id)
+                ? (id, name) => useDesignStore.getState().renameNode(id, name)
+                : undefined
+            }
             onDeleteEdge={(key) => editing.remove([], [key])}
             note={
               choosing &&

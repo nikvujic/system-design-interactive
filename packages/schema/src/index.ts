@@ -19,6 +19,7 @@ export {
   type LoadBalancerNode,
   LoadBalancerNodeSchema,
   type Node,
+  NodeIdSchema,
   NodeSchema,
   nodeJsonSchema,
   type ParseResult,

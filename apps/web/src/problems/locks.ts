@@ -1,4 +1,4 @@
-import type { Node, Problem } from "@sdi/schema";
+import type { Design, Lesson, Node, Problem } from "@sdi/schema";
 
 /**
  * What a problem fixes about a node: `"node"` when the whole node is set by the problem (it cannot be
@@ -29,4 +29,19 @@ export function keepsLocks(problem: Problem | undefined, before: Node, after: No
       JSON.stringify((before as Record<string, unknown>)[field]) ===
         JSON.stringify((after as Record<string, unknown>)[field]),
   );
+}
+
+/**
+ * Whether a node keeps its name: it comes with the open lesson or problem (its starting design, a
+ * step's design or a task's example), whose steps and locks may refer to it by name. Components the
+ * learner adds, and everything in the sandbox, can be renamed.
+ */
+export function keepsName(source: Lesson | Problem | undefined, nodeId: string): boolean {
+  if (!source) return false;
+  const steps = "guide" in source ? source.guide : source.steps;
+  const designs: (Design | undefined)[] = [
+    source.startingDesign,
+    ...steps.flatMap((step) => [step.design, step.task?.example]),
+  ];
+  return designs.some((design) => design?.nodes.some((node) => node.id === nodeId));
 }

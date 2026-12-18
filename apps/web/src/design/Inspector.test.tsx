@@ -85,3 +85,36 @@ describe("Inspector number fields", () => {
     }
   });
 });
+
+describe("Inspector name", () => {
+  const withRename = (onRename?: (name: string) => string | undefined) =>
+    render(
+      <LiveStoreContext value={new LiveStore()}>
+        <Inspector
+          node={database}
+          fetchesData={false}
+          onChange={() => {}}
+          onDelete={() => {}}
+          onRename={onRename}
+        />
+      </LiveStoreContext>,
+    );
+
+  it("renames on Enter and shows why a name is refused", () => {
+    const onRename = vi.fn((name: string) => (name === "taken" ? "Already used" : undefined));
+    withRename(onRename);
+    const name = screen.getByRole("textbox", { name: "Name" });
+    fireEvent.change(name, { target: { value: "orders-db" } });
+    fireEvent.keyDown(name, { key: "Enter" });
+    expect(onRename).toHaveBeenLastCalledWith("orders-db");
+    fireEvent.change(name, { target: { value: "taken" } });
+    fireEvent.keyDown(name, { key: "Enter" });
+    expect(screen.getByText("Already used")).toBeTruthy();
+  });
+
+  it("shows the name as plain text when it is kept", () => {
+    withRename(undefined);
+    expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "db" })).toBeTruthy();
+  });
+});

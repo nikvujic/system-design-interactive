@@ -4,6 +4,7 @@ import {
   DESIGN_SCHEMA_VERSION,
   type Design,
   type Node,
+  NodeIdSchema,
   parseDraftDesign,
   type SketchComponent,
 } from "@sdi/schema";
@@ -253,6 +254,11 @@ export interface DesignState {
   duplicateNode(id: string): string | undefined;
   /** Sets the label of the link with this `from->to` key; an empty label removes it. */
   labelLink(linkKey: string, label: string): void;
+  /**
+   * Gives a node a new id, in its connections, links and the selection too, as one undo step.
+   * Returns why the name cannot be used, if it cannot: not a valid id, or already taken.
+   */
+  renameNode(id: string, newId: string): string | undefined;
   /** Removes nodes (with their connections) and connections, by node id and `from->to` key. */
   remove(nodeIds: readonly string[], edgeKeys: readonly string[]): void;
   /** Replaces the whole design, for example when loading one. Can be undone like any edit. */
@@ -481,6 +487,30 @@ export const useDesignStore = create<DesignState>()(
             ...design,
             links: design.links.map((l) => (l === link ? (text ? { ...plain, label: text } : plain) : l)),
           });
+        },
+
+        renameNode: (id, newId) => {
+          const { design, selectedId, selectedEdge } = get();
+          if (newId === id) return undefined;
+          const valid = NodeIdSchema.safeParse(newId);
+          if (!valid.success) return valid.error.issues[0]?.message ?? "Not a valid name";
+          if (design.nodes.some((n) => n.id === newId) || design.annotations.some((a) => a.id === newId)) {
+            return `"${newId}" is already used by another component`;
+          }
+          const renamed = (other: string) => (other === id ? newId : other);
+          commit({
+            ...design,
+            nodes: design.nodes.map((n) => (n.id === id ? { ...n, id: newId } : n)),
+            edges: design.edges.map((e) => ({ ...e, from: renamed(e.from), to: renamed(e.to) })),
+            links: design.links.map((l) => ({ ...l, from: renamed(l.from), to: renamed(l.to) })),
+          });
+          const [from, to] = selectedEdge?.split("->") ?? [];
+          set({
+            selectedId: selectedId === id ? newId : selectedId,
+            selectedEdge:
+              from !== undefined && to !== undefined ? `${renamed(from)}->${renamed(to)}` : selectedEdge,
+          });
+          return undefined;
         },
 
         remove: (nodeIds, edgeKeys) => {

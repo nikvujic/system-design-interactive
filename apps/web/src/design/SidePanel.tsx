@@ -21,6 +21,7 @@ export function SidePanel({
   onCollapse,
   onChange,
   onDelete,
+  onRename,
   guide,
   note,
   tab = "inspect",
@@ -33,6 +34,8 @@ export function SidePanel({
   /** `group` marks edits that undo treats as one step. */
   onChange: (node: Node, group?: string) => void;
   onDelete: (id: string) => void;
+  /** Renames a node, or is left out for a node whose name is kept; see `Inspector`. */
+  onRename?: ((id: string, name: string) => string | undefined) | undefined;
   /** The selected connection's index in `design.edges`, shown when no node is selected. */
   selectedEdge?: number;
   onDeleteEdge: (edgeKey: string) => void;
@@ -113,6 +116,7 @@ export function SidePanel({
             fetchesData={design.edges.some((edge) => edge.from === selected.id)}
             onChange={onChange}
             onDelete={() => onDelete(selected.id)}
+            onRename={onRename && ((name) => onRename(selected.id, name))}
           />
         ) : edge && selectedEdge !== undefined ? (
           <ConnectionInspector

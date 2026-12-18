@@ -55,7 +55,9 @@ oldest waiting job has waited right now; Check solution measures the longest wai
   simulated time), metric tiles (p99 latency, error rate, throughput, cost, each with a short trend line)
   and a charts drawer. The drawer is closed by default and shows one chart at a time.
 - **Right panel:** always present, so selecting a node never opens or closes a panel and the canvas never
-  shifts. With a node selected it shows the node's live numbers, settings and cost; with nothing selected
+  shifts. With a node selected it shows the node's name, live numbers, settings and cost. The name can be
+  edited in place (lower-case letters, digits and dashes, unique in the design), except for components that
+  come with a lesson or problem, whose steps refer to them by name; with nothing selected
   it shows an overview of the design (cost per component and how to work with the canvas). It folds to a
   narrow strip to give the canvas the full width. Both side panels can be resized by dragging their inner border (or with the
   arrow keys once it has focus); double-clicking the border restores the default width. Widths are saved

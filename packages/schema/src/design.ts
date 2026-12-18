@@ -8,9 +8,10 @@ export const DESIGN_SCHEMA_VERSION = 2;
  * Node ids appear in links, error messages and random-stream names, so they are kept simple:
  * lower-case letters, digits and dashes, starting with a letter or digit.
  */
-const NodeId = z
+export const NodeIdSchema = z
   .string()
   .regex(/^[a-z0-9][a-z0-9-]{0,63}$/, "Use lower-case letters, digits and dashes (max 64)");
+const NodeId = NodeIdSchema;
 
 const Position = z.object({ x: z.number(), y: z.number() });
 

@@ -145,6 +145,7 @@ export function Inspector({
   fetchesData,
   onChange,
   onDelete,
+  onRename,
 }: {
   node: Node;
   /** Servers only: whether it calls a cache or database. */
@@ -152,6 +153,11 @@ export function Inspector({
   /** `group` is the same for every value applied during one visit to a field, so undo takes them back together. */
   onChange: (node: Node, group?: string) => void;
   onDelete: () => void;
+  /**
+   * Gives the node a new name, returning why it cannot be used if it cannot. Left out when the name
+   * is kept, as for components that come with a lesson or problem.
+   */
+  onRename?: (name: string) => string | undefined;
 }) {
   const schema = useMemo(() => nodeJsonSchema(node.type), [node.type]);
   const cost = nodeCost(node);
@@ -255,7 +261,16 @@ export function Inspector({
         <span className="insp-icon">
           <Icon name={NODE_ICON[node.type]} />
         </span>
-        <h2 className="heading">{node.id}</h2>
+        {onRename ? (
+          <NameField key={node.id} name={node.id} onRename={onRename} />
+        ) : (
+          <h2
+            className="heading"
+            title="This component comes with the lesson or problem, whose steps refer to it by name"
+          >
+            {node.id}
+          </h2>
+        )}
         {nodeLock(problem, node.id) === "node" ? (
           <span
             className="locked-tag"
@@ -294,6 +309,38 @@ export function Inspector({
         </div>
       </div>
     </section>
+  );
+}
+
+/** The node's name as a heading that can be edited: applied on Enter or leaving it, put back on Escape. */
+function NameField({ name, onRename }: { name: string; onRename: (name: string) => string | undefined }) {
+  const [text, setText] = useState(name);
+  const [error, setError] = useState<string>();
+  const apply = () => {
+    const problem = onRename(text.trim());
+    setError(problem);
+  };
+  return (
+    <div className="name-field">
+      <input
+        className="heading name-input"
+        aria-label="Name"
+        title="Rename this component"
+        value={text}
+        spellCheck={false}
+        onChange={(event) => setText(event.target.value)}
+        onBlur={apply}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") apply();
+          if (event.key === "Escape") {
+            setText(name);
+            setError(undefined);
+          }
+        }}
+        aria-invalid={error !== undefined}
+      />
+      {error && <span className="field-error">{error}</span>}
+    </div>
   );
 }
 

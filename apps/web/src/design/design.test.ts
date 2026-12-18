@@ -305,6 +305,41 @@ describe("loads", () => {
   });
 });
 
+describe("renaming a node", () => {
+  it("renames it everywhere it appears, as one undo step", () => {
+    store().select("api-1");
+    store().selectEdge("lb->api-1");
+    expect(store().renameNode("api-1", "checkout")).toBeUndefined();
+    const ids = store().design.nodes.map((n) => n.id);
+    expect(ids).toContain("checkout");
+    expect(ids).not.toContain("api-1");
+    expect(store().design.edges).toContainEqual({ from: "lb", to: "checkout" });
+    expect(store().selectedId).toBe("checkout");
+    store().undo();
+    expect(store().design).toBe(twoServers);
+  });
+
+  it("renames the node's links to planned components", () => {
+    const cdn = store().addAnnotation("sketch", { x: 0, y: 0 }, "cdn");
+    store().connect(cdn, "lb");
+    store().renameNode("lb", "edge");
+    expect(store().design.links).toContainEqual({ from: cdn, to: "edge" });
+  });
+
+  it("refuses a name that is taken or not a valid id, and changes nothing", () => {
+    const before = store().design;
+    expect(store().renameNode("api-1", "api-2")).toMatch(/already/);
+    expect(store().renameNode("api-1", "Big Server")).toMatch(/lower-case/);
+    expect(store().renameNode("api-1", "")).toBeDefined();
+    expect(store().design).toBe(before);
+  });
+
+  it("does nothing when the name stays the same", () => {
+    expect(store().renameNode("api-1", "api-1")).toBeUndefined();
+    expect(store().past).toHaveLength(0);
+  });
+});
+
 describe("undo and redo", () => {
   const ids = () => store().design.nodes.map((n) => n.id);
 

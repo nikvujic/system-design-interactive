@@ -108,6 +108,8 @@ export const DesignCanvas = memo(function DesignCanvas({
   // React Flow's own copies: it moves nodes while dragging, records their measured size and tracks
   // what is selected. The design is only updated when an edit is finished.
   const [nodes, setNodes] = useState<CanvasNode[]>(flow.nodes);
+  const selectedRef = useRef(selectedId);
+  selectedRef.current = selectedId;
   const [edges, setEdges] = useState<CanvasEdge[]>(flow.edges);
   // After a design is loaded, fit it into view once every node has been measured.
   const instance = useRef<ReactFlowInstance<CanvasNode, CanvasEdge>>(undefined);
@@ -147,7 +149,9 @@ export const DesignCanvas = memo(function DesignCanvas({
         const before = loaded ? undefined : previous.find((p) => p.id === node.id);
         // A node the open problem sets cannot be removed, so React Flow must not drop it either.
         const deletable = nodeLock(problem, node.id) !== "node";
-        return { ...node, deletable, measured: before?.measured, selected: before?.selected };
+        // A node with a new id, such as a renamed one, is selected if the store says so.
+        const selected = before ? before.selected : !loaded && node.id === selectedRef.current;
+        return { ...node, deletable, measured: before?.measured, selected };
       }),
     );
     setEdges((previous) =>

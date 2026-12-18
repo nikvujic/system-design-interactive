@@ -1,6 +1,6 @@
-import { PROBLEMS } from "@sdi/content";
+import { LESSONS, PROBLEMS } from "@sdi/content";
 import { describe, expect, it } from "vitest";
-import { isSettingLocked, keepsLocks, nodeLock } from "./locks";
+import { isSettingLocked, keepsLocks, keepsName, nodeLock } from "./locks";
 
 const databaseProblem = PROBLEMS.find((problem) => problem.id === "found-05-database")!;
 
@@ -31,5 +31,25 @@ describe("keepsLocks", () => {
   it("refuses a change to a locked setting", () => {
     if (db.type !== "database") throw new Error("db is a database");
     expect(keepsLocks(databaseProblem, db, { ...db, cores: 8 })).toBe(false);
+  });
+});
+
+describe("keepsName", () => {
+  const lesson = LESSONS.find((l) => l.steps.some((step) => step.task?.example))!;
+
+  it("keeps the names of components that come with a problem", () => {
+    expect(keepsName(databaseProblem, "api-1")).toBe(true);
+    expect(keepsName(databaseProblem, "server-1")).toBe(false);
+  });
+
+  it("keeps the names in a lesson's designs, including its examples", () => {
+    for (const node of lesson.startingDesign.nodes) expect(keepsName(lesson, node.id)).toBe(true);
+    const example = lesson.steps.find((step) => step.task?.example)!.task!.example!;
+    for (const node of example.nodes) expect(keepsName(lesson, node.id)).toBe(true);
+    expect(keepsName(lesson, "my-own-server")).toBe(false);
+  });
+
+  it("keeps no names in the sandbox", () => {
+    expect(keepsName(undefined, "api-1")).toBe(false);
   });
 });
