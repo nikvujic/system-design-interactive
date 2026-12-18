@@ -193,4 +193,127 @@ Here the server now does only the quick part, about 2 ms, and a 4-core worker is
       },
     ],
   },
+  {
+    id: "lesson-41-backpressure",
+    title: "Backpressure and poison messages",
+    level: 5,
+    summary:
+      "What to do when work arrives faster than it can be done for good, and what to do with a job that can never succeed.",
+    concepts: ["backpressure", "load-shedding", "poison-messages", "dead-letter-queues"],
+    unlockedComponents: ["queue", "worker"],
+    startingDesign: handedOff(160, 1),
+    steps: [
+      {
+        title: "Falling behind for good",
+        body: `The photo app now gets 160 uploads a second, and its one worker resizes about 80. The queue absorbs bursts, but this is not a burst: it is the new normal.`,
+        task: {
+          instruction: "Press play and watch the queue's oldest job.",
+          done: { kind: "nodeMetric", type: "queue", metric: "oldestJobAgeMs", above: 5000 },
+          feedback: `Every upload still succeeds in a few milliseconds, yet about 80 more jobs join the queue each second than leave it. After an hour that is almost 300,000 jobs and a wait of an hour for thumbnails, and nothing in errors or latency says so. A queue that only grows hides an overload instead of solving it.`,
+        },
+      },
+      {
+        title: "Push back",
+        body: `[[backpressure|Backpressure]] means letting a busy part slow down the parts that send it work, instead of quietly falling behind. The simplest form is a limit: when the queue is full it refuses new jobs, and the upload that tried to add one fails at once.
+
+Give the queue room for about 5 seconds of work, 400 jobs.`,
+        task: {
+          instruction: "Select the queue and set its max depth to 400, keeping 160 uploads a second.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "queue", field: "maxDepth", atMost: 1000 },
+              { kind: "metric", metric: "errorRate", above: 0.1 },
+              { kind: "nodeMetric", type: "queue", metric: "oldestJobAgeMs", below: 8000 },
+            ],
+          },
+          feedback: `Now about half the uploads fail straight away, and no job waits more than about 5 seconds. That sounds worse, but it is honest: the app can tell those users to try again later, retry with [[exponentialBackoff|backoff]], or alert someone, while the uploads it accepts are done promptly. The real fix is more workers; backpressure keeps the system healthy until they arrive.`,
+          example: handedOff(160, 1, true, 400),
+        },
+      },
+      {
+        title: "Ways to push back",
+        body: `Refusing work, also called [[loadShedding|load shedding]], is one way to push back. Others are making the sender wait (a full buffer blocks the producer until there is room), telling it to slow down ([[rateLimiting|rate limiting]], or a "retry after" answer), and dropping the least important work first. Each moves the waiting somewhere it is visible and bounded.`,
+        question: {
+          prompt:
+            "A logging pipeline cannot keep up with a burst of debug messages. Which response fits best?",
+          options: [
+            {
+              text: "Drop debug messages first, keeping errors and warnings.",
+              correct: true,
+              explanation:
+                "Not all work is equal. Shedding the least valuable messages keeps the important ones flowing, and losing some debug lines harms no one.",
+            },
+            {
+              text: "Let the buffer grow without limit until the burst passes.",
+              correct: false,
+              explanation:
+                "An unbounded buffer can use up all memory and crash the pipeline, losing everything, including the errors that matter most.",
+            },
+            {
+              text: "Make every service that logs wait until the pipeline catches up.",
+              correct: false,
+              explanation:
+                "Blocking the producers is backpressure too, but here it would slow down the whole product for the sake of debug messages.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A job that always fails",
+        body: `A queue redelivers a job until a worker confirms it is done. That protects against crashes, but some jobs can never succeed: a corrupt photo that makes the resizer fail every time. Such a job is a **poison message**. Redelivered forever, it wastes a worker on every attempt, and if it crashes the worker, it can take workers down one after another.
+
+The usual answer is to count delivery attempts, and after a few, say five, move the job to a separate [[deadLetterQueue|dead-letter queue]] instead of retrying it again.`,
+        question: {
+          prompt: "What should happen to jobs in the dead-letter queue?",
+          options: [
+            {
+              text: "Someone is alerted, finds out why they failed, fixes the cause, and sends them back to be processed.",
+              correct: true,
+              explanation:
+                "A dead-letter queue is a holding area, not a bin. Its size is worth an alert, and after a fix its jobs can be replayed so no work is lost.",
+            },
+            {
+              text: "They are deleted automatically after a day.",
+              correct: false,
+              explanation:
+                "Some of those jobs may be real orders or uploads that failed because of a bug. Deleting them silently loses the work.",
+            },
+            {
+              text: "They are retried every few seconds forever.",
+              correct: false,
+              explanation: "That is the endless retrying the dead-letter queue exists to stop.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Retry the right failures",
+        body: `Failures come in two kinds. A **transient** failure, such as a timeout or a briefly unavailable database, may succeed on the next try, so it is worth retrying with backoff. A **permanent** failure, such as invalid input or a missing record, will fail the same way every time, so retrying only wastes work. Good workers tell them apart: retry the first kind a few times, and send the second kind to the dead-letter queue at once.`,
+        question: {
+          prompt: "A job fails because the photo's file format is not supported. What should the worker do?",
+          options: [
+            {
+              text: "Send it to the dead-letter queue right away: it will fail the same way every time.",
+              correct: true,
+              explanation:
+                "An unsupported format is permanent. Retrying burns five attempts and delays the alert, with no chance of success.",
+            },
+            {
+              text: "Retry it with backoff, as with any failure.",
+              correct: false,
+              explanation:
+                "Backoff helps when the cause may go away. An unsupported file format will not change between attempts.",
+            },
+            {
+              text: "Confirm it as done so the queue stops sending it.",
+              correct: false,
+              explanation:
+                "That hides the failure: the user never gets thumbnails and nobody finds out why. Failures should end somewhere people can see them.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));

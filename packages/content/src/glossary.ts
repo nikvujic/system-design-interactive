@@ -438,6 +438,11 @@ export const GLOSSARY = {
     definition:
       "The failure an SLO allows: with 99.9%, 0.1% of requests may fail. While budget remains a team can take risks; once it is spent, reliability work comes first.",
   },
+  backpressure: {
+    term: "Backpressure",
+    definition:
+      "Letting a busy part of a system slow down the parts that send it work, by refusing, delaying or limiting new work, instead of falling further and further behind.",
+  },
   outbox: {
     term: "Outbox pattern",
     definition:

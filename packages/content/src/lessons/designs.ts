@@ -35,14 +35,15 @@ export const slowInRequest = (rate: number) =>
 /**
  * The same uploads with the resizing handed to 4-core workers through a queue; the server keeps
  * only its 2 ms. Without `connected`, the queue and the first worker are placed but not connected.
+ * `maxDepth` limits the jobs that can wait in the queue.
  */
-export const handedOff = (rate: number, workers: number, connected = true) => {
+export const handedOff = (rate: number, workers: number, connected = true, maxDepth = 100_000) => {
   const ids = Array.from({ length: workers }, (_, i) => `worker-${i + 1}`);
   return design(
     [
       clients(rate),
       server("api", 4),
-      { id: "jobs", type: "queue" as const, maxDepth: 100_000 },
+      { id: "jobs", type: "queue" as const, maxDepth },
       ...ids.map((id) => ({
         id,
         type: "worker" as const,
