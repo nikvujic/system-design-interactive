@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ConsistentHashingWidget } from "./ConsistentHashingWidget";
 import { FanoutWidget } from "./FanoutWidget";
 import { LostUpdateWidget } from "./LostUpdateWidget";
+import { NearbyWidget } from "./NearbyWidget";
 import { QuorumWidget } from "./QuorumWidget";
 import { RateLimitWidget } from "./RateLimitWidget";
 import { RetriesWidget } from "./RetriesWidget";
@@ -25,5 +26,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <RateLimitWidget />;
     case "fanout":
       return <FanoutWidget />;
+    case "nearby":
+      return <NearbyWidget />;
   }
 }

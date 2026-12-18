@@ -698,7 +698,8 @@ The first question is how a message reaches the recipient's app the moment it is
       },
       {
         title: "Who is near here?",
-        body: `Checking the distance to all million drivers for each request is far too slow. Instead, the map is divided into cells and drivers are indexed by the cell they are in. A [[geohash]] names cells so that cells inside a bigger cell share its name as a prefix; six characters give cells of about 1.2 by 0.6 km. A search looks up the rider's cell and returns the drivers in it.`,
+        body: `Checking the distance to all million drivers for each request is far too slow. Instead, the map is divided into cells and drivers are indexed by the cell they are in. A [[geohash]] names cells so that cells inside a bigger cell share its name as a prefix; six characters give cells of about 1.2 by 0.6 km. A search looks up the rider's cell and returns the drivers in it. Try it on the map: move the rider to a cell edge and compare the two searches.`,
+        widget: "nearby",
         question: {
           prompt: "Why does the search also look at the eight cells around the rider's cell?",
           options: [

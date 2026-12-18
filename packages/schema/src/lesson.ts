@@ -123,6 +123,7 @@ export const WIDGETS = [
   "lostUpdate",
   "rateLimit",
   "fanout",
+  "nearby",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

@@ -1463,3 +1463,64 @@
   border: 1px solid var(--line);
   border-radius: 6px;
 }
+
+.geo-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: var(--space-2);
+}
+
+.geo-map {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  height: auto;
+  cursor: crosshair;
+}
+
+.geo-cell {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.geo-cell.searched {
+  fill: var(--learn-soft);
+  stroke: var(--learn);
+}
+
+.geo-driver {
+  fill: none;
+  stroke: var(--text-faint);
+  stroke-width: 1.5;
+}
+
+.geo-driver.checked {
+  fill: var(--text);
+  stroke: var(--text);
+}
+
+.geo-driver.missed {
+  stroke: var(--danger);
+}
+
+.geo-rider {
+  fill: var(--learn);
+  stroke: var(--bg-panel);
+  stroke-width: 2;
+}
+
+.geo-link {
+  stroke: var(--ok);
+  stroke-width: 2;
+}
+
+.geo-link.picked {
+  stroke: var(--text-muted);
+}
+
+.geo-link.missed {
+  stroke: var(--danger);
+  stroke-dasharray: 4 3;
+}
