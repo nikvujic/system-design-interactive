@@ -70,6 +70,14 @@ export interface RunResult {
    * waiting at the end, in milliseconds. 0 without queues.
    */
   longestJobWaitMs: number;
+  /**
+   * With workers: jobs created after the warm-up that a worker finished, and those that failed because
+   * a node the worker called (such as an overloaded database) refused the work. Clients never see
+   * these failures, since they were answered when the job was queued.
+   */
+  jobs: { completed: number; failed: number };
+  /** Share of finished jobs that failed, from 0 to 1; 0 without jobs. */
+  jobErrorRate: number;
   /** Simulation work done; useful for performance reporting. */
   eventsProcessed: number;
 }
@@ -109,7 +117,16 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     }
   };
 
-  const { servers, caches, replications, queues, sources } = buildDesign(sim, design, options.seed, record);
+  const jobs = { completed: 0, failed: 0 };
+  const recordJob = (job: SimRequest, outcome: "ok" | "rejected") => {
+    if (job.createdAt < warmupEnd) return;
+    if (outcome === "ok") jobs.completed++;
+    else jobs.failed++;
+  };
+
+  const { servers, caches, replications, queues, sources } = buildDesign(sim, design, options.seed, record, {
+    onJobResult: recordJob,
+  });
   sim.schedule(warmupEnd, () => {
     for (const queue of queues.values()) queue.resetLongestWait();
   });
@@ -167,6 +184,8 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
       };
     }),
     longestJobWaitMs: Math.max(0, ...[...queues.values()].map((q) => q.longestWait / MICROS_PER_MS)),
+    jobs,
+    jobErrorRate: share(jobs.failed, jobs.completed + jobs.failed) ?? 0,
     eventsProcessed: sim.eventsProcessed,
   };
 }

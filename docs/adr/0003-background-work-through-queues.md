@@ -30,7 +30,8 @@ deterministic, and consistent with how servers, databases and caches already wor
 
 - Client metrics stay unchanged by slow workers, which is the point the lessons make: a growing backlog does not
   show in errors or latency until the queue is full. Problems about background work need targets on the
-  backlog (for example the oldest job's age), not only client-side targets.
+  backlog (for example the oldest job's age), not only client-side targets. Jobs that fail after leaving the
+  queue are counted separately for the same reason (`jobs` and `jobErrorRate` in a run's result).
 - The engine's `Server` gains two small options instead of a second processing model, so utilization, failure
   counts and live metrics work for workers without new code paths.
 - Validation tests check capacity (cores divided by job time), backlog growth at the difference between arrival

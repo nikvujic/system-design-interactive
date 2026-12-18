@@ -89,7 +89,8 @@ Submit ─► validate design (schema, unlocked components, locked nodes untouch
 
 **Implemented so far:** the check itself, in the engine (`checkDesign`). Targets are JSON
 (`TargetSchema` in `@sdi/schema`): a metric (`latencyP99Ms`, `errorRate` as a share from 0 to 1, or
-`monthlyCost`, or `jobWaitMs`, the longest a queued job waited for a worker) and a `max` the value must stay
+`monthlyCost`, `jobWaitMs`, the longest a queued job waited for a worker, or `jobErrorRate`, the share of
+jobs whose work failed after leaving the queue) and a `max` the value must stay
 below. The check runs the design through each scenario with
 each seed, measures at the clients after the warm-up, and keeps each target's worst value over the seeds. A
 scenario passes when every target holds; the design passes when every scenario does. A latency target with
@@ -179,7 +180,10 @@ says so. Problem 8's scenarios replay a short peak instead of steady traffic; it
 unlocked so the traffic slider can try the peak in the practice run, which cannot change the check because
 the scenarios set every rate themselves. Problem 9 uses a target on how long queued jobs wait (`jobWaitMs`): the
 longest any job waited for a worker after the warm-up, counting jobs still waiting at the end. Client-side
-targets cannot see a backlog, because users never wait for queued jobs.
+targets cannot see a backlog, because users never wait for queued jobs. For the same reason they cannot see
+a job whose work fails after it left the queue, such as a database write refused by an overloaded database;
+`jobErrorRate` covers that, so a problem with workers that write to a database can require that jobs are
+not lost.
 
 Problems come in two shapes. Most start from a working design with a flaw to fix. Problem 6 is built from
 scratch: its starting design holds only the users and a database, with nothing between them, so it cannot

@@ -48,6 +48,8 @@ export interface BuildObservers {
   particles?: ParticleSampler;
   /** Called for every request that travels a connection, with the connection's index in `design.edges`. */
   onHop?: (request: SimRequest, edgeIndex: number) => void;
+  /** Called once per job a worker finishes: "ok", or "rejected" when a node it called refused the work. */
+  onJobResult?: (job: SimRequest, outcome: Outcome) => void;
 }
 
 /**
@@ -60,7 +62,7 @@ export function buildDesign(
   design: Design,
   seed: number,
   onClientResult: (request: SimRequest, outcome: Outcome) => void,
-  { particles, onHop }: BuildObservers = {},
+  { particles, onHop, onJobResult }: BuildObservers = {},
 ): BuiltDesign {
   /** Indexes in `design.edges` of the connections leaving `id`, in order. */
   const edgesFrom = (id: string) => design.edges.flatMap((edge, index) => (edge.from === id ? [index] : []));
@@ -236,7 +238,7 @@ export function buildDesign(
               onCoreFree: () => queue.pull(consumer),
             },
             createStream(seed, node.id),
-            () => {},
+            (job, outcome) => onJobResult?.(job, outcome),
           ),
           send: (job) => deliver(queueEdge, job),
         };

@@ -171,3 +171,72 @@ describe("background work through a queue", () => {
     expect(a).toEqual(b);
   });
 });
+
+/**
+ * Users -> a fast server -> a queue -> 20 worker cores of 1 ms jobs, each writing to a one-core
+ * database that needs 10 ms per write: at most 100 writes per second. `maxConnections` decides
+ * whether writes beyond that wait at the database or are refused.
+ */
+function jobsWritingTo(options: { requestsPerSecond: number; maxConnections: number }): Design {
+  return design({
+    schemaVersion: 2,
+    nodes: [
+      { id: "users", type: "clients", requestsPerSecond: options.requestsPerSecond, writeShare: 0 },
+      { id: "api", type: "server", cores: 4, queueCapacity: 100, serviceTime: { kind: "constant", ms: 1 } },
+      { id: "jobs", type: "queue", maxDepth: 1_000_000 },
+      { id: "worker", type: "worker", cores: 20, serviceTime: { kind: "constant", ms: 1 } },
+      {
+        id: "db",
+        type: "database",
+        cores: 1,
+        maxConnections: options.maxConnections,
+        readTime: { kind: "constant", ms: 1 },
+        writeTime: { kind: "constant", ms: 10 },
+      },
+    ],
+    edges: [
+      { from: "users", to: "api" },
+      { from: "api", to: "jobs" },
+      { from: "jobs", to: "worker" },
+      { from: "worker", to: "db" },
+    ],
+  });
+}
+
+describe("jobs whose work fails", () => {
+  it("counts jobs the database refuses, which clients never see", () => {
+    // 300 jobs a second against at most 100 writes a second: about two jobs in three must fail.
+    const result = runDesign(jobsWritingTo({ requestsPerSecond: 300, maxConnections: 2 }), {
+      durationSeconds: 30,
+      warmupSeconds: 5,
+      seed: 1,
+    });
+    expect(result.errorRate).toBe(0);
+    expect(result.jobs.failed).toBeGreaterThan(0);
+    expect(result.jobErrorRate).toBeGreaterThan(0.6);
+    expect(result.jobErrorRate).toBeLessThan(0.7);
+  });
+
+  it("finds no failed jobs when the database lets writes wait", () => {
+    // 20 jobs a second for the 50 measured seconds: about 1,000 jobs, none refused.
+    const result = runDesign(jobsWritingTo({ requestsPerSecond: 20, maxConnections: 100 }), {
+      durationSeconds: 55,
+      warmupSeconds: 5,
+      seed: 1,
+    });
+    expect(result.jobs.failed).toBe(0);
+    expect(result.jobErrorRate).toBe(0);
+    expect(result.jobs.completed).toBeGreaterThan(850);
+    expect(result.jobs.completed).toBeLessThan(1150);
+  });
+
+  it("checks a target on the share of failed jobs", () => {
+    const overloaded = jobsWritingTo({ requestsPerSecond: 300, maxConnections: 2 });
+    const check = checkDesign(overloaded, {
+      scenarios: [{ name: "Steady", durationSeconds: 20, warmupSeconds: 5, events: [] }],
+      seeds: [1],
+      targets: [{ metric: "jobErrorRate", max: 0.001 }],
+    });
+    expect(check.passed).toBe(false);
+  });
+});

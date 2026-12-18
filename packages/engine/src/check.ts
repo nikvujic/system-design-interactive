@@ -40,6 +40,8 @@ function measure(metric: TargetMetric, run: RunResult, design: Design): number |
       return designCost(design).monthly;
     case "jobWaitMs":
       return run.longestJobWaitMs;
+    case "jobErrorRate":
+      return run.jobErrorRate;
   }
 }
 

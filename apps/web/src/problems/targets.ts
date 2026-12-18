@@ -6,6 +6,7 @@ export const TARGET_LABEL: Record<TargetMetric, string> = {
   errorRate: "Error rate",
   monthlyCost: "Cost",
   jobWaitMs: "Longest job wait",
+  jobErrorRate: "Failed jobs",
 };
 
 /** A value of a target's metric with its unit: `18.4 ms`, `0.05%`, `$260/mo`, `2.5 s`. */
@@ -14,6 +15,7 @@ export function formatTargetValue(metric: TargetMetric, value: number): string {
     case "latencyP99Ms":
       return `${value < 10 ? value.toFixed(1) : Math.round(value).toLocaleString("en-US")} ms`;
     case "errorRate":
+    case "jobErrorRate":
       return `${(value * 100).toFixed(value < 0.01 ? 2 : 1)}%`;
     case "monthlyCost":
       return `$${Math.round(value).toLocaleString("en-US")}/mo`;

@@ -40,6 +40,13 @@ export function formatResult({ file, design, scenario, run, seed, wallMs }: Repo
           `p99 ${latency(run.latency.p99Ms)} · max ${latency(run.latency.maxMs)}`
       : "Latency     no requests completed",
   );
+  if (run.nodes.some((node) => node.type === "worker")) {
+    const finished = run.jobs.completed + run.jobs.failed;
+    lines.push(
+      `Jobs        ${integer(finished)} finished, ${integer(run.jobs.failed)} failed ` +
+        `(job error rate ${decimal(run.jobErrorRate * 100, 2)}%) · longest wait ${latency(run.longestJobWaitMs)}`,
+    );
+  }
   lines.push(
     `Cost        ${formatMonthly(designCost(design).monthly)} at representative prices (initial estimates)`,
   );
