@@ -135,6 +135,7 @@ export const WIDGETS = [
   "partition",
   "breaker",
   "versionVectors",
+  "outbox",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

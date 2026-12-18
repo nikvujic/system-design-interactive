@@ -7,6 +7,7 @@ import { FanoutWidget } from "./FanoutWidget";
 import { LostUpdateWidget } from "./LostUpdateWidget";
 import { LsmTreeWidget } from "./LsmTreeWidget";
 import { NearbyWidget } from "./NearbyWidget";
+import { OutboxWidget } from "./OutboxWidget";
 import { PartitionWidget } from "./PartitionWidget";
 import { QuorumWidget } from "./QuorumWidget";
 import { RateLimitWidget } from "./RateLimitWidget";
@@ -46,5 +47,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <BreakerWidget />;
     case "versionVectors":
       return <VersionVectorWidget />;
+    case "outbox":
+      return <OutboxWidget />;
   }
 }

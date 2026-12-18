@@ -1358,6 +1358,18 @@
   color: var(--learn);
 }
 
+.txn-event.by-relay .txn-who {
+  color: var(--learn);
+}
+
+.txn-event.by-queue .txn-who {
+  color: var(--warn);
+}
+
+.outbox-state {
+  white-space: nowrap;
+}
+
 .txn-note {
   display: block;
   margin-top: 2px;

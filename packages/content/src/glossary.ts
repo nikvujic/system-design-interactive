@@ -414,6 +414,16 @@ export const GLOSSARY = {
     definition:
       "A change spread over several services as a series of local transactions, each with an action that undoes it. If a step fails, the steps already done are undone in reverse order.",
   },
+  outbox: {
+    term: "Outbox pattern",
+    definition:
+      "Saving an event in an outbox table in the same transaction as the change it describes, so both commit or neither does. A separate relay publishes unsent outbox rows to a message queue.",
+  },
+  changeDataCapture: {
+    term: "Change data capture",
+    definition:
+      "Turning each change a database commits into an event, by reading the database's own log of changes. Other systems can then follow every change without the application publishing anything.",
+  },
   linearizability: {
     term: "Linearizability",
     definition:
