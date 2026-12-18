@@ -172,6 +172,7 @@ export const WIDGETS = [
   "countMin",
   "collab",
   "cardinality",
+  "jitter",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

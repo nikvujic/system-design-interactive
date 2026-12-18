@@ -2691,4 +2691,175 @@ The diagram feeds 50,000 plays of 5,000 songs into a sketch.`,
       },
     ],
   },
+  {
+    id: "lesson-59-job-scheduler",
+    title: "Case study: a job scheduler",
+    level: 8,
+    summary:
+      "Running millions of scheduled jobs on time: finding the due ones, spreading the top of the hour, making sure each run happens once, and what to do after an outage.",
+    concepts: ["job-scheduling", "queues", "jitter", "leases", "idempotency"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "What a scheduler does",
+        body: `Customers of a cloud platform schedule jobs: "every day at 2:00, export the orders", "every 5 minutes, check the payment provider". The service stores each job's schedule, notices when one is due, and runs it.`,
+        question: {
+          prompt:
+            "Why do schedulers usually only put due jobs into a [[messageQueue|queue]], and leave running them to separate workers?",
+          options: [
+            {
+              text: "Finding due jobs is light and must be on time; running them is heavy and varies. Apart, a slow job never delays the next one being noticed, and workers scale on their own.",
+              correct: true,
+              explanation:
+                "The scheduler only reads schedules and hands out work. The queue absorbs bursts, and the number of workers follows the backlog.",
+            },
+            {
+              text: "Queues make jobs run faster.",
+              correct: false,
+              explanation: "A queue adds a short wait; what it buys is separation and absorbing bursts.",
+            },
+            {
+              text: "Workers cannot read schedules.",
+              correct: false,
+              explanation:
+                "They could, but then every worker would compete to scan schedules instead of doing work.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Finding the due jobs",
+        body: `There are 50 million scheduled jobs, and every second some of them are due.`,
+        question: {
+          prompt: "How does the scheduler find them without reading all 50 million each second?",
+          options: [
+            {
+              text: "Store each job's next run time with an index on it, ask for the jobs due by now, and after handing one out, compute and save its next run time.",
+              correct: true,
+              explanation:
+                'The [[index]] turns "due by now" into reading only the few rows that are due. Large systems split the jobs over several schedulers by job id, each scanning its share.',
+            },
+            {
+              text: "Check every job's schedule every second.",
+              correct: false,
+              explanation: 'That is 50 million schedule checks a second, almost all answering "not yet".',
+            },
+            {
+              text: "Start a timer per job in memory.",
+              correct: false,
+              explanation:
+                "Fine for a few thousand jobs on one machine, but the timers vanish when it restarts, and 50 million do not fit.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Everyone picks 2:00",
+        body: `People choose round times: on the hour, at midnight, at 2:00. A thousand customers' jobs all become due in the same second, while the rest of the hour is quiet.
+
+The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worker.`,
+        widget: "jitter",
+        question: {
+          prompt: "What does starting each job after a random delay of up to a minute change?",
+          options: [
+            {
+              text: "The busiest moment drops from 1,200 jobs at once to about 50, so far fewer workers cover the peak, at the cost of jobs starting up to a minute late.",
+              correct: true,
+              explanation:
+                "This is [[jitter]] again, as with retries: the same total work, spread out. Jobs that must start at an exact second are rare, and can be marked so.",
+            },
+            {
+              text: "The jobs finish sooner.",
+              correct: false,
+              explanation: "Each job takes as long as before; only when they start changes.",
+            },
+            {
+              text: "Nothing, since the total work is the same.",
+              correct: false,
+              explanation: "The total is the same, but the workers needed depend on the peak, not the total.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Two schedulers, one run",
+        body: `One scheduler is a single point of failure, so two run at once. Now both may see the same job as due.`,
+        question: {
+          prompt: "How do you keep a job from running twice?",
+          options: [
+            {
+              text: 'Have a scheduler claim each due job with one conditional update, such as "set next run to 3:00 where it is still 2:00"; only one update succeeds.',
+              correct: true,
+              explanation:
+                "The database decides the race, and the loser skips the job. Another way is for one scheduler to hold a [[lease|lease]] and do all the scheduling while the other waits to take over.",
+            },
+            {
+              text: "Make the two schedulers start at different times.",
+              correct: false,
+              explanation:
+                "Clocks drift and machines pause; timing alone does not stop both from picking the same job.",
+            },
+            {
+              text: "Run only one scheduler and restart it quickly when it fails.",
+              correct: false,
+              explanation: "Every job due while it is down runs late, and the restart itself can fail.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A worker crashes mid-job",
+        body: `A worker takes the 2:00 export, works on it for three minutes and crashes.`,
+        question: {
+          prompt: "How does the job still get done?",
+          options: [
+            {
+              text: "The worker holds the job under a lease it renews while working; when the lease runs out, the job goes back to the queue and another worker runs it, so jobs must be safe to run twice.",
+              correct: true,
+              explanation:
+                "That is [[atLeastOnce|at-least-once]] delivery: a crash after the work but before reporting it means a second run. Writing the export to a fixed name, or recording a run id, makes the repeat harmless ([[idempotency|idempotent]]).",
+            },
+            {
+              text: "It is lost; the customer should schedule it again.",
+              correct: false,
+              explanation:
+                "Losing jobs on every crash is exactly what a scheduling service is paid to avoid.",
+            },
+            {
+              text: "The scheduler waits for the worker to restart.",
+              correct: false,
+              explanation: "The machine may never come back; another worker should take the job.",
+            },
+          ],
+        },
+      },
+      {
+        title: "After an outage",
+        body: `The service was down from 1:00 to 4:00. An hourly job missed three runs, and a daily 2:00 report missed one.`,
+        question: {
+          prompt: "What should happen when it comes back?",
+          options: [
+            {
+              text: "Let each job choose: run once now for the missed runs (most jobs), run every missed one (such as hourly billing), or skip them.",
+              correct: true,
+              explanation:
+                "An hourly cleanup only needs to run once; billing needs every hour accounted for. Running everything missed at once also creates its own burst, so catch-up runs are spread out like the top of the hour.",
+            },
+            {
+              text: "Run every missed run immediately, all at once.",
+              correct: false,
+              explanation:
+                "Some jobs make no sense to repeat, and three hours of catch-up starting together is a burst the workers cannot take.",
+            },
+            {
+              text: "Skip everything missed; the next run will catch up.",
+              correct: false,
+              explanation: "Fine for some jobs, but a daily report would silently be missing a day.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));

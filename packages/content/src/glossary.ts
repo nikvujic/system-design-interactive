@@ -549,6 +549,11 @@ export const GLOSSARY = {
     definition:
       "Replacing old, detailed measurements with summaries over longer periods, such as minute or hour averages, maximums and counts, so months of history take a small part of the space.",
   },
+  lease: {
+    term: "Lease",
+    definition:
+      "A lock that expires on its own after a set time unless its holder renews it. If the holder crashes, the lease runs out and another machine can take over, so a crash never leaves something locked forever.",
+  },
   deduplication: {
     term: "Deduplication",
     definition:

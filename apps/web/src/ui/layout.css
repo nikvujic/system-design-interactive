@@ -2112,6 +2112,26 @@ button.problem-number:hover {
   background: var(--bg-raised);
 }
 
+/* Jobs starting per second: one thin bar per second, growing from the bottom. */
+.jitter-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 80px;
+  margin: var(--space-2) 0 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+}
+
+.jitter-chart span {
+  flex: 1;
+  min-height: 1px;
+  background: var(--accent);
+  border-radius: 1px 1px 0 0;
+}
+
 .layout-compare {
   display: grid;
   grid-template-columns: 1fr 1fr;
