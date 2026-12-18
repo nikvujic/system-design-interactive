@@ -1,13 +1,13 @@
-import type { Design, Problem } from "@sdi/schema";
+import type { Design, PhasedProblem } from "@sdi/schema";
 import { useEffect, useRef, useState } from "react";
 import type { CheckRequest } from "./check.worker";
 import type { CheckOutcome } from "./result";
 
 export type CheckState =
   | { status: "idle" }
-  | { status: "running"; problem: Problem }
+  | { status: "running"; problem: PhasedProblem }
   /** `problem` is the one that was checked, which stays attached to its result. */
-  | { status: "done"; problem: Problem; outcome: CheckOutcome };
+  | { status: "done"; problem: PhasedProblem; outcome: CheckOutcome };
 
 /**
  * Runs Check solution in its own worker, so the page and the practice run stay responsive while every
@@ -16,7 +16,7 @@ export type CheckState =
  */
 export function useCheck(): {
   state: CheckState;
-  start(problem: Problem, design: Design): void;
+  start(problem: PhasedProblem, design: Design): void;
   close(): void;
 } {
   const [state, setState] = useState<CheckState>({ status: "idle" });
@@ -49,7 +49,11 @@ export function useCheck(): {
       };
       instance.onmessageerror = () =>
         finish({ kind: "failed", message: "The check's result could not be read." });
-      instance.postMessage({ problemId: problem.id, design } satisfies CheckRequest);
+      instance.postMessage({
+        problemId: problem.id,
+        phase: problem.phaseIndex,
+        design,
+      } satisfies CheckRequest);
       worker.current = instance;
       setState({ status: "running", problem });
     },

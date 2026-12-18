@@ -1,5 +1,5 @@
 import { PROBLEMS } from "@sdi/content";
-import type { Problem } from "@sdi/schema";
+import { type PhasedProblem, phaseTitle } from "@sdi/schema";
 import { useState } from "react";
 import type { NodeKind } from "../design/design-store";
 import { ComponentList, PriceNote } from "../design/Palette";
@@ -12,6 +12,8 @@ import { useWorkspaceStore } from "./workspace-store";
 export function ProblemList() {
   const solved = useWorkspaceStore((state) => state.solved);
   const openProblem = useWorkspaceStore((state) => state.openProblem);
+  const phases = useWorkspaceStore((state) => state.phases);
+  const phaseOf = (id: string) => phases[id] ?? 0;
   return (
     <aside className="side side-left" aria-label="Problems">
       <div className="panel-head">
@@ -36,6 +38,8 @@ export function ProblemList() {
                       {problem.title}
                     </span>
                     <span className="pal-desc">
+                      {problem.phases.length > 0 &&
+                        `${problem.phases.length + 1} phases${phaseOf(problem.id) > 0 ? `, on phase ${phaseOf(problem.id) + 1}` : ""} · `}
                       {problem.concepts.map((c) => c.replaceAll("-", " ")).join(" · ")}
                     </span>
                   </span>
@@ -54,7 +58,13 @@ export function ProblemList() {
  * solution runs, hints shown one at a time, and the concepts; the Components tab lists what the
  * problem lets you add.
  */
-export function ProblemPanel({ problem, onAdd }: { problem: Problem; onAdd: (kind: NodeKind) => void }) {
+export function ProblemPanel({
+  problem,
+  onAdd,
+}: {
+  problem: PhasedProblem;
+  onAdd: (kind: NodeKind) => void;
+}) {
   const [tab, setTab] = useState<"brief" | "components">("brief");
   const chooseProblem = useWorkspaceStore((state) => state.chooseProblem);
   return (
@@ -83,7 +93,11 @@ export function ProblemPanel({ problem, onAdd }: { problem: Problem; onAdd: (kin
       </div>
       <div className="side-scroll" role="tabpanel" aria-label={tab === "brief" ? "Brief" : "Components"}>
         {tab === "brief" ? (
-          <Brief key={problem.id} problem={problem} onAllProblems={chooseProblem} />
+          <Brief
+            key={`${problem.id}#${problem.phaseIndex}`}
+            problem={problem}
+            onAllProblems={chooseProblem}
+          />
         ) : (
           <ComponentList onAdd={onAdd} allowed={problem.unlockedComponents} />
         )}
@@ -93,7 +107,7 @@ export function ProblemPanel({ problem, onAdd }: { problem: Problem; onAdd: (kin
   );
 }
 
-function Brief({ problem, onAllProblems }: { problem: Problem; onAllProblems: () => void }) {
+function Brief({ problem, onAllProblems }: { problem: PhasedProblem; onAllProblems: () => void }) {
   const [hintsShown, setHintsShown] = useState(0);
   const number = PROBLEMS.findIndex((p) => p.id === problem.id) + 1;
   return (
@@ -103,6 +117,11 @@ function Brief({ problem, onAllProblems }: { problem: Problem; onAllProblems: ()
           Foundations · {number} of {PROBLEMS.length} · all problems
         </button>
         <h2 className="brief-title">{problem.title}</h2>
+        {problem.phaseCount > 1 && (
+          <p className="caption phase-label">
+            Phase {problem.phaseIndex + 1} of {problem.phaseCount} · {phaseTitle(problem, problem.phaseIndex)}
+          </p>
+        )}
         <RichText text={problem.story} />
       </div>
       <div className="section">

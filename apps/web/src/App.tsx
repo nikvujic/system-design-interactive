@@ -88,9 +88,10 @@ export function App() {
   const solving = problem && !choosing ? problem : undefined;
   const learning = openLesson && !choosing ? openLesson : undefined;
   const done = check.state.status === "done" ? check.state : undefined;
-  // A passed check marks the problem it checked as solved, once, when its result arrives.
+  // A passed check of a problem's last phase marks the problem solved, once, when its result arrives.
   useEffect(() => {
-    if (done?.outcome.kind === "checked" && done.outcome.result.passed) {
+    const lastPhase = done && done.problem.phaseIndex === done.problem.phaseCount - 1;
+    if (lastPhase && done.outcome.kind === "checked" && done.outcome.result.passed) {
       useWorkspaceStore.getState().markSolved(done.problem.id);
     }
   }, [done]);
@@ -157,11 +158,16 @@ export function App() {
             outcome={done.outcome}
             onClose={check.close}
             onNext={
-              nextProblem &&
-              (() => {
-                check.close();
-                useWorkspaceStore.getState().openProblem(nextProblem.id);
-              })
+              done.problem.phaseIndex < done.problem.phaseCount - 1
+                ? () => {
+                    check.close();
+                    useWorkspaceStore.getState().advancePhase(done.problem.id);
+                  }
+                : nextProblem &&
+                  (() => {
+                    check.close();
+                    useWorkspaceStore.getState().openProblem(nextProblem.id);
+                  })
             }
           />
         )}

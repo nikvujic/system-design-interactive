@@ -17,6 +17,7 @@ beforeEach(() => {
     solved: [],
     progress: {},
     finished: [],
+    phases: {},
   });
   designs().replaceDesign(twoServers);
 });
@@ -151,5 +152,33 @@ describe("lessons", () => {
 
   it("keeps any restored design for a lesson, which has no rules", () => {
     expect(designForSlot(lessonSlot(lesson.id), twoServers, {}, false)).toBeUndefined();
+  });
+});
+
+describe("phases", () => {
+  const phased = PROBLEMS.find((p) => p.phases.length > 0)!;
+  const users = () => designs().design.nodes.find((n) => n.type === "clients");
+
+  it("starts a problem in its first phase", () => {
+    workspace().openProblem(phased.id);
+    expect(workspace().phases[phased.id] ?? 0).toBe(0);
+  });
+
+  it("moves to the next phase with its traffic, keeping the design built so far", () => {
+    workspace().openProblem(phased.id);
+    designs().addNode("server");
+    workspace().advancePhase(phased.id);
+    expect(workspace().phases[phased.id]).toBe(1);
+    const rates = phased.phases[0]!.traffic;
+    for (const [id, rate] of Object.entries(rates))
+      expect(designs().design.nodes.find((n) => n.id === id)).toMatchObject({ requestsPerSecond: rate });
+    expect(designs().design.nodes.some((n) => n.id === "server-1")).toBe(true);
+    expect(users()).toBeDefined();
+  });
+
+  it("goes no further than the last phase", () => {
+    workspace().openProblem(phased.id);
+    for (let i = 0; i < phased.phases.length + 3; i++) workspace().advancePhase(phased.id);
+    expect(workspace().phases[phased.id]).toBe(phased.phases.length);
   });
 });

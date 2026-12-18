@@ -20,6 +20,24 @@ export const LockSchema = z.object({
 });
 
 /**
+ * A later phase of a problem: the story moves on (usually more traffic), and the design the learner
+ * built for the phase before must now meet new targets. `traffic` sets clients nodes' request rates
+ * (by id) for this phase, in the starting design and in what the problem locks.
+ */
+export const PhaseSchema = z.object({
+  title: z.string().min(1),
+  story: z.string().min(1),
+  traffic: z.record(z.string(), z.number().positive()).default({}),
+  visibleScenario: ScenarioSchema,
+  hiddenScenarios: z.array(ScenarioSchema).default([]),
+  targets: z.array(TargetSchema).min(1),
+  hints: z.array(z.string().min(1)).default([]),
+  /** Designs known to pass this phase. */
+  referenceSolutions: z.array(DesignSchema).min(1),
+  guide: z.array(StepSchema).default([]),
+});
+
+/**
  * One problem: a story, a starting design that misses its targets, the scenarios a solution is checked
  * with, and the targets it must meet. The visible scenario is the one the user runs; the hidden ones
  * also count when checking, and the story must say honestly what they test.
@@ -56,8 +74,23 @@ export const ProblemSchema = z
      * for it. It explains why each change helps rather than only showing the answer.
      */
     guide: z.array(StepSchema).default([]),
+    /** With later phases: the first phase's name, such as "Launch". */
+    phaseTitle: z.string().min(1).optional(),
+    /** Phases after the first, each checked on the design that passed the one before. */
+    phases: z.array(PhaseSchema).default([]),
   })
   .superRefine((problem, ctx) => {
+    problem.phases.forEach((phase, i) => {
+      for (const id of Object.keys(phase.traffic)) {
+        if (!problem.startingDesign.nodes.some((n) => n.id === id && n.type === "clients")) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["phases", i, "traffic", id],
+            message: `"${id}" is not a clients node of the starting design`,
+          });
+        }
+      }
+    });
     problem.locks.forEach((lock, i) => {
       const node = problem.startingDesign.nodes.find((n) => n.id === lock.node);
       if (!node) {
@@ -82,6 +115,67 @@ export const ProblemSchema = z
 
 export type Lock = z.infer<typeof LockSchema>;
 export type Problem = z.infer<typeof ProblemSchema>;
+export type Phase = z.infer<typeof PhaseSchema>;
+
+/** A problem as it stands in one of its phases, with where that phase sits among them. */
+export type PhasedProblem = Problem & {
+  /** 0 for the first phase. */
+  phaseIndex: number;
+  /** 1 for a problem without later phases. */
+  phaseCount: number;
+};
+
+/**
+ * The problem as it stands in phase `index` (0 is the first): that phase's story, scenarios, targets,
+ * hints, reference solutions and guide, with its traffic in the starting design, so the problem's
+ * locks expect the new rates. The first phase is the problem itself. An index past the last phase
+ * gives the last.
+ */
+export function problemPhase(problem: Problem, index: number): PhasedProblem {
+  const phaseCount = problem.phases.length + 1;
+  const phaseIndex = Math.max(0, Math.min(index, phaseCount - 1));
+  if (phaseIndex === 0) return { ...problem, phaseIndex, phaseCount };
+  const phase = problem.phases[phaseIndex - 1]!;
+  // Traffic accumulates: a later phase keeps the rates earlier phases set unless it sets its own.
+  const traffic = Object.assign({}, ...problem.phases.slice(0, phaseIndex).map((p) => p.traffic)) as Record<
+    string,
+    number
+  >;
+  return {
+    ...problem,
+    story: phase.story,
+    startingDesign: withTraffic(problem.startingDesign, traffic),
+    visibleScenario: phase.visibleScenario,
+    hiddenScenarios: phase.hiddenScenarios,
+    targets: phase.targets,
+    hints: phase.hints,
+    referenceSolutions: phase.referenceSolutions,
+    guide: phase.guide,
+    phaseIndex,
+    phaseCount,
+  };
+}
+
+/** The design with these clients nodes' request rates (by id) set. */
+export function withTraffic<D extends { nodes: readonly unknown[] }>(
+  design: D,
+  traffic: Record<string, number>,
+): D {
+  return {
+    ...design,
+    nodes: design.nodes.map((node) => {
+      const n = node as { id: string; type: string };
+      return n.type === "clients" && traffic[n.id] !== undefined
+        ? { ...n, requestsPerSecond: traffic[n.id] }
+        : node;
+    }),
+  };
+}
+
+/** The name of a problem's phase: the first phase's `phaseTitle`, or a later phase's title. */
+export function phaseTitle(problem: Problem, index: number): string | undefined {
+  return index === 0 ? problem.phaseTitle : problem.phases[index - 1]?.title;
+}
 
 /** What a node's settings are, without where it sits on the canvas. */
 function settings(node: Node): Record<string, unknown> {

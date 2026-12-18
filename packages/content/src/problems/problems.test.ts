@@ -1,5 +1,13 @@
 import { checkDesign } from "@sdi/engine";
-import { parseDesign, parseScenario, ruleViolations, unreachedNodes } from "@sdi/schema";
+import {
+  type Design,
+  parseDesign,
+  parseScenario,
+  problemPhase,
+  ruleViolations,
+  unreachedNodes,
+  withTraffic,
+} from "@sdi/schema";
 import { describe, expect, it } from "vitest";
 import { GLOSSARY, termsIn } from "../glossary";
 import { testSteps } from "../steps.testing";
@@ -43,6 +51,62 @@ describe.each(PROBLEMS.map((problem) => [problem.id, problem] as const))("%s", (
   );
 });
 
+/**
+ * A problem's later phases: each is checked on the design that passed the phase before, with the new
+ * phase's traffic. That design keeps to the rules but misses the new targets, so every phase asks for
+ * a change, and the phase's own reference solutions pass.
+ */
+const laterPhases = PROBLEMS.flatMap((problem) =>
+  problem.phases.map((_phase, i) => {
+    const phased = problemPhase(problem, i + 1);
+    const before = problemPhase(problem, i);
+    // What the learner arrives with: the phase before's solution, now with this phase's traffic.
+    const arriving = withTraffic(before.referenceSolutions[0]!, problem.phases[i]!.traffic) as Design;
+    return [`${problem.id} phase ${i + 2}`, { phased, arriving }] as const;
+  }),
+);
+
+/** Later phases bring more traffic, so their runs take longer than the default test time. */
+const PHASE_TEST_MS = 30_000;
+
+describe.each(laterPhases)("%s", (_name, { phased, arriving }) => {
+  const scenarios = [phased.visibleScenario, ...phased.hiddenScenarios];
+
+  it("has scenarios that fit the design it starts from", () => {
+    for (const scenario of scenarios) expect(parseScenario(scenario, arriving)).toMatchObject({ ok: true });
+  });
+
+  it(
+    "is not passed by the previous phase's solution",
+    () => {
+      expect(ruleViolations(phased, arriving)).toEqual([]);
+      const result = checkDesign(arriving, {
+        scenarios: [phased.visibleScenario],
+        seeds: phased.seeds,
+        targets: phased.targets,
+      });
+      expect(result.passed).toBe(false);
+    },
+    PHASE_TEST_MS,
+  );
+
+  it.each(phased.referenceSolutions.map((design, i) => [i + 1, design] as const))(
+    "is solved by reference solution %i",
+    (_n, design) => {
+      expect(ruleViolations(phased, design)).toEqual([]);
+      expect(unreachedNodes(phased, design)).toEqual([]);
+      const result = checkDesign(design, { scenarios, seeds: phased.seeds, targets: phased.targets });
+      const missed = result.scenarios.flatMap((s) =>
+        s.targets.filter((t) => !t.met).map((t) => `${s.name}: ${t.metric} ${t.value} (max ${t.max})`),
+      );
+      expect(missed).toEqual([]);
+    },
+    PHASE_TEST_MS,
+  );
+
+  if (phased.guide.length > 0) testSteps(arriving, phased.guide, (design) => ruleViolations(phased, design));
+});
+
 describe.each(
   PROBLEMS.filter((problem) => problem.guide.length > 0).map((problem) => [problem.id, problem] as const),
 )("%s guide", (_id, problem) => {
@@ -52,7 +116,8 @@ describe.each(
 describe("PROBLEMS", () => {
   it("only refers to glossary terms that exist", () => {
     for (const problem of PROBLEMS) {
-      for (const text of [problem.story, problem.debrief, ...problem.hints]) {
+      const phaseTexts = problem.phases.flatMap((phase) => [phase.story, ...phase.hints]);
+      for (const text of [problem.story, problem.debrief, ...problem.hints, ...phaseTexts]) {
         for (const id of termsIn(text)) expect(GLOSSARY, `${problem.id}: [[${id}]]`).toHaveProperty(id);
       }
     }

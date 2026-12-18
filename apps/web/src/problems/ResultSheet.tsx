@@ -1,5 +1,5 @@
 import type { ScenarioCheck } from "@sdi/engine";
-import type { Problem } from "@sdi/schema";
+import { type PhasedProblem, phaseTitle } from "@sdi/schema";
 import { useEffect, useState } from "react";
 import { Icon } from "../ui/Icon";
 import { RichText } from "../ui/RichText";
@@ -7,7 +7,8 @@ import { type CheckOutcome, describeBottleneck, resultHeadline } from "./result"
 import { formatLimit, formatTargetValue, TARGET_LABEL } from "./targets";
 
 /**
- * The result of Check solution, over the editor. A pass shows the debrief and offers the next problem;
+ * The result of Check solution, over the editor. A pass shows the debrief and offers the next problem,
+ * or for a phase before the last, says what comes next and offers the next phase;
  * a fail shows each scenario's worst numbers against the targets, the bottleneck, and a hint. Escape
  * or "Back to the design" closes it.
  */
@@ -17,12 +18,13 @@ export function ResultSheet({
   onClose,
   onNext,
 }: {
-  problem: Problem;
+  problem: PhasedProblem;
   outcome: CheckOutcome;
   onClose: () => void;
-  /** Opens the next problem; absent for the last one. */
+  /** Opens the next phase, or the next problem; absent after the last problem's last phase. */
   onNext?: () => void;
 }) {
+  const morePhases = problem.phaseIndex < problem.phaseCount - 1;
   const [hints, setHints] = useState(0);
   useEffect(() => {
     // Caught first, before the editor's own shortcuts: while the sheet is open, keys must not change
@@ -103,7 +105,14 @@ export function ResultSheet({
             </div>
           )}
 
-          {passed && <RichText text={problem.debrief} />}
+          {passed && !morePhases && <RichText text={problem.debrief} />}
+          {passed && morePhases && (
+            <p className="brief-text">
+              Phase {problem.phaseIndex + 1} of {problem.phaseCount} done. Next:{" "}
+              <b>{phaseTitle(problem, problem.phaseIndex + 1)}</b>. The story moves on with new targets, and
+              your design carries over.
+            </p>
+          )}
 
           {!passed &&
             problem.hints.slice(0, hints).map((hint, i) => (
@@ -129,7 +138,7 @@ export function ResultSheet({
                 Keep editing
               </button>
               <button type="button" className="btn btn-primary" onClick={onNext}>
-                Next problem
+                {morePhases ? "Next phase" : "Next problem"}
               </button>
             </>
           ) : (

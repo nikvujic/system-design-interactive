@@ -1,5 +1,14 @@
 import { LESSONS, PROBLEMS } from "@sdi/content";
-import { type Design, type Lesson, type Problem, parseDraftDesign, ruleViolations } from "@sdi/schema";
+import {
+  type Design,
+  type Lesson,
+  type PhasedProblem,
+  type Problem,
+  parseDraftDesign,
+  problemPhase,
+  ruleViolations,
+  withTraffic,
+} from "@sdi/schema";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { useDesignStore } from "../design/design-store";
@@ -36,6 +45,13 @@ export interface WorkspaceState {
   progress: Record<string, StepProgress>;
   /** Lessons finished, by id. */
   finished: string[];
+  /** The phase each problem with phases is in, by problem id; 0, the first, when absent. */
+  phases: Record<string, number>;
+  /**
+   * Moves a problem to its next phase, if it has one: the open design keeps everything built so far
+   * and takes the new phase's traffic, and the previous phase's guide is closed.
+   */
+  advancePhase(problemId: string): void;
   /** Saves the open design and opens the sandbox's draft. */
   openSandbox(): void;
   /** Shows the problem list. */
@@ -94,12 +110,16 @@ export function designForSlot(
   design: Design,
   drafts: Record<string, Design>,
   fellBackToSandbox: boolean,
+  phases: Record<string, number> = {},
 ): Design | undefined {
   if (open === SANDBOX) return fellBackToSandbox ? (restoreDraft(drafts[SANDBOX]) ?? twoServers) : undefined;
   // Lessons have no rules, so any design fits.
   if (findLesson(open)) return undefined;
-  const problem = findProblem(open);
-  if (!problem || ruleViolations(problem, design).length === 0) return undefined;
+  const found = findProblem(open);
+  if (!found) return undefined;
+  // The rules of the phase the problem is in, whose locks expect its traffic.
+  const problem = problemPhase(found, phases[open] ?? 0);
+  if (ruleViolations(problem, design).length === 0) return undefined;
   return restoreDraft(drafts[open]) ?? problem.startingDesign;
 }
 
@@ -129,6 +149,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         solved: [],
         progress: {},
         finished: [],
+        phases: {},
         openSandbox: () => {
           if (get().open === SANDBOX) {
             set({ choosing: undefined });
@@ -144,7 +165,20 @@ export const useWorkspaceStore = create<WorkspaceState>()(
             set({ choosing: undefined });
             return;
           }
-          switchTo(id, problem.startingDesign);
+          switchTo(id, problemPhase(problem, get().phases[id] ?? 0).startingDesign);
+        },
+        advancePhase: (id) => {
+          const problem = findProblem(id);
+          if (!problem) return;
+          const current = get().phases[id] ?? 0;
+          if (current >= problem.phases.length) return;
+          const next = problemPhase(problem, current + 1);
+          const { [id]: _closed, ...progress } = get().progress;
+          set({ phases: { ...get().phases, [id]: next.phaseIndex }, progress });
+          if (get().open === id) {
+            const traffic = problem.phases[current]!.traffic;
+            useDesignStore.getState().setDesign(withTraffic(useDesignStore.getState().design, traffic));
+          }
         },
         markSolved: (id) => {
           if (!get().solved.includes(id)) set({ solved: [...get().solved, id] });
@@ -192,12 +226,13 @@ export const useWorkspaceStore = create<WorkspaceState>()(
     {
       name: WORKSPACE_STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ open, drafts, solved, progress, finished }) => ({
+      partialize: ({ open, drafts, solved, progress, finished, phases }) => ({
         open,
         drafts,
         solved,
         progress,
         finished,
+        phases,
       }),
       // A problem or lesson that no longer exists falls back to the sandbox.
       merge: (saved, current) => {
@@ -214,6 +249,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           useDesignStore.getState().design,
           state.drafts,
           fellBackToSandbox,
+          state.phases,
         );
         if (replacement) useDesignStore.getState().replaceDesign(replacement);
       },
@@ -221,10 +257,24 @@ export const useWorkspaceStore = create<WorkspaceState>()(
   ),
 );
 
-/** The open problem, or `undefined` in the sandbox. */
-export function useOpenProblem(): Problem | undefined {
+/** Each problem's phases, made once, so components see the same object until the phase changes. */
+const phased = new Map<string, PhasedProblem>();
+
+/** A problem as it stands in a phase, the same object every time for the same problem and phase. */
+export function findPhasedProblem(id: string, phase: number): PhasedProblem | undefined {
+  const problem = findProblem(id);
+  if (!problem) return undefined;
+  const key = `${id}#${phase}`;
+  const known = phased.get(key) ?? problemPhase(problem, phase);
+  phased.set(key, known);
+  return known;
+}
+
+/** The open problem as it stands in its current phase, or `undefined` in the sandbox. */
+export function useOpenProblem(): PhasedProblem | undefined {
   const open = useWorkspaceStore((state) => state.open);
-  return open === SANDBOX ? undefined : findProblem(open);
+  const phase = useWorkspaceStore((state) => state.phases[open] ?? 0);
+  return open === SANDBOX ? undefined : findPhasedProblem(open, phase);
 }
 
 /** The open lesson, if a lesson is open. */

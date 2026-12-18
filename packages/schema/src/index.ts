@@ -58,10 +58,16 @@ export { migrateDesign } from "./migrations";
 export {
   type Lock,
   LockSchema,
+  type Phase,
+  type PhasedProblem,
+  PhaseSchema,
   type Problem,
   ProblemSchema,
+  phaseTitle,
+  problemPhase,
   ruleViolations,
   unreachedNodes,
+  withTraffic,
 } from "./problem";
 export {
   parseScenario,

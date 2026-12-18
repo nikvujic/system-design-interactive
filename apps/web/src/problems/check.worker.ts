@@ -1,10 +1,12 @@
 import { PROBLEMS } from "@sdi/content";
-import type { Design } from "@sdi/schema";
+import { type Design, problemPhase } from "@sdi/schema";
 import { type CheckOutcome, runCheck } from "./result";
 
 /** Page -> worker: check this design against this problem. */
 export interface CheckRequest {
   problemId: string;
+  /** The phase the problem is in; 0 for the first. */
+  phase: number;
   design: Design;
 }
 
@@ -24,7 +26,7 @@ scope.onmessage = (event) => {
     return;
   }
   try {
-    scope.postMessage(runCheck(problem, event.data.design));
+    scope.postMessage(runCheck(problemPhase(problem, event.data.phase), event.data.design));
   } catch (error) {
     scope.postMessage({ kind: "failed", message: error instanceof Error ? error.message : String(error) });
   }

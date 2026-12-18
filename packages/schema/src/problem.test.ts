@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Design } from "./design";
-import { type Problem, ProblemSchema, ruleViolations, unreachedNodes } from "./problem";
+import {
+  type Problem,
+  ProblemSchema,
+  phaseTitle,
+  problemPhase,
+  ruleViolations,
+  unreachedNodes,
+} from "./problem";
 
 const startingDesign = {
   schemaVersion: 2,
@@ -173,5 +180,70 @@ describe("ruleViolations", () => {
     expect(ruleViolations(problem, changed)).toEqual([
       "cache-1: this problem does not use the cache component",
     ]);
+  });
+});
+
+describe("problemPhase", () => {
+  const phased = ProblemSchema.parse({
+    ...problem,
+    phaseTitle: "Launch",
+    phases: [
+      {
+        title: "Growth",
+        story: "Traffic doubled.",
+        traffic: { users: 4000 },
+        visibleScenario: { name: "Doubled", durationSeconds: 30, warmupSeconds: 5 },
+        targets: [{ metric: "latencyP99Ms", max: 50 }],
+        referenceSolutions: [startingDesign],
+      },
+      {
+        title: "Peak",
+        story: "A big event.",
+        visibleScenario: { name: "Event", durationSeconds: 30, warmupSeconds: 5 },
+        targets: [{ metric: "errorRate", max: 0.01 }],
+        referenceSolutions: [startingDesign],
+      },
+    ],
+  });
+  const users = (p: Problem) => p.startingDesign.nodes.find((n) => n.id === "users");
+
+  it("is the problem itself in the first phase", () => {
+    const first = problemPhase(phased, 0);
+    expect(first).toMatchObject({ phaseIndex: 0, phaseCount: 3, story: "The database is busy." });
+    expect(phaseTitle(phased, 0)).toBe("Launch");
+  });
+
+  it("takes a later phase's story, targets and traffic", () => {
+    const growth = problemPhase(phased, 1);
+    expect(growth.story).toBe("Traffic doubled.");
+    expect(growth.targets).toEqual([{ metric: "latencyP99Ms", max: 50 }]);
+    expect(users(growth)).toMatchObject({ requestsPerSecond: 4000 });
+    expect(phaseTitle(phased, 1)).toBe("Growth");
+  });
+
+  it("keeps the traffic an earlier phase set when a later one sets none", () => {
+    expect(users(problemPhase(phased, 2))).toMatchObject({ requestsPerSecond: 4000 });
+  });
+
+  it("checks locked traffic against the phase's own rate", () => {
+    const growth = problemPhase(phased, 1);
+    const atLaunchRate = problem.startingDesign;
+    expect(ruleViolations(growth, growth.startingDesign as Design)).toEqual([]);
+    expect(ruleViolations(growth, atLaunchRate as Design)).toEqual([
+      expect.stringContaining("users: requestsPerSecond"),
+    ]);
+  });
+
+  it("refuses phase traffic for nodes that are not clients", () => {
+    const result = ProblemSchema.safeParse({
+      ...phased,
+      phases: [{ ...phased.phases[0], traffic: { db: 10 } }],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("has a single phase without later ones", () => {
+    expect(problemPhase(problem, 0)).toMatchObject({ phaseIndex: 0, phaseCount: 1 });
+    expect(problemPhase(problem, 3).phaseIndex).toBe(0);
   });
 });

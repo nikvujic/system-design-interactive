@@ -61,6 +61,12 @@ postSolveReading: ./learn/load-balancing.mdx   # deeper explanation, unlocked af
   editable.
 - `seeds` lists the seeds each scenario runs with (default 1, 2 and 3).
 - `debrief` holds the text shown after solving; `scoring` and percentiles wait for the backend phase.
+- `phases` (optional) lists later phases of the same story, with `phaseTitle` naming the first. Each phase has
+  its own title, story, `traffic` (new request rates for clients nodes, by id, which the locks then expect),
+  scenarios, targets, hints, reference solutions and guide. The learner keeps their design from one phase to the
+  next: passing a phase offers "Next phase", which applies the new traffic, and the problem counts as solved when
+  its last phase passes. Content tests check that each phase's reference solutions pass, and that the previous
+  phase's solution with the new traffic does not, so every phase asks for a change.
 
 `ruleViolations` lists what a design does against the problem's rules: components the problem has not
 unlocked, and locked nodes or settings that were removed or changed. Moving nodes is always allowed.
@@ -188,7 +194,9 @@ need a CDN in front of the load balancer (a cache saves the database but not the
 ticket sale's opening, where a budget rules out another server and a gateway rate limit just under capacity keeps
 the p99 low while refusing no more than the allowed share (its error target is a ceiling on refusals, not 0.1%),
 and a nineteenth on servers busy doing nothing, where apps that time out and retry meet queues longer than they
-will wait, nearly every request fails, and queues short enough to clear within the timeout pass, in `packages/content/src/problems/foundations.ts`. Problem 4 uses
+will wait, nearly every request fails, and queues short enough to clear within the timeout pass, and a twentieth
+in three phases, a photo site that grows from launch (a second server) through growth (a cache) to the front page
+of a news site (shards, since the writes alone outgrow one database machine), in `packages/content/src/problems/foundations.ts`. Problem 4 uses
 servers of different sizes rather than uneven request costs, which shows the same weakness of round robin
 more clearly. Each problem's hidden scenarios run 5 to 10% more traffic than the visible one, and its story
 says so. Problem 8's scenarios replay a short peak instead of steady traffic; its users' request rate is left
