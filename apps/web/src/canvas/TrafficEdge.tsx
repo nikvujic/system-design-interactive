@@ -1,6 +1,6 @@
 import { BaseEdge, EdgeLabelRenderer, type EdgeProps, getBezierPath } from "@xyflow/react";
 import { useEdgeMetrics, usePlaying } from "./live-store";
-import type { CanvasEdge } from "./to-flow";
+import type { TrafficCanvasEdge } from "./to-flow";
 import "./traffic-edge.css";
 
 /** Below this many requests per second a connection counts as idle. */
@@ -44,7 +44,7 @@ export function TrafficEdge({
   targetPosition,
   markerEnd,
   data,
-}: EdgeProps<CanvasEdge>) {
+}: EdgeProps<TrafficCanvasEdge>) {
   const traffic = useEdgeMetrics(data?.index ?? -1);
   const playing = usePlaying();
   const [path, centerX, centerY] = getBezierPath({

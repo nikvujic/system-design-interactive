@@ -35,7 +35,10 @@ export function labelPosition(sourceFansOut: boolean, targetFansIn: boolean): nu
   return 0.5;
 }
 
-export type CanvasEdge = Edge<TrafficEdgeData, "traffic">;
+export type TrafficCanvasEdge = Edge<TrafficEdgeData, "traffic">;
+/** A drawn link to or from a planned component, which carries no simulated traffic. */
+export type LinkCanvasEdge = Edge<Record<string, never>, "link">;
+export type CanvasEdge = TrafficCanvasEdge | LinkCanvasEdge;
 
 /**
  * Converts a design into the nodes and edges React Flow draws. It depends on the design only, so
@@ -73,8 +76,8 @@ export function toFlow(design: Design): { nodes: CanvasNode[]; edges: CanvasEdge
   );
   const nodes: CanvasNode[] = [...annotations, ...components];
   const count = (key: "from" | "to", id: string) => design.edges.filter((e) => e[key] === id).length;
-  const edges = design.edges.map(
-    (edge, index): CanvasEdge => ({
+  const traffic = design.edges.map(
+    (edge, index): TrafficCanvasEdge => ({
       id: `${edge.from}->${edge.to}`,
       source: edge.from,
       target: edge.to,
@@ -83,5 +86,15 @@ export function toFlow(design: Design): { nodes: CanvasNode[]; edges: CanvasEdge
       markerEnd: { type: MarkerType.ArrowClosed },
     }),
   );
-  return { nodes, edges };
+  const links = design.links.map(
+    (link): LinkCanvasEdge => ({
+      id: `${link.from}->${link.to}`,
+      source: link.from,
+      target: link.to,
+      type: "link",
+      data: {},
+      markerEnd: { type: MarkerType.ArrowClosed },
+    }),
+  );
+  return { nodes, edges: [...traffic, ...links] };
 }

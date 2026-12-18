@@ -63,6 +63,11 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
 };
 
 /** Whether the design has the connection with this `from->to` key. */
+/** Whether `id` is a planned component, which links instead of connecting. */
+function isSketch(design: Design, id: string): boolean {
+  return design.annotations.some((annotation) => annotation.kind === "sketch" && annotation.id === id);
+}
+
 function hasEdge(design: Design, key: string | undefined): boolean {
   return key !== undefined && design.edges.some((edge) => `${edge.from}->${edge.to}` === key);
 }
@@ -176,6 +181,11 @@ function freeId(design: Design, prefix: string): string {
  */
 export function canConnect(design: Design, from: string, to: string): boolean {
   if (from === to) return false;
+  // A planned component links to components and other planned components, once per pair.
+  if (isSketch(design, from) || isSketch(design, to)) {
+    const exists = (id: string) => isSketch(design, id) || design.nodes.some((node) => node.id === id);
+    return exists(from) && exists(to) && !design.links.some((link) => link.from === from && link.to === to);
+  }
   const kind = (id: string) => design.nodes.find((node) => node.id === id)?.type;
   const fromKind = kind(from);
   const toKind = kind(to);
@@ -378,6 +388,10 @@ export const useDesignStore = create<DesignState>()(
 
         connect: (from, to) => {
           const { design } = get();
+          if (isSketch(design, from) || isSketch(design, to)) {
+            if (canConnect(design, from, to)) commit({ ...design, links: [...design.links, { from, to }] });
+            return;
+          }
           if (design.edges.some((edge) => edge.from === from && edge.to === to)) return;
           commit({ ...design, edges: [...design.edges, { from, to }] });
         },
@@ -394,8 +408,13 @@ export const useDesignStore = create<DesignState>()(
               (edge) =>
                 !nodes.has(edge.from) && !nodes.has(edge.to) && !edges.has(`${edge.from}->${edge.to}`),
             ),
+            links: design.links.filter(
+              (link) =>
+                !nodes.has(link.from) && !nodes.has(link.to) && !edges.has(`${link.from}->${link.to}`),
+            ),
           };
           const removedSomething =
+            next.links.length !== design.links.length ||
             next.nodes.length !== design.nodes.length ||
             next.edges.length !== design.edges.length ||
             next.annotations.length !== design.annotations.length;

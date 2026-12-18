@@ -18,13 +18,14 @@ import { ANNOTATION_DRAG_TYPE, NODE_KIND_DRAG_TYPE, SKETCH_DRAG_TYPE } from "../
 import { nodeLock } from "../problems/locks";
 import { useOpenProblem } from "../problems/workspace-store";
 import { annotationTypes } from "./annotations";
+import { LinkEdge } from "./LinkEdge";
 import { type LiveStore, LiveStoreContext } from "./live-store";
 import { nodeTypes as componentTypes } from "./nodes";
 import { type NodeActions, NodeActionsContext } from "./QuickActions";
 import { TrafficEdge } from "./TrafficEdge";
 import { type CanvasEdge, type CanvasNode, toFlow } from "./to-flow";
 
-const edgeTypes = { traffic: TrafficEdge } satisfies EdgeTypes;
+const edgeTypes = { traffic: TrafficEdge, link: LinkEdge } satisfies EdgeTypes;
 
 export interface DesignEditing {
   moveNode(id: string, position: { x: number; y: number }): void;

@@ -440,6 +440,40 @@ export const AnnotationSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
+/**
+ * Reports drawn links that do not join a planned component to a component or another planned
+ * component. Links are only drawn; connections between components are `edges`.
+ */
+function checkLinks(
+  design: {
+    nodes: readonly { id: string }[];
+    annotations: readonly Annotation[];
+    links: readonly { from: string; to: string }[];
+  },
+  ctx: z.RefinementCtx,
+): void {
+  const components = new Set(design.nodes.map((node) => node.id));
+  const sketches = new Set(design.annotations.flatMap((a) => (a.kind === "sketch" ? [a.id] : [])));
+  design.links.forEach((link, index) => {
+    for (const end of ["from", "to"] as const) {
+      if (!components.has(link[end]) && !sketches.has(link[end])) {
+        ctx.addIssue({
+          code: "custom",
+          message: `A link can only join components and planned components, not "${link[end]}"`,
+          path: ["links", index, end],
+        });
+      }
+    }
+    if (link.from === link.to || (!sketches.has(link.from) && !sketches.has(link.to))) {
+      ctx.addIssue({
+        code: "custom",
+        message: "A link joins a planned component to something else; components are joined by connections",
+        path: ["links", index],
+      });
+    }
+  });
+}
+
 /** Reports annotations whose id a component or an earlier annotation already uses. */
 function checkAnnotationIds(
   design: { nodes: readonly { id: string }[]; annotations: readonly { id: string }[] },
@@ -470,9 +504,12 @@ export const DraftDesignSchema = z
     nodes: z.array(NodeSchema),
     edges: z.array(EdgeSchema),
     annotations: z.array(AnnotationSchema).default([]),
+    /** Drawn arrows to and from planned components; the simulation ignores them. */
+    links: z.array(EdgeSchema).default([]),
   })
   .superRefine((design, ctx) => {
     checkAnnotationIds(design, ctx);
+    checkLinks(design, ctx);
     const ids = new Set<string>();
     design.nodes.forEach((node, index) => {
       if (ids.has(node.id)) {
@@ -512,9 +549,12 @@ export const DesignSchema = z
     nodes: z.array(NodeSchema),
     edges: z.array(EdgeSchema),
     annotations: z.array(AnnotationSchema).default([]),
+    /** Drawn arrows to and from planned components; the simulation ignores them. */
+    links: z.array(EdgeSchema).default([]),
   })
   .superRefine((design, ctx) => {
     checkAnnotationIds(design, ctx);
+    checkLinks(design, ctx);
     const byId = new Map<string, Node>();
     design.nodes.forEach((node, index) => {
       if (byId.has(node.id)) {

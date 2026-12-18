@@ -221,6 +221,11 @@
 }
 
 /* ---------- connections ---------- */
+.react-flow__edge-path.link-edge {
+  stroke: var(--text-muted);
+  stroke-dasharray: 4 4;
+}
+
 .react-flow__edge-path {
   stroke-width: 1.5;
 }

@@ -1,4 +1,4 @@
-import { type NodeProps, NodeResizer, type NodeTypes } from "@xyflow/react";
+import { Handle, type NodeProps, NodeResizer, type NodeTypes, Position } from "@xyflow/react";
 import { useContext, useEffect, useRef, useState } from "react";
 import { BOUNDARY_SIZE } from "../design/design-store";
 import { SKETCH_KIND } from "../design/sketch-kinds";
@@ -114,6 +114,7 @@ function SketchNode({ data }: Props) {
   const kind = SKETCH_KIND[sketch.component];
   return (
     <div className="node annotation-sketch" title={kind.description}>
+      <Handle type="target" position={Position.Left} />
       <div className="node-head">
         <Icon name={kind.icon} />
         <div>
@@ -129,6 +130,7 @@ function SketchNode({ data }: Props) {
           <div className="node-kind">{kind.label} · not simulated</div>
         </div>
       </div>
+      <Handle type="source" position={Position.Right} />
     </div>
   );
 }

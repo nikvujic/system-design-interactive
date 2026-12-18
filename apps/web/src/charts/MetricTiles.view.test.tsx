@@ -8,7 +8,13 @@ import { MetricsHistory } from "./metrics-history";
 
 afterEach(cleanup);
 
-const design: Design = { schemaVersion: 1, nodes: [], edges: [], annotations: [] } as unknown as Design;
+const design: Design = {
+  schemaVersion: 1,
+  nodes: [],
+  edges: [],
+  annotations: [],
+  links: [],
+} as unknown as Design;
 /** Live numbers with a queue whose oldest job has waited the given time. */
 const withQueue = (oldestJobAgeMs: number): LiveMetrics => ({
   timeSeconds: 10,

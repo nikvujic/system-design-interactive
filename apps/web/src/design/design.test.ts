@@ -142,6 +142,29 @@ describe("annotations", () => {
     expect(second!.position).not.toEqual(first!.position);
   });
 
+  it("links a component to a planned one with a drawn link, not a simulated connection", () => {
+    const cdn = store().addAnnotation("sketch", { x: 0, y: 0 }, "cdn");
+    const before = simulationKey(store().design);
+    const edges = store().design.edges.length;
+    expect(canConnect(store().design, "users", cdn)).toBe(true);
+    store().connect("users", cdn);
+    store().connect("users", cdn);
+    expect(store().design.links).toEqual([{ from: "users", to: cdn }]);
+    expect(store().design.edges).toHaveLength(edges);
+    expect(simulationKey(store().design)).toBe(before);
+    expect(canConnect(store().design, "users", cdn)).toBe(false);
+    store().remove([cdn], []);
+    expect(store().design.links).toEqual([]);
+  });
+
+  it("removes a link on its own by its key", () => {
+    const cdn = store().addAnnotation("sketch", { x: 0, y: 0 }, "cdn");
+    store().connect("users", cdn);
+    store().remove([], [`users->${cdn}`]);
+    expect(store().design.links).toEqual([]);
+    expect(store().design.annotations).toHaveLength(1);
+  });
+
   it("does not restart the simulation when only annotations change", () => {
     const before = simulationKey(store().design);
     store().addAnnotation("note");
@@ -159,7 +182,7 @@ describe("addNode", () => {
 describe("loads", () => {
   it("counts loading a different design, so the canvas fits it into view", () => {
     const before = store().loads;
-    store().setDesign({ schemaVersion: 2, nodes: [], edges: [], annotations: [] });
+    store().setDesign({ schemaVersion: 2, nodes: [], edges: [], annotations: [], links: [] });
     expect(store().loads).toBe(before + 1);
   });
 
@@ -204,7 +227,7 @@ describe("undo and redo", () => {
   });
 
   it("undoes loading a whole design", () => {
-    store().setDesign({ schemaVersion: 2, nodes: [], edges: [], annotations: [] });
+    store().setDesign({ schemaVersion: 2, nodes: [], edges: [], annotations: [], links: [] });
     store().undo();
     expect(store().design).toBe(twoServers);
   });
@@ -326,7 +349,7 @@ describe("nextNodeId", () => {
 
 describe("describeProblems", () => {
   it("gives a starting hint for an empty design", () => {
-    const empty = { schemaVersion: 2 as const, nodes: [], edges: [], annotations: [] };
+    const empty = { schemaVersion: 2 as const, nodes: [], edges: [], annotations: [], links: [] };
     const parsed = parseDesign(empty);
     if (parsed.ok) throw new Error("expected problems");
     expect(parsed.errors).toEqual(["nodes: A design needs at least one clients node"]);

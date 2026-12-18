@@ -9,7 +9,13 @@ import { useDesignStore } from "./design-store";
 import { downloadDesign, readDesignFile } from "./files";
 
 /** An empty canvas. */
-const EMPTY_DESIGN: Design = { schemaVersion: DESIGN_SCHEMA_VERSION, nodes: [], edges: [], annotations: [] };
+const EMPTY_DESIGN: Design = {
+  schemaVersion: DESIGN_SCHEMA_VERSION,
+  nodes: [],
+  edges: [],
+  annotations: [],
+  links: [],
+};
 
 /**
  * The app's top bar: the switch between the sandbox, the lessons and the problems, where you are, undo

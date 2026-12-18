@@ -312,6 +312,26 @@ describe("annotations", () => {
     expect(draft.ok).toBe(false);
   });
 
+  it("can be linked to when planned, with a drawn link that is kept apart from the connections", () => {
+    const cdn = { id: "cdn-1", kind: "sketch", component: "cdn", label: "CDN", position: { x: 0, y: 0 } };
+    const linked = parseDesign({
+      ...validDesign(),
+      annotations: [cdn, note],
+      links: [{ from: "lb", to: "cdn-1" }],
+    });
+    expect(linked.ok && linked.design.links).toEqual([{ from: "lb", to: "cdn-1" }]);
+    const plain = parseDesign(validDesign());
+    expect(plain.ok && plain.design.links).toEqual([]);
+    // A link needs a planned component at one end, and both ends must exist.
+    expect(errorsOf({ ...validDesign(), links: [{ from: "lb", to: "api-1" }] })).not.toEqual([]);
+    expect(
+      errorsOf({ ...validDesign(), annotations: [note], links: [{ from: "lb", to: "note-1" }] }),
+    ).not.toEqual([]);
+    expect(
+      errorsOf({ ...validDesign(), annotations: [cdn], links: [{ from: "cdn-1", to: "cdn-1" }] }),
+    ).not.toEqual([]);
+  });
+
   it("cannot be connected to", () => {
     const design = { ...validDesign(), annotations: [note] };
     design.edges.push({ from: "lb", to: "note-1" });
