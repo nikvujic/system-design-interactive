@@ -64,10 +64,10 @@ function openProblem() {
 }
 
 /** Applies a node edit unless it changes a setting the open problem locks. */
-function updateNode(node: Node) {
+function updateNode(node: Node, group?: string) {
   const before = useDesignStore.getState().design.nodes.find((n) => n.id === node.id);
   if (before && !keepsLocks(openProblem(), before, node)) return;
-  useDesignStore.getState().updateNode(node);
+  useDesignStore.getState().updateNode(node, group);
 }
 
 export function App() {

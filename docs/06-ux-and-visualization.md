@@ -150,7 +150,8 @@ red) with text labels. Delete buttons are red wherever they appear. Chart lines 
 ## 6.5 Editor interactions (pro-tool expectations)
 
 - Drag from palette, connect by dragging handles, multi-select, copy/paste, align/snap to grid.
-- Undo/redo (Ctrl+Z / Ctrl+Shift+Z) for everything.
+- Undo/redo (Ctrl+Z / Ctrl+Shift+Z) for everything. A number typed in the side panel applies shortly after
+  typing stops; everything applied during one visit to a field is one undo step.
 - Keyboard shortcuts and a command palette (Ctrl+K: "add cache", "run", "set replicas 3").
 - Region/AZ **group boxes**: drag nodes into a region and latency updates.
 - Inline validation: red marker on misconfigured nodes with fix suggestions.

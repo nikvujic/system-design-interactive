@@ -135,9 +135,10 @@ function LiveFigures({ node, fetchesData }: { node: Node; fetchesData: boolean }
 /**
  * Shows and edits the selected node: its live numbers, its settings and its cost. The settings form is
  * generated from the node type's schema (labels, help text, units and limits come from the schema's
- * field descriptions), so new node types need no changes here. A value is applied when the input
- * loses focus or Enter is pressed, and only if the node schema accepts it; otherwise the reason is
- * shown under the field.
+ * field descriptions), so new node types need no changes here. A typed value is applied shortly after
+ * typing stops, or at once when the input loses focus or Enter is pressed, and only if the node schema
+ * accepts it; otherwise the reason is shown under the field once the input loses focus. Everything
+ * applied during one visit to a field is one undo step.
  */
 export function Inspector({
   node,
@@ -148,7 +149,8 @@ export function Inspector({
   node: Node;
   /** Servers only: whether it calls a cache or database. */
   fetchesData: boolean;
-  onChange: (node: Node) => void;
+  /** `group` is the same for every value applied during one visit to a field, so undo takes them back together. */
+  onChange: (node: Node, group?: string) => void;
   onDelete: () => void;
 }) {
   const schema = useMemo(() => nodeJsonSchema(node.type), [node.type]);
@@ -163,11 +165,11 @@ export function Inspector({
   const isLocked = (path: string[]) => isSettingLocked(problem, node.id, path[0]!);
 
   /** Applies a field's value; with `quiet`, an invalid one is skipped without showing an error. */
-  const commit = (path: string[], value: unknown, quiet = false) => {
+  const commit = (path: string[], value: unknown, quiet = false, group?: string) => {
     const result = editNode(node, path, value);
     if (result.ok) {
       setRejected(undefined);
-      onChange(result.node);
+      onChange(result.node, group);
     } else if (!quiet) {
       setRejected({ node, errors: result.errors });
     }
@@ -240,7 +242,7 @@ export function Inspector({
           value={Number(value)}
           error={errors.get(key)}
           locked={locked}
-          onCommit={(next, quiet) => commit(path, next, quiet)}
+          onCommit={(next, quiet, group) => commit(path, next, quiet, group)}
         />
       );
     }
@@ -318,21 +320,30 @@ function Help({ text }: { text: string | undefined }) {
 /** How long after the last keystroke a typed number is applied. */
 const COMMIT_DELAY_MS = 400;
 
+/** Counts visits to number fields, to name each visit's edit group. */
+let fieldVisits = 0;
+
 function NumberField(props: {
   name: string;
   field: JsonSchema;
   value: number;
   error: string | undefined;
   locked: boolean;
-  /** `quiet` while typing: a value that is not valid yet is skipped rather than reported. */
-  onCommit: (value: number, quiet?: boolean) => void;
+  /**
+   * `quiet` while typing: a value that is not valid yet is skipped rather than reported. `group` names
+   * the current visit to the field, so the values applied while typing are one undo step.
+   */
+  onCommit: (value: number, quiet: boolean, group: string) => void;
 }) {
   const { field } = props;
   const [text, setText] = useState(String(props.value));
   const editing = useRef(false);
+  const group = useRef(`field-visit-${fieldVisits}`);
   const commit = (quiet = false) => {
     const value = Number(text);
-    if (text.trim() !== "" && Number.isFinite(value) && value !== props.value) props.onCommit(value, quiet);
+    if (text.trim() !== "" && Number.isFinite(value) && value !== props.value) {
+      props.onCommit(value, quiet, group.current);
+    }
   };
   // The field can disappear while it still has focus, such as when a click on the canvas closes the
   // inspector, and then it never loses focus. Applying the typed value on the way out keeps it.
@@ -369,6 +380,8 @@ function NumberField(props: {
         }}
         onFocus={() => {
           editing.current = true;
+          fieldVisits += 1;
+          group.current = `field-visit-${fieldVisits}`;
         }}
         onBlur={() => {
           editing.current = false;

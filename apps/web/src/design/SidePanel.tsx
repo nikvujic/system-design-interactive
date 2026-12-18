@@ -29,7 +29,8 @@ export function SidePanel({
   selected: Node | undefined;
   collapsed: boolean;
   onCollapse: (collapsed: boolean) => void;
-  onChange: (node: Node) => void;
+  /** `group` marks edits that undo treats as one step. */
+  onChange: (node: Node, group?: string) => void;
   onDelete: (id: string) => void;
   /** The selected connection's index in `design.edges`, shown when no node is selected. */
   selectedEdge?: number;

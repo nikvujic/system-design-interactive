@@ -227,8 +227,11 @@ export interface DesignState {
    * current design without one. Returns its id.
    */
   addNode(kind: NodeKind, position?: { x: number; y: number }): string;
-  /** Replaces a node's settings (same id and type), keeping its position. */
-  updateNode(node: Node): void;
+  /**
+   * Replaces a node's settings (same id and type), keeping its position. Consecutive edits with the
+   * same `group`, such as the values applied while one field is being typed in, are one undo step.
+   */
+  updateNode(node: Node, group?: string): void;
   /**
    * Adds a note, a boundary or a planned component (`sketch` says which) at `position`, or next to
    * the current design without one. Returns its id. Annotations are moved with `moveNode` and
@@ -303,17 +306,23 @@ export const STORAGE_KEY = "sdi.design";
 export const useDesignStore = create<DesignState>()(
   persist(
     (set, get) => {
+      /** The group of the last edit, while no other edit, undo or load has happened since. */
+      let lastGroup: string | undefined;
       /**
        * Makes `next` the design and records the current one for undo. An edit that changes nothing
-       * returns the same design object, which records nothing.
+       * returns the same design object, which records nothing. An edit in the same group as the one
+       * before replaces that one's result, so undo goes back to before the whole group.
        */
-      const commit = (next: Design) => {
+      const commit = (next: Design, group?: string) => {
         const { design, past } = get();
         if (next === design) return;
-        set({ design: next, past: [...past, design].slice(-HISTORY_LIMIT), future: [] });
+        const merge = group !== undefined && group === lastGroup && past.length > 0;
+        lastGroup = group;
+        set({ design: next, past: merge ? past : [...past, design].slice(-HISTORY_LIMIT), future: [] });
       };
       /** Shows a design from the history, dropping the selection if its node or connection is not in it. */
       const restore = (design: Design, past: Design[], future: Design[]) => {
+        lastGroup = undefined;
         const { selectedId, selectedEdge } = get();
         set({
           design,
@@ -376,14 +385,17 @@ export const useDesignStore = create<DesignState>()(
           return id;
         },
 
-        updateNode: (updated) => {
+        updateNode: (updated, group) => {
           const { design } = get();
-          commit({
-            ...design,
-            nodes: design.nodes.map((node) =>
-              node.id === updated.id ? { ...updated, position: node.position } : node,
-            ),
-          });
+          commit(
+            {
+              ...design,
+              nodes: design.nodes.map((node) =>
+                node.id === updated.id ? { ...updated, position: node.position } : node,
+              ),
+            },
+            group,
+          );
         },
 
         addAnnotation: (kind, position, sketch) => {
@@ -507,7 +519,8 @@ export const useDesignStore = create<DesignState>()(
             loads: changed ? state.loads + 1 : state.loads,
           }));
         },
-        replaceDesign: (design) =>
+        replaceDesign: (design) => {
+          lastGroup = undefined;
           set((state) => ({
             design,
             past: [],
@@ -515,7 +528,8 @@ export const useDesignStore = create<DesignState>()(
             selectedId: undefined,
             selectedEdge: undefined,
             loads: state.loads + 1,
-          })),
+          }));
+        },
         loads: 0,
 
         undo: () => {

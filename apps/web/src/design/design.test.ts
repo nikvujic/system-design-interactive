@@ -372,6 +372,48 @@ describe("undo and redo", () => {
     expect(store().selectedEdge).toBeUndefined();
   });
 
+  describe("edits in one group", () => {
+    const api = () => store().design.nodes.find((n) => n.id === "api-1")!;
+    const setCores = (cores: number, group?: string) => {
+      const node = api();
+      if (node.type === "server") store().updateNode({ ...node, cores }, group);
+    };
+
+    it("are one undo step", () => {
+      setCores(2, "typing");
+      setCores(20, "typing");
+      setCores(24, "typing");
+      expect(store().past).toHaveLength(1);
+      store().undo();
+      expect(store().design).toBe(twoServers);
+      store().redo();
+      expect(api()).toMatchObject({ cores: 24 });
+    });
+
+    it("start a new step for another group, or after any other edit", () => {
+      setCores(2, "first");
+      setCores(3, "second");
+      store().moveNode("lb", { x: 5, y: 5 });
+      setCores(4, "second");
+      expect(store().past).toHaveLength(4);
+    });
+
+    it("start a new step after an undo", () => {
+      setCores(2, "typing");
+      setCores(3, "typing");
+      store().undo();
+      setCores(5, "typing");
+      expect(store().past).toHaveLength(1);
+      expect(store().past[0]).toBe(twoServers);
+    });
+
+    it("are separate steps without a group", () => {
+      setCores(2);
+      setCores(3);
+      expect(store().past).toHaveLength(2);
+    });
+  });
+
   it("keeps at most HISTORY_LIMIT designs", () => {
     for (let i = 0; i <= HISTORY_LIMIT; i++) store().moveNode("lb", { x: i, y: 0 });
     expect(store().past).toHaveLength(HISTORY_LIMIT);
