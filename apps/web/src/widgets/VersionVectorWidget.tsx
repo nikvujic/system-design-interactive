@@ -19,6 +19,17 @@ export function VersionVectorWidget() {
     setMessage(`Added ${item} on ${replica}.`);
   };
   const send = (from: ReplicaId, to: ReplicaId) => {
+    if (cart[from].length === 0) {
+      setMessage(`${from} has nothing to send yet.`);
+      return;
+    }
+    const alreadyThere = cart[from].every((a) =>
+      cart[to].some((b) => compareVersions(a.vector, b.vector) === "equal"),
+    );
+    if (alreadyThere) {
+      setMessage(`${to} already has ${from}'s version; nothing changed.`);
+      return;
+    }
     const next = sync(cart, from, to, lastWriteWins);
     const before = new Set(cart[to].flatMap((v) => v.items).concat(cart[from].flatMap((v) => v.items)));
     const after = new Set(next[to].flatMap((v) => v.items));
@@ -28,11 +39,13 @@ export function VersionVectorWidget() {
     );
     setCart(next);
     setMessage(
-      lost.length > 0
-        ? `Synced ${from} → ${to}. The versions were concurrent and the later one won: ${lost.join(", ")} lost.`
-        : concurrent
-          ? `Synced ${from} → ${to}. Neither version had seen the other, so ${to} keeps both; its next write merges them.`
-          : `Synced ${from} → ${to}. One version had seen the other, so the older one was dropped.`,
+      cart[to].length === 0
+        ? `Synced ${from} → ${to}. ${to} was empty, so it now holds ${from}'s version.`
+        : lost.length > 0
+          ? `Synced ${from} → ${to}. The versions were concurrent and the later one won: ${lost.join(", ")} lost.`
+          : concurrent
+            ? `Synced ${from} → ${to}. Neither version had seen the other, so ${to} keeps both; its next write merges them.`
+            : `Synced ${from} → ${to}. One version had seen the other, so the older one was dropped.`,
     );
   };
 
@@ -66,7 +79,16 @@ export function VersionVectorWidget() {
         <input
           type="checkbox"
           checked={lastWriteWins}
-          onChange={(event) => setLastWriteWins(event.target.checked)}
+          onChange={(event) => {
+            // Switching rules midway would mix carts built under both, so each choice starts over.
+            setLastWriteWins(event.target.checked);
+            setCart(emptyCart());
+            setMessage(
+              event.target.checked
+                ? "Last write wins: add items on each replica, then sync them."
+                : "Add items on each replica, then sync them.",
+            );
+          }}
         />
         <span className="caption">Last write wins instead of version vectors</span>
       </label>
@@ -79,7 +101,7 @@ export function VersionVectorWidget() {
             </span>
             {cart[replica].length === 0 && <span className="caption faint">empty cart</span>}
             {cart[replica].map((version) => (
-              <span key={`${version.vector.A}:${version.vector.B}`} className="lsm-entries">
+              <span key={version.writtenAt} className="lsm-entries">
                 <span className="lsm-entry vv-vector">
                   A{version.vector.A} B{version.vector.B}
                 </span>
