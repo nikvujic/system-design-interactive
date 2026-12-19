@@ -44,7 +44,9 @@ export class MessageQueue {
   private retried = 0;
   /** Failed jobs waiting out the delay before they come back. */
   private readonly delayed = new Set<SimRequest>();
-  /** The longest any job has waited before a worker took it, since the last reset. */
+  /** Jobs that failed at least once and are not with a worker: delayed, or waiting again. */
+  private readonly unfinished = new Set<SimRequest>();
+  /** The longest from taking a job in to a worker starting it, for any try, since the last reset. */
   private longestWaitSoFar: Micros = 0;
 
   constructor(
@@ -67,9 +69,15 @@ export class MessageQueue {
     return oldest === undefined ? 0 : this.sim.now - oldest.since;
   }
 
-  /** The longest wait of a job taken by a worker since the last reset, or of the oldest still waiting. */
+  /**
+   * The longest from taking a job in to a worker starting it, since the last reset, counting jobs still
+   * waiting. A retry counts from when the job first came, so failed tries and delays cannot hide that
+   * it is late.
+   */
   get longestWait(): Micros {
-    return Math.max(this.longestWaitSoFar, this.oldestAge);
+    let longest = Math.max(this.longestWaitSoFar, this.oldestAge);
+    for (const job of this.unfinished) longest = Math.max(longest, this.sim.now - job.createdAt);
+    return longest;
   }
 
   /** Starts measuring the longest wait afresh, such as at the end of a warm-up. */
@@ -112,6 +120,7 @@ export class MessageQueue {
     job.failedTries = failedTries;
     this.retried++;
     this.delayed.add(job);
+    this.unfinished.add(job);
     this.sim.schedule(this.settings.retryDelay * 2 ** (failedTries - 1), () => {
       this.delayed.delete(job);
       this.handOver(job);
@@ -121,7 +130,7 @@ export class MessageQueue {
 
   private handOver(job: SimRequest): void {
     const free = this.freeConsumer();
-    if (free) free.send(job);
+    if (free) this.start(free, job);
     else this.waiting.push({ job, since: this.sim.now });
   }
 
@@ -129,8 +138,13 @@ export class MessageQueue {
   pull(consumer: Consumer): void {
     const oldest = this.waiting.shift();
     if (!oldest) return;
-    this.longestWaitSoFar = Math.max(this.longestWaitSoFar, this.sim.now - oldest.since);
-    consumer.send(oldest.job);
+    this.start(consumer, oldest.job);
+  }
+
+  private start(consumer: Consumer, job: SimRequest): void {
+    this.longestWaitSoFar = Math.max(this.longestWaitSoFar, this.sim.now - job.createdAt);
+    this.unfinished.delete(job);
+    consumer.send(job);
   }
 
   private hasFreeConsumer(): boolean {

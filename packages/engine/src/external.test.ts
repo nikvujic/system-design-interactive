@@ -219,6 +219,34 @@ describe("retrying failed jobs", () => {
     expect(metrics.nodes.find((node) => node.id === "jobs")!.retriesPerSecond).toBeGreaterThan(40);
   });
 
+  it("shows no lost jobs while every failed one is being tried again, also with several workers", () => {
+    const design = jobs({ retries: 10, retryDelayMs: 60_000 }, { failureShare: 1 }, 3);
+    const worker = design.nodes.find((node) => node.id === "worker")!;
+    design.nodes.push({ ...worker, id: "worker-2" });
+    design.edges.push({ from: "jobs", to: "worker-2" }, { from: "worker-2", to: "payments" });
+    const live = new LiveRun(design, { seed: 1 });
+    for (let second = 0; second < 30; second++) {
+      live.advance(seconds(1));
+      expect(live.metrics(5).jobErrorRate).toBe(0);
+    }
+  });
+
+  it("does not count earlier retries as lost when retries are switched off", () => {
+    const flaky = { failureShare: 0.3 };
+    const live = new LiveRun(jobs({ retries: 5, retryDelayMs: 10 }, flaky), { seed: 1 });
+    live.advance(seconds(20));
+    live.retune(jobs({ retries: 0, retryDelayMs: 10 }, flaky));
+    expect(live.metrics(5).jobErrorRate).toBeLessThan(0.02);
+  });
+
+  it("measures a job's wait from when it first came, through failed tries and delays", () => {
+    // Every try fails; retries come 1, 3 and 7 seconds after the first, so 7 s is the longest wait.
+    const outage = jobs({ retries: 3, retryDelayMs: 1000 }, { failureShare: 1 });
+    const waited = runDesign(outage, { durationSeconds: 30, seed: 1 }).longestJobWaitMs;
+    // Plus the 51 ms each of the three failed tries took.
+    expect(Math.abs(waited - 7153)).toBeLessThan(5);
+  });
+
   it("takes a retried job back even when the queue is full", () => {
     const full = jobs({ retries: 10, retryDelayMs: 10, maxDepth: 1 }, { failureShare: 0.3 });
     const worker = full.nodes.find((node) => node.id === "worker")!;

@@ -460,18 +460,19 @@ export class LiveRun {
       staleReadShare: 0,
     };
     result.staleReadShare = share(reads.stale, reads.all) ?? 0;
-    const workers = result.nodes.filter((node) => node.type === "worker");
-    if (workers.length > 0) {
-      const done = workers.reduce((sum, node) => sum + (node.completedPerSecond ?? 0), 0);
-      // A job put back for another try has not failed yet.
-      const retried = result.nodes.reduce(
-        (sum, node) => sum + (node.type === "queue" ? (node.retriesPerSecond ?? 0) : 0),
-        0,
-      );
-      const failed = workers.reduce((sum, node) => sum + (node.failedPerSecond ?? 0), 0) - retried;
-      // Both are rates over the same window, so their ratio is the share of jobs that failed in it.
-      result.jobErrorRate = done + failed === 0 ? 0 : failed / (done + failed);
+    const jobs = { workers: 0, done: 0, failed: 0 };
+    for (const node of this.design.nodes) {
+      const start = first.servers.get(node.id);
+      if (node.type === "worker") {
+        const { completed, failed } = this.servers.get(node.id)!.stats;
+        jobs.workers++;
+        jobs.done += completed - start!.completed;
+        jobs.failed += failed - start!.failed;
+      }
+      // A job put back for another try has not failed yet, whatever the queue's setting is by now.
+      if (node.type === "queue") jobs.failed -= this.queues.get(node.id)!.stats.retried - start!.failed;
     }
+    if (jobs.workers > 0) result.jobErrorRate = share(jobs.failed, jobs.done + jobs.failed) ?? 0;
     return result;
   }
 
