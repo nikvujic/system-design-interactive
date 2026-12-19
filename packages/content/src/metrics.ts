@@ -68,9 +68,9 @@ export const METRICS = {
   jobAge: {
     term: "Oldest job",
     definition:
-      "How long the oldest job in the queue has waited for a worker: how far behind the workers are.",
+      "How long ago the oldest unfinished job in the queue came. A job that failed and is due to be tried again counts too, from when it first came.",
     consequence:
-      "Users do not wait for queued jobs, so a growing backlog shows up here first, not in errors or latency. If it keeps climbing, the workers cannot keep up.",
+      "Users do not wait for queued jobs, so late work shows up here first, not in errors or latency. If it keeps climbing while jobs wait for a worker, the workers cannot keep up; if none wait, jobs are failing and being tried again.",
   },
   failedJobs: {
     term: "Failed jobs",
