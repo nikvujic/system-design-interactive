@@ -15,6 +15,7 @@ import { ConsumerGroupWidget } from "./ConsumerGroupWidget";
 import { CountMinWidget } from "./CountMinWidget";
 import { ErrorBudgetWidget } from "./ErrorBudgetWidget";
 import { FanoutWidget } from "./FanoutWidget";
+import { HotKeyWidget } from "./HotKeyWidget";
 import { HyperLogLogWidget } from "./HyperLogLogWidget";
 import { InvertedIndexWidget } from "./InvertedIndexWidget";
 import { JitterWidget } from "./JitterWidget";
@@ -113,6 +114,8 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <TilesWidget />;
     case "orderBook":
       return <OrderBookWidget />;
+    case "hotKey":
+      return <HotKeyWidget />;
     case "auction":
       return <AuctionWidget />;
     case "liveComments":

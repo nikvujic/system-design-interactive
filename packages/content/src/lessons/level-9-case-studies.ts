@@ -3777,4 +3777,153 @@ Place some bids in the diagram. Try the same maximum from two people, in both or
       },
     ],
   },
+  {
+    id: "lesson-68-distributed-cache",
+    title: "Case study: a distributed cache",
+    level: 9,
+    summary:
+      "A cache too large for one machine: sizing it, finding a key's machine, a key that everybody wants, losing a machine without losing the database, and how long an old value may live.",
+    concepts: ["distributed-cache", "consistent-hashing", "hot-keys", "replication", "ttl"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "More than one machine can hold",
+        body: `"Design a distributed cache": many app servers share a fast store in memory, with commands to get, set and delete a value by its key. It must hold 2 TB and answer 500,000 lookups a second, each in about a millisecond. One machine here has 128 GB of memory for data and answers 100,000 lookups a second.`,
+        question: {
+          prompt: "How many machines does it take, and what decides it?",
+          options: [
+            {
+              text: "At least 16, decided by memory.",
+              correct: true,
+              explanation:
+                "2 TB / 128 GB is 16, while the lookups alone would need only 5. Plan for some more than that, so the cache still fits when a machine is lost. Asking which limit comes first is the point of the estimate.",
+            },
+            {
+              text: "5, decided by the lookups.",
+              correct: false,
+              explanation:
+                "Five machines could answer that many lookups, but they hold 640 GB, a third of the data.",
+            },
+            {
+              text: "1, with a disk for the rest.",
+              correct: false,
+              explanation:
+                "Reading from disk takes far longer than a lookup in memory, and one machine could not answer a fifth of the lookups.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Finding the right machine",
+        body: `Each key lives on one machine. The app servers need to know which, without asking around on every lookup, and machines come and go.`,
+        question: {
+          prompt: "How should an app server find the machine for a key?",
+          options: [
+            {
+              text: "Work it out from the key with consistent hashing, using a list of machines that all app servers share.",
+              correct: true,
+              explanation:
+                "Finding the machine takes no extra trip. With [[consistentHashing|consistent hashing]], adding or losing one machine of sixteen moves about a sixteenth of the keys; the rest stay where they are.",
+            },
+            {
+              text: "Hash the key and take the remainder after dividing by the number of machines.",
+              correct: false,
+              explanation:
+                "That finds it too, but when the number changes, nearly every key moves at once. The cache is as good as empty, and the database gets all the lookups.",
+            },
+            {
+              text: "Ask a central directory for every lookup.",
+              correct: false,
+              explanation:
+                "That adds a trip to every lookup, and the directory itself would have to answer 500,000 questions a second.",
+            },
+          ],
+        },
+      },
+      {
+        title: "When everybody wants one key",
+        body: `A single product goes viral, and a fifth of all lookups ask for its key. Hashing spreads the keys over the machines, but this is one key.
+
+Try adding cache nodes in the diagram first, then the other two controls.`,
+        widget: "hotKey",
+        question: {
+          prompt: "Why do more cache nodes not help the overloaded one?",
+          options: [
+            {
+              text: "The hot key still lives on one node, and its 100,000 lookups a second all go there.",
+              correct: true,
+              explanation:
+                "More nodes only take away the other keys. A [[hotKey|hot key]] needs more places that can answer it: copies on several nodes, or, simplest, on every app server for a second, which turns 100,000 lookups into 50.",
+            },
+            {
+              text: "The new nodes are empty at first.",
+              correct: false,
+              explanation: "They are, but they fill up in a while. This overload stays.",
+            },
+            {
+              text: "The app servers do not know about the new nodes.",
+              correct: false,
+              explanation:
+                "They do, from the shared list. Look at the nodes without the hot key: their load does go down.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A machine dies",
+        body: `One of the machines stops. Its keys, a sixteenth or so of the cache, are gone. Every lookup for them now misses and goes to the database.`,
+        question: {
+          prompt: "What protects the database in that moment?",
+          options: [
+            {
+              text: "A copy of each key on a second machine that takes over, and app servers that fetch each missing item only once at a time.",
+              correct: true,
+              explanation:
+                "The copy keeps most of the hits. Without one, the misses come as a [[cacheStampede|stampede]], and fetching each item once at a time ([[requestCoalescing|request coalescing]]) keeps a popular one from reaching the database a thousand times. Copies cost memory, so some systems accept the misses instead and size the database for them.",
+            },
+            {
+              text: "Nothing is needed; a cache can always be filled again.",
+              correct: false,
+              explanation:
+                "It can, from the database, which is sized for a few misses and now gets a sixteenth of all lookups at once: over 30,000 a second.",
+            },
+            {
+              text: "Write the cache to disk, and wait for the machine to come back.",
+              correct: false,
+              explanation:
+                "Until it is back, every lookup for its keys still misses. A disk copy helps a machine start full again, not while it is gone.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Old values",
+        body: `Someone changes a product's price. The database has the new one; the cache, and perhaps some app servers, still have the old one.`,
+        question: {
+          prompt: "What should the cache promise about old values?",
+          options: [
+            {
+              text: "That they disappear after a short time at the latest, and usually at once, because a write to the database also deletes the key.",
+              correct: true,
+              explanation:
+                "Deleting is safer than updating, since two writers could otherwise leave the older value in place. Deletes can get lost and local copies do not hear of them, so a time to live ([[ttl|TTL]]) puts an upper limit on how long any value stays wrong.",
+            },
+            {
+              text: "That it is never out of date.",
+              correct: false,
+              explanation:
+                "That would need the cache and the database to change together on every write, which costs the speed the cache is there for. Where a stale value does real harm, such as a balance being charged, read the database.",
+            },
+            {
+              text: "Nothing; whoever needs the right price can wait.",
+              correct: false,
+              explanation:
+                "Without any limit, a wrong price could stay for days. An upper limit is cheap and makes the behaviour something others can plan with.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));
