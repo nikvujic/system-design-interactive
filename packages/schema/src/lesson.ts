@@ -182,6 +182,7 @@ export const WIDGETS = [
   "liveComments",
   "auction",
   "hotKey",
+  "rollout",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

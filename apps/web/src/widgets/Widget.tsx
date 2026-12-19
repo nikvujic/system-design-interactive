@@ -34,6 +34,7 @@ import { RateLimitWidget } from "./RateLimitWidget";
 import { RegionsWidget } from "./RegionsWidget";
 import { ReplicationWidget } from "./ReplicationWidget";
 import { RetriesWidget } from "./RetriesWidget";
+import { RolloutWidget } from "./RolloutWidget";
 import { ShardKeysWidget } from "./ShardKeysWidget";
 import { StorageLayoutWidget } from "./StorageLayoutWidget";
 import { TailWidget } from "./TailWidget";
@@ -114,6 +115,8 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <TilesWidget />;
     case "orderBook":
       return <OrderBookWidget />;
+    case "rollout":
+      return <RolloutWidget />;
     case "hotKey":
       return <HotKeyWidget />;
     case "auction":

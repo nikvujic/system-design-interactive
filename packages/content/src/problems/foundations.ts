@@ -1130,7 +1130,7 @@ The database decides how fast the backlog drains. Beyond about 6 worker cores, m
           instruction:
             "Add a queue, connect both servers to it, and delete the connections from the servers to the database.",
           done: { kind: "connection", from: "server", to: "queue", every: true },
-          feedback: `Orders now wait in the queue. Nothing takes them out yet, so they pile up there; the next step adds the workers that save them.`,
+          feedback: `Orders now go to the queue. Nothing takes them out yet, so the design cannot run; the next step adds the workers that save them.`,
         },
       },
       {

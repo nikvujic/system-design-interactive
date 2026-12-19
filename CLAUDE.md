@@ -13,7 +13,7 @@ validation suite; Phase 1 the Sandbox: the editor in `apps/web` with five compon
 Worker, charts and cost. Phase 2 so far: scenarios, checking a design against targets, a bottleneck detector,
 queues and workers, a CDN, object storage and an API gateway with a rate limit (wave 2, brought forward), external
 services, a network round trip and client timeouts, the problem format (with phases), twenty-four Foundations problems in
-`packages/content`, problem mode in the web app, a glossary, and interactive lessons (sixty-nine so far, with
+`packages/content`, problem mode in the web app, a glossary, and interactive lessons (seventy so far, with
 case studies at level 9) with tasks the app detects on the canvas.
 
 ## Read first

@@ -3926,4 +3926,150 @@ Try adding cache nodes in the diagram first, then the other two controls.`,
       },
     ],
   },
+  {
+    id: "lesson-69-code-deployment",
+    title: "Case study: deploying code",
+    level: 9,
+    summary:
+      "Getting a change onto thousands of servers: one package built once, copying it quickly, trying it on a few servers first, going back automatically, and servers that correct themselves.",
+    concepts: ["deployment", "canary-release", "rollback", "desired-state", "idempotency"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Build once",
+        body: `"Design a system that deploys code": engineers merge changes all day, and each should reach thousands of servers safely. A change is first built and tested, which takes 10 minutes; then the result has to run in a test environment and in several data centers.`,
+        question: {
+          prompt: "What should be sent to the servers?",
+          options: [
+            {
+              text: "The one package that was built and tested, stored under a version that never changes.",
+              correct: true,
+              explanation:
+                "Every server then runs exactly what was tested, and going back means running an earlier package that is still there. Builds are jobs in a [[queue]], done by workers, so a busy morning makes them wait rather than fail.",
+            },
+            {
+              text: "The source code, which each server builds for itself.",
+              correct: false,
+              explanation:
+                "Thousands of servers would each spend 10 minutes on it, and a newer library on one of them could make its build differ from the tested one.",
+            },
+            {
+              text: "A new build for each data center.",
+              correct: false,
+              explanation:
+                "Then what runs in one place is not quite what was tested in another, and a bug may show in only some of them.",
+            },
+          ],
+        },
+      },
+      {
+        title: "One file, thousands of servers",
+        body: `The package is 500 MB, and 5,000 servers need it: 2,500 GB in all. The storage it lies in can send 10 GB a second.`,
+        question: {
+          prompt: "How do all servers get it within a minute or two?",
+          options: [
+            {
+              text: "Servers pass pieces of it on to each other, so each copy made helps to make the next ones.",
+              correct: true,
+              explanation:
+                "From the storage alone it takes over four minutes, and a second deployment at the same time doubles that. When servers share pieces, the sending capacity grows with the number of servers. A cache in each data center is a simpler step in the same direction.",
+            },
+            {
+              text: "Each server downloads it from the storage, all at the same time.",
+              correct: false,
+              explanation: "2,500 GB at 10 GB a second is 250 seconds, with nothing left for anyone else.",
+            },
+            {
+              text: "One after the other, so the storage is never busy.",
+              correct: false,
+              explanation:
+                "It would be just as many bytes through the same storage, and most servers would wait longer.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Not everywhere at once",
+        body: `Tests do not find every bug. The last test of a new version is real traffic, so the question is how much of it to risk.
+
+The diagram puts a version with a bug on 20 servers. Compare the three ways for a bad bug and for a rare one.`,
+        widget: "rollout",
+        question: {
+          prompt: "What does trying one server first cost, and what does it buy?",
+          options: [
+            {
+              text: "Time: the rollout takes ten minutes instead of one, and a rare bug takes longer to show. In return, about twenty times fewer requests fail with a bad bug.",
+              correct: true,
+              explanation:
+                "This is a canary release. The new version is compared with the old one under the same traffic. With few requests on it, a bug that fails 1% of them takes a few minutes to tell from chance, so the watch must be long enough.",
+            },
+            {
+              text: "Nothing: it is better in every way.",
+              correct: false,
+              explanation: "Compare the last line of the table, and how long it takes to notice the 1% bug.",
+            },
+            {
+              text: "Money, for the extra server.",
+              correct: false,
+              explanation: "The first server is one of the twenty; nothing is added.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Going back",
+        body: `The new version fails more requests than the old one. The deployment system can see it in the metrics.`,
+        question: {
+          prompt: "What should happen next?",
+          options: [
+            {
+              text: "The system stops the rollout and puts the previous version back by itself, then tells the team.",
+              correct: true,
+              explanation:
+                "Going back to a version that worked is nearly always safe, and needs nobody awake. It works only if the old version can still run, so database changes are made in steps that both versions can live with.",
+            },
+            {
+              text: "It tells the team and waits for someone to decide.",
+              correct: false,
+              explanation:
+                "Every minute of waiting fails more requests, and at night it can take many. Looking for the cause can wait until the old version is back.",
+            },
+            {
+              text: "It carries on, since the next version will fix it.",
+              correct: false,
+              explanation:
+                "That puts the bug on every server, and the fix still has to be found, built and rolled out.",
+            },
+          ],
+        },
+      },
+      {
+        title: "What should be running where?",
+        body: `A deployment touches thousands of machines. Some are restarting, some lose the network halfway, and the deployment system itself can crash in the middle.`,
+        question: {
+          prompt: "How does it make sure every server ends up right?",
+          options: [
+            {
+              text: "It records which version each group should run, and an agent on each server keeps comparing that with what is running and corrects it.",
+              correct: true,
+              explanation:
+                "It no longer matters which messages got lost or who crashed: a server that comes back an hour later sees the difference and catches up. Doing it twice changes nothing ([[idempotency]]). Systems that run containers work this way.",
+            },
+            {
+              text: "It sends every server a command, and records that as done.",
+              correct: false,
+              explanation:
+                "A server that was restarting never got it, and nothing would notice. It would go on running the old version.",
+            },
+            {
+              text: "It starts the deployment over whenever something fails.",
+              correct: false,
+              explanation: "With thousands of machines something always fails, so it might never finish.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));
