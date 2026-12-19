@@ -16,13 +16,21 @@ describe("delivering live comments", () => {
     expect(deliver(1_000_000, 500, true, false)).toEqual({
       sendsPerSecond: 1_000_000,
       gigabitsPerSecond: 800,
-      servers: 10,
-      limitedBy: "connections",
+      // 800 Gbit/s at 20 a server.
+      servers: 40,
+      limitedBy: "data",
     });
   });
 
   it("needs less data when each viewer gets only what they can read", () => {
-    expect(deliver(1_000_000, 500, true, true).gigabitsPerSecond).toBe(16);
+    expect(deliver(1_000_000, 500, true, true)).toEqual({
+      sendsPerSecond: 1_000_000,
+      gigabitsPerSecond: 16,
+      servers: 10,
+      limitedBy: "connections",
+    });
+    // Without batching too, though with ten times the messages.
+    expect(deliver(1_000_000, 500, false, true).sendsPerSecond).toBe(10_000_000);
   });
 
   it("changes nothing for a quiet stream", () => {

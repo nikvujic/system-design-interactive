@@ -5,6 +5,7 @@
  */
 export const CONNECTIONS_PER_SERVER = 100_000;
 export const SENDS_PER_SERVER = 1_000_000;
+export const GIGABITS_PER_SERVER = 20;
 export const COMMENT_BYTES = 200;
 /** Comments a second a person can roughly follow, when only some are shown. */
 export const READABLE_PER_SECOND = 10;
@@ -13,9 +14,9 @@ export interface Delivery {
   /** Messages pushed to all viewers together, per second. */
   sendsPerSecond: number;
   gigabitsPerSecond: number;
-  /** Connection servers needed, for the open connections or for the sends, whichever takes more. */
+  /** Connection servers needed: for the open connections, the sends or the data, whichever takes most. */
   servers: number;
-  limitedBy: "connections" | "sends";
+  limitedBy: "connections" | "sends" | "data";
 }
 
 export function deliver(
@@ -30,10 +31,13 @@ export function deliver(
   const sendsPerSecond = viewers * (batched ? Math.min(1, shown) : shown);
   const forConnections = Math.ceil(viewers / CONNECTIONS_PER_SERVER);
   const forSends = Math.ceil(sendsPerSecond / SENDS_PER_SERVER);
+  const gigabitsPerSecond = (viewers * shown * COMMENT_BYTES * 8) / 1e9;
+  const forData = Math.ceil(gigabitsPerSecond / GIGABITS_PER_SERVER);
+  const servers = Math.max(forConnections, forSends, forData);
   return {
     sendsPerSecond,
-    gigabitsPerSecond: (viewers * shown * COMMENT_BYTES * 8) / 1e9,
-    servers: Math.max(forConnections, forSends),
-    limitedBy: forSends > forConnections ? "sends" : "connections",
+    gigabitsPerSecond,
+    servers,
+    limitedBy: servers === forConnections ? "connections" : servers === forSends ? "sends" : "data",
   };
 }

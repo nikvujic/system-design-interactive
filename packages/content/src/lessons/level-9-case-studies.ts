@@ -3526,16 +3526,16 @@ The diagram counts what that takes. Try both options, one at a time and together
           prompt: "A million viewers, 500 comments a second. What does each option save?",
           options: [
             {
-              text: "Pushing once a second saves messages; showing fewer comments saves data.",
+              text: "Pushing once a second cuts only the messages; showing fewer comments cuts the data as well.",
               correct: true,
               explanation:
-                "One message a second cuts the pushes from 500 million to 1 million, so the servers are limited by connections only. The data stays at 800 Gbit/s until each viewer gets only what they can read: then it drops to 16.",
+                "Batching cuts the pushes from 500 million a second to 1 million, but the same 800 Gbit/s still has to go out, which takes 40 servers. Showing ten comments a second cuts the data to 16 Gbit/s. With both, the servers have little to do but hold the connections.",
             },
             {
               text: "Both save the same thing, so one is enough.",
               correct: false,
               explanation:
-                "Try them one at a time: batching leaves the data sent unchanged, and showing fewer comments still leaves ten messages a second for every viewer.",
+                "Try them one at a time: batching leaves the data sent unchanged, while showing fewer comments cuts it fifty times.",
             },
             {
               text: "Neither matters; only the number of viewers does.",
@@ -3579,10 +3579,10 @@ The diagram counts what that takes. Try both options, one at a time and together
           prompt: "How do they get what they missed?",
           options: [
             {
-              text: "The app fetches the latest comments from the API, then follows the push; after a gap it asks for everything since the last comment it has.",
+              text: "The app opens the push first, then fetches the latest comments and drops any it has twice; after a gap it fetches what it missed.",
               correct: true,
               explanation:
-                "Every comment is saved, with an id that grows over time, so the app can ask for what comes after the last one it saw. Pushing may then lose a message now and then without harm.",
+                "Opening the push first leaves no moment in between where a comment is in neither. Each message also says how many came before it on this stream, so the app notices when one is missing and fetches it. Pushing may then lose a message now and then without harm.",
             },
             {
               text: "Each connection server keeps every viewer's missed comments until they return.",
@@ -3683,7 +3683,7 @@ Place some bids in the diagram. Try the same maximum from two people, in both or
               text: "So the site can charge the highest possible price.",
               correct: false,
               explanation:
-                "The price comes out one step above the second highest maximum. The order only matters for ties and for what people see meanwhile.",
+                "The price follows the second highest maximum, not the highest. A fixed order is about every bid being judged against the price that really stood when it came in.",
             },
             {
               text: "The database can handle only one bid at a time.",

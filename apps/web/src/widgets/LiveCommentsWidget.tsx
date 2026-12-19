@@ -1,8 +1,15 @@
 import { useState } from "react";
-import { CONNECTIONS_PER_SERVER, deliver, READABLE_PER_SECOND, SENDS_PER_SERVER } from "./live-comments";
+import {
+  CONNECTIONS_PER_SERVER,
+  deliver,
+  GIGABITS_PER_SERVER,
+  READABLE_PER_SECOND,
+  SENDS_PER_SERVER,
+} from "./live-comments";
 
 const VIEWERS = [1_000, 100_000, 1_000_000];
 const RATES = [1, 50, 500];
+const LIMIT = { connections: "connections", sends: "messages", data: "data" };
 
 const number = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 1 });
 const bandwidth = (gigabits: number) =>
@@ -50,16 +57,16 @@ export function LiveCommentsWidget() {
             </tr>
             <tr>
               <th scope="row">Connection servers</th>
-              <td className={result.limitedBy === "sends" ? "mono bad" : "mono"}>
-                {number(result.servers)}, for the {result.limitedBy === "sends" ? "messages" : "connections"}
+              <td className={result.limitedBy === "connections" ? "mono" : "mono bad"}>
+                {number(result.servers)}, for the {LIMIT[result.limitedBy]}
               </td>
             </tr>
           </tbody>
         </table>
       </div>
       <p className="hint">
-        One server holds {number(CONNECTIONS_PER_SERVER)} connections and pushes {number(SENDS_PER_SERVER)}{" "}
-        messages a second; a comment is 200 bytes. Initial estimates.
+        One server holds {number(CONNECTIONS_PER_SERVER)} connections, pushes {number(SENDS_PER_SERVER)}{" "}
+        messages a second and sends {GIGABITS_PER_SERVER} Gbit/s; a comment is 200 bytes. Initial estimates.
       </p>
     </div>
   );
