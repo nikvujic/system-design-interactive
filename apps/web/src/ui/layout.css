@@ -348,6 +348,30 @@
   font-variant-numeric: tabular-nums;
 }
 
+.traffic.compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 6px;
+  flex: 0 1 170px;
+}
+
+.traffic.compact .dock-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.traffic.compact output {
+  min-width: 0;
+  font-size: 11px;
+}
+
+.traffic.compact > input {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  width: 100%;
+  margin: 0;
+}
+
 .clock {
   display: flex;
   flex-direction: column;

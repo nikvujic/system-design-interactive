@@ -2636,7 +2636,7 @@ They should not have to wait for the distance. Keep errors under 0.1% and get th
             body: `The 180 ms are spent travelling, so only a shorter trip helps. A [[cdn|CDN]] keeps copies of the articles at places near the readers. Comments are writes, which it passes on, so the commenters can stay connected to the server.`,
             task: {
               instruction:
-                "Add a CDN. Connect readers and abroad to it instead of to the server, and the CDN to the server. Every article is the same for everyone, so set its cacheable share to 1.",
+                "Add a CDN. Connect readers and abroad to it instead of to the server, and the CDN to the server. Every article is the same for everyone, so set its cacheable share to 1. Then let it run for half a minute while the CDN fills; at 5× speed that takes a few seconds.",
               done: {
                 kind: "all",
                 conditions: [
@@ -2644,10 +2644,12 @@ They should not have to wait for the distance. Keep errors under 0.1% and get th
                   { kind: "connection", from: "cdn", to: "server" },
                   { kind: "setting", type: "cdn", field: "cacheableShare", atLeast: 1 },
                   { kind: "metric", metric: "errorRate", below: 0.001 },
-                  { kind: "nodeMetric", type: "cdn", metric: "hitRate", above: 0.9 },
+                  // Once the CDN has filled, only readers abroad who bypass it can keep the p99 near 200.
+                  { kind: "runFor", seconds: 35 },
+                  { kind: "metric", metric: "latencyP99Ms", below: 150 },
                 ],
               },
-              feedback: `Once the CDN holds the articles, nearly every reader is answered in 15 ms, wherever they are, and the server has little left to do. The p99 keeps falling while the last rarely read articles arrive. Press **Check solution**.`,
+              feedback: `Once the CDN holds the articles, nearly every reader is answered in 15 ms, wherever they are, and the server has little left to do. The first seconds were slow, while each article still had to make the long trip once. Press **Check solution**.`,
               example: newspaper(NEWS_ABROAD, { servers: 1, cdn: true }),
             },
           },
@@ -2688,7 +2690,8 @@ Keep errors under 0.1% and the p99 under 100 ms, for at most $700 a month. The c
                   { kind: "node", type: "server", min: 2 },
                   { kind: "connection", from: "load_balancer", to: "server", every: true },
                   { kind: "connection", from: "server", to: "database", every: true },
-                  { kind: "setting", type: "database", field: "cores", atLeast: 4 },
+                  // More cores and more shards both make room, so ask for the room itself.
+                  { kind: "nodeMetric", type: "database", metric: "utilization", below: 0.9 },
                   { kind: "metric", metric: "errorRate", below: 0.001 },
                 ],
               },

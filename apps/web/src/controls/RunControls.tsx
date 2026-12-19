@@ -133,7 +133,8 @@ export function RunDock({
           // A new key when the rate changes from outside (an undo, the side panel) resets the slider.
           key={`${node.id}=${node.requestsPerSecond}`}
           node={node}
-          label={clients.length > 1 ? `${node.id} traffic` : "Traffic"}
+          label={clients.length > 1 ? node.id : "Traffic"}
+          compact={clients.length > 1}
           disabled={!running}
           onDrag={(rate) => simulation.setRequestsPerSecond(node.id, rate)}
           onRelease={(rate) => onRateChange(node, rate)}
@@ -159,12 +160,15 @@ export function RunDock({
 function TrafficSlider({
   node,
   label,
+  compact,
   disabled,
   onDrag,
   onRelease,
 }: {
   node: ClientsNode;
   label: string;
+  /** With several groups of users: the name and rate above the slider, so they fit side by side. */
+  compact: boolean;
   disabled: boolean;
   onDrag: (rate: number) => void;
   onRelease: (rate: number) => void;
@@ -177,7 +181,7 @@ function TrafficSlider({
   };
   return (
     <label
-      className="traffic"
+      className={compact ? "traffic compact" : "traffic"}
       title={
         locked
           ? "The problem sets this traffic; your design has to handle it"
