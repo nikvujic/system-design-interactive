@@ -180,6 +180,7 @@ export const WIDGETS = [
   "hyperLogLog",
   "batching",
   "liveComments",
+  "auction",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

@@ -1,5 +1,6 @@
 import type { Widget } from "@sdi/schema";
 import type { ReactNode } from "react";
+import { AuctionWidget } from "./AuctionWidget";
 import { AvailabilityWidget } from "./AvailabilityWidget";
 import { BatchingWidget } from "./BatchingWidget";
 import { BloomFilterWidget } from "./BloomFilterWidget";
@@ -112,6 +113,8 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <TilesWidget />;
     case "orderBook":
       return <OrderBookWidget />;
+    case "auction":
+      return <AuctionWidget />;
     case "liveComments":
       return <LiveCommentsWidget />;
     case "batching":
