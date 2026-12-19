@@ -289,6 +289,9 @@ limit its requests in progress, so a slow dependency can fill it while its cores
 ([ADR 0006](adr/0006-external-services-and-requests-in-progress.md)). Retries and circuit breakers on these calls
 are not simulated yet.
 
+**Implemented so far: job retries.** A queue can have a failed job tried again a set number of times, after a wait
+that doubles each time ([ADR 0007](adr/0007-retrying-failed-jobs.md)).
+
 **Implemented so far: client retries.** Clients can retry a rejected request up to five times, after a fixed wait,
 an exponentially growing one, or a random wait up to the exponential one (full jitter). Each retry is a new try of
 the same request: it goes through the whole design again and adds load. Latency is measured from the first try, and

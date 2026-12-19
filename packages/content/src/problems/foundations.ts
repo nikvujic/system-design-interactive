@@ -2257,7 +2257,7 @@ The provider accepts at most 100 emails a second and refuses the rest, and a ref
 
 With about 18 cores, the worker cannot send faster than the provider accepts, so the rush stays where nothing is lost: in the [[queue]]. The last email goes out about 25 seconds later, which nobody minds. The number follows from [[littlesLaw|Little's law]]: emails a second = emails being sent at once / time each takes.
 
-Limiting how many calls run at once works as long as the provider's speed is steady. If it suddenly answers twice as fast, the same workers send twice as many, so real systems also count calls per second on their own side ([[rateLimiting|rate limiting]]), and put a refused email back on the queue to try again later instead of dropping it. Such retries are not modeled here.`,
+Limiting how many calls run at once works as long as the provider's speed is steady. If it suddenly answers twice as fast, the same workers send twice as many, so real systems also count calls per second on their own side ([[rateLimiting|rate limiting]]), and put a refused email back on the queue to try again later instead of dropping it. This problem fixes the queue's settings; in the Sandbox you can give it retries and see.`,
     guide: [
       {
         title: "Find where emails are lost",

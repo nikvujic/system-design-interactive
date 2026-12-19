@@ -27,7 +27,9 @@ describe("cost", () => {
     expect(
       nodeCost({ id: "w", type: "worker", cores: 3, serviceTime: { kind: "constant", ms: 20 } }).monthly,
     ).toBe(3 * PRICES.serverPerCore);
-    expect(nodeCost({ id: "q", type: "queue", maxDepth: 1000 })).toMatchObject({
+    expect(
+      nodeCost({ id: "q", type: "queue", maxDepth: 1000, retries: 0, retryDelayMs: 1000 }),
+    ).toMatchObject({
       monthly: PRICES.queue,
       explanation: expect.stringContaining("flat"),
     });

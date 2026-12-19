@@ -174,6 +174,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
   // A request still waiting to retry has failed every try so far; it counts as failed, so a design
   // cannot look better because its clients wait long between tries.
   for (const request of waitingToRetry) record(request, "rejected");
+  for (const queue of queues.values()) for (const job of queue.waitingToRetry) recordJob(job, "rejected");
 
   const measuredSeconds = options.durationSeconds - warmupSeconds;
   let reads = -readsAtWarmup.reads;

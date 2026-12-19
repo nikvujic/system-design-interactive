@@ -1,5 +1,5 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
-import { design, handedOff, slowInRequest } from "./designs";
+import { design, flakyEmails, handedOff, slowInRequest } from "./designs";
 
 /** Level 5: Doing work later. */
 export const WORK_LATER: Lesson[] = [
@@ -257,6 +257,32 @@ Give the queue room for about 5 seconds of work, 400 jobs.`,
                 "Blocking the producers is backpressure too, but here it would slow down the whole product for the sake of debug messages.",
             },
           ],
+        },
+      },
+      {
+        title: "A job that fails now and then",
+        body: `This shop sends a confirmation email for every order, through an email provider run by another company. The provider fails one call in five, for no reason the shop can see, and a job that fails is lost.`,
+        design: flakyEmails(0),
+        task: {
+          instruction: "Press play and watch the sender.",
+          done: { kind: "metric", metric: "jobErrorRate", above: 0.1 },
+          feedback: `One order in five never gets its email. The shop's own numbers look perfect: every request succeeds, and the queue is empty.`,
+        },
+      },
+      {
+        title: "Try it again",
+        body: `A failure like this is usually gone a moment later, so the queue can put the job back and have it tried again. Waiting first, and longer each time ([[exponentialBackoff|backoff]]), keeps the retries from hitting a service that is already struggling.`,
+        task: {
+          instruction: "Select the emails queue and set its retries to 3.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "queue", field: "retries", atLeast: 2 },
+              { kind: "metric", metric: "jobErrorRate", below: 0.03 },
+            ],
+          },
+          feedback: `An email is now lost only if it fails four times in a row: 0.2 × 0.2 × 0.2 × 0.2, about one in 600 instead of one in five. The price is about a quarter more calls to the provider. Retrying also means an email may go out twice, if the provider sent it but its answer got lost, so the job should carry an [[idempotency|idempotency key]].`,
+          example: flakyEmails(3),
         },
       },
       {

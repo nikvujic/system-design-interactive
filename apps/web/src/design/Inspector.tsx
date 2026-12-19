@@ -66,8 +66,8 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
         );
       return figures;
     }
-    case "queue":
-      return [
+    case "queue": {
+      const figures: [string, string][] = [
         [
           "Waiting",
           `${(m.queueLength ?? 0).toLocaleString("en-US")} / ${node.maxDepth.toLocaleString("en-US")}`,
@@ -76,6 +76,9 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
         ["Taken in", perSecond(m.completedPerSecond)],
         ["Refused", perSecond(m.rejectedPerSecond)],
       ];
+      if (node.retries > 0) figures.push(["Tried again", perSecond(m.retriesPerSecond)]);
+      return figures;
+    }
     case "worker": {
       const figures: [string, string][] = [
         ["Busy", percent(m.utilization)],

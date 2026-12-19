@@ -15,7 +15,7 @@ const TUNABLE: Record<Node["type"], readonly string[]> = {
   server: ["cores", "queueCapacity", "maxInProgress", "serviceTime"],
   database: ["cores", "maxConnections", "readTime", "writeTime"],
   cache: ["capacityItems", "maxConnections", "lookupTime", "ttlSeconds", "onMiss"],
-  queue: ["maxDepth"],
+  queue: ["maxDepth", "retries", "retryDelayMs"],
   worker: ["cores", "serviceTime"],
   cdn: ["edgeRoundTripMs", "cacheableShare", "capacityItems", "ttlSeconds"],
   object_storage: ["responseTime"],

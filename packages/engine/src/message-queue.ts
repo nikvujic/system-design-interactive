@@ -14,13 +14,25 @@ export interface QueueStats {
   accepted: number;
   /** Jobs refused because the queue was full. */
   rejected: number;
+  /** Failed jobs put back for another try. */
+  retried: number;
+}
+
+/** What a queue does with jobs, which can change while running. */
+export interface QueueSettings {
+  /** Jobs that may wait for a worker. */
+  maxDepth: number;
+  /** How many more times a job that failed is tried. */
+  retries: number;
+  /** The wait before a job's first retry; it doubles for each one after. */
+  retryDelay: Micros;
 }
 
 /**
  * A message queue between servers and workers. A published job goes straight to a worker with a
  * free core if there is one, otherwise waits, oldest first, up to `maxDepth` jobs; beyond that it is
  * refused. When a worker frees a core, it takes the oldest waiting job. Handing jobs over takes no
- * simulated time.
+ * simulated time. A failed job can be put back, after a wait, until its retries are used up.
  */
 export class MessageQueue {
   private readonly waiting = new Fifo<{ job: SimRequest; since: Micros }>();
@@ -29,12 +41,15 @@ export class MessageQueue {
   private next = 0;
   private accepted = 0;
   private rejected = 0;
+  private retried = 0;
+  /** Failed jobs waiting out the delay before they come back. */
+  private readonly delayed = new Set<SimRequest>();
   /** The longest any job has waited before a worker took it, since the last reset. */
   private longestWaitSoFar: Micros = 0;
 
   constructor(
     private readonly sim: Simulation,
-    private maxDepth: number,
+    private settings: QueueSettings,
   ) {}
 
   addConsumer(consumer: Consumer): void {
@@ -63,29 +78,51 @@ export class MessageQueue {
   }
 
   get stats(): QueueStats {
-    return { accepted: this.accepted, rejected: this.rejected };
+    return { accepted: this.accepted, rejected: this.rejected, retried: this.retried };
+  }
+
+  /** Failed jobs waiting to be tried again, not counted in `depth`. */
+  get waitingToRetry(): ReadonlySet<SimRequest> {
+    return this.delayed;
+  }
+
+  /** Changes the settings; jobs already waiting stay, and new ones are refused while over the limit. */
+  retune(settings: QueueSettings): void {
+    this.settings = settings;
   }
 
   /** Takes a job in, or refuses it when full. */
-  /** Changes how many jobs may wait; jobs already waiting stay, and new ones are refused while over. */
-  setMaxDepth(maxDepth: number): void {
-    this.maxDepth = maxDepth;
-  }
-
   publish(job: SimRequest): Outcome {
-    const free = this.freeConsumer();
-    if (free) {
-      this.accepted++;
-      free.send(job);
-      return "ok";
-    }
-    if (this.waiting.length >= this.maxDepth) {
+    if (this.waiting.length >= this.settings.maxDepth && !this.hasFreeConsumer()) {
       this.rejected++;
       return "rejected";
     }
     this.accepted++;
-    this.waiting.push({ job, since: this.sim.now });
+    this.handOver(job);
     return "ok";
+  }
+
+  /**
+   * A worker failed this job: puts it back after a wait, or returns false when its retries are used up.
+   * It was taken in before, so it gets a place even when the queue is full.
+   */
+  retry(job: SimRequest): boolean {
+    const failedTries = (job.failedTries ?? 0) + 1;
+    if (failedTries > this.settings.retries) return false;
+    job.failedTries = failedTries;
+    this.retried++;
+    this.delayed.add(job);
+    this.sim.schedule(this.settings.retryDelay * 2 ** (failedTries - 1), () => {
+      this.delayed.delete(job);
+      this.handOver(job);
+    });
+    return true;
+  }
+
+  private handOver(job: SimRequest): void {
+    const free = this.freeConsumer();
+    if (free) free.send(job);
+    else this.waiting.push({ job, since: this.sim.now });
   }
 
   /** A consumer's worker has a free core: give it the oldest waiting job, if any. */
@@ -94,6 +131,10 @@ export class MessageQueue {
     if (!oldest) return;
     this.longestWaitSoFar = Math.max(this.longestWaitSoFar, this.sim.now - oldest.since);
     consumer.send(oldest.job);
+  }
+
+  private hasFreeConsumer(): boolean {
+    return this.consumers.some(({ worker }) => worker.inService < worker.cores);
   }
 
   private freeConsumer(): Consumer | undefined {

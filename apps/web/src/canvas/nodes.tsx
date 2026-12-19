@@ -329,6 +329,15 @@ function QueueNode({ data, id }: Props) {
         right={refused > 0 ? `${perSecond(refused)} refused` : undefined}
         rightBad
       />
+      {node.retries > 0 && (
+        <Figures
+          left={
+            m?.retriesPerSecond === undefined
+              ? "– tried again"
+              : `${perSecond(m.retriesPerSecond)} tried again`
+          }
+        />
+      )}
     </Card>
   );
 }

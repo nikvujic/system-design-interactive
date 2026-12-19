@@ -251,7 +251,10 @@ request, after its own work (and any cache or database call) succeeds, and answe
 for the job. A job goes straight to a worker with a free core, otherwise waits, oldest first; a full queue
 refuses the job, and the request that tried to add it fails. Several workers can take jobs from one queue.
 Live metrics: jobs waiting (depth), the oldest job's age (consumer lag), and jobs taken in and refused per
-second. Delivery is exactly once with no visibility timeout or dead-letter queue yet.
+second. A job that fails can be tried again (`retries`, default 0, up to 10) after `retryDelayMs` (default 1,000),
+doubling for each retry; once its retries are used up it is lost, where a real system would move it to a
+dead-letter queue ([ADR 0007](adr/0007-retrying-failed-jobs.md)). There is no visibility timeout, and no job is
+done twice.
 
 ### Log / Stream (Kafka-like) (later)
 Partitions, consumer groups, ordering per partition, retention, throughput per partition. Teaches partition count as a parallelism cap.

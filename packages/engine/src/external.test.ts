@@ -159,3 +159,72 @@ describe("a server's limit on requests in progress", () => {
     expect(live.metrics(3).errorRate).toBe(0);
   });
 });
+
+describe("retrying failed jobs", () => {
+  /** 50 jobs a second, one call each to a service that fails some of them, with plenty of workers. */
+  const jobs = (queue: Settings, payments: Settings, rate = 50) =>
+    parse(
+      [
+        { id: "users", type: "clients", requestsPerSecond: rate, writeShare: 0 },
+        { id: "api", type: "server", cores: 8, queueCapacity: 100, serviceTime: { kind: "constant", ms: 2 } },
+        { id: "jobs", type: "queue", maxDepth: 1000, ...queue },
+        { id: "worker", type: "worker", cores: 64, serviceTime: { kind: "constant", ms: 1 } },
+        external(payments),
+      ],
+      [
+        ["users", "api"],
+        ["api", "jobs"],
+        ["jobs", "worker"],
+        ["worker", "payments"],
+      ],
+    );
+
+  it("loses only the jobs that fail every try", () => {
+    // A quarter of the calls fail, so a share of 0.25 ^ 3 = 1.6% fails three times in a row.
+    const retried = jobs({ retries: 2, retryDelayMs: 10 }, { failureShare: 0.25 });
+    const result = runDesign(retried, { durationSeconds: 400, warmupSeconds: 5, seed: 4 });
+    expect(Math.abs(result.jobErrorRate - 0.25 ** 3)).toBeLessThan(0.004);
+    // Each job needs 1 + 0.25 + 0.25^2 = 1.31 calls on average, instead of 1.
+    const calls = result.nodes.find((node) => node.id === "payments")!;
+    const sent = result.requests.completed * (400 / 395);
+    expect((calls.completed! + calls.failed!) / sent).toBeCloseTo(1.3125, 1);
+  });
+
+  it("doubles the wait before each retry, and counts jobs still waiting at the end as failed", () => {
+    const outage = { failureShare: 1, responseTime: { kind: "constant", ms: 1 } };
+    // 2,000 jobs a second with a first wait of 1 s: retries come 1, 3 and 7 seconds after the first try.
+    const live = new LiveRun(jobs({ retries: 3, retryDelayMs: 1000 }, outage, 2000), { seed: 1 });
+    const callsPerSecondAt = (time: number) => {
+      live.advance(seconds(time) - live.now);
+      return live.metrics(0.5).nodes.find((node) => node.id === "payments")!.failedPerSecond!;
+    };
+    expect(callsPerSecondAt(0.9) / 2000).toBeCloseTo(1, 0.5);
+    expect(callsPerSecondAt(2.5) / 2000).toBeCloseTo(2, 0.5);
+    expect(callsPerSecondAt(6.5) / 2000).toBeCloseTo(3, 0.5);
+    expect(callsPerSecondAt(9) / 2000).toBeCloseTo(4, 0.5);
+    const long = runDesign(jobs({ retries: 10, retryDelayMs: 60_000 }, outage), {
+      durationSeconds: 20,
+      seed: 1,
+    });
+    expect(long.jobErrorRate).toBe(1);
+  });
+
+  it("shows jobs tried again apart from failed ones while running", () => {
+    const live = new LiveRun(jobs({ retries: 5, retryDelayMs: 10 }, { failureShare: 0.5 }), { seed: 1 });
+    live.advance(seconds(20));
+    const metrics = live.metrics(10);
+    expect(metrics.jobErrorRate).toBeCloseTo(0.5 ** 6, 1);
+    expect(metrics.jobErrorRate).toBeLessThan(0.05);
+    // 0.5 + 0.25 + ... + 0.5^5 = 0.97 retries a job, at 50 jobs a second.
+    expect(metrics.nodes.find((node) => node.id === "jobs")!.retriesPerSecond).toBeGreaterThan(40);
+  });
+
+  it("takes a retried job back even when the queue is full", () => {
+    const full = jobs({ retries: 10, retryDelayMs: 10, maxDepth: 1 }, { failureShare: 0.3 });
+    const worker = full.nodes.find((node) => node.id === "worker")!;
+    if (worker.type === "worker") worker.cores = 1;
+    const result = runDesign(full, { durationSeconds: 60, seed: 3 });
+    expect(result.errorRate).toBeGreaterThan(0.3);
+    expect(result.jobErrorRate).toBeLessThan(0.01);
+  });
+});

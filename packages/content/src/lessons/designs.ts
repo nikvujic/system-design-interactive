@@ -135,6 +135,32 @@ export const hangingProvider = (timeoutMs: number) =>
   );
 
 /**
+ * 60 orders a second, each with a confirmation email sent by a worker through a provider that fails one
+ * call in five. The queue tries a failed email again up to `retries` times, first after half a second.
+ */
+export const flakyEmails = (retries: number) =>
+  design(
+    [
+      { ...clients(60), writeShare: 0 },
+      server("api", 4),
+      { id: "emails", type: "queue" as const, maxDepth: 100_000, retries, retryDelayMs: 500 },
+      {
+        id: "sender",
+        type: "worker" as const,
+        cores: 32,
+        serviceTime: { kind: "lognormal" as const, medianMs: 10, p99Ms: 30 },
+      },
+      {
+        id: "provider",
+        type: "external_service" as const,
+        responseTime: { kind: "lognormal" as const, medianMs: 180, p99Ms: 400 },
+        failureShare: 0.2,
+      },
+    ],
+    [edge("users", "api"), edge("api", "emails"), edge("emails", "sender"), edge("sender", "provider")],
+  );
+
+/**
  * An online judge: contestants send `rate` submissions a second to an api server, which queues each
  * one; judge workers with 64 cores compile and run it against the problem's tests in a sandbox,
  * about 2 s of one core per submission.

@@ -26,7 +26,7 @@ export interface LiveNodeMetrics {
   type: Node["type"];
   /** Clients only: the traffic they currently send, in requests per second. */
   requestsPerSecond?: number;
-  /** Clients that retry, over the window: failed tries sent again, per second. */
+  /** Clients and queues that retry, over the window: failed tries or jobs sent again, per second. */
   retriesPerSecond?: number;
   /** Clients with a timeout, over the window: tries they gave up waiting for, per second. */
   timedOutPerSecond?: number;
@@ -115,6 +115,7 @@ export interface LiveMetrics {
 interface ServerReading {
   completed: number;
   rejected: number;
+  /** For a queue: failed jobs it put back for another try. */
   failed: number;
   busyCoreMicros: number;
   capacityMicros: number;
@@ -372,13 +373,15 @@ export class LiveRun {
         }
         const queue = this.queues.get(node.id);
         if (queue) {
-          const { accepted, rejected } = queue.stats;
+          const { accepted, rejected, retried } = queue.stats;
           const start = first.servers.get(node.id)!;
           return {
             id: node.id,
             type: node.type,
             completedPerSecond: perSecond(accepted - start.completed),
             rejectedPerSecond: perSecond(rejected - start.rejected),
+            ...(node.type === "queue" &&
+              node.retries > 0 && { retriesPerSecond: perSecond(retried - start.failed) }),
             queueLength: queue.depth,
             oldestJobAgeMs: queue.oldestAge / MICROS_PER_MS,
           };
@@ -460,7 +463,12 @@ export class LiveRun {
     const workers = result.nodes.filter((node) => node.type === "worker");
     if (workers.length > 0) {
       const done = workers.reduce((sum, node) => sum + (node.completedPerSecond ?? 0), 0);
-      const failed = workers.reduce((sum, node) => sum + (node.failedPerSecond ?? 0), 0);
+      // A job put back for another try has not failed yet.
+      const retried = result.nodes.reduce(
+        (sum, node) => sum + (node.type === "queue" ? (node.retriesPerSecond ?? 0) : 0),
+        0,
+      );
+      const failed = workers.reduce((sum, node) => sum + (node.failedPerSecond ?? 0), 0) - retried;
       // Both are rates over the same window, so their ratio is the share of jobs that failed in it.
       result.jobErrorRate = done + failed === 0 ? 0 : failed / (done + failed);
     }
@@ -541,11 +549,11 @@ export class LiveRun {
       });
     }
     for (const [id, queue] of this.queues) {
-      const { accepted, rejected } = queue.stats;
+      const { accepted, rejected, retried } = queue.stats;
       servers.set(id, {
         completed: accepted,
         rejected,
-        failed: 0,
+        failed: retried,
         busyCoreMicros: 0,
         capacityMicros: 0,
         hits: 0,

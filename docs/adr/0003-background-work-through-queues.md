@@ -24,7 +24,8 @@ deterministic, and consistent with how servers, databases and caches already wor
 - **Jobs are separate from client requests.** They have their own ids and do not count in client latency or
   error rate. Their effect shows in the queue's depth and oldest-job age, and in workers' utilization.
 - **Delivery is exactly once.** Visibility timeouts, redelivery, dead-letter queues and per-message pricing are
-  left out until a lesson or problem needs them.
+  left out until a lesson or problem needs them. Retries of failed jobs were added later
+  ([ADR 0007](0007-retrying-failed-jobs.md)).
 
 ## Consequences
 

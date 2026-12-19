@@ -1,7 +1,7 @@
-import type { Design, Node, ServiceTimeSpec } from "@sdi/schema";
+import type { Design, Node, QueueNode, ServiceTimeSpec } from "@sdi/schema";
 import { ExternalService } from "./external-service";
 import { LruCache } from "./lru-cache";
-import { type Consumer, MessageQueue } from "./message-queue";
+import { type Consumer, MessageQueue, type QueueSettings } from "./message-queue";
 import type { ParticleSampler } from "./particles";
 import { zipfPicker } from "./popularity";
 import { createStream, type RandomStream } from "./random";
@@ -75,6 +75,10 @@ function isCacheable(item: number, share: number): boolean {
   return Math.imul(item + 1, 2_654_435_761) >>> 0 < share * 2 ** 32;
 }
 
+function queueSettings(node: QueueNode): QueueSettings {
+  return { maxDepth: node.maxDepth, retries: node.retries, retryDelay: ms(node.retryDelayMs) };
+}
+
 function toServiceTime(spec: ServiceTimeSpec): ServiceTime {
   switch (spec.kind) {
     case "constant":
@@ -92,7 +96,7 @@ export interface BuildObservers {
   particles?: ParticleSampler;
   /** Called for every request that travels a connection, with the connection's index in `design.edges`. */
   onHop?: (request: SimRequest, edgeIndex: number) => void;
-  /** Called once per job a worker finishes: "ok", or "rejected" when a node it called refused the work. */
+  /** Called once per job, at its end: "ok", or "rejected" when a node it called refused the work on its last try. */
   onJobResult?: (job: SimRequest, outcome: Outcome) => void;
   /**
    * Called for each rejected try that the client will send again, with the clients node's id; the
@@ -177,7 +181,7 @@ export function buildDesign(
       caches.set(node.id, new LruCache(node.capacityItems, itemCount, ttl));
       cacheSettings.set(node.id, { onMiss: node.onMiss });
     }
-    if (node.type === "queue") queues.set(node.id, new MessageQueue(sim, node.maxDepth));
+    if (node.type === "queue") queues.set(node.id, new MessageQueue(sim, queueSettings(node)));
     if (node.type === "cdn") {
       const ttl = node.ttlSeconds > 0 ? seconds(node.ttlSeconds) : undefined;
       cdns.set(node.id, { files: new LruCache(node.capacityItems, itemCount, ttl), passedOn: 0 });
@@ -384,7 +388,7 @@ export function buildDesign(
         const queue = queues.get(node.id)!;
         receivers.set(node.id, (job) => job.reply!(queue.publish(job)));
         retune.set(node.id, (n) => {
-          if (n.type === "queue") queue.setMaxDepth(n.maxDepth);
+          if (n.type === "queue") queue.retune(queueSettings(n));
         });
         break;
       }
@@ -404,7 +408,10 @@ export function buildDesign(
               onCoreFree: () => queue.pull(consumer),
             },
             createStream(seed, node.id),
-            (job, outcome) => onJobResult?.(job, outcome),
+            (job, outcome) => {
+              if (outcome === "rejected" && queue.retry(job)) return;
+              onJobResult?.(job, outcome);
+            },
           ),
           send: (job) => deliver(queueEdge, job),
         };

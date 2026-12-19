@@ -36,6 +36,8 @@ export interface SimRequest {
    * outcome no longer reaches the client, which counted it as failed when it gave up.
    */
   timedOut?: boolean;
+  /** Jobs only: how many times a worker has tried and failed it, when its queue retries failed jobs. */
+  failedTries?: number;
   /** Set when the request was sampled for animation (see `ParticleSampler`). */
   particleId?: number;
   /** Live runs only: indexes of the connections the request travelled, in order. */

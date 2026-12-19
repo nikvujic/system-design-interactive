@@ -33,6 +33,7 @@ export {
   type ParseResult,
   parseDesign,
   parseDraftDesign,
+  type QueueNode,
   type ServerNode,
   ServerNodeSchema,
   ServiceTimeSchema,
