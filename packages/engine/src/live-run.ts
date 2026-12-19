@@ -64,8 +64,8 @@ export interface LiveNodeMetrics {
   storedItems?: number;
   /**
    * Queues only. Over the window, `completedPerSecond` and `rejectedPerSecond` count jobs taken in
-   * and refused. Right now, `queueLength` is the jobs waiting for a worker and this is how long the
-   * oldest of them has waited, in milliseconds (0 with none waiting).
+   * and refused. Right now, `queueLength` is the jobs waiting for a worker, and this is how long ago the
+   * oldest job not with a worker came, in milliseconds (0 without any), counting jobs due for a retry.
    */
   oldestJobAgeMs?: number;
 }

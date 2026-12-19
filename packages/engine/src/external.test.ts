@@ -245,6 +245,12 @@ describe("retrying failed jobs", () => {
     const waited = runDesign(outage, { durationSeconds: 30, seed: 1 }).longestJobWaitMs;
     // Plus the 51 ms each of the three failed tries took.
     expect(Math.abs(waited - 7153)).toBeLessThan(5);
+    // The live age agrees, rather than starting again at every retry.
+    const live = new LiveRun(outage, { seed: 1 });
+    live.advance(seconds(20));
+    const age = live.metrics(1).nodes.find((node) => node.id === "jobs")!.oldestJobAgeMs!;
+    expect(age).toBeGreaterThan(6800);
+    expect(age).toBeLessThanOrEqual(7153);
   });
 
   it("takes a retried job back even when the queue is full", () => {

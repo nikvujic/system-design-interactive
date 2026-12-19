@@ -154,7 +154,7 @@ export function ResultSheet({
 
 function ScenarioRow({ scenario, seeds }: { scenario: ScenarioCheck; seeds: number }) {
   return (
-    <div className="result-row">
+    <div className={scenario.targets.length > 3 ? "result-row many" : "result-row"}>
       <span className={scenario.passed ? "sd-ok" : "sd-danger"}>
         <Icon name={scenario.passed ? "check" : "x"} />
       </span>

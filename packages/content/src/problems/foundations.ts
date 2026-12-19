@@ -2456,10 +2456,10 @@ Two things a real shop needs are not simulated. A call can succeed and its answe
           prompt: "What would 64 cores do when a sale starts?",
           options: [
             {
-              text: "Make about 175 calls a second, of which the provider refuses the part above 100, so payments use up their retries and are lost.",
+              text: "Push the whole sale onto the provider, which refuses everything above 100 calls a second, so payments use up their retries and are lost.",
               correct: true,
               explanation:
-                "The queue would empty faster, but onto a provider that cannot take it. Press **Check solution** with 34, then try 64 to see the difference.",
+                "A refused call fails at once and frees its core for the next one, so the worker keeps up with all 250 orders a second and the queue holds back nothing. Press **Check solution** with 34, then try 64 to see the difference.",
             },
             {
               text: "Finish the sale's payments in half the time.",

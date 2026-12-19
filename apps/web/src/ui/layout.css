@@ -877,6 +877,20 @@ button.problem-number:hover {
   color: var(--danger);
 }
 
+/* With many targets the scenario's name keeps its own line, and the targets share the one below. */
+.result-row.many {
+  grid-template-columns: 20px 1fr;
+}
+
+.result-row.many .result-targets {
+  grid-column: 2;
+  justify-content: space-between;
+}
+
+.result-row.many .result-target {
+  justify-items: start;
+}
+
 .sd-ok {
   color: var(--ok);
 }

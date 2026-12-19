@@ -18,9 +18,8 @@ it out again. Retrying is central to background work, and so are its costs: extr
 - **A job fails once, at its end.** `jobErrorRate` counts jobs that used up their retries, not failed tries; live
   metrics show the jobs tried again per second on the queue. A job still waiting for a retry when a run ends
   counts as failed, so long waits cannot hide failures, as with client retries.
-- **A job's longest wait counts from when it first came** (`jobWaitMs`), through failed tries and delays, so retrying
-  cannot hide that work is late. The live age of the oldest job covers only the jobs waiting for a worker now, from
-  when each last joined the queue.
+- **A job's age counts from when it first came,** through failed tries and delays, both in the longest wait a check
+  measures (`jobWaitMs`) and in the live age of the oldest job, so retrying cannot hide that work is late.
 
 ## Consequences
 

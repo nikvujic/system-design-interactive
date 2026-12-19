@@ -296,7 +296,8 @@ function CacheNode({ data, id }: Props) {
 function queueHeat(m: LiveNodeMetrics | undefined, maxDepth: number): Heat {
   if (m?.queueLength === undefined) return "idle";
   if (m.queueLength >= maxDepth) return "saturated";
-  return (m.oldestJobAgeMs ?? 0) > 1000 ? "busy" : "ok";
+  // Jobs waiting out the delay before a retry are not a backlog.
+  return m.queueLength > 0 && (m.oldestJobAgeMs ?? 0) > 1000 ? "busy" : "ok";
 }
 
 function QueueNode({ data, id }: Props) {

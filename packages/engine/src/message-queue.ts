@@ -35,7 +35,7 @@ export interface QueueSettings {
  * simulated time. A failed job can be put back, after a wait, until its retries are used up.
  */
 export class MessageQueue {
-  private readonly waiting = new Fifo<{ job: SimRequest; since: Micros }>();
+  private readonly waiting = new Fifo<SimRequest>();
   private readonly consumers: Consumer[] = [];
   /** Where the search for a free worker starts, so idle workers take turns. */
   private next = 0;
@@ -63,21 +63,20 @@ export class MessageQueue {
     return this.waiting.length;
   }
 
-  /** How long the oldest waiting job has waited, or 0 with none waiting. */
+  /**
+   * How long ago the oldest job not with a worker came, or 0 without any. A job being retried counts from
+   * when it first came, so failed tries and delays cannot hide that it is late.
+   */
   get oldestAge(): Micros {
-    const oldest = this.waiting.peek();
-    return oldest === undefined ? 0 : this.sim.now - oldest.since;
+    const first = this.waiting.peek();
+    let oldest = first === undefined ? 0 : this.sim.now - first.createdAt;
+    for (const job of this.unfinished) oldest = Math.max(oldest, this.sim.now - job.createdAt);
+    return oldest;
   }
 
-  /**
-   * The longest from taking a job in to a worker starting it, since the last reset, counting jobs still
-   * waiting. A retry counts from when the job first came, so failed tries and delays cannot hide that
-   * it is late.
-   */
+  /** The longest from a job coming to a worker starting it, since the last reset, counting jobs still waiting. */
   get longestWait(): Micros {
-    let longest = Math.max(this.longestWaitSoFar, this.oldestAge);
-    for (const job of this.unfinished) longest = Math.max(longest, this.sim.now - job.createdAt);
-    return longest;
+    return Math.max(this.longestWaitSoFar, this.oldestAge);
   }
 
   /** Starts measuring the longest wait afresh, such as at the end of a warm-up. */
@@ -131,14 +130,14 @@ export class MessageQueue {
   private handOver(job: SimRequest): void {
     const free = this.freeConsumer();
     if (free) this.start(free, job);
-    else this.waiting.push({ job, since: this.sim.now });
+    else this.waiting.push(job);
   }
 
   /** A consumer's worker has a free core: give it the oldest waiting job, if any. */
   pull(consumer: Consumer): void {
     const oldest = this.waiting.shift();
     if (!oldest) return;
-    this.start(consumer, oldest.job);
+    this.start(consumer, oldest);
   }
 
   private start(consumer: Consumer, job: SimRequest): void {
