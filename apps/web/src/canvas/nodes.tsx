@@ -331,12 +331,8 @@ function QueueNode({ data, id }: Props) {
       />
       {node.retries > 0 && (
         <Figures
-          left={
-            m?.retriesPerSecond === undefined
-              ? "– tried again"
-              : `${perSecond(m.retriesPerSecond)} tried again`
-          }
-          right={m?.jobsToRetry ? `${m.jobsToRetry.toLocaleString("en-US")} to retry` : undefined}
+          left={m?.retriesPerSecond === undefined ? "– retried" : `${perSecond(m.retriesPerSecond)} retried`}
+          right={m?.jobsToRetry ? `${m.jobsToRetry.toLocaleString("en-US")} due` : undefined}
         />
       )}
     </Card>
