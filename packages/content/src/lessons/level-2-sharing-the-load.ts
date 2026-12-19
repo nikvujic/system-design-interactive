@@ -1,5 +1,5 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
-import { server } from "../problems/parts";
+import { loadBalancer, server, withUnconnected } from "../problems/parts";
 import { balanced, sharedDatabase, single } from "./designs";
 
 /** Level 2: Sharing the load. */
@@ -22,6 +22,7 @@ For that you need a [[loadBalancer|load balancer]]: users send every request to 
           instruction: "Drag a load balancer from the components list onto the canvas.",
           done: { kind: "node", type: "load_balancer" },
           feedback: `The load balancer is on the canvas but nothing goes through it yet. Requests only travel along connections.`,
+          example: withUnconnected(single(2500, 4), loadBalancer()),
         },
       },
       {
@@ -38,6 +39,7 @@ For that you need a [[loadBalancer|load balancer]]: users send every request to 
             ],
           },
           feedback: `Requests now pass through the load balancer. With one server behind it nothing has changed yet: the same server still gets all 2,500 requests per second.`,
+          example: balanced(2500, [server("api", 4)]),
         },
       },
       {

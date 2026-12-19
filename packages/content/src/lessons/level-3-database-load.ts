@@ -1,5 +1,5 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
-import { design, farImages, sharedDatabase, withCache } from "./designs";
+import { cache, design, farImages, sharedDatabase, withCache } from "./designs";
 
 /** Level 3: Taking load off the database. */
 export const DATABASE_LOAD: Lesson[] = [
@@ -21,6 +21,7 @@ A [[cache]] is a fast store that keeps copies of data that was read recently, so
           instruction: "Drag a cache onto the canvas.",
           done: { kind: "node", type: "cache" },
           feedback: `The cache is ready, but no server uses it yet.`,
+          example: sharedDatabase({ extraNodes: [cache(10_000)] }),
         },
       },
       {

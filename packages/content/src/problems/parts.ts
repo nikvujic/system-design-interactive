@@ -67,3 +67,9 @@ export const peak = (
     { atSeconds: 30 + peakSeconds, requestsPerSecond: base },
   ],
 });
+
+/** A design with one more node that nothing is connected to yet, as right after adding it. */
+export const withUnconnected = <D extends { nodes: object[] }>(design: D, node: object): D => ({
+  ...design,
+  nodes: [...design.nodes, node],
+});

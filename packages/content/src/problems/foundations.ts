@@ -1,5 +1,5 @@
 import { type Problem, ProblemSchema } from "@sdi/schema";
-import { clients, database, edge, loadBalancer, peak, server, steady } from "./parts";
+import { clients, database, edge, loadBalancer, peak, server, steady, withUnconnected } from "./parts";
 
 const design = (nodes: object[], edges: object[]) => ({ schemaVersion: 2, nodes, edges });
 
@@ -493,6 +493,7 @@ This walkthrough scales out, which is how most services grow: a fleet of servers
           instruction: "Add a load balancer from the Components tab.",
           done: { kind: "node", type: "load_balancer" },
           feedback: `The load balancer is on the canvas, but requests only travel along connections, so nothing goes through it yet.`,
+          example: withUnconnected(single(2000, 4), loadBalancer()),
         },
       },
       {
@@ -509,6 +510,7 @@ This walkthrough scales out, which is how most services grow: a fleet of servers
             ],
           },
           feedback: `Requests now pass through the load balancer. With one server behind it nothing has changed yet: that server still gets every request.`,
+          example: balanced(2000, [server("api", 4)]),
         },
       },
       {
@@ -1131,6 +1133,7 @@ The database decides how fast the backlog drains. Beyond about 6 worker cores, m
             "Add a queue, connect both servers to it, and delete the connections from the servers to the database.",
           done: { kind: "connection", from: "server", to: "queue", every: true },
           feedback: `Orders now go to the queue. Nothing takes them out yet, so the design cannot run; the next step adds the workers that save them.`,
+          example: flashSale(1000, []),
         },
       },
       {
