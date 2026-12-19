@@ -3582,7 +3582,7 @@ The diagram counts what that takes. Try both options, one at a time and together
               text: "The app opens the push first, then fetches the latest comments and drops any it has twice; after a gap it fetches what it missed.",
               correct: true,
               explanation:
-                "Opening the push first leaves no moment in between where a comment is in neither. Each message also says how many came before it on this stream, so the app notices when one is missing and fetches it. Pushing may then lose a message now and then without harm.",
+                "Opening the push first leaves no moment in between where a comment is in neither. The messages pushed to a viewer are also numbered, so the app notices when one is missing and fetches it. The numbers count what was sent to that viewer, not every comment written, so comments left out on purpose do not look like gaps.",
             },
             {
               text: "Each connection server keeps every viewer's missed comments until they return.",
