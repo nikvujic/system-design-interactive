@@ -3480,4 +3480,151 @@ The diagram has 12 requests waiting. Watch the gaps, then turn on [[continuousBa
       },
     ],
   },
+  {
+    id: "lesson-66-live-comments",
+    title: "Case study: live comments",
+    level: 9,
+    summary:
+      "Showing a stream's comments to a million viewers within a second: open connections, fan-out through connection servers, batching and sampling, catching up after a gap, and what gives way in a rush.",
+    concepts: ["live-comments", "fan-out", "server-push", "batching", "graceful-degradation"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "A room with a million people",
+        body: `"Design live comments": while a stream plays, anyone watching can write a comment, and everyone else sees it within a second or two. A big stream has a million viewers and 500 new comments a second. Comments are few; showing them to everybody is the hard part.`,
+        question: {
+          prompt: "How should new comments reach the viewers' screens?",
+          options: [
+            {
+              text: "The server pushes them over a connection each viewer keeps open.",
+              correct: true,
+              explanation:
+                "Viewers almost only receive, so server-sent events, a one-way stream over HTTP, are enough; a WebSocket works too. Writing a comment is an ordinary request to the API.",
+            },
+            {
+              text: "Each viewer's app asks for new comments every second.",
+              correct: false,
+              explanation:
+                "That is a million requests a second, most of which would return the same comments. It is a fine fallback for small streams or when a connection cannot stay open.",
+            },
+            {
+              text: "Reload the page when there is something new.",
+              correct: false,
+              explanation: "The app has no way of knowing when that is, and it would interrupt the video.",
+            },
+          ],
+        },
+      },
+      {
+        title: "From one comment to a million screens",
+        body: `A new comment goes to the API, which saves it and publishes it on the stream's channel. Connection servers, each holding many viewers' open connections, subscribe to the channels of the streams their viewers watch, and push each comment on ([[fanout|fan-out]] in two steps).
+
+The diagram counts what that takes. Try both options, one at a time and together.`,
+        widget: "liveComments",
+        question: {
+          prompt: "A million viewers, 500 comments a second. What does each option save?",
+          options: [
+            {
+              text: "Pushing once a second saves messages; showing fewer comments saves data.",
+              correct: true,
+              explanation:
+                "One message a second cuts the pushes from 500 million to 1 million, so the servers are limited by connections only. The data stays at 800 Gbit/s until each viewer gets only what they can read: then it drops to 16.",
+            },
+            {
+              text: "Both save the same thing, so one is enough.",
+              correct: false,
+              explanation:
+                "Try them one at a time: batching leaves the data sent unchanged, and showing fewer comments still leaves ten messages a second for every viewer.",
+            },
+            {
+              text: "Neither matters; only the number of viewers does.",
+              correct: false,
+              explanation:
+                "With both off, the pushes take 500 servers. With both on, ten are enough for the same viewers.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Which server knows which stream?",
+        body: `A hundred thousand streams are live, most of them tiny, and there are dozens of connection servers. If every server received every stream's comments, each would spend its time throwing most of them away.`,
+        question: {
+          prompt: "How should a comment find the right connection servers?",
+          options: [
+            {
+              text: "Each server subscribes only to the streams its own viewers watch, and the load balancer tends to send one stream's viewers to the same servers.",
+              correct: true,
+              explanation:
+                "A small stream's viewers then share one or two servers, and its comments go nowhere else. A huge stream still spreads over many servers, which is what it needs.",
+            },
+            {
+              text: "Every server receives every comment and drops the ones it does not need.",
+              correct: false,
+              explanation:
+                "That is simple and fine with a few servers, but each server added then receives everything too, so the waste grows with the system.",
+            },
+            {
+              text: "Put each stream on exactly one server.",
+              correct: false,
+              explanation: "That works for small streams, but a million viewers do not fit on one server.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Joining late, and coming back",
+        body: `Someone opens the stream halfway through, or loses their connection in a tunnel for ten seconds. Comments pushed in the meantime never reached them.`,
+        question: {
+          prompt: "How do they get what they missed?",
+          options: [
+            {
+              text: "The app fetches the latest comments from the API, then follows the push; after a gap it asks for everything since the last comment it has.",
+              correct: true,
+              explanation:
+                "Every comment is saved, with an id that grows over time, so the app can ask for what comes after the last one it saw. Pushing may then lose a message now and then without harm.",
+            },
+            {
+              text: "Each connection server keeps every viewer's missed comments until they return.",
+              correct: false,
+              explanation: "Most never return, and the server would have to hold a list for each of them.",
+            },
+            {
+              text: "They do not; only new comments matter.",
+              correct: false,
+              explanation:
+                "An empty list for someone who just joined looks broken, and the recent comments are one cheap read, the same for everyone and easy to cache.",
+            },
+          ],
+        },
+      },
+      {
+        title: "When something happens on stage",
+        body: `A goal is scored, and for ten seconds 20,000 people a second press send, while the video itself must keep playing.`,
+        question: {
+          prompt: "What should give way first?",
+          options: [
+            {
+              text: "The comments: keep saving them, but show each viewer a sample, and limit how often one person can post.",
+              correct: true,
+              explanation:
+                "Nobody can read 20,000 comments a second, so a sample looks the same to a viewer. This is [[gracefulDegradation|graceful degradation]]: the extra gets simpler so the main thing keeps working. The writer's own app should always show their comment.",
+            },
+            {
+              text: "Nothing: every comment must reach every viewer.",
+              correct: false,
+              explanation:
+                "At a million viewers that is 20 billion comments a second to deliver, for something no one could read.",
+            },
+            {
+              text: "New viewers: refuse them until it calms down.",
+              correct: false,
+              explanation:
+                "They came for the stream. Turning them away protects the least important part of the page.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));

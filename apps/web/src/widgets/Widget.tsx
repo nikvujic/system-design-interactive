@@ -17,6 +17,7 @@ import { FanoutWidget } from "./FanoutWidget";
 import { HyperLogLogWidget } from "./HyperLogLogWidget";
 import { InvertedIndexWidget } from "./InvertedIndexWidget";
 import { JitterWidget } from "./JitterWidget";
+import { LiveCommentsWidget } from "./LiveCommentsWidget";
 import { LostUpdateWidget } from "./LostUpdateWidget";
 import { LsmTreeWidget } from "./LsmTreeWidget";
 import { MigrationWidget } from "./MigrationWidget";
@@ -111,6 +112,8 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <TilesWidget />;
     case "orderBook":
       return <OrderBookWidget />;
+    case "liveComments":
+      return <LiveCommentsWidget />;
     case "batching":
       return <BatchingWidget />;
     case "hyperLogLog":
