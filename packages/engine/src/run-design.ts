@@ -80,8 +80,9 @@ export interface RunResult {
   /** Per-node view over the whole run, including the warm-up. */
   nodes: NodeResult[];
   /**
-   * With queues: the longest any job waited for a worker after the warm-up, counting jobs still
-   * waiting at the end, in milliseconds. 0 without queues.
+   * With queues: the longest from a job being queued to a worker starting it after the warm-up, counting
+   * jobs still waiting at the end, in milliseconds. A retry counts from when the job was first queued.
+   * 0 without queues.
    */
   longestJobWaitMs: number;
   /**
