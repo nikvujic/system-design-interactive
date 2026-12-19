@@ -49,6 +49,8 @@ export function conditionMet(
       const connects = (id: string) =>
         design.edges.some((edge) => edge.from === id && type(edge.to) === condition.to);
       const sources = design.nodes.filter((node) => node.type === condition.from);
+      if (condition.nodes)
+        return condition.nodes.every((id) => sources.some((node) => node.id === id) && connects(id));
       return condition.every
         ? sources.length > 0 && sources.every((node) => connects(node.id))
         : sources.some((node) => connects(node.id));

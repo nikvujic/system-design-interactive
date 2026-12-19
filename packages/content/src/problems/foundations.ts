@@ -2640,11 +2640,11 @@ They should not have to wait for the distance. Keep errors under 0.1% and get th
               done: {
                 kind: "all",
                 conditions: [
-                  { kind: "connection", from: "clients", to: "cdn" },
+                  { kind: "connection", from: "clients", to: "cdn", nodes: ["readers", "abroad"] },
                   { kind: "connection", from: "cdn", to: "server" },
                   { kind: "setting", type: "cdn", field: "cacheableShare", atLeast: 1 },
                   { kind: "metric", metric: "errorRate", below: 0.001 },
-                  // Once the CDN has filled, only readers abroad who bypass it can keep the p99 near 200.
+                  // The p99 stays near 200 until the CDN holds nearly every article, after about 30 seconds.
                   { kind: "runFor", seconds: 35 },
                   { kind: "metric", metric: "latencyP99Ms", below: 150 },
                 ],
@@ -2683,7 +2683,7 @@ Keep errors under 0.1% and the p99 under 100 ms, for at most $700 a month. The c
             body: `The CDN answers the readers, so what reaches the server is mostly comments: 1,500 a second, as much as 4 cores can do. Each is a write that keeps a database core busy for about 2.2 ms, so together they need more than 3 cores, and the database has 2.`,
             task: {
               instruction:
-                "Give the database 5 cores. Add a second server and a load balancer: connect the CDN and the commenters to the load balancer, the load balancer to both servers, and both servers to the database.",
+                "Give the database 5 cores, which keeps the design under $700 a month. Add a second server and a load balancer: connect the CDN and the commenters to the load balancer, the load balancer to both servers, and both servers to the database.",
               done: {
                 kind: "all",
                 conditions: [
@@ -2691,7 +2691,7 @@ Keep errors under 0.1% and the p99 under 100 ms, for at most $700 a month. The c
                   { kind: "connection", from: "load_balancer", to: "server", every: true },
                   { kind: "connection", from: "server", to: "database", every: true },
                   // More cores and more shards both make room, so ask for the room itself.
-                  { kind: "nodeMetric", type: "database", metric: "utilization", below: 0.9 },
+                  { kind: "nodeMetric", type: "database", metric: "utilization", below: 0.86 },
                   { kind: "metric", metric: "errorRate", below: 0.001 },
                 ],
               },

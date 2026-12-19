@@ -82,6 +82,12 @@ describe("conditionMet", () => {
       edges: [...balanced.edges, { from: "api-1", to: "cache" }],
     });
     const toCache = { kind: "connection", from: "server", to: "cache" } as const;
+    // Named nodes must each have the connection, and must exist.
+    const cached = halfCached.edges.find((edge) => edge.to === "cache")!.from;
+    const other = halfCached.nodes.find((node) => node.type === "server" && node.id !== cached)!.id;
+    expect(conditionMet({ ...toCache, nodes: [cached] }, halfCached, undefined)).toBe(true);
+    expect(conditionMet({ ...toCache, nodes: [cached, other] }, halfCached, undefined)).toBe(false);
+    expect(conditionMet({ ...toCache, nodes: ["missing"] }, halfCached, undefined)).toBe(false);
     expect(conditionMet(toCache, halfCached, undefined)).toBe(true);
     expect(conditionMet({ ...toCache, every: true }, halfCached, undefined)).toBe(false);
   });

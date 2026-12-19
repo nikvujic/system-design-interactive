@@ -13,8 +13,11 @@ const Bounds = { above: z.number().optional(), below: z.number().optional() };
 export type Condition =
   /** At least `min` nodes of a kind (default 1). */
   | { kind: "node"; type: Node["type"]; min?: number }
-  /** A connection from a node of one kind to a node of another; with `every`, from every node of that kind. */
-  | { kind: "connection"; from: Node["type"]; to: Node["type"]; every?: boolean }
+  /**
+   * A connection from a node of one kind to a node of another; with `every`, from every node of that kind,
+   * and with `nodes`, from each of these, such as two of a problem's three groups of users.
+   */
+  | { kind: "connection"; from: Node["type"]; to: Node["type"]; every?: boolean; nodes?: string[] }
   /** The connection between two named nodes exists, or with `exists: false`, does not. */
   | { kind: "connectionBetween"; from: string; to: string; exists: boolean }
   /** Some node of a kind whose setting equals a value, or is at least or at most a number. */
@@ -57,7 +60,13 @@ export type Condition =
 export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
   z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("node"), type: NodeType, min: z.number().int().positive().optional() }),
-    z.object({ kind: z.literal("connection"), from: NodeType, to: NodeType, every: z.boolean().optional() }),
+    z.object({
+      kind: z.literal("connection"),
+      from: NodeType,
+      to: NodeType,
+      every: z.boolean().optional(),
+      nodes: z.array(z.string().min(1)).min(1).optional(),
+    }),
     z.object({
       kind: z.literal("connectionBetween"),
       from: z.string().min(1),
