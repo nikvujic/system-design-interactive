@@ -3809,7 +3809,7 @@ Place some bids in the diagram. Try the same maximum from two people, in both or
               text: "1, with a disk for the rest.",
               correct: false,
               explanation:
-                "Reading from disk takes far longer than a lookup in memory, and one machine could not answer a fifth of the lookups.",
+                "Reading from disk takes far longer than a lookup in memory, and one machine could answer only a fifth of the lookups.",
             },
           ],
         },

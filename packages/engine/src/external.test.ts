@@ -251,6 +251,11 @@ describe("retrying failed jobs", () => {
     const age = live.metrics(1).nodes.find((node) => node.id === "jobs")!.oldestJobAgeMs!;
     expect(age).toBeGreaterThan(6800);
     expect(age).toBeLessThanOrEqual(7153);
+    // The workers themselves keep up: nothing waits for them, only for the next try.
+    const queue = live.metrics(1).nodes.find((node) => node.id === "jobs")!;
+    expect(queue.backlogAgeMs).toBe(0);
+    // At 50 jobs a second with 7 seconds of delays in all, about 350 are between tries.
+    expect(Math.abs(queue.jobsToRetry! - 350)).toBeLessThan(75);
   });
 
   it("takes a retried job back even when the queue is full", () => {

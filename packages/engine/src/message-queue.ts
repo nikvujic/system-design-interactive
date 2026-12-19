@@ -35,7 +35,7 @@ export interface QueueSettings {
  * simulated time. A failed job can be put back, after a wait, until its retries are used up.
  */
 export class MessageQueue {
-  private readonly waiting = new Fifo<SimRequest>();
+  private readonly waiting = new Fifo<{ job: SimRequest; since: Micros }>();
   private readonly consumers: Consumer[] = [];
   /** Where the search for a free worker starts, so idle workers take turns. */
   private next = 0;
@@ -63,13 +63,19 @@ export class MessageQueue {
     return this.waiting.length;
   }
 
+  /** How long the job next in line has been waiting for a worker, or 0 with none waiting: how far workers are behind. */
+  get backlogAge(): Micros {
+    const next = this.waiting.peek();
+    return next === undefined ? 0 : this.sim.now - next.since;
+  }
+
   /**
    * How long ago the oldest job not with a worker came, or 0 without any. A job being retried counts from
    * when it first came, so failed tries and delays cannot hide that it is late.
    */
   get oldestAge(): Micros {
     const first = this.waiting.peek();
-    let oldest = first === undefined ? 0 : this.sim.now - first.createdAt;
+    let oldest = first === undefined ? 0 : this.sim.now - first.job.createdAt;
     for (const job of this.unfinished) oldest = Math.max(oldest, this.sim.now - job.createdAt);
     return oldest;
   }
@@ -130,14 +136,14 @@ export class MessageQueue {
   private handOver(job: SimRequest): void {
     const free = this.freeConsumer();
     if (free) this.start(free, job);
-    else this.waiting.push(job);
+    else this.waiting.push({ job, since: this.sim.now });
   }
 
   /** A consumer's worker has a free core: give it the oldest waiting job, if any. */
   pull(consumer: Consumer): void {
     const oldest = this.waiting.shift();
     if (!oldest) return;
-    this.start(consumer, oldest);
+    this.start(consumer, oldest.job);
   }
 
   private start(consumer: Consumer, job: SimRequest): void {

@@ -72,11 +72,15 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
           "Waiting",
           `${(m.queueLength ?? 0).toLocaleString("en-US")} / ${node.maxDepth.toLocaleString("en-US")}`,
         ],
-        ["Oldest job", (m.queueLength ?? 0) === 0 ? "none waiting" : lag(m.oldestJobAgeMs ?? 0)],
+        ["Oldest job", (m.oldestJobAgeMs ?? 0) === 0 ? "none waiting" : lag(m.oldestJobAgeMs ?? 0)],
         ["Taken in", perSecond(m.completedPerSecond)],
         ["Refused", perSecond(m.rejectedPerSecond)],
       ];
-      if (node.retries > 0) figures.push(["Tried again", perSecond(m.retriesPerSecond)]);
+      if (node.retries > 0)
+        figures.push(
+          ["Tried again", perSecond(m.retriesPerSecond)],
+          ["Waiting to retry", (m.jobsToRetry ?? 0).toLocaleString("en-US")],
+        );
       return figures;
     }
     case "worker": {

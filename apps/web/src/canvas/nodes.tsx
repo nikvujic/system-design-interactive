@@ -296,8 +296,7 @@ function CacheNode({ data, id }: Props) {
 function queueHeat(m: LiveNodeMetrics | undefined, maxDepth: number): Heat {
   if (m?.queueLength === undefined) return "idle";
   if (m.queueLength >= maxDepth) return "saturated";
-  // Jobs waiting out the delay before a retry are not a backlog.
-  return m.queueLength > 0 && (m.oldestJobAgeMs ?? 0) > 1000 ? "busy" : "ok";
+  return (m.backlogAgeMs ?? 0) > 1000 ? "busy" : "ok";
 }
 
 function QueueNode({ data, id }: Props) {
@@ -325,7 +324,7 @@ function QueueNode({ data, id }: Props) {
             ? "– backlog"
             : waiting === 0
               ? "no backlog"
-              : `oldest waited ${lag(m.oldestJobAgeMs ?? 0)}`
+              : `oldest waited ${lag(m.backlogAgeMs ?? 0)}`
         }
         right={refused > 0 ? `${perSecond(refused)} refused` : undefined}
         rightBad
@@ -337,6 +336,7 @@ function QueueNode({ data, id }: Props) {
               ? "– tried again"
               : `${perSecond(m.retriesPerSecond)} tried again`
           }
+          right={m?.jobsToRetry ? `${m.jobsToRetry.toLocaleString("en-US")} to retry` : undefined}
         />
       )}
     </Card>

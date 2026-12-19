@@ -68,6 +68,10 @@ export interface LiveNodeMetrics {
    * oldest job not with a worker came, in milliseconds (0 without any), counting jobs due for a retry.
    */
   oldestJobAgeMs?: number;
+  /** Queues only, right now: how long the job next in line has waited for a worker, in milliseconds. */
+  backlogAgeMs?: number;
+  /** Queues only, right now: failed jobs waiting out the delay before their next try. */
+  jobsToRetry?: number;
 }
 
 /** Traffic on one connection over the window. */
@@ -384,6 +388,8 @@ export class LiveRun {
               node.retries > 0 && { retriesPerSecond: perSecond(retried - start.failed) }),
             queueLength: queue.depth,
             oldestJobAgeMs: queue.oldestAge / MICROS_PER_MS,
+            backlogAgeMs: queue.backlogAge / MICROS_PER_MS,
+            jobsToRetry: queue.waitingToRetry.size,
           };
         }
         const sharding = this.shardings.get(node.id);
