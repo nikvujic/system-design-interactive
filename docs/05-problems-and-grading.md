@@ -135,8 +135,9 @@ A failed submission must explain *why*, not only "failed":
 highest error source) is a high-value feature. It's what turns a simulator into a teacher.
 
 **Implemented so far (v1, `findBottleneck` in the engine):** from each node's totals for a run or a metrics
-window. The node that turned away the most requests is the bottleneck ("rejecting"); without rejections, the
-busiest node at 90% of its cores or more ("saturated"), then at 70% or more ("busy"). A database's read
+window. The node where the most requests failed is the bottleneck: "rejecting" when it turned them away, or
+"crashed" when more of them were lost to a crash. Without such failures, the busiest node at 90% of its cores or
+more ("saturated"), then an external service whose calls failed ("failing"), then the busiest at 70% or more ("busy"). A database's read
 replicas count as part of the database. A failed scenario in a check reports the bottleneck of its worst run
 (most errors, then slowest). The node totals include the warm-up, while the targets do not, so a node that
 only struggled while the system filled up can still be named. Not yet covered: when a node saturated, and

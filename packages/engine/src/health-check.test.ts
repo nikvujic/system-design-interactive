@@ -78,6 +78,19 @@ describe("A crashed server behind a load balancer", () => {
     expect(node(checked, "lb", both).rejected! / 20_000).toBeCloseTo(1, 1);
   });
 
+  it("stays out of rotation when the interval of the checks changes while it is down", () => {
+    const live = new LiveRun(twoServers({ healthCheckIntervalMs: 500 }), { seed: 1 });
+    live.setOutage("api-1", true);
+    live.advance(seconds(3));
+    live.retune(twoServers({ healthCheckIntervalMs: 250 }));
+    live.advance(seconds(2));
+    expect(live.metrics(2).errorRate).toBe(0);
+    // Turned off, the checks no longer keep anything out.
+    live.retune(twoServers({ healthCheckIntervalMs: 0 }));
+    live.advance(seconds(2));
+    expect(live.metrics(2).errorRate).toBeCloseTo(0.5, 1);
+  });
+
   it("can be crashed by hand in a live run, with checks turned on while it runs", () => {
     const live = new LiveRun(twoServers(), { seed: 1 });
     const api1 = () => live.metrics(2).nodes.find((n) => n.id === "api-1")!;

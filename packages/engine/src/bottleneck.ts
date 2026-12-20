@@ -8,6 +8,8 @@ export interface NodeLoad {
   rejected?: number;
   /** An external service's calls that failed or took longer than their callers wait. */
   failed?: number;
+  /** A server's requests lost to a crash. */
+  lost?: number;
   /** Set when requests carry on without this node's answer, so it cannot hold the design back. */
   optional?: boolean;
   /** A database's read replicas, which count as part of the database. */
@@ -17,11 +19,12 @@ export interface NodeLoad {
 export interface Bottleneck {
   nodeId: string;
   /**
-   * `rejecting`: it turns requests away, so they fail. `saturated`: 90% busy or more, so requests
-   * queue and latency climbs. `failing`: calls to it fail or time out, without it being full. `busy`:
-   * 70% busy or more, the first place latency rises.
+   * `rejecting`: it turns requests away, so they fail. `crashed`: it crashed, and the requests inside it
+   * and sent to it while down failed. `saturated`: 90% busy or more, so requests queue and latency
+   * climbs. `failing`: calls to it fail or time out, without it being full. `busy`: 70% busy or more,
+   * the first place latency rises.
    */
-  kind: "rejecting" | "saturated" | "failing" | "busy";
+  kind: "rejecting" | "crashed" | "saturated" | "failing" | "busy";
   /** The busiest part's share of busy cores, from 0 to 1. */
   utilization: number;
   rejected: number;
@@ -32,8 +35,8 @@ const SATURATED = 0.9;
 const BUSY = 0.7;
 
 /**
- * Finds the component holding the design back. The one that turns the most requests away comes
- * first, since those requests fail; without rejections, the busiest component at 90% or more, then an
+ * Finds the component holding the design back. The one where the most requests failed comes first,
+ * turned away or lost to a crash; without such failures, the busiest component at 90% or more, then an
  * external service whose calls fail, and then the busiest at 70% or more. A design with room everywhere has no bottleneck.
  *
  * This looks at totals for the whole run or window. It does not yet say when a component saturated,
@@ -48,22 +51,33 @@ export function findBottleneck(run: { nodes: readonly NodeLoad[] }): Bottleneck 
       nodeId: node.id,
       utilization: Math.max(node.utilization ?? 0, node.replicas?.utilization ?? 0),
       rejected: (node.rejected ?? 0) + (node.replicas?.rejected ?? 0),
+      lost: node.lost ?? 0,
     }));
-  const most = (key: "rejected" | "utilization") =>
-    loads.reduce<(typeof loads)[number] | undefined>(
-      (best, load) => (!best || load[key] > best[key] ? load : best),
-      undefined,
-    );
 
-  const rejecting = most("rejected");
-  if (rejecting && rejecting.rejected > 0) return { ...rejecting, kind: "rejecting" };
-  const busiest = most("utilization");
-  if (busiest && busiest.utilization >= SATURATED) return { ...busiest, kind: "saturated" };
+  const worst = loads.reduce<(typeof loads)[number] | undefined>(
+    (best, load) => (!best || load.rejected + load.lost > best.rejected + best.lost ? load : best),
+    undefined,
+  );
+  if (worst && worst.rejected + worst.lost > 0) {
+    const { nodeId, utilization, rejected, lost } = worst;
+    return { nodeId, utilization, rejected, kind: lost > rejected ? "crashed" : "rejecting" };
+  }
+  const busiest = loads.reduce<(typeof loads)[number] | undefined>(
+    (best, load) => (!best || load.utilization > best.utilization ? load : best),
+    undefined,
+  );
+  if (busiest && busiest.utilization >= SATURATED) {
+    const { nodeId, utilization, rejected } = busiest;
+    return { nodeId, utilization, rejected, kind: "saturated" };
+  }
   const failing = needed.reduce<NodeLoad | undefined>(
     (worst, node) => ((node.failed ?? 0) > (worst?.failed ?? 0) ? node : worst),
     undefined,
   );
   if (failing) return { nodeId: failing.id, kind: "failing", utilization: 0, rejected: 0 };
-  if (busiest && busiest.utilization >= BUSY) return { ...busiest, kind: "busy" };
+  if (busiest && busiest.utilization >= BUSY) {
+    const { nodeId, utilization, rejected } = busiest;
+    return { nodeId, utilization, rejected, kind: "busy" };
+  }
   return undefined;
 }

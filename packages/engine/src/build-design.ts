@@ -581,11 +581,14 @@ export function buildDesign(
             }
           }
         };
+        // A new interval keeps what the checks found so far; only turning them off puts every target back.
         const startChecks = () => {
           const round = ++rounds;
-          failedChecks.fill(0);
-          inRotation.fill(true);
-          if (current.healthCheckIntervalMs === 0) return;
+          if (current.healthCheckIntervalMs === 0) {
+            failedChecks.fill(0);
+            inRotation.fill(true);
+            return;
+          }
           const interval = ms(current.healthCheckIntervalMs);
           const tick = () => {
             if (round !== rounds) return;

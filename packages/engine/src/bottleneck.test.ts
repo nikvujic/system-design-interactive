@@ -113,6 +113,25 @@ describe("findBottleneck", () => {
     expect(findBottleneck(run(limited))).toMatchObject({ nodeId: "gateway", kind: "rejecting" });
   });
 
+  it("names a crashed server that keeps getting requests, and the one left when it cannot carry them", () => {
+    const pair = behindBalancer(2000, [
+      { id: "api-1", cores: 4 },
+      { id: "api-2", cores: 4 },
+    ]);
+    const crash = [{ node: "api-1", atSeconds: 10, durationSeconds: 10 }];
+    const crashed = runDesign(pair, { durationSeconds: 30, warmupSeconds: 5, seed: 1, outages: crash });
+    expect(findBottleneck(crashed)).toMatchObject({ nodeId: "api-1", kind: "crashed" });
+    // With health checks the crashed server soon gets nothing, and api-2 alone turns requests away.
+    const checked = {
+      ...pair,
+      nodes: pair.nodes.map((node) =>
+        node.type === "load_balancer" ? { ...node, healthCheckIntervalMs: 500 } : node,
+      ),
+    };
+    const result = runDesign(checked, { durationSeconds: 30, warmupSeconds: 5, seed: 1, outages: crash });
+    expect(findBottleneck(result)).toMatchObject({ nodeId: "api-2", kind: "rejecting" });
+  });
+
   it("finds nothing in a design with room to spare", () => {
     // Two servers about 60% busy.
     const two = [
