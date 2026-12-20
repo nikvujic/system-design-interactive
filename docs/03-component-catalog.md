@@ -75,9 +75,10 @@ Routes users to a region (latency-based, geo, or weighted). Adds ~one-time resol
 connects to the entry of each region (a load balancer, a server, a server group or an API gateway), in order of
 preference. It sends everyone to the first target that passes its health checks (`healthCheckIntervalMs`, default
 10 s; `unhealthyAfter`, default 3). A target passes when some server behind it is up and, behind a load balancer, in
-rotation; server groups always pass. With none passing it keeps the first. After a switch, users' cached answers run
-out evenly over the time to live (`ttlSeconds`, default 300), so the share still sent to the old target falls from
-all to none over that time; switching back works the same way. Lookups add no latency, and regions add no network
+rotation; server groups always pass. With none passing it keeps the first. Each user holds the answer given when they
+last looked the name up, and those lookups are spread evenly over the time to live (`ttlSeconds`, default 300): after
+a switch, the share still sent to the old target falls from all to none over that time, and after a quick switch
+back, users who never moved go back at once. Lookups add no latency, and regions add no network
 distance between them. Live metrics: the current answer. Latency-based, geographic and weighted routing are not
 modeled.
 

@@ -88,6 +88,31 @@ describe("DNS failover", () => {
     expect(served(result, "east-1") + served(result, "east-2")).toBeGreaterThan(80_000);
   });
 
+  it("after switching back soon, sends most users to the first region at once, since most never moved", () => {
+    const live = new LiveRun(twoRegions({ ttlSeconds: 300 }), { seed: 1 });
+    live.advance(seconds(5));
+    live.setOutage("east-1", true);
+    live.setOutage("east-2", true);
+    // Switched west at 10 s; east is back at 30 s, in rotation at 31 s, and passes the check at 35 s.
+    live.advance(seconds(25));
+    live.setOutage("east-1", false);
+    live.setOutage("east-2", false);
+    live.advance(seconds(7));
+    const servedAt = (id: string) => live.metrics(1).nodes.find((n) => n.id === id)!.completedPerSecond!;
+    const east = servedAt("east-1") + servedAt("east-2");
+    const west = servedAt("west-1") + servedAt("west-2");
+    // Only users who looked the name up between 10 s and 35 s, 25 of the 300 seconds, still hold west.
+    expect(east / (east + west)).toBeCloseTo(1 - 25 / 300, 1);
+  });
+
+  it("shows in a request's trace as a moment, like a load balancer", () => {
+    const live = new LiveRun(twoRegions(), { seed: 1 });
+    live.setTracesPerSecond(1000);
+    live.advance(seconds(1));
+    const dnsSpan = live.drainTraces()[0]!.spans.find((span) => span.node === "dns")!;
+    expect(dnsSpan.leftAt).toBe(dnsSpan.arrivedAt);
+  });
+
   it("shows where it sends users now, in a live run", () => {
     const live = new LiveRun(twoRegions({ ttlSeconds: 0 }), { seed: 1 });
     live.advance(seconds(5));

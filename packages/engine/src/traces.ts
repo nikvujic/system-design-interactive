@@ -35,7 +35,7 @@ export interface Trace {
 }
 
 /** Nodes that hand a request on at once, so they show as a moment rather than a stay. */
-const PASS_THROUGH = new Set(["load_balancer", "api_gateway", "cdn"]);
+const PASS_THROUGH = new Set(["load_balancer", "api_gateway", "cdn", "dns"]);
 
 /** Builds one request's trace while it travels; nodes report to it through the request's `trace` field. */
 export class TraceRecorder {

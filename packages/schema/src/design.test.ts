@@ -366,6 +366,22 @@ describe("parseDesign with a server group", () => {
   });
 });
 
+describe("parseDesign with DNS", () => {
+  it("needs a DNS to connect to at least one region", () => {
+    const result = parseDesign({
+      schemaVersion: 2,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: 100, writeShare: 0 },
+        { id: "dns", type: "dns" },
+      ],
+      edges: [{ from: "users", to: "dns" }],
+    });
+    expect(result.ok ? [] : result.errors).toEqual([
+      `nodes[1]: DNS "dns" must connect to at least one region's entry, such as a load balancer`,
+    ]);
+  });
+});
+
 describe("parseDesign with a CDN and object storage", () => {
   const cdn = (id: string) => ({
     id,

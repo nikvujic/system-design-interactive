@@ -18,10 +18,11 @@ its time to live (TTL).
   needs no new kind of event or grouping, and the outage can be partial.
 - **Health through the region.** A target passes when some server behind it is up and, behind a load balancer, in
   rotation, as a check sent through the load balancer to a health endpoint would find.
-- **Cached answers run out evenly over the TTL.** After a switch, the share of users still sent to the old target
-  falls in a straight line from all to none over the TTL. Real caches expire at random moments within the TTL, and
-  some resolvers keep answers longer than they should; an even spread is the simplest model that shows why the TTL
-  matters.
+- **Cached answers run out evenly over the TTL.** Each user holds the answer the DNS gave when they last looked the
+  name up, and those lookups are spread evenly over the last TTL. After one switch, the share still sent to the old
+  target therefore falls in a straight line from all to none over the TTL; after a quick switch back, users who never
+  moved go back at once. Real caches expire at random moments within the TTL, and some resolvers keep answers longer
+  than they should; an even spread is the simplest model that shows why the TTL matters.
 - **No lookup latency and no distance between regions.** Both matter for latency-based routing, which is not modeled
   yet; failover can be taught without them.
 

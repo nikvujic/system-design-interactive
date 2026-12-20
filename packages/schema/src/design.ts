@@ -1170,6 +1170,13 @@ export const DesignSchema = z
           path,
         });
       }
+      if (node.type === "dns" && count === 0) {
+        ctx.addIssue({
+          code: "custom",
+          message: `DNS "${node.id}" must connect to at least one region's entry, such as a load balancer`,
+          path,
+        });
+      }
       if (node.type === "cdn" && count !== 1) {
         ctx.addIssue({
           code: "custom",

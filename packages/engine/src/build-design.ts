@@ -628,10 +628,12 @@ export function buildDesign(
         const failedChecks = targets.map(() => 0);
         const passing = targets.map(() => true);
         let answer = 0;
-        // After a switch, users whose cached answer has not run out still go to the old target.
-        let previous: number | undefined;
-        let switchedAt = 0;
-        // Drawn from only while old answers are still cached, so a design without a switch draws nothing.
+        /**
+         * Its answers over time, oldest first: each user holds the answer given when they last looked
+         * the name up, and those lookups are spread evenly over the last time to live.
+         */
+        const history: { from: number; answer: number }[] = [{ from: Number.NEGATIVE_INFINITY, answer: 0 }];
+        // Drawn from only while an older answer may still be cached, so a design without a switch draws nothing.
         const caches = createStream(seed, `${node.id}#ttl`);
         const checkTargets = () => {
           for (let i = 0; i < targets.length; i++) {
@@ -646,9 +648,8 @@ export function buildDesign(
           // With none passing, it keeps answering with the first, as DNS has nowhere better to send users.
           const chosen = Math.max(0, passing.indexOf(true));
           if (chosen !== answer) {
-            previous = answer;
             answer = chosen;
-            switchedAt = sim.now;
+            history.push({ from: sim.now, answer });
           }
         };
         let rounds = 0;
@@ -672,12 +673,17 @@ export function buildDesign(
         dns.set(node.id, { answer: () => targets[answer]! });
         receivers.set(node.id, (request) => {
           let pick = answer;
-          if (previous !== undefined) {
-            // Cached answers run out evenly over the time to live after the switch.
-            const stillCached =
-              current.ttlSeconds === 0 ? 0 : 1 - (sim.now - switchedAt) / seconds(current.ttlSeconds);
-            if (stillCached <= 0) previous = undefined;
-            else if (caches.next() < stillCached) pick = previous;
+          const ttl = seconds(current.ttlSeconds);
+          // Answers older than the time to live are held by nobody; the last of them still counts until replaced.
+          while (history.length > 1 && history[1]!.from <= sim.now - ttl) history.shift();
+          if (history.length > 1) {
+            const lookedUp = sim.now - caches.next() * ttl;
+            for (let i = history.length - 1; i >= 0; i--) {
+              if (history[i]!.from <= lookedUp) {
+                pick = history[i]!.answer;
+                break;
+              }
+            }
           }
           deliver(outgoing[pick]!, request);
         });
