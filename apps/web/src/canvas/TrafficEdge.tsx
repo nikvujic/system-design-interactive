@@ -14,6 +14,16 @@ export function rateLabel(requestsPerSecond: number): string {
 }
 
 /**
+ * The share of a connection's traffic that fails, from 0 to 1. A request counts as traffic when it sets
+ * out and as failed when it fails, so right after the traffic drops, such as when a circuit breaker opens,
+ * earlier requests can outnumber the new ones; all of the traffic is the most that can fail.
+ */
+export function failingShare(traffic: { requestsPerSecond: number; rejectedPerSecond: number }): number {
+  if (traffic.requestsPerSecond <= 0) return 0;
+  return Math.min(1, traffic.rejectedPerSecond / traffic.requestsPerSecond);
+}
+
+/**
  * A point on a connection drawn left to right: React Flow's bezier, whose control points sit half the
  * horizontal distance in from each end, evaluated at `t` from 0 (source) to 1 (target).
  */
@@ -64,7 +74,7 @@ export function TrafficEdge({
       : { x: centerX, y: centerY };
   const rate = traffic?.requestsPerSecond ?? 0;
   const flowing = rate >= IDLE_RATE;
-  const rejectedShare = flowing ? (traffic?.rejectedPerSecond ?? 0) / rate : 0;
+  const rejectedShare = flowing && traffic ? failingShare(traffic) : 0;
 
   return (
     <>

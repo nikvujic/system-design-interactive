@@ -1,5 +1,6 @@
 import type { Design, Edge } from "@sdi/schema";
 import { useEdgeMetrics } from "../canvas/live-store";
+import { failingShare } from "../canvas/TrafficEdge";
 import { Icon } from "../ui/Icon";
 import { NODE_KIND } from "./node-kinds";
 
@@ -78,7 +79,7 @@ export function ConnectionInspector({
               <div className="live-key">Turned away</div>
               <div className="live-value">
                 {perSecond(rejected)}
-                {rate > 0 && rejected > 0 && ` · ${Math.round((rejected / rate) * 100)}%`}
+                {rate > 0 && rejected > 0 && ` · ${Math.round(failingShare(traffic) * 100)}%`}
               </div>
             </div>
           </div>

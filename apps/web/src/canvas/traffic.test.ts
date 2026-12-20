@@ -2,13 +2,21 @@ import type { LiveMetrics } from "@sdi/engine";
 import { getBezierPath, Position } from "@xyflow/react";
 import { describe, expect, it } from "vitest";
 import { LiveStore } from "./live-store";
-import { pointOnConnection, rateLabel } from "./TrafficEdge";
+import { failingShare, pointOnConnection, rateLabel } from "./TrafficEdge";
 import { labelPosition } from "./to-flow";
 
 describe("rateLabel", () => {
   it("labels traffic briefly", () => {
     expect(rateLabel(850)).toBe("850/s");
     expect(rateLabel(1_234)).toBe("1.2k/s");
+  });
+});
+
+describe("failingShare", () => {
+  it("is the share of the traffic that fails, and never more than all of it", () => {
+    expect(failingShare({ requestsPerSecond: 200, rejectedPerSecond: 50 })).toBe(0.25);
+    expect(failingShare({ requestsPerSecond: 30, rejectedPerSecond: 60 })).toBe(1);
+    expect(failingShare({ requestsPerSecond: 0, rejectedPerSecond: 60 })).toBe(0);
   });
 });
 
