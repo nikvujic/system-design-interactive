@@ -1,5 +1,5 @@
 import { PROBLEMS } from "@sdi/content";
-import { type ClientsNode, type Node, workSettings } from "@sdi/schema";
+import { type ClientsNode, type Design, type Node, workSettings } from "@sdi/schema";
 import { type CSSProperties, useEffect, useRef } from "react";
 import { DesignCanvas, type DesignEditing } from "./canvas/DesignCanvas";
 import { LiveStoreContext } from "./canvas/live-store";
@@ -126,11 +126,12 @@ export function App() {
   const open = useWorkspaceStore((state) => state.open);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the run pauses when another lesson or problem opens.
   useEffect(() => leaveRun.current(), [choosing, open]);
-  // A design loaded in place of this one starts with its services working, even if the names are the same.
-  const endOutages = useRef(simulation.endOutages);
-  endOutages.current = simulation.endOutages;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: outages end when a whole design is loaded.
-  useEffect(() => endOutages.current(), [loads]);
+  // A design loaded from the top bar starts with its services working, even if their names are the same. A
+  // guide's example goes on with the outage its step may be about.
+  const loadDesign = (next: Design) => {
+    setDesign(next);
+    simulation.endOutages();
+  };
   const renameNode = (id: string, name: string) => {
     const refused = useDesignStore.getState().renameNode(id, name);
     if (refused === undefined) simulation.renameOutage(id, name);
@@ -157,7 +158,7 @@ export function App() {
         className="app"
         style={{ "--left-w": `${leftWidth}px`, "--inspector-w": `${rightWidth}px` } as CSSProperties}
       >
-        <TopBar design={design} problem={problem} lesson={openLesson} onLoad={setDesign}>
+        <TopBar design={design} problem={problem} lesson={openLesson} onLoad={loadDesign}>
           {solving && (
             <button
               type="button"
