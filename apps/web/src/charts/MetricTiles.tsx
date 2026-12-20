@@ -1,5 +1,5 @@
 import { METRICS, type MetricId } from "@sdi/content";
-import { designCost, type LiveMetrics } from "@sdi/engine";
+import { type LiveMetrics, runCost } from "@sdi/engine";
 import type { Design, Target, TargetMetric } from "@sdi/schema";
 import { formatLimit } from "../problems/targets";
 import { Explain } from "../ui/Explain";
@@ -13,6 +13,20 @@ const SPARK_SAMPLES = 30;
  * The SVG path of a small line chart for the latest values of a column, scaled to fit a 72 × 22 box
  * with 0 at the bottom. Gaps (no value) break the line. Returns an empty string with fewer than two values.
  */
+/**
+ * What the design costs per month right now: server groups count the servers they pay for at this
+ * moment, starting ones included, and before a run their fewest. Check solution counts them on average.
+ */
+export function liveCost(design: Design, metrics: LiveMetrics | undefined): number {
+  const nodes = (metrics?.nodes ?? []).map((node) => ({
+    id: node.id,
+    ...(node.serversRunning !== undefined && {
+      servers: { average: node.serversRunning + (node.serversStarting ?? 0) },
+    }),
+  }));
+  return runCost(design, { nodes });
+}
+
 export function sparkPath(column: Column): string {
   const values = column.slice(-SPARK_SAMPLES);
   if (values.filter((v) => v !== null).length < 2) return "";
@@ -114,6 +128,7 @@ export function MetricTiles({
   const rejectedPerSecond =
     metrics && metrics.windowSeconds > 0 ? metrics.requests.rejected / metrics.windowSeconds : 0;
   const latency = metrics?.latency;
+  const cost = liveCost(design, metrics);
   // Right now rather than the longest so far: whether the workers are keeping up is what playing shows.
   const jobAges = metrics?.nodes.flatMap((node) =>
     node.oldestJobAgeMs === undefined ? [] : [node.oldestJobAgeMs],
@@ -195,10 +210,10 @@ export function MetricTiles({
       )}
       <Tile
         metric="cost"
-        value={`$${number(designCost(design).monthly)}`}
+        value={`$${number(cost)}`}
         unit="/mo"
         note="machines only"
-        target={targetFor("monthlyCost", designCost(design).monthly)}
+        target={targetFor("monthlyCost", cost)}
       />
     </section>
   );

@@ -105,6 +105,7 @@ export class ServerGroup {
 
   /** Changes the servers' settings, the running ones' included, and the scaling settings from the next check. */
   reconfigure(config: Partial<Omit<ServerConfig, "onCoreFree" | "call">>, settings: ScalingSettings): void {
+    this.accumulate();
     this.config = { ...this.config, ...config };
     this.settings = settings;
     for (const server of this.all) server.reconfigure(config);

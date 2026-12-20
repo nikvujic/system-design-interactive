@@ -1,8 +1,12 @@
 import { type Design, parseDesign } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
 import { LiveRun } from "./live-run";
+import { createStream } from "./random";
 import { runDesign } from "./run-design";
-import { seconds } from "./time";
+import { Server } from "./server";
+import { ServerGroup } from "./server-group";
+import { Simulation } from "./simulation";
+import { ms, seconds } from "./time";
 
 /**
  * Clients sending to a group of servers that each finish 400 requests a second (4 cores, 10 ms each),
@@ -75,6 +79,22 @@ describe("A server group", () => {
     live.advance(seconds(30));
     expect(servers(live)).toEqual([2, 0]);
     expect(live.metrics(10).errorRate).toBe(0);
+  });
+
+  it("counts the time before a change of cores at the cores it had then", () => {
+    const sim = new Simulation();
+    const config = { cores: 4, queueCapacity: 10, serviceTime: () => ms(10) };
+    const scaling = { minServers: 2, maxServers: 2, targetUtilization: 0.5, bootSeconds: 0 };
+    const servers = new ServerGroup(
+      sim,
+      config,
+      scaling,
+      (c, i) => new Server(sim, c, createStream(1, `s${i}`), () => {}),
+    );
+    sim.run(seconds(5));
+    servers.reconfigure({ cores: 1 }, scaling);
+    // Two servers of 4 cores for 5 seconds.
+    expect(servers.stats.capacityMicros).toBe(seconds(40));
   });
 
   it("never goes above its most servers", () => {
