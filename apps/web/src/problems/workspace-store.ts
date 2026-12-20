@@ -46,6 +46,8 @@ export interface WorkspaceState {
   progress: Record<string, StepProgress>;
   /** Lessons finished, by id. */
   finished: string[];
+  /** The lesson opened last, by id, to offer going on with it. */
+  lastLesson: string | undefined;
   /** The phase each problem with phases is in, by problem id; 0, the first, when absent. */
   phases: Record<string, number>;
   /** The design each problem's current later phase started from, by problem id: its "starting design". */
@@ -192,6 +194,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         solved: [],
         progress: {},
         finished: [],
+        lastLesson: undefined,
         phases: {},
         phaseStarts: {},
         openSandbox: () => {
@@ -254,6 +257,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           const lesson = findLesson(slot);
           if (!lesson) return;
           if (!get().progress[id]) update(id, () => FIRST_STEP);
+          set({ lastLesson: id });
           if (get().open === slot) {
             set({ choosing: undefined });
             return;
@@ -291,12 +295,13 @@ export const useWorkspaceStore = create<WorkspaceState>()(
     {
       name: WORKSPACE_STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ open, drafts, solved, progress, finished, phases, phaseStarts }) => ({
+      partialize: ({ open, drafts, solved, progress, finished, lastLesson, phases, phaseStarts }) => ({
         open,
         drafts,
         solved,
         progress,
         finished,
+        lastLesson,
         phases,
         phaseStarts,
       }),

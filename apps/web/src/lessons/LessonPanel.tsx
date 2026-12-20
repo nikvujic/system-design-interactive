@@ -32,9 +32,8 @@ export function LessonList() {
   const { openLesson, toggleFinished } = useWorkspaceStore.getState();
   const [query, setQuery] = useState("");
   const shown = searchLessons(LESSONS, query);
-  const next = nextLesson(LESSONS, finished, progress);
-  // Pointless before anything was begun: the first lesson is right below.
-  const goOn = next !== undefined && next !== LESSONS[0] && query === "";
+  const lastLesson = useWorkspaceStore((state) => state.lastLesson);
+  const next = nextLesson(LESSONS, finished, progress, lastLesson);
   return (
     <aside className="side side-left" aria-label="Lessons">
       <div className="panel-head">
@@ -55,7 +54,7 @@ export function LessonList() {
         />
       </div>
       <div className="side-scroll">
-        {goOn && (
+        {next && query === "" && (
           <button type="button" className="btn lesson-continue" onClick={() => openLesson(next.id)}>
             <Icon name="play" small />
             <span>
