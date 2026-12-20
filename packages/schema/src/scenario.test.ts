@@ -144,6 +144,17 @@ describe("outages", () => {
   it("end early enough for the requests that waited for them to finish within the scenario", () => {
     expect(errors([{ node: "payments", atSeconds: 40, durationSeconds: 20 }])).toHaveLength(1);
     expect(errors([{ node: "payments", atSeconds: 35, durationSeconds: 20 }])).toEqual([]);
+    // Exactly 5 s before the end, though 25.4 - 20.3 - 0.1 is a little less in floating point.
+    const exact = {
+      name: "Exact",
+      durationSeconds: 25.4,
+      outages: [{ node: "payments", atSeconds: 20.3, durationSeconds: 0.1 }],
+    };
+    expect(parseScenario(exact, parsed.design).ok).toBe(true);
+  });
+
+  it("last long enough to notice", () => {
+    expect(errors([{ node: "payments", atSeconds: 10, durationSeconds: 1e-7 }])).toHaveLength(1);
   });
 
   it("do not overlap", () => {

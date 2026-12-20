@@ -21,12 +21,13 @@ export const TrafficEventSchema = z.object({
 export const OutageSchema = z.object({
   node: z.string().min(1),
   atSeconds: z.number().min(0),
-  durationSeconds: z.number().positive(),
+  durationSeconds: z.number().min(0.1),
 });
 
 /**
  * What a scenario leaves after an outage. Requests still open when a run ends are not counted, so those
- * that waited for the service need time to finish, or the outage would look harmless.
+ * that waited for the service need time to finish, or the outage would look harmless. Enough for a service
+ * that answers within a few seconds; a slower one needs more.
  */
 const AFTER_OUTAGE_SECONDS = 5;
 
@@ -52,7 +53,9 @@ export const ScenarioSchema = z
       });
     }
     scenario.outages.forEach((outage, i) => {
-      if (outage.atSeconds + outage.durationSeconds > scenario.durationSeconds - AFTER_OUTAGE_SECONDS) {
+      const left = scenario.durationSeconds - outage.atSeconds - outage.durationSeconds;
+      // In whole microseconds, the engine's unit, so that rounding does not refuse an exact fit.
+      if (Math.round(left * 1e6) < AFTER_OUTAGE_SECONDS * 1e6) {
         ctx.addIssue({
           code: "custom",
           path: ["outages", i, "durationSeconds"],
