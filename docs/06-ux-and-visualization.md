@@ -192,6 +192,8 @@ to play or pause and R to restart, autosave and export/import. Run shortcuts are
   Lessons taught through questions and diagrams alone (no components unlocked) say so in the left panel,
   which then offers only notes and boundaries. The canvas, which they do not otherwise use, shows the current
   step's diagram at full size below any banners, with a pointer to it in the step; it can be hidden to reach notes underneath, and each step starts its diagram with fresh settings. Steps without a diagram show the lesson's title.
+- **Lesson list:** lessons are grouped by level and can be searched. Once something is begun, a Continue button at the
+  top opens the lesson in progress, or else the first unfinished one.
 - **Questions:** a step can ask a multiple-choice question instead of a canvas task. The options are shown in a mixed order
   that stays the same for each question, whatever order the lesson lists them in. Choosing an option shows
   why it is right or wrong; a wrong one can be followed by another try, and a right one completes the step.

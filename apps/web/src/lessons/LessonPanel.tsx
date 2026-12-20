@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { NodeKind } from "../design/design-store";
 import { ComponentList, PriceNote } from "../design/Palette";
 import { searchLessons } from "../learn/lesson-search";
+import { nextLesson } from "../learn/next-lesson";
 import { useWorkspaceStore } from "../problems/workspace-store";
 import { Icon } from "../ui/Icon";
 import { RichText } from "../ui/RichText";
@@ -31,6 +32,9 @@ export function LessonList() {
   const { openLesson, toggleFinished } = useWorkspaceStore.getState();
   const [query, setQuery] = useState("");
   const shown = searchLessons(LESSONS, query);
+  const next = nextLesson(LESSONS, finished, progress);
+  // Pointless before anything was begun: the first lesson is right below.
+  const goOn = next !== undefined && next !== LESSONS[0] && query === "";
   return (
     <aside className="side side-left" aria-label="Lessons">
       <div className="panel-head">
@@ -51,6 +55,14 @@ export function LessonList() {
         />
       </div>
       <div className="side-scroll">
+        {goOn && (
+          <button type="button" className="btn lesson-continue" onClick={() => openLesson(next.id)}>
+            <Icon name="play" small />
+            <span>
+              Continue with {LESSONS.indexOf(next) + 1}. {next.title}
+            </span>
+          </button>
+        )}
         {shown.length === 0 && <p className="hint lesson-search-empty">No lesson matches “{query}”.</p>}
         <ol className="problem-list">
           {shown.map((lesson, i) => {
