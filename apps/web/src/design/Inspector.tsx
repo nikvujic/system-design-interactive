@@ -49,6 +49,8 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
         ]);
       return figures;
     }
+    case "dns":
+      return [["Sending users to", m.dnsAnswer ?? "–"]];
     case "server_group":
       return [
         ["Busy", percent(m.utilization)],

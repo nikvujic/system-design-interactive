@@ -49,6 +49,7 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     maxInProgress: 0,
     serviceTime: { kind: "lognormal", medianMs: 2, p99Ms: 8 },
   }),
+  dns: (id) => ({ id, type: "dns", healthCheckIntervalMs: 10_000, unhealthyAfter: 3, ttlSeconds: 300 }),
   server_group: (id) => ({
     id,
     type: "server_group",
@@ -206,6 +207,7 @@ const ID_PREFIX: Record<NodeKind, string> = {
   load_balancer: "lb",
   server: "server",
   server_group: "group",
+  dns: "dns",
   database: "db",
   cache: "cache",
   queue: "queue",

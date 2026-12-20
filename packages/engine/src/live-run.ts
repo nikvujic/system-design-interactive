@@ -44,6 +44,8 @@ export interface LiveNodeMetrics {
   breakerOpen?: boolean;
   /** External services and servers: whether it is down now, answering no calls or crashed. */
   down?: boolean;
+  /** DNS only, right now: the target it sends users to, though some may still use an older answer. */
+  dnsAnswer?: string;
   /** Server groups only, right now: servers taking requests, and servers started but not taking any yet. */
   serversRunning?: number;
   serversStarting?: number;
@@ -197,6 +199,7 @@ export class LiveRun {
   private readonly externals: Map<string, ExternalService>;
   private readonly balancers: BuiltDesign["balancers"];
   private readonly groups: BuiltDesign["groups"];
+  private readonly dns: BuiltDesign["dns"];
   private readonly replications: Map<string, Replication>;
   private readonly shardings: Map<string, Sharding>;
   private readonly queues: Map<string, MessageQueue>;
@@ -245,6 +248,7 @@ export class LiveRun {
     this.externals = built.externals;
     this.balancers = built.balancers;
     this.groups = built.groups;
+    this.dns = built.dns;
     this.replications = built.replications;
     this.shardings = built.shardings;
     this.queues = built.queues;
@@ -476,6 +480,8 @@ export class LiveRun {
             shardUtilization,
           };
         }
+        const resolver = this.dns.get(node.id);
+        if (resolver) return { id: node.id, type: node.type, dnsAnswer: resolver.answer() };
         const group = this.groups.get(node.id);
         if (group) {
           const stats = group.stats;

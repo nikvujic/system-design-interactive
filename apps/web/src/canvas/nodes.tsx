@@ -246,6 +246,22 @@ function ServerNode({ data, id }: Props) {
   );
 }
 
+function DnsNode({ data, id }: Props) {
+  const m = useNodeMetrics(id);
+  const { node } = data;
+  if (node.type !== "dns") return null;
+  return (
+    <Card
+      node={node}
+      detail={`TTL ${node.ttlSeconds} s · checks ${interval(node.healthCheckIntervalMs)}`}
+      inputs
+      outputs
+    >
+      <Figures left={m?.dnsAnswer ? `→ ${m.dnsAnswer}` : "–"} />
+    </Card>
+  );
+}
+
 function ServerGroupNode({ data, id }: Props) {
   const m = useNodeMetrics(id);
   const { node } = data;
@@ -529,6 +545,7 @@ export const nodeTypes = {
   queue: QueueNode,
   worker: WorkerNode,
   server_group: ServerGroupNode,
+  dns: DnsNode,
   cdn: CdnNode,
   object_storage: ObjectStorageNode,
   api_gateway: ApiGatewayNode,

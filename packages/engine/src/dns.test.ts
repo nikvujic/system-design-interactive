@@ -1,0 +1,101 @@
+import { type Design, parseDesign } from "@sdi/schema";
+import { describe, expect, it } from "vitest";
+import { LiveRun } from "./live-run";
+import { runDesign } from "./run-design";
+import { seconds } from "./time";
+
+/**
+ * Users -> DNS -> two regions, each a load balancer with health checks in front of two servers. The
+ * DNS sends everyone to the first region while it is healthy.
+ */
+function twoRegions(dns: Record<string, unknown> = {}): Design {
+  const server = (id: string) => ({
+    id,
+    type: "server",
+    cores: 8,
+    queueCapacity: 100,
+    serviceTime: { kind: "constant", ms: 2 },
+  });
+  const balancer = (id: string) => ({ id, type: "load_balancer", healthCheckIntervalMs: 1000 });
+  const result = parseDesign({
+    schemaVersion: 2,
+    nodes: [
+      { id: "users", type: "clients", requestsPerSecond: 1000, writeShare: 0 },
+      { id: "dns", type: "dns", healthCheckIntervalMs: 5000, unhealthyAfter: 2, ttlSeconds: 60, ...dns },
+      balancer("lb-east"),
+      server("east-1"),
+      server("east-2"),
+      balancer("lb-west"),
+      server("west-1"),
+      server("west-2"),
+    ],
+    edges: [
+      { from: "users", to: "dns" },
+      { from: "dns", to: "lb-east" },
+      { from: "dns", to: "lb-west" },
+      { from: "lb-east", to: "east-1" },
+      { from: "lb-east", to: "east-2" },
+      { from: "lb-west", to: "west-1" },
+      { from: "lb-west", to: "west-2" },
+    ],
+  });
+  if (!result.ok) throw new Error(result.errors.join("\n"));
+  return result.design;
+}
+
+/** East loses both servers at 30.5 s, between two DNS checks, for a minute. */
+const eastDown = [
+  { node: "east-1", atSeconds: 30.5, durationSeconds: 60 },
+  { node: "east-2", atSeconds: 30.5, durationSeconds: 60 },
+];
+const served = (result: ReturnType<typeof runDesign>, id: string) =>
+  result.nodes.find((n) => n.id === id)!.completed!;
+
+describe("DNS failover", () => {
+  it("sends everyone to the first region while it is healthy", () => {
+    const result = runDesign(twoRegions(), { durationSeconds: 20, seed: 1 });
+    expect(served(result, "west-1") + served(result, "west-2")).toBe(0);
+    expect(result.errorRate).toBe(0);
+  });
+
+  it("switches to the next region after failed checks, while cached answers keep some users on the old one", () => {
+    const result = runDesign(twoRegions(), { durationSeconds: 150, seed: 1, outages: eastDown });
+    // Checks at 35 s and 40 s fail; from 40 s answers point west, and the cached ones run out over 60 s:
+    // 9.5 s of everyone failing, then on average half of the next 60 s.
+    expect((result.errorRate * 150) / (9.5 + 30)).toBeCloseTo(1, 1);
+    expect(served(result, "west-1") + served(result, "west-2")).toBeGreaterThan(40_000);
+  });
+
+  it("moves users faster with a shorter time to live", () => {
+    const slow = runDesign(twoRegions(), { durationSeconds: 150, seed: 1, outages: eastDown });
+    const quick = runDesign(twoRegions({ ttlSeconds: 5 }), {
+      durationSeconds: 150,
+      seed: 1,
+      outages: eastDown,
+    });
+    // 9.5 s of everyone failing and half of 5 s.
+    expect((quick.errorRate * 150) / 12).toBeCloseTo(1, 1);
+    expect(quick.errorRate).toBeLessThan(slow.errorRate / 2);
+  });
+
+  it("sends users back once the first region passes a check again", () => {
+    const result = runDesign(twoRegions({ ttlSeconds: 0 }), {
+      durationSeconds: 150,
+      seed: 1,
+      outages: eastDown,
+    });
+    // East is back at 90.5 s and passes the check at 95 s, so it serves the last 55 s again.
+    expect(served(result, "east-1") + served(result, "east-2")).toBeGreaterThan(80_000);
+  });
+
+  it("shows where it sends users now, in a live run", () => {
+    const live = new LiveRun(twoRegions({ ttlSeconds: 0 }), { seed: 1 });
+    live.advance(seconds(5));
+    expect(live.metrics(2).nodes.find((n) => n.id === "dns")!.dnsAnswer).toBe("lb-east");
+    live.setOutage("east-1", true);
+    live.setOutage("east-2", true);
+    live.advance(seconds(12));
+    expect(live.metrics(2).nodes.find((n) => n.id === "dns")!.dnsAnswer).toBe("lb-west");
+    expect(live.metrics(2).errorRate).toBe(0);
+  });
+});

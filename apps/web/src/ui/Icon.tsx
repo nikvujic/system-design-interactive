@@ -202,6 +202,7 @@ export const NODE_ICON: Record<Node["type"], IconName> = {
   load_balancer: "lb",
   server: "server",
   server_group: "server",
+  dns: "lb",
   database: "database",
   cache: "cache",
   queue: "queue",

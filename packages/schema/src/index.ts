@@ -15,6 +15,8 @@ export {
   DESIGN_SCHEMA_VERSION,
   type Design,
   DesignSchema,
+  type DnsNode,
+  DnsNodeSchema,
   DraftDesignSchema,
   type Edge,
   EdgeSchema,

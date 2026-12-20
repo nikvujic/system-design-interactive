@@ -39,6 +39,8 @@ export interface BuiltDesign {
   externals: Map<string, ExternalService>;
   /** Server groups, which start and stop servers with their load. */
   groups: Map<string, ServerGroup>;
+  /** Each DNS's current answer: the target it sends users to now. */
+  dns: Map<string, { answer: () => string }>;
   /** Each load balancer's requests refused because no target was in rotation, and the targets out of it now. */
   balancers: Map<string, { refused: number; outOfRotation: () => string[] }>;
   /** Message queues, by node id. Their workers are in `servers`. */
@@ -186,6 +188,22 @@ export function buildDesign(
   const gateways = new Map<string, { passed: number; refused: number }>();
   const externals = new Map<string, ExternalService>();
   const groups = new Map<string, ServerGroup>();
+  const dns = new Map<string, { answer: () => string }>();
+  /**
+   * Whether requests sent to a node can be answered, as a health check through it would find: some
+   * server behind it is up and, behind a load balancer, in rotation. Server groups and CDNs always answer.
+   */
+  const answersRequests = (id: string): boolean => {
+    const type = typeOf.get(id);
+    if (type === "server") return !servers.get(id)!.isDown;
+    const onward = edgesFrom(id).map((index) => design.edges[index]!.to);
+    if (type === "load_balancer") {
+      const out = new Set(balancers.get(id)!.outOfRotation());
+      return onward.some((to) => !out.has(to) && answersRequests(to));
+    }
+    if (type === "api_gateway") return onward.some(answersRequests);
+    return true;
+  };
   const balancers = new Map<string, { refused: number; outOfRotation: () => string[] }>();
   const retune = new Map<string, (node: Node) => void>();
   for (const node of design.nodes) {
@@ -602,6 +620,69 @@ export function buildDesign(
         });
         break;
       }
+      case "dns": {
+        const outgoing = edgesFrom(node.id);
+        const targets = outgoing.map((index) => design.edges[index]!.to);
+        let current = node;
+        // The targets as its checks see them, and the one it answers with: the first that passes.
+        const failedChecks = targets.map(() => 0);
+        const passing = targets.map(() => true);
+        let answer = 0;
+        // After a switch, users whose cached answer has not run out still go to the old target.
+        let previous: number | undefined;
+        let switchedAt = 0;
+        // Drawn from only while old answers are still cached, so a design without a switch draws nothing.
+        const caches = createStream(seed, `${node.id}#ttl`);
+        const checkTargets = () => {
+          for (let i = 0; i < targets.length; i++) {
+            if (answersRequests(targets[i]!)) {
+              failedChecks[i] = 0;
+              passing[i] = true;
+            } else {
+              failedChecks[i]!++;
+              if (failedChecks[i]! >= current.unhealthyAfter) passing[i] = false;
+            }
+          }
+          // With none passing, it keeps answering with the first, as DNS has nowhere better to send users.
+          const chosen = Math.max(0, passing.indexOf(true));
+          if (chosen !== answer) {
+            previous = answer;
+            answer = chosen;
+            switchedAt = sim.now;
+          }
+        };
+        let rounds = 0;
+        const startChecks = () => {
+          const round = ++rounds;
+          const interval = ms(current.healthCheckIntervalMs);
+          const tick = () => {
+            if (round !== rounds) return;
+            checkTargets();
+            sim.schedule(interval, tick);
+          };
+          sim.schedule(interval, tick);
+        };
+        startChecks();
+        retune.set(node.id, (n) => {
+          if (n.type !== "dns") return;
+          const restart = n.healthCheckIntervalMs !== current.healthCheckIntervalMs;
+          current = n;
+          if (restart) startChecks();
+        });
+        dns.set(node.id, { answer: () => targets[answer]! });
+        receivers.set(node.id, (request) => {
+          let pick = answer;
+          if (previous !== undefined) {
+            // Cached answers run out evenly over the time to live after the switch.
+            const stillCached =
+              current.ttlSeconds === 0 ? 0 : 1 - (sim.now - switchedAt) / seconds(current.ttlSeconds);
+            if (stillCached <= 0) previous = undefined;
+            else if (caches.next() < stillCached) pick = previous;
+          }
+          deliver(outgoing[pick]!, request);
+        });
+        break;
+      }
       case "load_balancer": {
         const outgoing = edgesFrom(node.id);
         const targets = outgoing.map((index) => design.edges[index]!.to);
@@ -800,6 +881,7 @@ export function buildDesign(
     gateways,
     externals,
     groups,
+    dns,
     balancers,
     replications,
     shardings,

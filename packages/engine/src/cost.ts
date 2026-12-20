@@ -10,6 +10,8 @@ export const PRICES = {
   version: "2026-12-initial-estimates",
   /** A general-purpose virtual machine: roughly $0.04 per core-hour. */
   serverPerCore: 30,
+  /** A hosted DNS zone with a few health checks. */
+  dns: 5,
   /** A managed database costs about twice a plain machine of the same size; replicas and shards each cost the same as the primary. */
   databasePerCore: 60,
   /** A managed cache: a small fixed price per node plus its memory. */
@@ -54,6 +56,8 @@ export function nodeCost(node: Node): NodeCost {
       return { id, monthly: 0, explanation: "the users; not part of the bill" };
     case "load_balancer":
       return { id, monthly: PRICES.loadBalancer, explanation: `flat ${dollars(PRICES.loadBalancer)}` };
+    case "dns":
+      return { id, monthly: PRICES.dns, explanation: `flat ${dollars(PRICES.dns)}, with health checks` };
     case "queue":
       return { id, monthly: PRICES.queue, explanation: `flat ${dollars(PRICES.queue)}` };
     case "api_gateway":

@@ -274,6 +274,56 @@ export const LoadBalancerNodeSchema = z.object({
     ),
 });
 
+/**
+ * Sends users to the first region whose health checks pass, in the order of its connections: a primary
+ * and backups. Users' devices keep its answer for the time to live, so after a switch some still go to
+ * the old region for a while.
+ */
+export const DnsNodeSchema = z.object({
+  ...NodeBase,
+  type: z.literal("dns"),
+  healthCheckIntervalMs: z
+    .number()
+    .int()
+    .min(1000)
+    .max(300_000)
+    .default(10_000)
+    .meta(
+      field({
+        title: "Health check every",
+        unit: "ms",
+        description:
+          "How often it checks that each region answers: that some server behind it is up and taking requests.",
+      }),
+    ),
+  unhealthyAfter: z
+    .number()
+    .int()
+    .min(1)
+    .max(10)
+    .default(3)
+    .meta(
+      field({
+        title: "Switch after failed checks",
+        description: "Failed checks in a row before it sends users to the next region instead.",
+      }),
+    ),
+  ttlSeconds: z
+    .number()
+    .int()
+    .min(0)
+    .max(86_400)
+    .default(300)
+    .meta(
+      field({
+        title: "Time to live (TTL)",
+        unit: "s",
+        description:
+          "How long users' devices and their providers keep an answer before asking again. After a switch, users with an older answer keep going to the old region until it runs out. Shorter moves them sooner, at the price of more lookups.",
+      }),
+    ),
+});
+
 export const ServerNodeSchema = z.object({
   ...NodeBase,
   type: z.literal("server"),
@@ -839,6 +889,7 @@ export const NodeSchema = z.discriminatedUnion("type", [
   LoadBalancerNodeSchema,
   ServerNodeSchema,
   ServerGroupNodeSchema,
+  DnsNodeSchema,
   DatabaseNodeSchema,
   CacheNodeSchema,
   QueueNodeSchema,
@@ -851,7 +902,8 @@ export const NodeSchema = z.discriminatedUnion("type", [
 
 /** Which node types each node type can send requests to. */
 const SENDS_TO: Record<Node["type"], readonly Node["type"][]> = {
-  clients: ["load_balancer", "server", "server_group", "cdn", "object_storage", "api_gateway"],
+  clients: ["load_balancer", "server", "server_group", "cdn", "object_storage", "api_gateway", "dns"],
+  dns: ["load_balancer", "server", "server_group", "api_gateway"],
   load_balancer: ["load_balancer", "server", "server_group"],
   server: ["cache", "database", "queue", "external_service"],
   server_group: ["cache", "database", "queue", "external_service"],
@@ -875,6 +927,7 @@ const TYPE_NAME: Record<Node["type"], string> = {
   load_balancer: "load balancer",
   server: "server",
   server_group: "server group",
+  dns: "DNS",
   database: "database",
   cache: "cache",
   queue: "queue",
@@ -1236,6 +1289,7 @@ export type ClientsNode = z.infer<typeof ClientsNodeSchema>;
 export type LoadBalancerNode = z.infer<typeof LoadBalancerNodeSchema>;
 export type ServerNode = z.infer<typeof ServerNodeSchema>;
 export type ServerGroupNode = z.infer<typeof ServerGroupNodeSchema>;
+export type DnsNode = z.infer<typeof DnsNodeSchema>;
 export type DatabaseNode = z.infer<typeof DatabaseNodeSchema>;
 export type CacheNode = z.infer<typeof CacheNodeSchema>;
 export type QueueNode = z.infer<typeof QueueNodeSchema>;
@@ -1295,6 +1349,7 @@ export function nodeJsonSchema(type: Node["type"]): JsonSchema {
     load_balancer: LoadBalancerNodeSchema,
     server: ServerNodeSchema,
     server_group: ServerGroupNodeSchema,
+    dns: DnsNodeSchema,
     database: DatabaseNodeSchema,
     cache: CacheNodeSchema,
     queue: QueueNodeSchema,
