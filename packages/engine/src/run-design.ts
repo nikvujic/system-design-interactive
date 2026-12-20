@@ -54,6 +54,8 @@ export interface NodeResult {
   hitRate?: number;
   /** Servers only: requests lost to crashes, inside when it went down or sent to it while down. */
   lost?: number;
+  /** Server groups only: servers paid for on average over the run (starting ones included), and the most at once. */
+  servers?: { average: number; most: number };
   /**
    * Databases with read replicas only: the replicas together (reads answered, reads refused, average
    * share of busy cores), and the share of their reads that returned out-of-date data.
@@ -167,6 +169,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     cdns,
     gateways,
     externals,
+    groups,
     balancers,
     replications,
     shardings,
@@ -246,6 +249,19 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
           utilization: Math.max(...shards.map((shard) => shard.utilization)),
           averageInFlight: sharding.shards.reduce((sum, shard) => sum + shard.stats.averageInFlight, 0),
           shards,
+        };
+      }
+      const group = groups.get(node.id);
+      if (group) {
+        const { completed, rejected, busyCoreMicros, capacityMicros, averageServers, mostServers } =
+          group.stats;
+        return {
+          id: node.id,
+          type: node.type,
+          completed,
+          rejected,
+          utilization: capacityMicros === 0 ? 0 : busyCoreMicros / capacityMicros,
+          servers: { average: averageServers, most: mostServers },
         };
       }
       const balancer = balancers.get(node.id);

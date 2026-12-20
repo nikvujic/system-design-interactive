@@ -161,6 +161,19 @@ time is not modeled; a server is back the moment its outage ends.
 ### Server Group (Auto Scaling Group)
 A server with `replicas` plus scaling policy: target CPU %, min/max instances, cooldown, boot time. Teaches scaling lag.
 
+**Implemented so far** (`server_group`, [ADR 0010](adr/0010-server-groups-that-scale.md)): identical servers, each
+with the server's cores, queue size and service time, plus the fewest and most servers (defaults 2 and 10), a target
+share of busy cores (default 0.6) and a start-up time (default 90 s). Requests take turns among the running servers.
+Every 10 s the group takes the cores that were busy on average since the last check and works out how many servers
+would carry them at the target, rounded up and kept between the fewest and the most. It starts the missing servers,
+which take requests once their start-up time has passed, and counts those already starting. When fewer would do and
+none is starting, it stops one, the newest: it takes no more requests and is paid for until its last request is
+finished. A group can call what a server can call (one database, cache, queue and external service), and sits behind
+a load balancer, a CDN or an API gateway, or takes the users' requests itself. The static cost counts the fewest
+servers; a finished run reports the servers paid for on average (starting ones included) and the most at once. Live
+metrics: running and starting servers, and the group's load. A group cannot crash, and its servers have no limit on
+requests in progress yet.
+
 ### Serverless Function (later)
 Per-invocation billing, near-unlimited concurrency, **cold starts** (100 ms-1 s+), concurrency limits. Good contrast problem against servers.
 

@@ -7,6 +7,7 @@ import { zipfPicker } from "./popularity";
 import { createStream, type RandomStream } from "./random";
 import { Replication } from "./replication";
 import { type Outcome, Server, type ServerConfig, type SimRequest } from "./server";
+import { ServerGroup } from "./server-group";
 import {
   constantServiceTime,
   exponentialServiceTime,
@@ -36,6 +37,8 @@ export interface BuiltDesign {
   gateways: Map<string, { passed: number; refused: number }>;
   /** Services run by someone else, which servers and workers call. */
   externals: Map<string, ExternalService>;
+  /** Server groups, which start and stop servers with their load. */
+  groups: Map<string, ServerGroup>;
   /** Each load balancer's requests refused because no target was in rotation, and the targets out of it now. */
   balancers: Map<string, { refused: number; outOfRotation: () => string[] }>;
   /** Message queues, by node id. Their workers are in `servers`. */
@@ -182,6 +185,7 @@ export function buildDesign(
   const cdns = new Map<string, CdnEdge>();
   const gateways = new Map<string, { passed: number; refused: number }>();
   const externals = new Map<string, ExternalService>();
+  const groups = new Map<string, ServerGroup>();
   const balancers = new Map<string, { refused: number; outOfRotation: () => string[] }>();
   const retune = new Map<string, (node: Node) => void>();
   for (const node of design.nodes) {
@@ -338,6 +342,39 @@ export function buildDesign(
             maxInProgress: n.maxInProgress || undefined,
             serviceTime: toServiceTime(n.serviceTime),
           });
+        });
+        break;
+      }
+      case "server_group": {
+        const scaling = (n: typeof node) => ({
+          minServers: n.minServers,
+          maxServers: n.maxServers,
+          targetUtilization: n.targetUtilization,
+          bootSeconds: n.bootSeconds,
+        });
+        const group = new ServerGroup(
+          sim,
+          {
+            cores: node.cores,
+            queueCapacity: node.queueCapacity,
+            serviceTime: toServiceTime(node.serviceTime),
+            call: callFrom(node.id),
+          },
+          scaling(node),
+          // Each server draws from its own stream, so starting one does not change the others' times.
+          (config, index) =>
+            new Server(sim, config, createStream(seed, `${node.id}#${index + 1}`), (request, outcome) =>
+              finish(request, node.id, outcome),
+            ),
+        );
+        groups.set(node.id, group);
+        receivers.set(node.id, (request) => group.receive(request));
+        retune.set(node.id, (n) => {
+          if (n.type !== "server_group") return;
+          group.reconfigure(
+            { cores: n.cores, queueCapacity: n.queueCapacity, serviceTime: toServiceTime(n.serviceTime) },
+            scaling(n),
+          );
         });
         break;
       }
@@ -762,6 +799,7 @@ export function buildDesign(
     cdns,
     gateways,
     externals,
+    groups,
     balancers,
     replications,
     shardings,

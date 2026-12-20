@@ -246,6 +246,30 @@ function ServerNode({ data, id }: Props) {
   );
 }
 
+function ServerGroupNode({ data, id }: Props) {
+  const m = useNodeMetrics(id);
+  const { node } = data;
+  if (node.type !== "server_group") return null;
+  const running = m?.serversRunning ?? node.minServers;
+  const starting = m?.serversStarting ?? 0;
+  return (
+    <Card
+      node={node}
+      detail={`${node.minServers}–${node.maxServers} × ${cores(node.cores)}`}
+      heat={heat(m?.utilization)}
+      inputs
+      outputs
+    >
+      <LoadRows metrics={m} />
+      <Bar
+        value={running / node.maxServers}
+        label={`${running} of ${node.maxServers}${starting > 0 ? ` · +${starting} starting` : ""}`}
+        className="queue"
+      />
+    </Card>
+  );
+}
+
 /**
  * One small column per shard, filled to its share of busy cores and colored by its own load, so a
  * hot shard stands out next to idle ones. Drawn before a run too, empty, to show the data is split.
@@ -504,6 +528,7 @@ export const nodeTypes = {
   cache: CacheNode,
   queue: QueueNode,
   worker: WorkerNode,
+  server_group: ServerGroupNode,
   cdn: CdnNode,
   object_storage: ObjectStorageNode,
   api_gateway: ApiGatewayNode,

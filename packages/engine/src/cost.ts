@@ -72,6 +72,12 @@ export function nodeCost(node: Node): NodeCost {
       };
     case "external_service":
       return { id, monthly: 0, explanation: "billed per call by its provider; not modeled" };
+    case "server_group":
+      return {
+        id,
+        monthly: node.minServers * node.cores * PRICES.serverPerCore,
+        explanation: `at least ${node.minServers} × ${node.cores} cores × ${dollars(PRICES.serverPerCore)}`,
+      };
     case "server":
     case "worker":
       return {

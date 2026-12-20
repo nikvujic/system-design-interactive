@@ -304,6 +304,68 @@ describe("parseDesign with background work", () => {
   });
 });
 
+describe("parseDesign with a server group", () => {
+  const groupDesign = (settings: object = {}, extra: { nodes?: object[]; edges?: object[] } = {}) =>
+    parseDesign({
+      schemaVersion: 2,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: 100, writeShare: 0 },
+        { id: "lb", type: "load_balancer" },
+        {
+          id: "web",
+          type: "server_group",
+          cores: 4,
+          queueCapacity: 100,
+          serviceTime: { kind: "constant", ms: 2 },
+          ...settings,
+        },
+        ...(extra.nodes ?? []),
+      ],
+      edges: [{ from: "users", to: "lb" }, { from: "lb", to: "web" }, ...(extra.edges ?? [])],
+    });
+
+  it("fills in scaling defaults and can sit behind a load balancer", () => {
+    const result = groupDesign();
+    expect(result.ok && result.design.nodes[2]).toMatchObject({
+      minServers: 2,
+      maxServers: 10,
+      targetUtilization: 0.6,
+      bootSeconds: 90,
+    });
+  });
+
+  it("needs its fewest servers to be no more than its most", () => {
+    const result = groupDesign({ minServers: 5, maxServers: 3 });
+    expect(result.ok ? [] : result.errors).toEqual([
+      "nodes[2].maxServers: The fewest servers cannot be more than the most",
+    ]);
+  });
+
+  it("calls one database at most, as a server does", () => {
+    const database = (id: string) => ({
+      id,
+      type: "database",
+      cores: 2,
+      maxConnections: 50,
+      readTime: { kind: "constant", ms: 1 },
+      writeTime: { kind: "constant", ms: 1 },
+    });
+    const result = groupDesign(
+      {},
+      {
+        nodes: [database("db-1"), database("db-2")],
+        edges: [
+          { from: "web", to: "db-1" },
+          { from: "web", to: "db-2" },
+        ],
+      },
+    );
+    expect(result.ok ? [] : result.errors).toEqual([
+      'nodes[2]: Server group "web" can connect to only one database for now',
+    ]);
+  });
+});
+
 describe("parseDesign with a CDN and object storage", () => {
   const cdn = (id: string) => ({
     id,

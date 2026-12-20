@@ -44,6 +44,9 @@ export interface LiveNodeMetrics {
   breakerOpen?: boolean;
   /** External services and servers: whether it is down now, answering no calls or crashed. */
   down?: boolean;
+  /** Server groups only, right now: servers taking requests, and servers started but not taking any yet. */
+  serversRunning?: number;
+  serversStarting?: number;
   /** Servers only, over the window: requests per second lost to a crash, inside it or sent to it while down. */
   lostPerSecond?: number;
   /**
@@ -193,6 +196,7 @@ export class LiveRun {
   private readonly gateways: Map<string, { passed: number; refused: number }>;
   private readonly externals: Map<string, ExternalService>;
   private readonly balancers: BuiltDesign["balancers"];
+  private readonly groups: BuiltDesign["groups"];
   private readonly replications: Map<string, Replication>;
   private readonly shardings: Map<string, Sharding>;
   private readonly queues: Map<string, MessageQueue>;
@@ -240,6 +244,7 @@ export class LiveRun {
     this.gateways = built.gateways;
     this.externals = built.externals;
     this.balancers = built.balancers;
+    this.groups = built.groups;
     this.replications = built.replications;
     this.shardings = built.shardings;
     this.queues = built.queues;
@@ -471,6 +476,22 @@ export class LiveRun {
             shardUtilization,
           };
         }
+        const group = this.groups.get(node.id);
+        if (group) {
+          const stats = group.stats;
+          const start = first.servers.get(node.id)!;
+          return {
+            id: node.id,
+            type: node.type,
+            completedPerSecond: perSecond(stats.completed - start.completed),
+            rejectedPerSecond: perSecond(stats.rejected - start.rejected),
+            utilization: covered === 0 ? 0 : busyShare(stats, start),
+            inService: group.inService,
+            queueLength: group.queueLength,
+            serversRunning: group.serversRunning,
+            serversStarting: group.serversStarting,
+          };
+        }
         const balancer = this.balancers.get(node.id);
         if (balancer) {
           const start = first.servers.get(node.id)!;
@@ -597,6 +618,10 @@ export class LiveRun {
       sharding.totals.forEach((shard, i) => {
         servers.set(`${id}#shard-${i + 1}`, { ...shard, failed: 0, hits: 0, misses: 0 });
       });
+    }
+    for (const [id, group] of this.groups) {
+      const { completed, rejected, busyCoreMicros, capacityMicros } = group.stats;
+      servers.set(id, { completed, rejected, failed: 0, busyCoreMicros, capacityMicros, hits: 0, misses: 0 });
     }
     for (const [id, balancer] of this.balancers) {
       servers.set(id, {

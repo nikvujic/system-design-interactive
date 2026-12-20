@@ -177,7 +177,8 @@ export class Server {
   private inFlightArea = 0;
   private busyCoreArea = 0;
   private capacityArea = 0;
-  private lastChange = 0;
+  /** Servers built during a run, such as those a server group starts, count from that moment. */
+  private lastChange: Micros;
 
   constructor(
     private readonly sim: Simulation,
@@ -188,6 +189,7 @@ export class Server {
     if (!Number.isInteger(config.cores) || config.cores < 1) {
       throw new RangeError(`cores must be a positive integer, got ${config.cores}`);
     }
+    this.lastChange = sim.now;
   }
 
   get cores(): number {

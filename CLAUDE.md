@@ -16,7 +16,7 @@ queues and workers, a CDN, object storage and an API gateway with a rate limit (
 services, a network round trip and client timeouts, the problem format (with phases), twenty-seven Foundations problems in
 `packages/content`, problem mode in the web app, a glossary, and interactive lessons (seventy-one so far, with
 case studies at level 9) with tasks the app detects on the canvas. Phase 4 so far: server crashes and load
-balancer health checks.
+balancer health checks, request traces with a waterfall view, and server groups that scale with their load.
 
 ## Read first
 

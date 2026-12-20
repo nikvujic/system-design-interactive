@@ -34,6 +34,8 @@ export {
   parseDesign,
   parseDraftDesign,
   type QueueNode,
+  type ServerGroupNode,
+  ServerGroupNodeSchema,
   type ServerNode,
   ServerNodeSchema,
   ServiceTimeSchema,

@@ -49,6 +49,16 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
         ]);
       return figures;
     }
+    case "server_group":
+      return [
+        ["Busy", percent(m.utilization)],
+        ["Served", perSecond(m.completedPerSecond)],
+        [
+          "Servers",
+          `${m.serversRunning ?? 0} running${m.serversStarting ? ` · ${m.serversStarting} starting` : ""}`,
+        ],
+        ["Rejected", perSecond(m.rejectedPerSecond)],
+      ];
     case "database": {
       const shards = m.shardUtilization;
       const figures: [string, string][] = [

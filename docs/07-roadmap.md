@@ -93,7 +93,8 @@ Only needed for a hosted version with accounts, which is not planned. The app wo
 
 ## Phase 4: Depth (ongoing)
 
-- Wave 3 components: Regions/AZs, DNS, Autoscaling. (Queue and Worker, then CDN, Object storage and API Gateway,
+- Wave 3 components: Regions/AZs, DNS, Autoscaling. Autoscaling is built as a server group
+  ([ADR 0010](adr/0010-server-groups-that-scale.md)). (Queue and Worker, then CDN, Object storage and API Gateway,
   were brought forward into Phase 2; see [ADR 0003](adr/0003-background-work-through-queues.md) and
   [ADR 0004](adr/0004-cdn-object-storage-and-network-round-trips.md).)
 - Chaos events and failure scenarios.

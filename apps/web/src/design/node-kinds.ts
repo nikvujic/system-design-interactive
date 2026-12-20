@@ -5,6 +5,7 @@ export const NODE_KIND: Record<Node["type"], { label: string; description: strin
   clients: { label: "Clients", description: "Sends requests" },
   load_balancer: { label: "Load balancer", description: "Splits traffic" },
   server: { label: "Server", description: "Runs request handlers" },
+  server_group: { label: "Server group", description: "Adds servers when busy" },
   cache: { label: "Cache", description: "Fast memory for hot data" },
   database: { label: "Database", description: "Stores the data" },
   queue: { label: "Queue", description: "Holds jobs for later" },
