@@ -85,6 +85,9 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     rateLimitPerSecond: 0,
     failureShare: 0,
     timeoutMs: 0,
+    onFailure: "fail_request",
+    breakerFailures: 0,
+    breakerOpenMs: 5000,
   }),
   object_storage: (id) => ({
     id,

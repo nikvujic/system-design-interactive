@@ -1,8 +1,8 @@
 import type { RandomStream } from "./random";
-import type { SimRequest } from "./server";
+import type { Outcome, SimRequest } from "./server";
 import type { ServiceTime } from "./service-time";
 import type { Simulation } from "./simulation";
-import { ms } from "./time";
+import { type Micros, ms } from "./time";
 import { TokenBucket } from "./token-bucket";
 
 export interface ExternalServiceConfig {
@@ -13,16 +13,31 @@ export interface ExternalServiceConfig {
   failureShare: number;
   /** How long callers wait before giving up on a call; 0 for as long as it takes. */
   timeoutMs: number;
+  /** Whether a request whose call did not work fails too, or carries on without the answer. */
+  onFailure: "fail_request" | "go_without";
+  /** Calls failing in a row that open the callers' circuit breaker; 0 for no breaker. */
+  breakerFailures: number;
+  /** How long an open breaker keeps callers away before one call is tried. */
+  breakerOpenMs: number;
 }
 
 /**
  * A service run by someone else. It takes any number of calls at once, but may refuse calls over a
- * rate limit, answer some with an error, or take longer than its callers wait.
+ * rate limit, answer some with an error, or take longer than its callers wait. The callers' side of a
+ * call is modeled here too: their timeout, and a circuit breaker they all share.
  */
 export class ExternalService {
-  /** Calls answered well, calls that failed (an error, or no answer in time), and calls refused by the rate limit. */
-  readonly counts = { answered: 0, failed: 0, refused: 0 };
+  /**
+   * Calls answered well, calls that failed (an error, or no answer in time), calls refused by the rate
+   * limit, and calls never made because the breaker was open.
+   */
+  readonly counts = { answered: 0, failed: 0, refused: 0, skipped: 0 };
   private readonly bucket: TokenBucket;
+  private failuresInARow = 0;
+  /** While the breaker is open: when one call may be tried again. */
+  private openUntil: Micros | undefined;
+  /** Whether that one call is on its way. */
+  private trying = false;
 
   constructor(
     private readonly sim: Simulation,
@@ -34,13 +49,29 @@ export class ExternalService {
     this.bucket = new TokenBucket(rateLimitPerSecond, Math.max(1, rateLimitPerSecond), sim.now);
   }
 
+  /** Whether callers stay away right now. */
+  get breakerOpen(): boolean {
+    return this.openUntil !== undefined;
+  }
+
   receive(request: SimRequest): void {
-    const { responseTime, rateLimitPerSecond, failureShare, timeoutMs } = this.config;
+    const { responseTime, rateLimitPerSecond, failureShare, timeoutMs, onFailure } = this.config;
     // Kept now: the request's `reply` belongs to whichever node it waits for.
     const reply = request.reply!;
+    const without: Outcome = onFailure === "go_without" ? "ok" : "rejected";
+    if (this.openUntil !== undefined) {
+      if (this.trying || this.sim.now < this.openUntil) {
+        this.counts.skipped++;
+        reply(without);
+        return;
+      }
+      this.trying = true;
+    }
+    const isTry = this.trying;
     if (rateLimitPerSecond > 0 && !this.bucket.take(this.sim.now)) {
       this.counts.refused++;
-      reply("rejected");
+      this.learn(false, isTry);
+      reply(without);
       return;
     }
     const takes = responseTime(this.responses);
@@ -50,7 +81,8 @@ export class ExternalService {
       const ok = !fails && !tooSlow;
       if (ok) this.counts.answered++;
       else this.counts.failed++;
-      reply(ok ? "ok" : "rejected");
+      this.learn(ok, isTry);
+      reply(ok ? "ok" : without);
     });
   }
 
@@ -59,5 +91,30 @@ export class ExternalService {
     this.config = config;
     const { rateLimitPerSecond } = config;
     this.bucket.retune(rateLimitPerSecond, Math.max(1, rateLimitPerSecond), this.sim.now);
+    if (config.breakerFailures === 0) this.close();
+  }
+
+  /** Takes a call's result into account for the breaker; `isTry` marks the one call let through an open one. */
+  private learn(ok: boolean, isTry: boolean): void {
+    const { breakerFailures, breakerOpenMs } = this.config;
+    if (breakerFailures === 0) return;
+    if (this.openUntil !== undefined) {
+      // Only the try decides; calls made before the breaker opened may still come back.
+      if (!isTry) return;
+      if (ok) this.close();
+      else {
+        this.trying = false;
+        this.openUntil = this.sim.now + ms(breakerOpenMs);
+      }
+      return;
+    }
+    this.failuresInARow = ok ? 0 : this.failuresInARow + 1;
+    if (this.failuresInARow >= breakerFailures) this.openUntil = this.sim.now + ms(breakerOpenMs);
+  }
+
+  private close(): void {
+    this.openUntil = undefined;
+    this.trying = false;
+    this.failuresInARow = 0;
   }
 }

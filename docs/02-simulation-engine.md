@@ -286,8 +286,9 @@ after the warm-up that a replica answered with out-of-date data, over every data
 **Implemented so far: calls to external services.** Servers and workers can call an external service with a
 response time, a rate limit, a share of failing calls and a timeout after which callers give up, and a server can
 limit its requests in progress, so a slow dependency can fill it while its cores are idle
-([ADR 0006](adr/0006-external-services-and-requests-in-progress.md)). Retries and circuit breakers on these calls
-are not simulated yet.
+([ADR 0006](adr/0006-external-services-and-requests-in-progress.md)). A circuit breaker can stop calls to
+a service that keeps failing, and a request can go without an answer it does not need
+([ADR 0008](adr/0008-circuit-breakers-and-optional-calls.md)). Retries on these calls are not simulated yet.
 
 **Implemented so far: job retries.** A queue can have a failed job tried again a set number of times, after a wait
 that doubles each time ([ADR 0007](adr/0007-retrying-failed-jobs.md)).

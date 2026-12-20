@@ -1,5 +1,5 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
-import { design, gatewayInFront, hangingProvider, retrying, timeoutQueue } from "./designs";
+import { design, gatewayInFront, hangingExtra, hangingProvider, retrying, timeoutQueue } from "./designs";
 
 /** Level 7: When things fail. */
 export const FAILURES: Lesson[] = [
@@ -621,6 +621,39 @@ On the diagram, a service is called 10 times a second and hangs for 10 seconds. 
                 "That is the hanging call again: the whole page waits on its least important part.",
             },
           ],
+        },
+      },
+      {
+        title: "Soft, but still slow",
+        body: `This shop does what you just read: its product pages go without recommendations when the service does not answer within a second. The recommendations service has now stopped answering altogether. The server can have 100 requests open at once.`,
+        design: hangingExtra(0),
+        task: {
+          instruction: "Press play and watch the shop's server.",
+          done: { kind: "metric", metric: "errorRate", above: 0.4 },
+          feedback: `More than half the pages fail, though none of them needs the recommendations. Every page still waits a full second to find out that they are not coming. 300 pages a second, each open for a second, need 300 places, and the server has 100 ([[littlesLaw|Little's law]]). Each page goes without the extra, but only after paying for it.`,
+        },
+      },
+      {
+        title: "Stop asking",
+        body: `After twenty timeouts in a row, the twenty-first call is not worth a second of waiting. A [[circuitBreaker|circuit breaker]] notices and stops calling, so the page goes without the recommendations at once. Every few seconds it lets one call through, to see whether the service is back.`,
+        task: {
+          instruction: "Select recommendations and set its circuit breaker to 20 failures in a row.",
+          done: {
+            kind: "all",
+            conditions: [
+              {
+                kind: "setting",
+                type: "external_service",
+                field: "breakerFailures",
+                atLeast: 1,
+                atMost: 100,
+              },
+              { kind: "metric", metric: "errorRate", below: 0.01 },
+              { kind: "metric", metric: "latencyP99Ms", below: 100 },
+            ],
+          },
+          feedback: `The pages are whole except for the extra, and as fast as ever. The server now makes one call every few seconds instead of hundreds. All three parts were needed: the timeout to notice, going without to survive, and the breaker to stop paying for it. To see it recover, set the response time to 50 ms: within a few seconds the recommendations are back.`,
+          example: hangingExtra(20),
         },
       },
       {

@@ -2279,7 +2279,10 @@ Now no submission may wait more than 2 seconds for a judge, and a sponsor pays: 
 
 Each of your servers, whatever its size, can have 100 requests open at once. Get errors under 0.1% with a p99 under 4 seconds, for at most $200 a month. The provider will not get faster. The check also runs with 10% more orders.`,
     startingDesign: ticketShop(200, [8]),
-    locks: [{ node: "users" }, { node: "payments", fields: ["rateLimitPerSecond", "failureShare"] }],
+    locks: [
+      { node: "users" },
+      { node: "payments", fields: ["rateLimitPerSecond", "failureShare", "onFailure"] },
+    ],
     visibleScenario: steady("Today's orders"),
     hiddenScenarios: [steady("10% more orders", 220)],
     targets: [
@@ -2374,7 +2377,7 @@ The provider accepts at most 100 emails a second and refuses the rest, and a ref
       { node: "users", fields: ["dataItems", "popularitySkew", "writeShare"] },
       { node: "api" },
       { node: "emails" },
-      { node: "provider", fields: ["rateLimitPerSecond", "failureShare", "timeoutMs"] },
+      { node: "provider", fields: ["rateLimitPerSecond", "failureShare", "timeoutMs", "onFailure"] },
     ],
     visibleScenario: peak("The sale", 300, 10, 60, 120),
     hiddenScenarios: [peak("10% more orders", 330, 10, 60, 120)],
@@ -2478,7 +2481,7 @@ Customers must get their answer fast, p99 under 50 ms, with under 0.1% errors. T
     locks: [
       { node: "users", fields: ["dataItems", "popularitySkew", "writeShare"] },
       { node: "api" },
-      { node: "payments", fields: ["rateLimitPerSecond", "failureShare"] },
+      { node: "payments", fields: ["rateLimitPerSecond", "failureShare", "onFailure"] },
     ],
     visibleScenario: peak("The sale starts", 250, 10, 50, 180),
     hiddenScenarios: [peak("10% more orders", 275, 10, 50, 180)],

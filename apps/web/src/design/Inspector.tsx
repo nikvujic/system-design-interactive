@@ -105,12 +105,15 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
         ["Passed on", perSecond(m.completedPerSecond)],
         ["Refused by the limit", perSecond(m.rejectedPerSecond)],
       ];
-    case "external_service":
-      return [
+    case "external_service": {
+      const figures: [string, string][] = [
         ["Answered", perSecond(m.completedPerSecond)],
         ["Failed or too slow", perSecond(m.failedPerSecond)],
         ["Refused by its limit", perSecond(m.rejectedPerSecond)],
       ];
+      if (node.breakerFailures > 0) figures.push(["Not called (breaker)", perSecond(m.skippedPerSecond)]);
+      return figures;
+    }
     case "object_storage":
       return [["Served", perSecond(m.completedPerSecond)]];
     case "cache":

@@ -38,6 +38,9 @@ export interface LiveNodeMetrics {
    * called refused or failed them. External services: accepted calls per second that failed or timed out.
    */
   failedPerSecond?: number;
+  /** External services only: calls per second not made because the breaker was open, and whether it is now. */
+  skippedPerSecond?: number;
+  breakerOpen?: boolean;
   /** Servers, databases and caches, over the window: average share of busy cores, from 0 to 1. */
   utilization?: number;
   /** Servers, databases and caches, right now: requests on a core and requests waiting for one. */
@@ -130,6 +133,8 @@ interface ServerReading {
   replicas?: ReplicaTotals;
   /** CDNs only: requests passed to the origin without a lookup. */
   passedOn?: number;
+  /** External services only: calls not made because the circuit breaker was open. */
+  skipped?: number;
 }
 
 /** Client-side results of one slice of simulated time. */
@@ -347,7 +352,7 @@ export class LiveRun {
         }
         const external = this.externals.get(node.id);
         if (external) {
-          const { answered, failed, refused } = external.counts;
+          const { answered, failed, refused, skipped } = external.counts;
           const start = first.servers.get(node.id)!;
           return {
             id: node.id,
@@ -355,6 +360,8 @@ export class LiveRun {
             completedPerSecond: perSecond(answered - start.completed),
             rejectedPerSecond: perSecond(refused - start.rejected),
             failedPerSecond: perSecond(failed - start.failed),
+            skippedPerSecond: perSecond(skipped - start.skipped!),
+            breakerOpen: external.breakerOpen,
           };
         }
         const edge = this.cdns.get(node.id);
@@ -537,6 +544,7 @@ export class LiveRun {
         completed: external.counts.answered,
         rejected: external.counts.refused,
         failed: external.counts.failed,
+        skipped: external.counts.skipped,
         busyCoreMicros: 0,
         capacityMicros: 0,
         hits: 0,

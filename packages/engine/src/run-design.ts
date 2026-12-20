@@ -39,7 +39,10 @@ export interface NodeResult {
   rejected?: number;
   utilization?: number;
   averageInFlight?: number;
-  /** External services only: accepted calls that failed, or took longer than their callers wait. */
+  /**
+   * External services only, unless requests go on without its answer: calls that failed, took longer than
+   * their callers wait, or were not made because the circuit breaker was open.
+   */
   failed?: number;
   /** Caches only: share of lookups that found their item, from 0 to 1. */
   hitRate?: number;
@@ -225,8 +228,11 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
         return { id: node.id, type: node.type, completed: gateway.passed, rejected: gateway.refused };
       const external = externals.get(node.id);
       if (external) {
-        const { answered, failed, refused } = external.counts;
-        return { id: node.id, type: node.type, completed: answered, rejected: refused, failed };
+        const { answered, failed, refused, skipped } = external.counts;
+        const result = { id: node.id, type: node.type, completed: answered };
+        // Calls the requests went without did no harm, so they are not reported as trouble.
+        if (node.type === "external_service" && node.onFailure === "go_without") return result;
+        return { ...result, rejected: refused, failed: failed + skipped };
       }
       const edge = cdns.get(node.id);
       if (edge) {

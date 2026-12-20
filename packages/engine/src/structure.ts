@@ -20,7 +20,15 @@ const TUNABLE: Record<Node["type"], readonly string[]> = {
   cdn: ["edgeRoundTripMs", "cacheableShare", "capacityItems", "ttlSeconds"],
   object_storage: ["responseTime"],
   api_gateway: ["rateLimitPerSecond", "burst", "overheadMs"],
-  external_service: ["responseTime", "rateLimitPerSecond", "failureShare", "timeoutMs"],
+  external_service: [
+    "responseTime",
+    "rateLimitPerSecond",
+    "failureShare",
+    "timeoutMs",
+    "onFailure",
+    "breakerFailures",
+    "breakerOpenMs",
+  ],
 };
 
 /**

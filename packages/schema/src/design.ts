@@ -692,6 +692,47 @@ export const ExternalServiceNodeSchema = z.object({
           "How long your servers and workers wait for an answer. After that the call counts as failed and they move on. 0: they wait as long as it takes.",
       }),
     ),
+  /** What a failed, refused or skipped call means for the request or job that made it. */
+  onFailure: z
+    .enum(["fail_request", "go_without"])
+    .default("fail_request")
+    .meta(
+      field({
+        title: "When a call fails",
+        description:
+          "Fail request: the request or job that made the call fails too, as it must for a payment. Go without: it carries on as if the answer were not needed, such as a page shown without its recommendations.",
+      }),
+    ),
+  /** Calls that must fail in a row before callers stop calling for a while; 0 means they never stop. */
+  breakerFailures: z
+    .number()
+    .int()
+    .min(0)
+    .max(10_000)
+    .default(0)
+    .meta(
+      field({
+        title: "Circuit breaker after",
+        unit: "failures in a row",
+        description:
+          "After this many calls in a row failed or took too long, your servers stop calling for a while, and each call counts as failed at once. Then they let one call through: if it works, they go back to calling. 0: they never stop calling.",
+      }),
+    ),
+  /** How long callers stay away once the breaker opened, before trying one call. */
+  breakerOpenMs: z
+    .number()
+    .int()
+    .min(1)
+    .max(600_000)
+    .default(5000)
+    .meta(
+      field({
+        title: "Breaker stays open for",
+        unit: "ms",
+        description:
+          "How long your servers stay away before they try one call again. Only matters with a circuit breaker.",
+      }),
+    ),
 });
 
 export const NodeSchema = z.discriminatedUnion("type", [

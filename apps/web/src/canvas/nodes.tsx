@@ -413,13 +413,14 @@ function ExternalServiceNode({ data, id }: Props) {
   const limit = node.rateLimitPerSecond;
   const bad = (m?.failedPerSecond ?? 0) + (m?.rejectedPerSecond ?? 0);
   const answered = m?.completedPerSecond ?? 0;
+  const open = m?.breakerOpen === true;
   return (
     <Card
       node={node}
       detail={`not yours${limit > 0 ? ` · limit ${limit.toLocaleString("en-US")}/s` : ""}`}
       // A few failing calls are normal for a service over the internet; from a tenth on it is in trouble.
-      heat={!m ? "idle" : bad > answered ? "saturated" : bad * 9 > answered ? "busy" : "ok"}
-      trouble="Failing"
+      heat={!m ? "idle" : open || bad > answered ? "saturated" : bad * 9 > answered ? "busy" : "ok"}
+      trouble={open ? "Breaker open" : "Failing"}
       inputs
       outputs="links"
     >
@@ -428,6 +429,13 @@ function ExternalServiceNode({ data, id }: Props) {
         right={bad > 0 ? `${perSecond(bad)} failed` : undefined}
         rightBad
       />
+      {node.breakerFailures > 0 && (
+        <Figures
+          left={
+            m?.skippedPerSecond === undefined ? "– not called" : `${perSecond(m.skippedPerSecond)} not called`
+          }
+        />
+      )}
     </Card>
   );
 }

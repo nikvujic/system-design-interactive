@@ -276,7 +276,9 @@ A service run by someone else, such as a payment or email provider. **Implemente
 database. Settings: response time (default median 150 ms, p99 800 ms), a limit on calls per second (default 0 for
 none, with room for one second's worth at once), the share of calls that fail (default 0), and how long callers
 wait before giving up (`timeoutMs`, default 0 for as long as it takes). It never runs out of room. A call that is
-refused, fails or times out fails the request or job that made it. Live metrics: calls answered, failed and
+refused, fails or times out fails the request or job that made it, unless it can do without (`onFailure`). A circuit
+breaker (`breakerFailures`, default 0 for none) stops the calls for `breakerOpenMs` (default 5,000) after that many
+failures in a row ([ADR 0008](adr/0008-circuit-breakers-and-optional-calls.md)). Live metrics: calls answered, failed and
 refused per second. The default response times are initial estimates.
 
 ---

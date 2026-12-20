@@ -37,5 +37,7 @@ out of processor time.
   exponential response times the share that times out matches exp(-T / mean).
 - The result report names an external service when its calls fail or time out and nothing in the design itself is
   full, although the fix is always in the design around it.
-- Not modeled: retries and circuit breakers on server calls, several external services per server, outages that
+- Circuit breakers, and calls a request can go without, were added later
+  ([ADR 0008](0008-circuit-breakers-and-optional-calls.md)).
+- Not modeled: retries on server calls, several external services per server, outages that
   start and end on a schedule, and price per call.

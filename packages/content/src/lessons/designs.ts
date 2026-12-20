@@ -135,6 +135,29 @@ export const hangingProvider = (timeoutMs: number) =>
   );
 
 /**
+ * A shop whose product pages, 300 a second, ask a recommendations service that has stopped answering.
+ * The server gives up after a second and shows the page without them; it can have 100 requests open at
+ * once. `breakerFailures` in a row make it stop asking for 5 seconds; 0 for never.
+ */
+export const hangingExtra = (breakerFailures: number) =>
+  design(
+    [
+      { ...clients(300), writeShare: 0 },
+      { ...server("shop", 4), queueCapacity: 50, maxInProgress: 100 },
+      {
+        id: "recommendations",
+        type: "external_service" as const,
+        responseTime: { kind: "constant" as const, ms: 20_000 },
+        timeoutMs: 1000,
+        onFailure: "go_without" as const,
+        breakerFailures,
+        breakerOpenMs: 5000,
+      },
+    ],
+    [edge("users", "shop"), edge("shop", "recommendations")],
+  );
+
+/**
  * 60 orders a second, each with a confirmation email sent by a worker through a provider that fails one
  * call in five. The queue tries a failed email again up to `retries` times, first after half a second.
  */

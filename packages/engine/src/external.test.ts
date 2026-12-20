@@ -135,6 +135,79 @@ describe("External service", () => {
   });
 });
 
+describe("a call the request can go without", () => {
+  const extra = { failureShare: 1, onFailure: "go_without" };
+
+  it("leaves the request unharmed when it fails, is refused or takes too long", () => {
+    expect(run(checkout(300, extra)).errorRate).toBe(0);
+    expect(run(checkout(300, { ...extra, failureShare: 0, rateLimitPerSecond: 50 })).errorRate).toBe(0);
+    const slow = { onFailure: "go_without", responseTime: { kind: "constant", ms: 5000 }, timeoutMs: 100 };
+    const result = run(checkout(300, slow));
+    expect(result.errorRate).toBe(0);
+    // It still waits for the timeout: 2 ms of work and 100 ms.
+    expect(result.latency!.p50Ms).toBeCloseTo(102, 0);
+  });
+
+  it("is not reported as trouble", () => {
+    expect(payments(checkout(300, extra)).failed).toBeUndefined();
+    expect(payments(checkout(300, { failureShare: 1 })).failed).toBeGreaterThan(0);
+  });
+});
+
+describe("a circuit breaker", () => {
+  const breaker = { breakerFailures: 5, breakerOpenMs: 1000 };
+  const calls = (design: Design) => {
+    const live = new LiveRun(design, { seed: 1 });
+    live.advance(seconds(60));
+    return live;
+  };
+
+  it("makes one call per open period while the service is down, instead of all of them", () => {
+    const down = { failureShare: 1, ...breaker };
+    const result = runDesign(checkout(100, down), { durationSeconds: 60, seed: 4 });
+    expect(result.errorRate).toBe(1);
+    // Once open, a try every 1.05 s and the few ms until the next request; the rest fail at once, unmade.
+    const failedCalls = calls(checkout(100, down));
+    const last = failedCalls.metrics(10).nodes.find((node) => node.id === "payments")!;
+    expect(last.breakerOpen).toBe(true);
+    expect(last.failedPerSecond).toBeGreaterThan(0.8);
+    expect(last.failedPerSecond).toBeLessThan(1);
+    expect(last.skippedPerSecond).toBeGreaterThan(90);
+  });
+
+  it("goes back to calling once the service works again", () => {
+    const live = calls(checkout(200, { failureShare: 1, ...breaker }));
+    live.retune(checkout(200, breaker));
+    // At most one open period and one call later, everything goes through again.
+    live.advance(seconds(1.2));
+    live.advance(seconds(5));
+    const node = live.metrics(4).nodes.find((n) => n.id === "payments")!;
+    expect(node.breakerOpen).toBe(false);
+    expect(node.skippedPerSecond).toBe(0);
+    expect(live.metrics(4).errorRate).toBe(0);
+  });
+
+  it("stays closed for failures that are not in a row", () => {
+    // One call in five fails; ten in a row would be one in ten million.
+    const flaky = { failureShare: 0.2, breakerFailures: 10 };
+    expect(run(checkout(500, flaky)).errorRate).toBeCloseTo(0.2, 1);
+  });
+
+  it("keeps a page fast and whole while an extra hangs, where a timeout alone does not", () => {
+    const hanging = {
+      responseTime: { kind: "constant", ms: 20_000 },
+      timeoutMs: 1000,
+      onFailure: "go_without",
+    };
+    const server = { maxInProgress: 100, queueCapacity: 50 };
+    // 300 a second, each held for a second, need 300 places and have 100.
+    expect(run(checkout(300, hanging, server)).errorRate).toBeGreaterThan(0.6);
+    const result = run(checkout(300, { ...hanging, breakerFailures: 20, breakerOpenMs: 5000 }, server));
+    expect(result.errorRate).toBe(0);
+    expect(result.latency!.p50Ms).toBeLessThan(5);
+  });
+});
+
 describe("a server's limit on requests in progress", () => {
   it("fills up when a service it calls hangs, and then refuses requests with its cores idle", () => {
     const hung = { responseTime: { kind: "constant", ms: 10_000 } };
