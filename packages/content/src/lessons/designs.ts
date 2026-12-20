@@ -578,7 +578,8 @@ export const chatAnswers = (gpus: 2 | 3) => {
       { ...loadBalancer("least_connections"), ...at(1, 1) },
       ...ids.map((id, i) => ({
         ...server(id, 32),
-        queueCapacity: 200,
+        // Never full within a lesson: the step is about waiting without errors.
+        queueCapacity: 10_000,
         serviceTime: { kind: "lognormal" as const, medianMs: 4500, p99Ms: 12_000 },
         ...at(2, i),
       })),
