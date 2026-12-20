@@ -2358,3 +2358,156 @@ button.problem-number:hover {
   color: var(--kind);
   border-color: color-mix(in srgb, var(--kind) 45%, var(--line-control));
 }
+
+/* ---------- request waterfall ---------- */
+.waterfall-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.segmented {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: inline-flex;
+  border: 1px solid var(--line-control);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.segmented button {
+  background: none;
+  border: 0;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+
+.segmented button + button {
+  border-left: 1px solid var(--line-control);
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.segmented button:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.waterfall-summary {
+  margin: 0 0 var(--space-2);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.waterfall-total {
+  color: var(--text);
+}
+
+.waterfall-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+  max-height: 170px;
+  overflow-y: auto;
+}
+
+.waterfall-row {
+  display: grid;
+  grid-template-columns: 140px 1fr 64px;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: 12px;
+}
+
+.waterfall-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono, monospace);
+}
+
+.waterfall-refused {
+  color: var(--danger);
+}
+
+.waterfall-track {
+  position: relative;
+  height: 12px;
+  background: var(--bg-raised);
+  border-radius: 2px;
+}
+
+.waterfall-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+}
+
+.waterfall-moment {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 2px;
+  background: var(--text-faint);
+}
+
+.waterfall-time {
+  text-align: right;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.waterfall-seg.network,
+.waterfall-swatch.network {
+  background: repeating-linear-gradient(135deg, var(--text-faint) 0 2px, transparent 2px 5px);
+}
+
+.waterfall-seg.wait,
+.waterfall-swatch.wait {
+  background: var(--warn);
+}
+
+.waterfall-seg.work,
+.waterfall-swatch.work {
+  background: var(--series-2);
+}
+
+.waterfall-seg.calls,
+.waterfall-swatch.calls {
+  box-shadow: inset 0 0 0 1px var(--series-2);
+}
+
+.waterfall-legend {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.waterfall-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.waterfall-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+}

@@ -149,6 +149,14 @@ red) with text labels. Delete buttons are red wherever they appear. Chart lines 
 - **Traces tab:** list of sampled requests (slowest first, failed first). Click → waterfall view showing
   time spent per hop (queueing vs compute vs network). This answers *"where did the 900 ms go?"*
 
+  **Implemented so far:** a Requests tab in the charts drawer. The simulation follows 5 requests per simulated
+  second from each traffic source, and the tab shows one of those from the last 10 seconds: the slowest
+  answered, a typical one (the median) or the latest failure. Its waterfall has a row per component visited,
+  indented for components called by another, split into waiting for a core, working, and waiting for what it
+  called; network and gateway time is drawn as two halves at the ends. A sentence above sums up where the time
+  went. A legend names every kind of stretch, and each stretch has its duration as a tooltip. A list of all
+  sampled requests is not built yet.
+
 ## 6.5 Editor interactions (pro-tool expectations)
 
 - Drag from palette, connect by dragging handles, multi-select, copy/paste, align/snap to grid.

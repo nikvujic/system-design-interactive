@@ -99,7 +99,8 @@ Only needed for a hosted version with accounts, which is not planned. The app wo
 - Chaos events and failure scenarios.
 - Reliability mechanics: retries, circuit breakers, health checks. Server crashes and load balancer health checks
   are built ([ADR 0009](adr/0009-server-crashes-and-health-checks.md)), with a lesson and problem 27.
-- Traces + waterfall view.
+- Traces + waterfall view. A first version is built: sampled request traces in live runs and a waterfall of
+  the slowest, a typical or a failed recent request in the charts drawer.
 - First case-study tracks (URL shortener, Rate limiter).
 - Live editing of components during runs (adding servers, resizing caches). Traffic changes arrive in Phase 1.
 

@@ -38,7 +38,7 @@ function playing() {
   });
   act(() => hook.result.current.play());
   const metrics = { nodes: [], edges: [] } as unknown as Extract<FromWorker, { type: "metrics" }>["metrics"];
-  act(() => started().onmessage?.({ data: { type: "metrics", metrics, playing: true } }));
+  act(() => started().onmessage?.({ data: { type: "metrics", metrics, playing: true, traces: [] } }));
   return hook;
 }
 

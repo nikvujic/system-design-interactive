@@ -1,4 +1,4 @@
-import type { LiveMetrics } from "@sdi/engine";
+import type { LiveMetrics, Trace } from "@sdi/engine";
 import type { Design } from "@sdi/schema";
 
 /**
@@ -15,7 +15,7 @@ export type ToWorker =
   /** Simulated seconds per wall-clock second: 1 is real time, 10 is ten times faster. */
   | { type: "setSpeed"; speed: number }
   | { type: "setRequestsPerSecond"; nodeId: string; requestsPerSecond: number }
-  /** Take an external service down, so it answers no calls, or bring it back. */
+  /** Take an external service down, so it answers no calls, or crash a server, or bring either back. */
   | { type: "setOutage"; nodeId: string; down: boolean }
   /**
    * Apply a design whose structure matches the current run's (`structureKey`) to that run, keeping
@@ -25,5 +25,6 @@ export type ToWorker =
 
 /** Worker -> page. */
 export type FromWorker =
-  | { type: "metrics"; playing: boolean; metrics: LiveMetrics }
+  /** The latest metrics, and the traces of the sampled requests that finished since the last update. */
+  | { type: "metrics"; playing: boolean; metrics: LiveMetrics; traces: Trace[] }
   | { type: "error"; message: string };

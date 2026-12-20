@@ -17,6 +17,11 @@ export const QUICK_UPDATE_MS = 250;
  * without a cap, returning to the tab would jump the simulation far ahead in one step.
  */
 export const MAX_TICK_GAP_MS = 100;
+/**
+ * Requests traced per simulated second for each traffic source. Enough to find a slow or failed one in
+ * the last few seconds, and few enough that sending them costs nothing noticeable.
+ */
+export const TRACES_PER_SECOND = 5;
 
 /**
  * Runs a LiveRun in step with the wall clock. The worker calls `handle` for every message and
@@ -40,6 +45,7 @@ export class SimController {
       switch (message.type) {
         case "load":
           this.run = new LiveRun(message.design, { seed: message.seed });
+          this.run.setTracesPerSecond(TRACES_PER_SECOND);
           this.playing = false;
           this.speed = 1;
           break;
@@ -107,6 +113,11 @@ export class SimController {
   private postMetrics(): void {
     if (!this.run) return;
     this.nextPost = this.now() + METRICS_INTERVAL_MS;
-    this.post({ type: "metrics", playing: this.playing, metrics: this.run.metrics() });
+    this.post({
+      type: "metrics",
+      playing: this.playing,
+      metrics: this.run.metrics(),
+      traces: this.run.drainTraces(),
+    });
   }
 }

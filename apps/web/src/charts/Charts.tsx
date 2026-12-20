@@ -2,20 +2,22 @@ import { useState } from "react";
 import { Icon } from "../ui/Icon";
 import type { MetricsHistory } from "./metrics-history";
 import { TimeChart } from "./TimeChart";
+import type { RecentTraces } from "./traces";
+import { RequestWaterfall } from "./Waterfall";
 
 const ms = (value: number) => `${value < 10 ? value.toFixed(1) : value.toFixed(0)} ms`;
 const perSecond = (value: number) => `${value < 10 ? value.toFixed(1) : value.toFixed(0)}/s`;
 const percent = (value: number) => `${(value * 100).toFixed(0)}%`;
 
-const CHARTS = ["Latency", "Throughput & errors", "Utilization"] as const;
+const CHARTS = ["Latency", "Throughput & errors", "Utilization", "Requests"] as const;
 type ChartName = (typeof CHARTS)[number];
 
 /**
  * The run over time, in a drawer under the metric tiles: one chart at a time, picked by tab. Closed,
  * only the tab bar shows, so the canvas keeps the space. Each point is the average over the last few
- * seconds of simulated time.
+ * seconds of simulated time. The last tab follows single requests through the design.
  */
-export function ChartsDrawer({ history }: { history: MetricsHistory }) {
+export function ChartsDrawer({ history, traces }: { history: MetricsHistory; traces: RecentTraces }) {
   const [open, setOpen] = useState(false);
   const [chart, setChart] = useState<ChartName>("Latency");
 
@@ -85,6 +87,7 @@ export function ChartsDrawer({ history }: { history: MetricsHistory }) {
               series={(c) => c.utilization.map((s) => ({ label: s.id, values: s.values }))}
             />
           )}
+          {chart === "Requests" && <RequestWaterfall traces={traces} />}
         </div>
       )}
     </section>

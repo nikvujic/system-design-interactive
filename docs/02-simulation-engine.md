@@ -453,6 +453,18 @@ The engine emits three streams, at different fidelities:
 3. **Traces (sampled, on demand)**: full hop-by-hop records for ~0.1% of requests, plus *all* failed
    requests up to a cap. Powers the "click a request, see its waterfall" feature, like Jaeger/Zipkin.
 
+   **Implemented so far:** a live run traces a set number of requests per simulated second for each traffic
+   source (`LiveRun.setTracesPerSecond`, off by default), picked from their own random stream, so tracing never
+   changes the results. A traced request carries a recorder that the nodes it visits report to: each visit
+   becomes a span with when the request arrived, got a core, was processed and left, and how deep in the calls
+   it was. Load balancers, API gateways and CDNs pass requests on at once and show as a moment. A span is marked
+   where the request was refused or lost to a crash. The trace follows the request through its retries, and ends
+   when the client has its outcome, including when it gave up waiting; what the abandoned work does afterwards
+   is not recorded. Network and gateway time is kept as one total (`travel`), since it adds to the latency
+   without taking place in the simulated timeline. `LiveRun.drainTraces` returns the traces finished since the
+   last call. Failed requests are not traced beyond the sample yet, and work done as queued jobs is not part of
+   the request's trace.
+
 ---
 
 ## 2.12 Simulation time vs. animation time

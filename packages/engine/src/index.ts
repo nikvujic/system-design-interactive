@@ -46,6 +46,7 @@ export { type EventHandler, Simulation } from "./simulation";
 export { type PoissonSource, startPoissonSource } from "./source";
 export { structureKey } from "./structure";
 export { MICROS_PER_MS, MICROS_PER_SECOND, type Micros, ms, seconds } from "./time";
+export { type Trace, TraceSampler, type TraceSpan } from "./traces";
 export { RAMP_STEP, type TrafficStep, trafficSchedule } from "./traffic";
 
 /** Design format versions this engine can run. */

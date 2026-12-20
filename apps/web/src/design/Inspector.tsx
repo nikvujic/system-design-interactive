@@ -24,7 +24,11 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
       return figures;
     }
     case "load_balancer":
-      return [];
+      if (node.healthCheckIntervalMs === 0) return [];
+      return [
+        ["Out of rotation", m.outOfRotation?.length ? m.outOfRotation.join(", ") : "none"],
+        ["Refused, none in rotation", perSecond(m.rejectedPerSecond)],
+      ];
     case "server": {
       const figures: [string, string][] = [
         ["Busy", percent(m.utilization)],
@@ -32,6 +36,7 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
         ["Queue", `${m.queueLength ?? 0} / ${node.queueCapacity}`],
         ["Rejected", perSecond(m.rejectedPerSecond)],
       ];
+      if (m.down || (m.lostPerSecond ?? 0) > 0) figures.push(["Lost to a crash", perSecond(m.lostPerSecond)]);
       if (fetchesData)
         figures.push(
           ["Waiting for calls", String(m.waitingOnCalls ?? 0)],

@@ -294,7 +294,7 @@ export function App() {
               history={simulation.history}
               targets={solving?.targets}
             />
-            <ChartsDrawer history={simulation.history} />
+            <ChartsDrawer history={simulation.history} traces={simulation.traces} />
           </main>
           <SidePanel
             design={design}

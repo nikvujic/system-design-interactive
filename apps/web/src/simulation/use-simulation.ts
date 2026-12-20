@@ -3,6 +3,7 @@ import type { Design } from "@sdi/schema";
 import { useEffect, useRef, useState } from "react";
 import { LiveStore } from "../canvas/live-store";
 import { MetricsHistory } from "../charts/metrics-history";
+import { RecentTraces } from "../charts/traces";
 import type { FromWorker, ToWorker } from "./protocol";
 
 export interface SimulationState {
@@ -15,6 +16,8 @@ export interface SimulationState {
   live: LiveStore;
   /** The current run's metrics over time, for the charts. */
   history: MetricsHistory;
+  /** Traces of sampled requests from the current run's last few seconds. */
+  traces: RecentTraces;
   play(): void;
   pause(): void;
   /** Starts the design again from time 0, paused, at normal speed, with the clients' current traffic. */
@@ -64,6 +67,7 @@ export function useSimulation(
   // One store for the hook's whole life; useState's initializer runs only on the first render.
   const [live] = useState(() => new LiveStore());
   const [history] = useState(() => new MetricsHistory());
+  const [traces] = useState(() => new RecentTraces());
   // A new run starts only when the structure changes; the newest design is read when it does.
   const structure = design ? structureKey(design) : undefined;
   const latestDesign = useRef(design);
@@ -77,6 +81,7 @@ export function useSimulation(
     running.current = design;
     live.set(undefined, false);
     history.clear();
+    traces.clear();
     setMetrics(undefined);
     setPlaying(false);
     setError(undefined);
@@ -93,6 +98,7 @@ export function useSimulation(
         continueRun.current.playing = message.playing;
         live.set(message.metrics, message.playing);
         history.add(message.metrics);
+        traces.add(message.traces, Math.round(message.metrics.timeSeconds * 1_000_000));
       } else {
         setError(message.message);
       }
@@ -148,6 +154,7 @@ export function useSimulation(
     error,
     live,
     history,
+    traces,
     play: () => send({ type: "play" }),
     pause: () => {
       // Now, not when the worker answers: the design may be replaced before that, and its run must not play.

@@ -14,6 +14,7 @@ import { Simulation } from "./simulation";
 import type { PoissonSource } from "./source";
 import { structureKey } from "./structure";
 import { MICROS_PER_MS, MICROS_PER_SECOND, type Micros, ms, seconds } from "./time";
+import { type Trace, TraceSampler } from "./traces";
 
 /** Results are collected in buckets of this much simulated time. */
 export const LIVE_BUCKET: Micros = ms(250);
@@ -199,6 +200,7 @@ export class LiveRun {
   private readonly tuners: Map<string, (node: Node) => void>;
   private readonly buckets: Bucket[] = [];
   private readonly particles: ParticleSampler;
+  private readonly traces: TraceSampler;
 
   constructor(
     private design: Design,
@@ -206,6 +208,7 @@ export class LiveRun {
   ) {
     // "#" cannot appear in a node id, so this stream never coincides with a node's stream.
     this.particles = new ParticleSampler(createStream(options.seed, "#particles"));
+    this.traces = new TraceSampler(createStream(options.seed, "#traces"));
     const built = buildDesign(
       this.sim,
       design,
@@ -213,6 +216,7 @@ export class LiveRun {
       (request, outcome) => this.record(request, outcome),
       {
         particles: this.particles,
+        traces: this.traces,
         onHop: (request, edgeIndex) => {
           this.currentBucket().edgeRequests[edgeIndex]!++;
           if (request.route) request.route.push(edgeIndex);
@@ -307,6 +311,19 @@ export class LiveRun {
   /** The particles produced since the last call, oldest first. */
   drainParticles(): Particle[] {
     return this.particles.drain();
+  }
+
+  /**
+   * How many requests per simulated second each traffic source traces (default 0, off). Tracing never
+   * changes the simulation's results.
+   */
+  setTracesPerSecond(perSecond: number): void {
+    this.traces.tracesPerSecond = perSecond;
+  }
+
+  /** The traces of requests that got their outcome since the last call, oldest first. */
+  drainTraces(): Trace[] {
+    return this.traces.drain();
   }
 
   /**
@@ -545,6 +562,7 @@ export class LiveRun {
   }
 
   private record(request: SimRequest, outcome: "ok" | "rejected"): void {
+    if (request.trace) this.traces.collect(request, outcome, this.sim.now);
     const bucket = this.currentBucket();
     if (outcome === "ok") {
       bucket.completed++;

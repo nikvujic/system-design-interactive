@@ -1,6 +1,7 @@
 import type { RandomStream } from "./random";
 import type { Simulation } from "./simulation";
 import type { Micros } from "./time";
+import type { TraceRecorder } from "./traces";
 
 /** One request travelling through the simulated system. */
 export interface SimRequest {
@@ -40,6 +41,8 @@ export interface SimRequest {
   failedTries?: number;
   /** Set when the request was sampled for animation (see `ParticleSampler`). */
   particleId?: number;
+  /** Set when the request is traced (see `TraceSampler`): the nodes it visits report to it. */
+  trace?: TraceRecorder;
   /** Live runs only: indexes of the connections the request travelled, in order. */
   route?: number[];
   /** Set while a server waits for another node to answer: how that node hands back its outcome. */
@@ -297,6 +300,7 @@ export class Server {
     this.busyCores++;
     const slot = this.freeSlots.pop() ?? this.slots.length;
     this.slots[slot] = request;
+    request.trace?.start(this.sim.now);
     const crashes = this.crashes;
     this.sim.schedule(this.config.serviceTime(this.rng, request), () => {
       if (crashes === this.crashes) this.finish(request, slot);
@@ -311,6 +315,7 @@ export class Server {
 
   private finish(request: SimRequest, slot: number): void {
     this.accumulate();
+    request.trace?.processed(this.sim.now);
     const { call } = this.config;
     const crashes = this.crashes;
     if (call && !request.background && this.config.holdCoreWhileCalling) {

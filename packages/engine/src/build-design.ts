@@ -18,6 +18,7 @@ import type { Simulation } from "./simulation";
 import { type PoissonSource, startPoissonSource } from "./source";
 import { ms, seconds } from "./time";
 import { TokenBucket } from "./token-bucket";
+import type { TraceSampler } from "./traces";
 
 /** The running pieces of a design, by node id. */
 export interface BuiltDesign {
@@ -96,6 +97,8 @@ function toServiceTime(spec: ServiceTimeSpec): ServiceTime {
 export interface BuildObservers {
   /** Sampled requests also report their hops and outcomes for animation. */
   particles?: ParticleSampler;
+  /** Picks the requests whose trip is traced, node by node. */
+  traces?: TraceSampler;
   /** Called for every request that travels a connection, with the connection's index in `design.edges`. */
   onHop?: (request: SimRequest, edgeIndex: number) => void;
   /** Called once per job, at its end: "ok", or "rejected" when a node it called refused the work on its last try. */
@@ -119,15 +122,17 @@ export function buildDesign(
   design: Design,
   seed: number,
   onClientResult: (request: SimRequest, outcome: Outcome) => void,
-  { particles, onHop, onJobResult, onRetry, onTimeout }: BuildObservers = {},
+  { particles, traces, onHop, onJobResult, onRetry, onTimeout }: BuildObservers = {},
 ): BuiltDesign {
   /** Indexes in `design.edges` of the connections leaving `id`, in order. */
   const edgesFrom = (id: string) => design.edges.flatMap((edge, index) => (edge.from === id ? [index] : []));
   // Receivers are looked up when a request is delivered, so nodes can be built in any order.
   const receivers = new Map<string, Receiver>();
+  const typeOf = new Map(design.nodes.map((node) => [node.id, node.type]));
   const deliver = (edgeIndex: number, request: SimRequest) => {
     const edge = design.edges[edgeIndex]!;
     particles?.hop(request, edge.from, edge.to, sim.now);
+    request.trace?.arrive(edge.to, typeOf.get(edge.to)!, sim.now);
     onHop?.(request, edgeIndex);
     receivers.get(edge.to)!(request);
   };
@@ -151,6 +156,7 @@ export function buildDesign(
   };
   const finish = (request: SimRequest, nodeId: string, outcome: Outcome) => {
     if (request.whenFinished) for (const finished of request.whenFinished) finished(outcome);
+    request.trace?.end(nodeId, outcome, sim.now);
     particles?.done(request, nodeId, outcome, sim.now);
     // The client already gave up on it and counted it then.
     if (request.timedOut) return;
@@ -197,7 +203,12 @@ export function buildDesign(
     edgesFrom(id).find((index) => design.nodes.find((n) => n.id === design.edges[index]!.to)?.type === type);
   /** Sends a request along a connection; `reply` gets the outcome from the node at the other end. */
   const ask = (edgeIndex: number, request: SimRequest, reply: (outcome: Outcome) => void) => {
-    request.reply = reply;
+    request.reply = request.trace
+      ? (outcome) => {
+          request.trace?.answered(outcome, sim.now);
+          reply(outcome);
+        }
+      : reply;
     deliver(edgeIndex, request);
   };
   /**
@@ -680,6 +691,10 @@ export function buildDesign(
             request.retry = () => {
               if (tries >= current.retries) return false;
               onRetry?.(request, node.id);
+              // The trace moves to the next try; whatever the abandoned try still does is not traced.
+              const trace = request.trace;
+              request.trace = undefined;
+              trace?.retry(sim.now);
               waitingToRetry.add(request);
               sim.schedule(waitBefore(tries + 1), () => {
                 waitingToRetry.delete(request);
@@ -689,6 +704,7 @@ export function buildDesign(
                 if (request.write) again.write = true;
                 // Earlier tries travelled too, and the user waited for them.
                 if (request.travel !== undefined) again.travel = request.travel;
+                if (trace) again.trace = trace;
                 send(again, tries + 1);
               });
               return true;
@@ -728,6 +744,7 @@ export function buildDesign(
               if (writes.next() < current.writeShare) request.write = true;
             }
             particles?.sample(request, source.ratePerSecond);
+            traces?.sample(request, node.id, source.ratePerSecond);
             send(request, 0);
           },
         );
