@@ -313,5 +313,5 @@ A learner's place in a lesson is saved by step number, so new steps of an existi
 A problem can carry a `guide`: steps in the lesson format that walk through one way to solve it. The guide is
 for a learner who would rather be taught than keep guessing, so it explains why each change helps instead of
 only showing the answer: it starts by looking at what goes wrong, then makes one change per step. It is
-offered after the hints and opens only when asked for. The same quality gates apply, and every example design
+offered after the hints and opens only when asked for, with the left panel turned to the components its steps need. The same quality gates apply, and every example design
 in a guide must also keep to the problem's rules. Every problem so far has a guide.

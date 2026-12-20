@@ -1,6 +1,7 @@
 import { designCost, formatMonthly } from "@sdi/engine";
 import type { Design, Node } from "@sdi/schema";
 import type { ReactNode } from "react";
+import { useOpenProblem } from "../problems/workspace-store";
 import { Icon } from "../ui/Icon";
 import type { SideTab } from "../ui/layout-store";
 import { ConnectionInspector } from "./ConnectionInspector";
@@ -170,7 +171,10 @@ function Overview({ design }: { design: Design }) {
       <div className="section" style={{ borderBottom: 0 }}>
         <span className="caption">Working with the canvas</span>
         <ul className="hint" style={{ paddingLeft: 16, display: "grid", gap: 4 }}>
-          <li>Drag components from the list on the left onto the canvas, or click one to add it.</li>
+          <li>
+            Drag components from {useOpenProblem() ? "the Components tab" : "the list"} on the left onto the
+            canvas, or click one to add it.
+          </li>
           <li>
             Connect two components by dragging from the right edge of one to the left edge of the other.
           </li>

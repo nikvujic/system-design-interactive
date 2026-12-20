@@ -113,6 +113,7 @@ export function ProblemPanel({
             key={`${problem.id}#${problem.phaseIndex}`}
             problem={problem}
             onAllProblems={chooseProblem}
+            onGuide={() => setTab("components")}
           />
         ) : (
           <ComponentList onAdd={onAdd} allowed={problem.unlockedComponents} />
@@ -123,7 +124,16 @@ export function ProblemPanel({
   );
 }
 
-function Brief({ problem, onAllProblems }: { problem: PhasedProblem; onAllProblems: () => void }) {
+function Brief({
+  problem,
+  onAllProblems,
+  onGuide,
+}: {
+  problem: PhasedProblem;
+  onAllProblems: () => void;
+  /** Called when the guide opens, whose steps ask for components. */
+  onGuide: () => void;
+}) {
   const [hintsShown, setHintsShown] = useState(0);
   const number = PROBLEMS.findIndex((p) => p.id === problem.id) + 1;
   return (
@@ -167,7 +177,7 @@ function Brief({ problem, onAllProblems }: { problem: PhasedProblem; onAllProble
         <p className="hint">{checkDescription(problem)}</p>
       </div>
       <div className="section" style={{ borderBottom: 0 }}>
-        {problem.guide.length > 0 && <GuideButton problemId={problem.id} />}
+        {problem.guide.length > 0 && <GuideButton problemId={problem.id} onOpen={onGuide} />}
         {problem.hints.slice(0, hintsShown).map((hint, i) => (
           <p key={hint} className="brief-hint">
             <Icon name="hint" small />{" "}
@@ -195,14 +205,17 @@ function Brief({ problem, onAllProblems }: { problem: PhasedProblem; onAllProble
  * Opens the problem's guide in the right panel: a walk through one solution that explains each change.
  * It is offered after the hints, for a learner who would rather be taught than keep guessing.
  */
-function GuideButton({ problemId }: { problemId: string }) {
+function GuideButton({ problemId, onOpen }: { problemId: string; onOpen: () => void }) {
   const started = useWorkspaceStore((state) => state.progress[problemId] !== undefined);
   if (started) return <p className="hint">The guide is open in the right panel.</p>;
   return (
     <button
       type="button"
       className="btn lesson-start"
-      onClick={() => useWorkspaceStore.getState().showStep(problemId, 0)}
+      onClick={() => {
+        useWorkspaceStore.getState().showStep(problemId, 0);
+        onOpen();
+      }}
       title="Walk through one way to solve this problem, step by step"
     >
       <Icon name="book" small />
