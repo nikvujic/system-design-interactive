@@ -5,6 +5,7 @@ import type { NodeKind } from "../design/design-store";
 import { ComponentList, PriceNote } from "../design/Palette";
 import { searchProblems } from "../learn/lesson-search";
 import { Icon } from "../ui/Icon";
+import { useLayoutStore } from "../ui/layout-store";
 import { RichText } from "../ui/RichText";
 import { HelpfulLessons } from "./HelpfulLessons";
 import { checkDescription, formatLimit, TARGET_LABEL } from "./targets";
@@ -82,6 +83,8 @@ export function ProblemPanel({
   onAdd: (kind: NodeKind) => void;
 }) {
   const [tab, setTab] = useState<"brief" | "components">("brief");
+  // Kept here, so hints stay shown after a look at the Components tab.
+  const [hintsShown, setHintsShown] = useState(0);
   const chooseProblem = useWorkspaceStore((state) => state.chooseProblem);
   return (
     <aside className="side side-left" aria-label="Problem">
@@ -110,10 +113,14 @@ export function ProblemPanel({
       <div className="side-scroll" role="tabpanel" aria-label={tab === "brief" ? "Brief" : "Components"}>
         {tab === "brief" ? (
           <Brief
-            key={`${problem.id}#${problem.phaseIndex}`}
             problem={problem}
+            hintsShown={hintsShown}
+            onHint={() => setHintsShown(hintsShown + 1)}
             onAllProblems={chooseProblem}
-            onGuide={() => setTab("components")}
+            onGuide={() => {
+              setTab("components");
+              useLayoutStore.getState().setRightCollapsed(false);
+            }}
           />
         ) : (
           <ComponentList onAdd={onAdd} allowed={problem.unlockedComponents} />
@@ -126,15 +133,19 @@ export function ProblemPanel({
 
 function Brief({
   problem,
+  hintsShown,
+  onHint,
   onAllProblems,
   onGuide,
 }: {
   problem: PhasedProblem;
+  hintsShown: number;
+  /** Shows one more hint. */
+  onHint: () => void;
   onAllProblems: () => void;
   /** Called when the guide opens, whose steps ask for components. */
   onGuide: () => void;
 }) {
-  const [hintsShown, setHintsShown] = useState(0);
   const number = PROBLEMS.findIndex((p) => p.id === problem.id) + 1;
   return (
     <>
@@ -187,7 +198,7 @@ function Brief({
           </p>
         ))}
         {hintsShown < problem.hints.length && (
-          <button type="button" className="link-button learn" onClick={() => setHintsShown(hintsShown + 1)}>
+          <button type="button" className="link-button learn" onClick={onHint}>
             <Icon name="hint" small />
             Show hint {hintsShown + 1} of {problem.hints.length}
           </button>

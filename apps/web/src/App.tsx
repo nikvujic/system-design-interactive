@@ -189,7 +189,12 @@ export function App() {
           ) : openLesson ? (
             <LessonSidebar lesson={openLesson} onAdd={addNode} />
           ) : problem ? (
-            <ProblemPanel problem={problem} onAdd={addNode} />
+            <ProblemPanel
+              // A new phase or problem starts at its brief, with its hints hidden.
+              key={`${problem.id}#${problem.phaseIndex}`}
+              problem={problem}
+              onAdd={addNode}
+            />
           ) : (
             <Palette onAdd={addNode} />
           )}
