@@ -1,11 +1,14 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
 import {
+  chatAnswers,
   codeJudge,
   crawler,
   design,
   fileSync,
+  lostCache,
   mapTiles,
   notifications,
+  suggestions,
   transcoding,
   urlShortener,
 } from "./designs";
@@ -1070,6 +1073,40 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
                 "It is a common first idea, and the uneven load is the flaw an interviewer will look for.",
             },
           ],
+        },
+      },
+      {
+        title: "Seven thousand keystrokes a second",
+        body: `Here are the 7,000 requests a second from the start, for 100,000 different prefixes. The users are 80 ms away, and two servers hold the trie. A [[cdn|CDN]] is ready, but nobody is sent to it yet.`,
+        design: suggestions(false),
+        task: {
+          instruction: "Press play and watch the two servers and the latency.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "metric", metric: "errorRate", above: 0.3 },
+              { kind: "nodeMetric", type: "server", metric: "utilization", above: 0.95 },
+            ],
+          },
+          feedback: `The servers can answer about 3,400 requests a second, so more than half are refused. Those that get through take about 140 ms, of which 80 are the trip: about as long as it takes to type the next character.`,
+        },
+      },
+      {
+        title: "Answer near the keyboard",
+        body: `The same prefix has the same answer for everyone until the next trie is built, so a copy at the edge is as good as the original.`,
+        task: {
+          instruction:
+            "Remove the connection from users to lb, and connect users to the CDN instead. Watch its hit rate climb.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "connection", from: "clients", to: "cdn" },
+              { kind: "nodeMetric", type: "cdn", metric: "hitRate", above: 0.8 },
+              { kind: "metric", metric: "errorRate", below: 0.001 },
+            ],
+          },
+          feedback: `Within seconds the CDN has the prefixes everybody types, and it soon answers nearly nine requests in ten, in 15 ms. Only the rare, longer prefixes still make the trip, and the same two servers now have time to spare. The CDN holds a fifth of the prefixes; what matters is that it is the right fifth.`,
+          example: suggestions(true),
         },
       },
     ],
@@ -3478,6 +3515,35 @@ The diagram has 12 requests waiting. Watch the gaps, then turn on [[continuousBa
           ],
         },
       },
+      {
+        title: "Two GPUs are not enough",
+        body: `Here 16 messages arrive a second and an answer takes about 5 seconds, so about 80 are being written at any moment. Each GPU has 32 places, shown as a server with 32 cores. Two GPUs have 64; the third is not in use yet.`,
+        design: chatAnswers(2),
+        task: {
+          instruction:
+            "Press play and watch the queues of gpu-1 and gpu-2. At 5× speed it takes a few seconds.",
+          done: { kind: "nodeMetric", type: "server", metric: "queueLength", above: 10 },
+          feedback: `Nothing fails, and that is the trap: the error rate says 0% while the queues grow by a few messages every second, and every new message waits longer than the one before. People looking at an empty screen feel this long before an alert on errors does. The wait for the first token is the number to watch.`,
+        },
+      },
+      {
+        title: "One more",
+        body: `Three GPUs have 96 places for about 80 answers.`,
+        task: {
+          instruction: "Connect lb to gpu-3, then let it run for half a minute.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "connectionBetween", from: "lb", to: "gpu-3", exists: true },
+              { kind: "runFor", seconds: 30 },
+              { kind: "nodeMetric", type: "server", metric: "utilization", above: 0.6 },
+              { kind: "metric", metric: "errorRate", below: 0.001 },
+            ],
+          },
+          feedback: `The GPUs are mostly 80 to 95% busy and messages hardly ever wait: the answers take as long as the model needs to write them, and no longer. It is not much room, though. If one of the three fails, you are back at the step before, so a real service would plan for one more than the arithmetic asks for.`,
+          example: chatAnswers(3),
+        },
+      },
     ],
   },
   {
@@ -3922,6 +3988,42 @@ Try adding cache nodes in the diagram first, then the other two controls.`,
                 "Without any limit, a wrong price could stay for days. An upper limit is cheap and makes the behaviour something others can plan with.",
             },
           ],
+        },
+      },
+      {
+        title: "Lose the cache",
+        body: `How much does the database depend on the cache? Here the cache answers about nine lookups in ten, and a 2-core database handles the rest with ease. To see the worst case, take away all of the cache rather than a sixteenth.`,
+        design: lostCache(true, 2),
+        task: {
+          instruction:
+            "Press play and look at how busy the database is. Then select the cache and delete it, and watch the database again.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "connectionBetween", from: "api-1", to: "cache", exists: false },
+              { kind: "metric", metric: "errorRate", above: 0.15 },
+            ],
+          },
+          feedback: `About a quarter of the requests fail, and the rest take more than ten times as long. The cache was there to make reads fast, but without anyone deciding it, the design came to rely on it: the database was sized for the misses. Many teams find this out during their first cache outage.`,
+          example: lostCache(false, 2),
+        },
+      },
+      {
+        title: "The price of not needing it",
+        body: `There are two ways out: make losing the cache unlikely, with a copy of each key on a second machine, or make it harmless, with a database that can take every lookup.`,
+        task: {
+          instruction:
+            "Leave the cache out, and give the database enough cores to serve all requests without errors.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "connectionBetween", from: "api-1", to: "cache", exists: false },
+              { kind: "setting", type: "database", field: "cores", atLeast: 3 },
+              { kind: "metric", metric: "errorRate", below: 0.001 },
+            ],
+          },
+          feedback: `Three cores are just enough; four leave some room. At this size that is cheap insurance: $120 a month for cores that are idle while the cache works. At 500,000 lookups a second it would take a database more than a hundred times larger, which is why large systems keep copies of the cache instead, and test what happens when a part of it is gone.`,
+          example: lostCache(false, 4),
         },
       },
     ],

@@ -5,6 +5,12 @@ import { clients, database, edge, loadBalancer, server } from "../problems/parts
 
 export const design = (nodes: object[], edges: object[]) => ({ schemaVersion: 2, nodes, edges });
 
+/**
+ * A place on the canvas, in columns and rows. For designs with a component nothing sends to yet (or any
+ * more), which an automatic layout would move to the far left.
+ */
+const at = (column: number, row: number) => ({ position: { x: column * 310, y: row * 180 } });
+
 /** Clients sending straight to one server. */
 export const single = (rate: number, cores: number) =>
   design([clients(rate), server("api", cores)], [edge("users", "api")]);
@@ -490,9 +496,6 @@ export const mapTiles = (origin: "servers" | "cdnServers" | "cdnStorage") => {
     capacityItems: 100_000,
     ttlSeconds: 86_400,
   };
-  // Placed by hand: in the last step nothing sends to the tile servers, and an automatic layout would
-  // move them to the far left.
-  const at = (x: number, y: number) => ({ position: { x: x * 310, y: y * 180 } });
   const nodes: object[] = [
     { ...users, ...at(0, 1) },
     { ...loadBalancer(), ...at(2, 1) },
@@ -506,5 +509,80 @@ export const mapTiles = (origin: "servers" | "cdnServers" | "cdnStorage") => {
   return design(
     [...nodes, { ...cdn, ...at(1, 1.7) }],
     [edge("users", "cdn"), edge("cdn", target), ...behind],
+  );
+};
+
+/**
+ * Search suggestions: users 80 ms away send 7,000 requests a second, one per typed character, for 100,000
+ * prefixes of which the short ones are asked for far more often. Two 4-core servers hold the trie. The CDN
+ * in front of them is always placed; `throughCdn` decides whether the users reach it.
+ */
+export const suggestions = (throughCdn: boolean) =>
+  design(
+    [
+      {
+        ...clients(7000),
+        dataItems: 100_000,
+        popularitySkew: 1.1,
+        writeShare: 0,
+        networkRoundTripMs: 80,
+        ...at(0, 1),
+      },
+      {
+        id: "cdn",
+        type: "cdn" as const,
+        edgeRoundTripMs: 15,
+        cacheableShare: 1,
+        capacityItems: 20_000,
+        ttlSeconds: 3600,
+        ...at(1, 0),
+      },
+      { ...loadBalancer(), ...at(2, 1) },
+      { ...server("trie-1", 4), ...at(3, 0.5) },
+      { ...server("trie-2", 4), ...at(3, 1.5) },
+    ],
+    [edge("users", throughCdn ? "cdn" : "lb"), edge("cdn", "lb"), edge("lb", "trie-1"), edge("lb", "trie-2")],
+  );
+
+/**
+ * Three servers reading 20,000 items 4,000 times a second, with a cache that holds half of them, or
+ * without one after it was lost, and a database with this many cores.
+ */
+export const lostCache = (cached: boolean, databaseCores: number) => {
+  const ids = ["api-1", "api-2", "api-3"];
+  return design(
+    [
+      { ...clients(4000), dataItems: 20_000, writeShare: 0.02 },
+      loadBalancer(),
+      ...ids.map((id) => server(id, 6)),
+      database(databaseCores),
+      ...(cached ? [cache(10_000)] : []),
+    ],
+    [
+      edge("users", "lb"),
+      ...ids.flatMap((id) => [edge("lb", id), edge(id, "db"), ...(cached ? [edge(id, "cache")] : [])]),
+    ],
+  );
+};
+
+/**
+ * 16 chat messages a second, whose answers take about 5 seconds each, sent to servers with one GPU. A
+ * server's 32 cores stand for the 32 answers its GPU writes at once. The third server is always placed;
+ * `gpus` says how many of the three the load balancer uses.
+ */
+export const chatAnswers = (gpus: 2 | 3) => {
+  const ids = ["gpu-1", "gpu-2", "gpu-3"];
+  return design(
+    [
+      { ...clients(16), writeShare: 0, ...at(0, 1) },
+      { ...loadBalancer("least_connections"), ...at(1, 1) },
+      ...ids.map((id, i) => ({
+        ...server(id, 32),
+        queueCapacity: 200,
+        serviceTime: { kind: "lognormal" as const, medianMs: 4500, p99Ms: 12_000 },
+        ...at(2, i),
+      })),
+    ],
+    [edge("users", "lb"), ...ids.slice(0, gpus).map((id) => edge("lb", id))],
   );
 };
