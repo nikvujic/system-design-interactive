@@ -277,6 +277,27 @@ export const crashPair = (
   };
 };
 
+/** Clients sending to a server group whose servers each finish about 340 requests a second. */
+export const scalingGroup = (rate: number, settings: object = {}) =>
+  design(
+    [
+      { ...clients(rate), writeShare: 0 },
+      {
+        id: "web",
+        type: "server_group",
+        cores: 4,
+        queueCapacity: 100,
+        serviceTime: { kind: "lognormal", medianMs: 10, p99Ms: 40 },
+        minServers: 2,
+        maxServers: 10,
+        targetUtilization: 0.6,
+        bootSeconds: 30,
+        ...settings,
+      },
+    ],
+    [edge("users", "web")],
+  );
+
 export const cache = (capacityItems: number) => ({
   id: "cache",
   type: "cache" as const,

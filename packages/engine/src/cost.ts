@@ -133,3 +133,20 @@ export function formatMonthly(monthly: number): string {
   });
   return `$${amount}/month`;
 }
+
+/**
+ * What a design costs per month at what one run used: like `designCost`, except that a server group is
+ * priced at the servers it paid for on average during the run rather than at its fewest.
+ */
+export function runCost(
+  design: Design,
+  run: { nodes: readonly { id: string; servers?: { average: number } }[] },
+): number {
+  let monthly = designCost(design).monthly;
+  for (const node of design.nodes) {
+    if (node.type !== "server_group") continue;
+    const average = run.nodes.find((result) => result.id === node.id)?.servers?.average ?? node.minServers;
+    monthly += (average - node.minServers) * node.cores * PRICES.serverPerCore;
+  }
+  return monthly;
+}

@@ -171,6 +171,31 @@ describe("found-27-a-server-died-at-3am", () => {
   });
 });
 
+describe("found-28-traffic-grows-every-morning", () => {
+  const problem = PROBLEMS.find((p) => p.id === "found-28-traffic-grows-every-morning")!;
+  const solution = problem.referenceSolutions[0]!;
+  const scaled = (settings: object) => ({
+    ...solution,
+    nodes: solution.nodes.map((node) => (node.type === "server_group" ? { ...node, ...settings } : node)),
+  });
+  const passes = (settings: object) =>
+    checkDesign(scaled(settings), {
+      scenarios: [problem.visibleScenario, ...problem.hiddenScenarios],
+      seeds: problem.seeds,
+      targets: problem.targets,
+    }).passed;
+
+  // Too little room for the climb, a cap below the peak, and paying for room it never uses all fail.
+  it.each([
+    ["a 70% target", { targetUtilization: 0.7, maxServers: 15 }],
+    ["at most 10 servers", { targetUtilization: 0.6, maxServers: 10 }],
+    ["up to 20 servers at 50%", { targetUtilization: 0.5, maxServers: 20 }],
+    ["eleven servers all day", { minServers: 11, maxServers: 11 }],
+  ])("is not passed with %s", (_, settings) => {
+    expect(passes(settings)).toBe(false);
+  });
+});
+
 describe("PROBLEMS", () => {
   it("only refers to glossary terms that exist", () => {
     for (const problem of PROBLEMS) {

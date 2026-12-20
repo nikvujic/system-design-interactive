@@ -465,6 +465,11 @@ export const GLOSSARY = {
     definition:
       "A load balancing rule that sends each request to the server with the fewest requests in progress, so a server that falls behind gets fewer.",
   },
+  autoscaling: {
+    term: "Autoscaling",
+    definition:
+      "Starting servers when they get busy and stopping them when they are idle, so the number follows the traffic. New servers take a while to start, so it reacts late to a sudden rise.",
+  },
   scalingOut: {
     term: "Scaling out",
     definition:

@@ -1,6 +1,6 @@
 import type { Design, Scenario, Target, TargetMetric } from "@sdi/schema";
 import { type Bottleneck, findBottleneck } from "./bottleneck";
-import { designCost } from "./cost";
+import { runCost } from "./cost";
 import { type RunResult, runScenario } from "./run-design";
 
 /** What to check a design against: scenarios, the seeds to run each with, and the targets. */
@@ -37,7 +37,7 @@ function measure(metric: TargetMetric, run: RunResult, design: Design): number |
     case "errorRate":
       return run.errorRate;
     case "monthlyCost":
-      return designCost(design).monthly;
+      return runCost(design, run);
     case "jobWaitMs":
       return run.longestJobWaitMs;
     case "jobErrorRate":

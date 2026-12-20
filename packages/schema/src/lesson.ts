@@ -50,7 +50,9 @@ export type Condition =
         | "staleReadShare"
         | "queueLength"
         | "oldestJobAgeMs"
-        | "retriesPerSecond";
+        | "retriesPerSecond"
+        | "serversRunning"
+        | "serversStarting";
       above?: number;
       below?: number;
     }
@@ -103,6 +105,8 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
         "queueLength",
         "oldestJobAgeMs",
         "retriesPerSecond",
+        "serversRunning",
+        "serversStarting",
       ]),
       ...Bounds,
     }),

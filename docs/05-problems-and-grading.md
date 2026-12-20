@@ -220,7 +220,12 @@ lets a problem require that reads return current data. Likewise `wentWithoutShar
 optional answer counts as a success, so problem 26, where an outage of a suggestions service takes a shop down, limits
 how many pages may, which rules out giving up so early that good answers are lost. In problem 27 a server
 crashes behind a load balancer without health checks; it passes only with checks quick enough (every second, two
-failures in a row) and a third server, so that the two left have room for the traffic. The simulation sends every read to a replica when a
+failures in a row) and a third server, so that the two left have room for the traffic. In problem 28 a server group
+with a 90% target and at most 10 servers falls behind a morning climb; it passes with a target near 60% and room for
+15 servers, while lower targets or more servers cost more than the limit. Its cost target counts the servers the
+group ran on average in each run (`runCost`), so a group cannot look cheaper than it was. The problem runs at a
+tenth of the traffic of the lesson, with requests ten times as long, so that its fifteen-minute scenarios check in
+about half a second. The simulation sends every read to a replica when a
 database has them, so it cannot model read-your-writes routing; problem 12's guide covers that with a
 question.
 
@@ -288,7 +293,7 @@ Done conditions are data, combined with `all`:
 | `runFor` | the practice run has reached this much simulated time |
 | `metric` | the error rate, p99 latency or throughput of the latest window is above or below a value |
 | `outage` | some external service or server is down, as its Take it down or Crash it button makes it; with `type`, one of that kind |
-| `nodeMetric` | some node of a kind has a utilization, hit rate, stale-read share, queue length or oldest-job age above or below a value |
+| `nodeMetric` | some node of a kind has a utilization, hit rate, stale-read share, queue length, oldest-job age, retries, or a server group's running or starting servers above or below a value |
 
 Each step starts with a fresh practice run, so conditions about the run only hold for what happens during
 that step.
@@ -300,9 +305,9 @@ and running the design the learner starts the step with must not. A task without
 concerns the run asks the learner to watch, so running the starting design must complete it. The numbers
 quoted in lesson text come from these runs.
 
-**Implemented so far:** seventy-one Foundations lessons in `packages/content/src/lessons/`, one file per level: a first
+**Implemented so far:** seventy-two Foundations lessons in `packages/content/src/lessons/`, one file per level: a first
 design built on an empty canvas, requests and capacity, latency and percentiles, load balancing, bottlenecks,
-caching, read replicas, files in object storage served through a CDN, what decides a cache's hit rate (size, popularity and writes), and queues (why a
+servers that come and go (autoscaling, its lag in rounds, and what a lower target and a faster start-up buy), caching, read replicas, files in object storage served through a CDN, what decides a cache's hit rate (size, popularity and writes), and queues (why a
 bigger queue cannot fix overload, failing fast, and room for bursts), connection limits, doing slow work later
 through a message queue and workers, quorums in leaderless replication (R + W > N), and
 sharding with consistent hashing, choosing a shard key, transactions and lost updates, storage engines (B-trees and LSM trees), Bloom filters, replication

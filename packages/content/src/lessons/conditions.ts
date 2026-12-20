@@ -20,6 +20,8 @@ export interface LessonMetrics {
     queueLength?: number;
     oldestJobAgeMs?: number;
     retriesPerSecond?: number;
+    serversRunning?: number;
+    serversStarting?: number;
     down?: boolean;
   }[];
 }

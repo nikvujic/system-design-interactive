@@ -78,6 +78,38 @@ describe("checkDesign", () => {
     });
   });
 
+  it("prices a server group at the servers it ran on average, not its fewest", () => {
+    // One server of 4 cores ($120) carries 2,000/s at half busy; the spike to 6,000/s makes it start more.
+    const group = design({
+      schemaVersion: 2,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: 2000, writeShare: 0 },
+        {
+          id: "web",
+          type: "server_group",
+          cores: 4,
+          queueCapacity: 50,
+          serviceTime: { kind: "constant", ms: 1 },
+          minServers: 1,
+          maxServers: 4,
+          bootSeconds: 0,
+        },
+      ],
+      edges: [{ from: "users", to: "web" }],
+    });
+    const cost = (scenario: Scenario) =>
+      checkDesign(group, {
+        scenarios: [scenario],
+        seeds: [1],
+        targets: [{ metric: "monthlyCost", max: 1000 }],
+      }).scenarios[0]!.targets[0]!.value!;
+    expect(cost(steady)).toBe(120);
+    // A minute, so that the checks every 10 s have time to start servers for the spike.
+    const longSpike = { ...spike, durationSeconds: 60 };
+    expect(cost(longSpike)).toBeGreaterThan(200);
+    expect(cost(longSpike)).toBeLessThanOrEqual(480);
+  });
+
   it("refuses to check without a scenario or a seed, rather than passing everything", () => {
     const targets = [{ metric: "errorRate" as const, max: 0.001 }];
     expect(() => checkDesign(oneServer(1), { scenarios: [], seeds: [1], targets })).toThrow(RangeError);
