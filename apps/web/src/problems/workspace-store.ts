@@ -46,7 +46,7 @@ export interface WorkspaceState {
   progress: Record<string, StepProgress>;
   /** Lessons finished, by id. */
   finished: string[];
-  /** The lesson opened last, by id, to offer going on with it. */
+  /** The lesson the learner last got further in, or went back to, by id; looking into one does not count. */
   lastLesson: string | undefined;
   /** The phase each problem with phases is in, by problem id; 0, the first, when absent. */
   phases: Record<string, number>;
@@ -185,7 +185,10 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       /** Changes the progress of one lesson or guide. */
       const update = (id: string, change: (current: StepProgress) => StepProgress) => {
         const current = get().progress[id] ?? FIRST_STEP;
-        set({ progress: { ...get().progress, [id]: change(current) } });
+        const next = change(current);
+        set({ progress: { ...get().progress, [id]: next } });
+        const further = next.reached > current.reached || next.done.length > current.done.length;
+        if (further && findLesson(lessonSlot(id))) set({ lastLesson: id });
       };
       return {
         open: SANDBOX,
@@ -257,7 +260,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           const lesson = findLesson(slot);
           if (!lesson) return;
           if (!get().progress[id]) update(id, () => FIRST_STEP);
-          set({ lastLesson: id });
+          if (get().progress[id]!.reached > 0 || get().progress[id]!.done.length > 0) set({ lastLesson: id });
           if (get().open === slot) {
             set({ choosing: undefined });
             return;

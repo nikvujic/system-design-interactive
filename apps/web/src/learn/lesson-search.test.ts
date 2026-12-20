@@ -52,6 +52,9 @@ describe("searchProblems", () => {
     expect(titles("")).toHaveLength(2);
     expect(titles("hot keys")).toEqual(["One hot shard"]);
     expect(titles("hot-keys")).toEqual(["One hot shard"]);
+    // A hyphen typed on the way to a longer term, or twice, changes nothing.
+    expect(titles("shard-")).toEqual(["One hot shard"]);
+    expect(titles("hot--keys")).toEqual(["One hot shard"]);
     // Both words are in the story, but not together.
     expect(titles("product-one")).toEqual([]);
     expect(titles("LUNCH peak")).toEqual(["Plan for the peak"]);

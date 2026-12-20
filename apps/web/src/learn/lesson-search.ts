@@ -31,11 +31,11 @@ export function searchProblems<T extends Pick<Problem, "title" | "concepts" | "s
 function matcher<T>(query: string, textOf: (item: T) => string): (item: T) => boolean {
   // Hyphens count as spaces on both sides, so "rate-limiting" finds "rate limiting"; its parts must still be
   // next to each other, or "top-k" would match any text with "stop" and a "k".
-  const plain = (text: string) => text.toLowerCase().replaceAll("-", " ");
+  const plain = (text: string) => text.toLowerCase().replace(/-+/g, " ");
   const words = query
     .split(/\s+/)
-    .map(plain)
-    .filter((word) => word.trim() !== "");
+    .map((word) => plain(word).trim())
+    .filter(Boolean);
   return (item) => {
     const haystack = plain(textOf(item));
     return words.every((word) => haystack.includes(word));

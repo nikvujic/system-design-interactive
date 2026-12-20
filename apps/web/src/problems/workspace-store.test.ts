@@ -17,6 +17,7 @@ beforeEach(() => {
     solved: [],
     progress: {},
     finished: [],
+    lastLesson: undefined,
     phases: {},
     phaseStarts: {},
   });
@@ -164,6 +165,20 @@ describe("lessons", () => {
     workspace().toggleFinished(lesson.id);
     expect(workspace().finished).toEqual([]);
     expect(workspace().progress[lesson.id]?.done).toEqual([0]);
+  });
+
+  it("remembers the lesson last worked on, not one only looked into", () => {
+    const [a, b, c] = LESSONS as [typeof lesson, typeof lesson, typeof lesson];
+    workspace().openLesson(a.id);
+    workspace().markStepDone(a.id, 0);
+    workspace().openLesson(b.id);
+    workspace().showStep(b.id, 1);
+    workspace().openLesson(c.id);
+    expect(workspace().lastLesson).toBe(b.id);
+    // Going back to one under way counts; a problem's guide does not.
+    workspace().openLesson(a.id);
+    workspace().showStep(first.id, 1);
+    expect(workspace().lastLesson).toBe(a.id);
   });
 
   it("keeps any restored design for a lesson, which has no rules", () => {
