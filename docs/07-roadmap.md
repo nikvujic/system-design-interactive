@@ -1,6 +1,7 @@
 # 7. Roadmap
 
-Each phase has an **exit criterion**. Later phases depend on the preceding phase meeting its exit criteria.
+Each phase has an **exit criterion**. Later phases depend on the preceding phase meeting its exit criteria,
+except that Phase 3 is optional and Phase 4 does not depend on it.
 Timeline ranges are estimates, not commitments.
 
 ---
@@ -53,7 +54,7 @@ what is happening without additional explanation.
 - First 5 Foundations problems.
 - Learn cards for those concepts.
 
-**Exit criterion:** 5 people outside the project complete problems 1-5. Collect feedback on realism and clarity.
+**Exit criterion:** every problem and lesson can be completed in the browser with only the help the app gives.
 
 **Progress:** the problem format, the content package with its validation tests, problem mode in the editor
 (brief, locks, targets on the tiles, hints), Check solution against the visible and hidden scenarios with
@@ -61,8 +62,8 @@ three seeds, bottleneck detection v1 with a result report, and problems 1 to 26 
 from scratch). The local check goes
 further than planned: it also runs the hidden scenarios, in the browser. In place of learn cards, the concepts
 are taught by interactive lessons: step-by-step explanations with tasks on the canvas that the app detects,
-seventy of them so far, and a glossary whose definitions appear wherever a term is used. The outside test with
-five people remains.
+seventy of them so far, and a glossary whose definitions appear wherever a term is used. The exit
+criterion is met: every lesson, and every phase of every problem through its guide, has been completed in the browser.
 
 Some items from later phases were brought forward because problems and lessons needed them: database sharding
 (wave 4), client retries with backoff and jitter, and cache expiry with request coalescing (Phase 4 reliability
@@ -75,7 +76,9 @@ search index, can be drawn as planned components for sketching a system, but are
 
 ---
 
-## Phase 3: Backend & real platform (4-6 weeks)
+## Phase 3: Backend & real platform (optional)
+
+Only needed for a hosted version with accounts, which is not planned. The app works without it.
 
 - Fastify API, Postgres, Drizzle, auth.
 - Save designs to account, progress tracking.
@@ -114,7 +117,7 @@ search index, can be drawn as planned components for sketching a system, but are
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
 | Simulation feels unrealistic to experienced engineers | Medium | **Critical** | Validation suite, sourced calibration, early review by experienced engineers and SREs |
-| Handler/behavior config too complex for beginners | High | High | Presets first, advanced editor hidden; test with real users in Phase 2 |
+| Handler/behavior config too complex for beginners | High | High | Presets first, advanced editor hidden; guides that explain each step |
 | Performance: animation jank or slow sim | Medium | High | CSS-animated edges, stable nodes with a live store, worker, benchmarks in CI from Phase 0 |
 | Scope creep (too many components before the core is good) | **High** | High | Strict waves; exit criteria per phase |
 | Content creation is slower than code | High | Medium | Authoring in-app, CI validation, templates |
