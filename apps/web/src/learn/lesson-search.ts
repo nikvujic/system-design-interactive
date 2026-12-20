@@ -29,9 +29,13 @@ export function searchProblems<T extends Pick<Problem, "title" | "concepts" | "s
 
 /** Whether an item's text holds every word of the query. */
 function matcher<T>(query: string, textOf: (item: T) => string): (item: T) => boolean {
-  // Hyphens count as spaces on both sides, so "rate-limiting" and "rate limiting" find the same.
+  // Hyphens count as spaces on both sides, so "rate-limiting" finds "rate limiting"; its parts must still be
+  // next to each other, or "top-k" would match any text with "stop" and a "k".
   const plain = (text: string) => text.toLowerCase().replaceAll("-", " ");
-  const words = plain(query).split(/\s+/).filter(Boolean);
+  const words = query
+    .split(/\s+/)
+    .map(plain)
+    .filter((word) => word.trim() !== "");
   return (item) => {
     const haystack = plain(textOf(item));
     return words.every((word) => haystack.includes(word));
