@@ -97,7 +97,7 @@ may not keep included) and files kept. These starting values are initial estimat
 |---|---|---|
 | Layer | L7 | L4 / L7 (L7 adds ~0.5-1 ms but enables path routing) |
 | Algorithm | Round robin | Round robin, least connections, random, **power of two choices**, consistent hash (sticky) |
-| Health check interval / threshold | 5 s / 2 failures | Determines how long a dead backend keeps getting traffic |
+| Health check interval / threshold | off / 2 failures | Determines how long a dead backend keeps getting traffic |
 | Capacity | very high (tier-dependent) | LBs rarely bottleneck, but they can |
 
 Teaching note: least-connections vs round robin matters a lot when backends are **heterogeneous** or
@@ -110,6 +110,15 @@ waiting for a database. Ties go to targets in turn. Each load balancer only coun
 Least connections does not take a target's size into account: with a 2-core and a 6-core server it keeps
 the small one busier than the large one, though far less than round robin does. Weighted variants are not
 modeled.
+
+Health checks (`healthCheckIntervalMs`, default 0 for none, and `unhealthyAfter`, default 2) find crashed servers.
+Every interval the load balancer checks each target, starting one interval into the run. A server that fails
+`unhealthyAfter` checks in a row gets no more requests; one passed check puts it back. A load balancer behind this
+one always passes. With every target out of rotation, the load balancer refuses requests itself, as a real one
+answering 503 does. Without health checks a crashed server keeps its turn, and least connections even sends it more
+than its share, because it fails requests at once and so never has any in progress. Checks cost no capacity and
+are not shown as traffic. Live metrics: the targets out of rotation, and requests refused per second
+([ADR 0009](adr/0009-server-crashes-and-health-checks.md)).
 
 ### API Gateway
 LB plus **rate limiting** (token bucket per client / global), auth cost (CPU per request), request routing by operation.
@@ -145,7 +154,9 @@ a limit on requests in progress (`maxInProgress`, default 0 for none). A request
 for a cache, database or external service, but still counts as in progress, as a thread or connection held open
 does. At the limit, new requests wait in the queue even with idle cores. The inspector offers the limit on servers
 that call something ([ADR 0006](adr/0006-external-services-and-requests-in-progress.md)). A server can call one
-database, one cache, one queue and one external service.
+database, one cache, one queue and one external service. A server can crash, in a scenario's outage or with the
+Crash it button in the inspector: the requests inside it are lost and it refuses new ones until it is back. Boot
+time is not modeled; a server is back the moment its outage ends.
 
 ### Server Group (Auto Scaling Group)
 A server with `replicas` plus scaling policy: target CPU %, min/max instances, cooldown, boot time. Teaches scaling lag.

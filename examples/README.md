@@ -38,4 +38,5 @@ pnpm sim run examples/two-servers.json --scenario examples/scenarios/traffic-spi
 | File | What it shows |
 |---|---|
 | `scenarios/traffic-spike.json` | 60 seconds: traffic ramps from the design's rate to 3,500 requests/second at 20 s and back to 2,000 at 40 s, 5 seconds each way. On `two-servers.json` the peak is just above what the two servers can finish, so about 2% of requests fail. |
+| `scenarios/server-crash.json` | 60 seconds: server `api-1` crashes at 20 s and is back at 40 s. On `two-servers.json`, without health checks, the load balancer keeps sending it every other request, so about 18% of requests fail. Set the load balancer's `healthCheckIntervalMs` to 1000 and it stops after two failed checks, losing about 1,000 requests, but about 6.5% still fail: one server alone cannot finish 2,000 requests a second. |
 

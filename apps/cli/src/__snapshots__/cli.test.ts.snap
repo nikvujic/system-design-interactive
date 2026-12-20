@@ -11,7 +11,7 @@ Cost        $260/month at representative prices (initial estimates)
 
 Node   Type           Busy  Completed  Rejected
 users  clients           -          -         -
-lb     load_balancer     -          -         -
+lb     load_balancer     -          -         0
 api-1  server          60%     20,124         0
 api-2  server          60%     20,123         0"
 `;

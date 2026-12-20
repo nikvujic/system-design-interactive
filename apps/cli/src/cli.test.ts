@@ -114,6 +114,16 @@ describe("sim run --scenario", () => {
     expect(result.stdout).toContain("Run         60 s simulated, first 5 s excluded as warm-up");
   });
 
+  it("counts a scenario's outages and the requests a crashed server lost", () => {
+    const result = cli(["run", "two-servers.json", "--scenario", "crash.json"], {
+      ...files,
+      "/work/crash.json": example("scenarios/server-crash.json"),
+    });
+    expect(result.code).toBe(EXIT_OK);
+    expect(result.stdout).toContain("Scenario    Server crash (0 traffic changes, 1 outage)");
+    expect(result.stdout).toMatch(/Lost {8}api-1: [\d,]+ requests lost to a crash/);
+  });
+
   it("refuses --duration or --warmup next to a scenario", () => {
     const result = cli(["run", "two-servers.json", "--scenario", "spike.json", "--duration", "10"], files);
     expect(result.code).toBe(EXIT_USAGE);

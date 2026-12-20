@@ -24,6 +24,8 @@ export const loadBalancer = (algorithm: "round_robin" | "least_connections" = "r
   id: "lb",
   type: "load_balancer" as const,
   algorithm,
+  healthCheckIntervalMs: 0,
+  unhealthyAfter: 2,
 });
 
 export const database = (cores: number, readReplicas = 0) => ({

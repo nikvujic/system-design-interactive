@@ -89,7 +89,13 @@ describe("parseDesign", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const lb = result.design.nodes.find((n) => n.id === "lb");
-    expect(lb).toEqual({ id: "lb", type: "load_balancer", algorithm: "round_robin" });
+    expect(lb).toEqual({
+      id: "lb",
+      type: "load_balancer",
+      algorithm: "round_robin",
+      healthCheckIntervalMs: 0,
+      unhealthyAfter: 2,
+    });
     // Designs saved before requests asked for data items get the default items.
     const users = result.design.nodes.find((n) => n.id === "users");
     expect(users).toMatchObject({ dataItems: 100_000, popularitySkew: 1 });

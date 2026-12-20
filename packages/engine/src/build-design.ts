@@ -35,6 +35,8 @@ export interface BuiltDesign {
   gateways: Map<string, { passed: number; refused: number }>;
   /** Services run by someone else, which servers and workers call. */
   externals: Map<string, ExternalService>;
+  /** Each load balancer's requests refused because no target was in rotation, and the targets out of it now. */
+  balancers: Map<string, { refused: number; outOfRotation: () => string[] }>;
   /** Message queues, by node id. Their workers are in `servers`. */
   queues: Map<string, MessageQueue>;
   sources: Map<string, PoissonSource>;
@@ -174,6 +176,7 @@ export function buildDesign(
   const cdns = new Map<string, CdnEdge>();
   const gateways = new Map<string, { passed: number; refused: number }>();
   const externals = new Map<string, ExternalService>();
+  const balancers = new Map<string, { refused: number; outOfRotation: () => string[] }>();
   const retune = new Map<string, (node: Node) => void>();
   for (const node of design.nodes) {
     if (node.type === "cache") {
@@ -553,17 +556,71 @@ export function buildDesign(
       }
       case "load_balancer": {
         const outgoing = edgesFrom(node.id);
+        const targets = outgoing.map((index) => design.edges[index]!.to);
         let next = 0;
+        // With health checks: failed checks in a row for each target, and whether it gets requests.
+        const failedChecks = outgoing.map(() => 0);
+        const inRotation = outgoing.map(() => true);
+        const state = {
+          refused: 0,
+          outOfRotation: () => targets.filter((_, i) => !inRotation[i]),
+        };
+        balancers.set(node.id, state);
+        let current = node;
+        /** Counts the times checks were restarted; an older round of checks stops when it sees a newer one. */
+        let rounds = 0;
+        const checkTargets = () => {
+          for (let i = 0; i < targets.length; i++) {
+            // Only servers crash; a load balancer behind this one always answers.
+            if (servers.get(targets[i]!)?.isDown) {
+              failedChecks[i]!++;
+              if (failedChecks[i]! >= current.unhealthyAfter) inRotation[i] = false;
+            } else {
+              failedChecks[i] = 0;
+              inRotation[i] = true;
+            }
+          }
+        };
+        const startChecks = () => {
+          const round = ++rounds;
+          failedChecks.fill(0);
+          inRotation.fill(true);
+          if (current.healthCheckIntervalMs === 0) return;
+          const interval = ms(current.healthCheckIntervalMs);
+          const tick = () => {
+            if (round !== rounds) return;
+            checkTargets();
+            sim.schedule(interval, tick);
+          };
+          sim.schedule(interval, tick);
+        };
+        startChecks();
+        retune.set(node.id, (n) => {
+          if (n.type !== "load_balancer") return;
+          const restart = n.healthCheckIntervalMs !== current.healthCheckIntervalMs;
+          current = n;
+          if (restart) startChecks();
+        });
+        /** Without a target in rotation, the load balancer answers the request with an error itself. */
+        const refuse = (request: SimRequest) => {
+          state.refused++;
+          finish(request, node.id, "rejected");
+        };
         if (node.algorithm === "least_connections") {
           // Requests sent to each target that have not finished yet. The load balancer only knows
           // about its own requests, as a real one does.
           const inProgress = outgoing.map(() => 0);
           receivers.set(node.id, (request) => {
-            // The target with the fewest; ties go to the first from `next` on, so equal targets take turns.
-            let pick = next;
-            for (let k = 1; k < outgoing.length; k++) {
+            // The target in rotation with the fewest; ties go to the first from `next` on, so equal
+            // targets take turns.
+            let pick = -1;
+            for (let k = 0; k < outgoing.length; k++) {
               const i = (next + k) % outgoing.length;
-              if (inProgress[i]! < inProgress[pick]!) pick = i;
+              if (inRotation[i] && (pick === -1 || inProgress[i]! < inProgress[pick]!)) pick = i;
+            }
+            if (pick === -1) {
+              refuse(request);
+              return;
             }
             next = (pick + 1) % outgoing.length;
             inProgress[pick]!++;
@@ -576,9 +633,15 @@ export function buildDesign(
           break;
         }
         receivers.set(node.id, (request) => {
-          const edgeIndex = outgoing[next]!;
-          next = (next + 1) % outgoing.length;
-          deliver(edgeIndex, request);
+          // The next target in turn that is in rotation.
+          for (let k = 0; k < outgoing.length; k++) {
+            const i = (next + k) % outgoing.length;
+            if (!inRotation[i]) continue;
+            next = (i + 1) % outgoing.length;
+            deliver(outgoing[i]!, request);
+            return;
+          }
+          refuse(request);
         });
         break;
       }
@@ -679,6 +742,7 @@ export function buildDesign(
     cdns,
     gateways,
     externals,
+    balancers,
     replications,
     shardings,
     queues,

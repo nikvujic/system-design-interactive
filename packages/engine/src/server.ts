@@ -127,6 +127,8 @@ export interface ServerStats {
   failed: number;
   /** Requests that found every core busy and had to wait. */
   waited: number;
+  /** Requests lost to a crash: those inside when it went down, and those sent to it while it was down. */
+  lost: number;
   /** Average number of requests inside the server (waiting, in service or calling) since time 0. */
   averageInFlight: number;
   /** Average share of cores that were busy since time 0, from 0 to 1. */
@@ -153,11 +155,21 @@ export class Server {
   private waitingBackground = 0;
   /** Requests processed here that wait for another node's answer. */
   private calling = 0;
+  /**
+   * Requests on a core or waiting for a called node, so a crash can fail them. Each keeps its slot
+   * until it leaves; the code finishing it knows the slot, so no lookup is needed.
+   */
+  private slots: (SimRequest | undefined)[] = [];
+  private freeSlots: number[] = [];
+  private down = false;
+  /** Counts crashes. Work started before the latest one finds a different number and is dropped. */
+  private crashes = 0;
 
   private completed = 0;
   private rejected = 0;
   private failed = 0;
   private waited = 0;
+  private lost = 0;
   // Time-weighted totals: "requests inside x how long they were inside", summed over time.
   private inFlightArea = 0;
   private busyCoreArea = 0;
@@ -205,6 +217,7 @@ export class Server {
       rejected: this.rejected,
       failed: this.failed,
       waited: this.waited,
+      lost: this.lost,
       averageInFlight: now === 0 ? 0 : inFlightArea / now,
       utilization: capacityArea === 0 ? 0 : busyCoreArea / capacityArea,
       busyCoreMicros: busyCoreArea,
@@ -233,9 +246,40 @@ export class Server {
     }
   }
 
+  get isDown(): boolean {
+    return this.down;
+  }
+
+  /**
+   * Crashes the server or brings it back. A crash fails every request inside it at once, as a client
+   * whose connection drops sees, and the server refuses requests until it is back, empty.
+   */
+  setDown(down: boolean): void {
+    if (down === this.down) return;
+    this.accumulate();
+    this.down = down;
+    if (!down) return;
+    this.crashes++;
+    const lost = this.slots.filter((request) => request !== undefined);
+    for (let next = this.waiting.shift(); next !== undefined; next = this.waiting.shift()) lost.push(next);
+    this.slots = [];
+    this.freeSlots = [];
+    this.busyCores = 0;
+    this.calling = 0;
+    this.waitingBackground = 0;
+    for (const request of lost) this.lose(request);
+  }
+
+  private lose(request: SimRequest): void {
+    this.lost++;
+    this.onDone(request, "rejected");
+  }
+
   receive(request: SimRequest): void {
     this.accumulate();
-    if (this.hasRoom) {
+    if (this.down) {
+      this.lose(request);
+    } else if (this.hasRoom) {
       this.start(request);
     } else if (request.background) {
       this.waitingBackground++;
@@ -251,34 +295,50 @@ export class Server {
 
   private start(request: SimRequest): void {
     this.busyCores++;
-    this.sim.schedule(this.config.serviceTime(this.rng, request), () => this.finish(request));
+    const slot = this.freeSlots.pop() ?? this.slots.length;
+    this.slots[slot] = request;
+    const crashes = this.crashes;
+    this.sim.schedule(this.config.serviceTime(this.rng, request), () => {
+      if (crashes === this.crashes) this.finish(request, slot);
+    });
   }
 
-  private finish(request: SimRequest): void {
+  /** The request in `slot` leaves the server. */
+  private release(slot: number): void {
+    this.slots[slot] = undefined;
+    this.freeSlots.push(slot);
+  }
+
+  private finish(request: SimRequest, slot: number): void {
     this.accumulate();
     const { call } = this.config;
+    const crashes = this.crashes;
     if (call && !request.background && this.config.holdCoreWhileCalling) {
       call(request, (outcome) => {
+        if (crashes !== this.crashes) return;
         this.accumulate();
         this.busyCores--;
-        this.settle(request, outcome);
+        this.settle(request, outcome, slot);
         this.startNext();
       });
       return;
     }
     this.busyCores--;
     if (request.background) {
+      this.release(slot);
       this.onDone(request, "ok");
     } else if (call) {
       this.calling++;
       call(request, (outcome) => {
+        if (crashes !== this.crashes) return;
         this.accumulate();
         this.calling--;
-        this.settle(request, outcome);
+        this.settle(request, outcome, slot);
         // Without a limit on requests in progress, an answer frees nothing a waiting request needs.
         if (this.config.maxInProgress !== undefined) this.startNext();
       });
     } else {
+      this.release(slot);
       this.completed++;
       this.onDone(request, "ok");
     }
@@ -286,7 +346,8 @@ export class Server {
   }
 
   /** The called node answered: the request leaves the server with that outcome. */
-  private settle(request: SimRequest, outcome: Outcome): void {
+  private settle(request: SimRequest, outcome: Outcome, slot: number): void {
+    this.release(slot);
     if (outcome === "ok") this.completed++;
     else this.failed++;
     this.onDone(request, outcome);

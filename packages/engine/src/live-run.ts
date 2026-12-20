@@ -1,5 +1,5 @@
 import type { Design, Node } from "@sdi/schema";
-import { buildDesign, type CdnEdge, edgeHitRate } from "./build-design";
+import { type BuiltDesign, buildDesign, type CdnEdge, edgeHitRate } from "./build-design";
 import type { ExternalService } from "./external-service";
 import { Histogram } from "./histogram";
 import type { LruCache } from "./lru-cache";
@@ -41,8 +41,15 @@ export interface LiveNodeMetrics {
   /** External services only: calls per second not made because the breaker was open, and whether it is now. */
   skippedPerSecond?: number;
   breakerOpen?: boolean;
-  /** External services only: whether it is down now, answering no calls. */
+  /** External services and servers: whether it is down now, answering no calls or crashed. */
   down?: boolean;
+  /** Servers only, over the window: requests per second lost to a crash, inside it or sent to it while down. */
+  lostPerSecond?: number;
+  /**
+   * Load balancers only. Right now: the targets its health checks have taken out of rotation. Over the
+   * window, `rejectedPerSecond` counts requests it refused because no target was in rotation.
+   */
+  outOfRotation?: string[];
   /** Servers, databases and caches, over the window: average share of busy cores, from 0 to 1. */
   utilization?: number;
   /** Servers, databases and caches, right now: requests on a core and requests waiting for one. */
@@ -141,6 +148,8 @@ interface ServerReading {
   skipped?: number;
   /** External services only: calls requests could go without, and how many of them brought no answer. */
   optional?: { calls: number; without: number };
+  /** Servers only: requests lost to crashes. */
+  lost?: number;
 }
 
 /** Client-side results of one slice of simulated time. */
@@ -182,6 +191,7 @@ export class LiveRun {
   private readonly cdns: Map<string, CdnEdge>;
   private readonly gateways: Map<string, { passed: number; refused: number }>;
   private readonly externals: Map<string, ExternalService>;
+  private readonly balancers: BuiltDesign["balancers"];
   private readonly replications: Map<string, Replication>;
   private readonly shardings: Map<string, Sharding>;
   private readonly queues: Map<string, MessageQueue>;
@@ -225,6 +235,7 @@ export class LiveRun {
     this.cdns = built.cdns;
     this.gateways = built.gateways;
     this.externals = built.externals;
+    this.balancers = built.balancers;
     this.replications = built.replications;
     this.shardings = built.shardings;
     this.queues = built.queues;
@@ -272,13 +283,17 @@ export class LiveRun {
   }
 
   /**
-   * Takes an external service down, so it answers no calls, or brings it back, from the current simulated
-   * time on.
+   * Takes an external service down, so it answers no calls, or crashes a server, or brings either back,
+   * from the current simulated time on.
    */
   setOutage(nodeId: string, down: boolean): void {
-    const external = this.externals.get(nodeId);
-    if (!external) throw new Error(`"${nodeId}" is not an external service in this design`);
-    external.setDown(down);
+    const node = this.externals.get(nodeId) ?? (this.isServer(nodeId) ? this.servers.get(nodeId) : undefined);
+    if (!node) throw new Error(`"${nodeId}" is not an external service or server in this design`);
+    node.setDown(down);
+  }
+
+  private isServer(nodeId: string): boolean {
+    return this.design.nodes.some((node) => node.id === nodeId && node.type === "server");
   }
 
   /**
@@ -439,8 +454,18 @@ export class LiveRun {
             shardUtilization,
           };
         }
+        const balancer = this.balancers.get(node.id);
+        if (balancer) {
+          const start = first.servers.get(node.id)!;
+          return {
+            id: node.id,
+            type: node.type,
+            rejectedPerSecond: perSecond(balancer.refused - start.rejected),
+            outOfRotation: balancer.outOfRotation(),
+          };
+        }
         const server = this.servers.get(node.id);
-        if (node.type === "load_balancer" || !server) return { id: node.id, type: node.type };
+        if (!server) return { id: node.id, type: node.type };
         const stats = server.stats;
         const cache = this.caches.get(node.id);
         const start = first.servers.get(node.id)!;
@@ -466,7 +491,11 @@ export class LiveRun {
           utilization: covered === 0 ? 0 : busyShare(stats, start),
           inService: server.inService,
           queueLength: server.queueLength,
-          ...(node.type === "server" && { waitingOnCalls: server.waitingOnCalls }),
+          ...(node.type === "server" && {
+            waitingOnCalls: server.waitingOnCalls,
+            down: server.isDown,
+            lostPerSecond: perSecond(stats.lost - start.lost!),
+          }),
           ...((node.type === "server" || node.type === "worker") && {
             failedPerSecond: perSecond(stats.failed - start.failed),
           }),
@@ -529,7 +558,7 @@ export class LiveRun {
   private startBucket(): void {
     const servers = new Map<string, ServerReading>();
     for (const [id, server] of this.servers) {
-      const { completed, rejected, failed, busyCoreMicros, capacityMicros } = server.stats;
+      const { completed, rejected, failed, lost, busyCoreMicros, capacityMicros } = server.stats;
       const cache = this.caches.get(id);
       const hits = cache?.hits ?? 0;
       const misses = cache?.misses ?? 0;
@@ -543,11 +572,23 @@ export class LiveRun {
         hits,
         misses,
         replicas,
+        lost,
       });
     }
     for (const [id, sharding] of this.shardings) {
       sharding.totals.forEach((shard, i) => {
         servers.set(`${id}#shard-${i + 1}`, { ...shard, failed: 0, hits: 0, misses: 0 });
+      });
+    }
+    for (const [id, balancer] of this.balancers) {
+      servers.set(id, {
+        completed: 0,
+        rejected: balancer.refused,
+        failed: 0,
+        busyCoreMicros: 0,
+        capacityMicros: 0,
+        hits: 0,
+        misses: 0,
       });
     }
     for (const [id, gateway] of this.gateways) {

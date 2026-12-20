@@ -1,0 +1,6 @@
+{
+  "name": "Server crash",
+  "durationSeconds": 60,
+  "warmupSeconds": 5,
+  "outages": [{ "node": "api-1", "atSeconds": 20, "durationSeconds": 20 }]
+}

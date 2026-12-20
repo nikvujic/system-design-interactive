@@ -19,7 +19,7 @@ export interface RunOptions {
   warmupSeconds?: number;
   /** How the clients' traffic changes during the run (a scenario's events). Default: none. */
   traffic?: readonly TrafficEvent[];
-  /** When external services are down (a scenario's outages). Default: never. */
+  /** When external services are down and servers crashed (a scenario's outages). Default: never. */
   outages?: readonly Outage[];
 }
 
@@ -36,7 +36,8 @@ export interface NodeResult {
   type: Node["type"];
   /**
    * Servers, databases and caches: requests answered and turned away, utilization and average requests
-   * inside. External services: calls answered, and calls refused by the rate limit.
+   * inside. External services: calls answered, and calls refused by the rate limit. Load balancers:
+   * requests refused because no target was in rotation.
    */
   completed?: number;
   rejected?: number;
@@ -51,6 +52,8 @@ export interface NodeResult {
   optional?: boolean;
   /** Caches only: share of lookups that found their item, from 0 to 1. */
   hitRate?: number;
+  /** Servers only: requests lost to crashes, inside when it went down or sent to it while down. */
+  lost?: number;
   /**
    * Databases with read replicas only: the replicas together (reads answered, reads refused, average
    * share of busy cores), and the share of their reads that returned out-of-date data.
@@ -164,6 +167,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     cdns,
     gateways,
     externals,
+    balancers,
     replications,
     shardings,
     queues,
@@ -187,12 +191,12 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     sim.schedule(step.atMicros, () => sources.get(step.clients)?.setRate(step.requestsPerSecond));
   }
 
-  // Ends first: where one outage follows another at once, the service must stay down.
+  // Ends first: where one outage follows another at once, the node must stay down.
   const outages = options.outages ?? [];
+  const setDown = (node: string, down: boolean) => (externals.get(node) ?? servers.get(node))?.setDown(down);
   for (const { node, atSeconds, durationSeconds } of outages)
-    sim.schedule(seconds(atSeconds + durationSeconds), () => externals.get(node)?.setDown(false));
-  for (const { node, atSeconds } of outages)
-    sim.schedule(seconds(atSeconds), () => externals.get(node)?.setDown(true));
+    sim.schedule(seconds(atSeconds + durationSeconds), () => setDown(node, false));
+  for (const { node, atSeconds } of outages) sim.schedule(seconds(atSeconds), () => setDown(node, true));
 
   sim.run(seconds(options.durationSeconds));
   // A request still waiting to retry has failed every try so far; it counts as failed, so a design
@@ -244,6 +248,8 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
           shards,
         };
       }
+      const balancer = balancers.get(node.id);
+      if (balancer) return { id: node.id, type: node.type, rejected: balancer.refused };
       const gateway = gateways.get(node.id);
       if (gateway)
         return { id: node.id, type: node.type, completed: gateway.passed, rejected: gateway.refused };
@@ -282,6 +288,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
         rejected: stats.rejected,
         utilization: stats.utilization,
         averageInFlight: stats.averageInFlight,
+        ...(node.type === "server" && { lost: stats.lost }),
         ...(cache && { hitRate: hitRate(cache.hits, cache.misses) }),
         ...(replication &&
           replicas && {

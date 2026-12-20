@@ -134,10 +134,11 @@ describe("outages", () => {
     return result.ok ? [] : result.errors;
   };
 
-  it("name an external service of the design", () => {
+  it("name an external service or a server of the design", () => {
     expect(errors([{ node: "payments", atSeconds: 20, durationSeconds: 20 }])).toEqual([]);
-    expect(errors([{ node: "api", atSeconds: 20, durationSeconds: 20 }])).toEqual([
-      'outages[0].node: "api" is not an external service of the design',
+    expect(errors([{ node: "api", atSeconds: 20, durationSeconds: 20 }])).toEqual([]);
+    expect(errors([{ node: "users", atSeconds: 20, durationSeconds: 20 }])).toEqual([
+      'outages[0].node: "users" is not an external service or server of the design',
     ]);
   });
 

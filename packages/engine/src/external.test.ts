@@ -309,7 +309,7 @@ describe("an outage of the service", () => {
     live.advance(seconds(5));
     expect(service()).toMatchObject({ down: false, failedPerSecond: 0 });
     expect(live.metrics(2).wentWithoutShare).toBe(0);
-    expect(() => live.setOutage("api", true)).toThrow();
+    expect(() => live.setOutage("users", true)).toThrow();
   });
 });
 

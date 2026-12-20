@@ -41,6 +41,14 @@ describe("quickSetting", () => {
   });
 
   it("offers no step for load balancers", () => {
-    expect(quickSetting({ id: "lb", type: "load_balancer", algorithm: "round_robin" })).toBeUndefined();
+    expect(
+      quickSetting({
+        id: "lb",
+        type: "load_balancer",
+        algorithm: "round_robin",
+        healthCheckIntervalMs: 0,
+        unhealthyAfter: 2,
+      }),
+    ).toBeUndefined();
   });
 });

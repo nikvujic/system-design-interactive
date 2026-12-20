@@ -22,7 +22,10 @@ export function formatResult({ file, design, scenario, run, seed, wallMs }: Repo
   lines.push(`Design      ${file} (${design.nodes.length} nodes, ${design.edges.length} connections)`);
   if (scenario) {
     const changes = scenario.events.length;
-    lines.push(`Scenario    ${scenario.name} (${changes} traffic ${changes === 1 ? "change" : "changes"})`);
+    const outages = scenario.outages.length;
+    const parts = [`${changes} traffic ${changes === 1 ? "change" : "changes"}`];
+    if (outages > 0) parts.push(`${outages} ${outages === 1 ? "outage" : "outages"}`);
+    lines.push(`Scenario    ${scenario.name} (${parts.join(", ")})`);
   }
   lines.push(
     `Run         ${run.durationSeconds} s simulated, first ${run.warmupSeconds} s excluded as warm-up, ` +
@@ -106,6 +109,13 @@ export function formatResult({ file, design, scenario, run, seed, wallMs }: Repo
       lines.push(
         `Stale reads ${node.id}: ${decimal(node.staleReadShare! * 100, 2)}% of replica reads returned out-of-date data`,
       );
+    }
+  }
+  const crashed = run.nodes.filter((node) => (node.lost ?? 0) > 0);
+  if (crashed.length > 0) {
+    lines.push("");
+    for (const node of crashed) {
+      lines.push(`Lost        ${node.id}: ${integer(node.lost!)} requests lost to a crash`);
     }
   }
   if (run.nodes.some((node) => node.optional)) {

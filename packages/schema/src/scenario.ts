@@ -15,8 +15,9 @@ export const TrafficEventSchema = z.object({
 });
 
 /**
- * A time during which an external service answers no calls. Calls made meanwhile wait until it is back,
- * or until their callers give up.
+ * A time during which an external service answers no calls, or a server is crashed. Calls made to a
+ * service meanwhile wait until it is back, or until their callers give up. A crashed server loses the
+ * requests inside it and refuses new ones until it is back.
  */
 export const OutageSchema = z.object({
   node: z.string().min(1),
@@ -34,7 +35,7 @@ const AFTER_OUTAGE_SECONDS = 5;
 /**
  * A script over simulated time: how long a run lasts, how much of the start is left out of the
  * results while the system fills up, how the traffic changes along the way, and which external services
- * go down. The design's own request rates apply until the first event.
+ * and servers go down. The design's own request rates apply until the first event.
  */
 export const ScenarioSchema = z
   .object({
@@ -112,7 +113,7 @@ export type ScenarioParseResult = { ok: true; scenario: Scenario } | { ok: false
 
 /**
  * Validates untrusted input as a scenario for `design`: the scenario's own rules, and that every
- * event that names a clients node, and every outage of an external service, names one of the design's.
+ * event that names a clients node, and every outage, of an external service or a server, names one of the design's.
  */
 export function parseScenario(input: unknown, design: Design): ScenarioParseResult {
   const result = ScenarioSchema.safeParse(input);
@@ -128,12 +129,14 @@ export function parseScenario(input: unknown, design: Design): ScenarioParseResu
       ? [`events[${i}].clients: "${event.clients}" is not a clients node of the design`]
       : [],
   );
-  const services = new Set(
-    design.nodes.filter((node) => node.type === "external_service").map((node) => node.id),
+  const canGoDown = new Set(
+    design.nodes
+      .filter((node) => node.type === "external_service" || node.type === "server")
+      .map((node) => node.id),
   );
   result.data.outages.forEach((outage, i) => {
-    if (!services.has(outage.node))
-      errors.push(`outages[${i}].node: "${outage.node}" is not an external service of the design`);
+    if (!canGoDown.has(outage.node))
+      errors.push(`outages[${i}].node: "${outage.node}" is not an external service or server of the design`);
   });
   return errors.length > 0 ? { ok: false, errors } : { ok: true, scenario: result.data };
 }
