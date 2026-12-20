@@ -1,5 +1,6 @@
 import { type Design, parseDesign } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
+import { findBottleneck } from "./bottleneck";
 import { LiveRun } from "./live-run";
 import { runDesign } from "./run-design";
 import { seconds } from "./time";
@@ -148,9 +149,11 @@ describe("a call the request can go without", () => {
     expect(result.latency!.p50Ms).toBeCloseTo(102, 0);
   });
 
-  it("is not reported as trouble", () => {
-    expect(payments(checkout(300, extra)).failed).toBeUndefined();
-    expect(payments(checkout(300, { failureShare: 1 })).failed).toBeGreaterThan(0);
+  it("is counted, but not blamed for holding the design back", () => {
+    const without = run(checkout(300, extra));
+    expect(without.nodes.find((node) => node.id === "payments")!.failed).toBeGreaterThan(0);
+    expect(findBottleneck(without)).toBeUndefined();
+    expect(findBottleneck(run(checkout(300, { failureShare: 1 })))).toMatchObject({ nodeId: "payments" });
   });
 });
 
@@ -173,6 +176,10 @@ describe("a circuit breaker", () => {
     expect(last.failedPerSecond).toBeGreaterThan(0.8);
     expect(last.failedPerSecond).toBeLessThan(1);
     expect(last.skippedPerSecond).toBeGreaterThan(90);
+    // Skipped calls never travel, so the connection carries only the tries.
+    expect(
+      failedCalls.metrics(10).edges.find((edge) => edge.to === "payments")!.requestsPerSecond,
+    ).toBeLessThan(1);
   });
 
   it("goes back to calling once the service works again", () => {
@@ -185,6 +192,22 @@ describe("a circuit breaker", () => {
     expect(node.breakerOpen).toBe(false);
     expect(node.skippedPerSecond).toBe(0);
     expect(live.metrics(4).errorRate).toBe(0);
+  });
+
+  it("is not opened again by old calls that time out after the service recovered", () => {
+    const hanging = { responseTime: { kind: "constant", ms: 60_000 }, timeoutMs: 10_000, ...breaker };
+    const live = new LiveRun(checkout(300, hanging), { seed: 1 });
+    // It opens at about 10 s, with some 3,000 calls still out that time out over the next 10 s.
+    live.advance(seconds(10.5));
+    expect(live.metrics(0.25).nodes.find((n) => n.id === "payments")!.breakerOpen).toBe(true);
+    live.retune(checkout(300, { ...hanging, responseTime: { kind: "constant", ms: 50 } }));
+    live.advance(seconds(2));
+    for (let i = 0; i < 12; i++) {
+      live.advance(seconds(0.5));
+      const node = live.metrics(0.5).nodes.find((n) => n.id === "payments")!;
+      expect(node.breakerOpen).toBe(false);
+      expect(node.skippedPerSecond).toBe(0);
+    }
   });
 
   it("stays closed for failures that are not in a row", () => {

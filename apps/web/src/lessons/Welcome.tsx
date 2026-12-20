@@ -1,6 +1,6 @@
 import { LESSONS, PROBLEMS } from "@sdi/content";
 import type { Design } from "@sdi/schema";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { twoServers } from "../examples";
 import { isFirstVisit, useWorkspaceStore } from "../problems/workspace-store";
 import { Icon } from "../ui/Icon";
@@ -20,13 +20,24 @@ export function useGreeting(design: Design): boolean {
 }
 
 /**
- * Greets a first visit over the sandbox's example, with the ways to begin. Only its buttons take the
- * pointer, so components can be dropped on the canvas through it.
+ * Greets a first visit over the sandbox's example, with the ways to begin. While a
+ * component is being dragged, the pointer goes through it, so it can be dropped on the canvas behind.
  */
 export function Welcome() {
   const { openLesson, openProblem, dismissWelcome } = useWorkspaceStore.getState();
+  const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    const start = () => setDragging(true);
+    const end = () => setDragging(false);
+    window.addEventListener("dragstart", start);
+    window.addEventListener("dragend", end);
+    return () => {
+      window.removeEventListener("dragstart", start);
+      window.removeEventListener("dragend", end);
+    };
+  }, []);
   return (
-    <section className="welcome" aria-labelledby="welcome-title">
+    <section className={dragging ? "welcome letting-through" : "welcome"} aria-labelledby="welcome-title">
       <h2 id="welcome-title" className="brief-title">
         Learn system design by building
       </h2>

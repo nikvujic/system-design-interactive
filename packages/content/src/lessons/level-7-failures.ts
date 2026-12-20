@@ -624,8 +624,34 @@ On the diagram, a service is called 10 times a second and hangs for 10 seconds. 
         },
       },
       {
+        title: "Separate compartments",
+        body: `Ships are divided into watertight compartments, or bulkheads, so one leak does not sink the ship. Services do the same with their resources.`,
+        question: {
+          prompt: "Why give calls to each dependency their own limited pool of connections or threads?",
+          options: [
+            {
+              text: "A slow dependency can then only use up its own pool, while calls to every other dependency keep working.",
+              correct: true,
+              explanation:
+                "With one shared pool, a single slow dependency can hold every connection. Separate pools are called bulkheads, after the ship compartments.",
+            },
+            {
+              text: "It makes each call faster.",
+              correct: false,
+              explanation: "Calls are no faster; the point is that one dependency's trouble stays contained.",
+            },
+            {
+              text: "It removes the need for timeouts.",
+              correct: false,
+              explanation:
+                "Timeouts are still needed so the calls inside each pool give up; bulkheads limit how much a slow dependency can take.",
+            },
+          ],
+        },
+      },
+      {
         title: "Soft, but still slow",
-        body: `This shop does what you just read: its product pages go without recommendations when the service does not answer within a second. The recommendations service has now stopped answering altogether. The server can have 100 requests open at once.`,
+        body: `This shop fails softly: its product pages go without recommendations when the service does not answer within a second. The recommendations service has now stopped answering altogether. The server can have 100 requests open at once.`,
         design: hangingExtra(0),
         task: {
           instruction: "Press play and watch the shop's server.",
@@ -654,32 +680,6 @@ On the diagram, a service is called 10 times a second and hangs for 10 seconds. 
           },
           feedback: `The pages are whole except for the extra, and as fast as ever. The server now makes one call every few seconds instead of hundreds. All three parts were needed: the timeout to notice, going without to survive, and the breaker to stop paying for it. To see it recover, set the response time to 50 ms: within a few seconds the recommendations are back.`,
           example: hangingExtra(20),
-        },
-      },
-      {
-        title: "Separate compartments",
-        body: `Ships are divided into watertight compartments, or bulkheads, so one leak does not sink the ship. Services do the same with their resources.`,
-        question: {
-          prompt: "Why give calls to each dependency their own limited pool of connections or threads?",
-          options: [
-            {
-              text: "A slow dependency can then only use up its own pool, while calls to every other dependency keep working.",
-              correct: true,
-              explanation:
-                "With one shared pool, a single slow dependency can hold every connection. Separate pools are called bulkheads, after the ship compartments.",
-            },
-            {
-              text: "It makes each call faster.",
-              correct: false,
-              explanation: "Calls are no faster; the point is that one dependency's trouble stays contained.",
-            },
-            {
-              text: "It removes the need for timeouts.",
-              correct: false,
-              explanation:
-                "Timeouts are still needed so the calls inside each pool give up; bulkheads limit how much a slow dependency can take.",
-            },
-          ],
         },
       },
     ],

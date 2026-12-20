@@ -38,6 +38,8 @@ export class ExternalService {
   private openUntil: Micros | undefined;
   /** Whether that one call is on its way. */
   private trying = false;
+  /** Goes up whenever the breaker opens or closes, so results of calls made before that are told apart. */
+  private period = 0;
 
   constructor(
     private readonly sim: Simulation,
@@ -54,23 +56,33 @@ export class ExternalService {
     return this.openUntil !== undefined;
   }
 
+  /** What a request gets when its call does not work. */
+  private get without(): Outcome {
+    return this.config.onFailure === "go_without" ? "ok" : "rejected";
+  }
+
+  /**
+   * Asked by a caller before it makes a call: the outcome for its request if the open breaker keeps it
+   * from calling, or `undefined` if it should call now. Nothing travels for a skipped call.
+   */
+  skipCall(): Outcome | undefined {
+    if (this.openUntil === undefined) return undefined;
+    if (!this.trying && this.sim.now >= this.openUntil) {
+      this.trying = true;
+      return undefined;
+    }
+    this.counts.skipped++;
+    return this.without;
+  }
+
   receive(request: SimRequest): void {
-    const { responseTime, rateLimitPerSecond, failureShare, timeoutMs, onFailure } = this.config;
+    const { responseTime, rateLimitPerSecond, failureShare, timeoutMs } = this.config;
     // Kept now: the request's `reply` belongs to whichever node it waits for.
     const reply = request.reply!;
-    const without: Outcome = onFailure === "go_without" ? "ok" : "rejected";
-    if (this.openUntil !== undefined) {
-      if (this.trying || this.sim.now < this.openUntil) {
-        this.counts.skipped++;
-        reply(without);
-        return;
-      }
-      this.trying = true;
-    }
-    const isTry = this.trying;
+    const { without, period } = this;
     if (rateLimitPerSecond > 0 && !this.bucket.take(this.sim.now)) {
       this.counts.refused++;
-      this.learn(false, isTry);
+      this.learn(false, period);
       reply(without);
       return;
     }
@@ -81,7 +93,7 @@ export class ExternalService {
       const ok = !fails && !tooSlow;
       if (ok) this.counts.answered++;
       else this.counts.failed++;
-      this.learn(ok, isTry);
+      this.learn(ok, period);
       reply(ok ? "ok" : without);
     });
   }
@@ -94,13 +106,15 @@ export class ExternalService {
     if (config.breakerFailures === 0) this.close();
   }
 
-  /** Takes a call's result into account for the breaker; `isTry` marks the one call let through an open one. */
-  private learn(ok: boolean, isTry: boolean): void {
+  /**
+   * Takes a call's result into account for the breaker. Calls from an earlier period say nothing about now:
+   * timeouts of calls made before the breaker opened can still come in after it closed again.
+   */
+  private learn(ok: boolean, period: number): void {
     const { breakerFailures, breakerOpenMs } = this.config;
-    if (breakerFailures === 0) return;
+    if (breakerFailures === 0 || period !== this.period) return;
     if (this.openUntil !== undefined) {
-      // Only the try decides; calls made before the breaker opened may still come back.
-      if (!isTry) return;
+      // While it is open, only the one call let through is made.
       if (ok) this.close();
       else {
         this.trying = false;
@@ -109,10 +123,14 @@ export class ExternalService {
       return;
     }
     this.failuresInARow = ok ? 0 : this.failuresInARow + 1;
-    if (this.failuresInARow >= breakerFailures) this.openUntil = this.sim.now + ms(breakerOpenMs);
+    if (this.failuresInARow >= breakerFailures) {
+      this.openUntil = this.sim.now + ms(breakerOpenMs);
+      this.period++;
+    }
   }
 
   private close(): void {
+    this.period++;
     this.openUntil = undefined;
     this.trying = false;
     this.failuresInARow = 0;

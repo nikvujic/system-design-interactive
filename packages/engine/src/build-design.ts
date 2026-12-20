@@ -232,9 +232,15 @@ export function buildDesign(
     const data = dataCallFrom(id);
     const externalEdge = edgeTo(id, "external_service");
     if (externalEdge === undefined) return data;
-    if (!data) return (request, reply) => ask(externalEdge, request, reply);
+    const serviceId = design.edges[externalEdge]!.to;
+    const call = (request: SimRequest, reply: (outcome: Outcome) => void) => {
+      const skipped = externals.get(serviceId)!.skipCall();
+      if (skipped === undefined) ask(externalEdge, request, reply);
+      else reply(skipped);
+    };
+    if (!data) return call;
     return (request, reply) =>
-      ask(externalEdge, request, (outcome) => (outcome === "ok" ? data(request, reply) : reply(outcome)));
+      call(request, (outcome) => (outcome === "ok" ? data(request, reply) : reply(outcome)));
   };
   /** The database and cache calls a server or worker makes, following cache-aside with a cache. */
   const dataCallFrom = (id: string): ServerConfig["call"] => {

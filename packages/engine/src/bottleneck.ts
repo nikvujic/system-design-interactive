@@ -8,6 +8,8 @@ export interface NodeLoad {
   rejected?: number;
   /** An external service's calls that failed or took longer than their callers wait. */
   failed?: number;
+  /** Set when requests carry on without this node's answer, so it cannot hold the design back. */
+  optional?: boolean;
   /** A database's read replicas, which count as part of the database. */
   replicas?: { rejected: number; utilization: number };
 }
@@ -38,7 +40,8 @@ const BUSY = 0.7;
  * or follow a slow database back to the servers waiting on it.
  */
 export function findBottleneck(run: { nodes: readonly NodeLoad[] }): Bottleneck | undefined {
-  const loads = run.nodes
+  const needed = run.nodes.filter((node) => !node.optional);
+  const loads = needed
     // A node with no cores to be busy, such as an API gateway, still counts when it refuses requests.
     .filter((node) => node.utilization !== undefined || (node.rejected ?? 0) > 0)
     .map((node) => ({
@@ -56,7 +59,7 @@ export function findBottleneck(run: { nodes: readonly NodeLoad[] }): Bottleneck 
   if (rejecting && rejecting.rejected > 0) return { ...rejecting, kind: "rejecting" };
   const busiest = most("utilization");
   if (busiest && busiest.utilization >= SATURATED) return { ...busiest, kind: "saturated" };
-  const failing = run.nodes.reduce<NodeLoad | undefined>(
+  const failing = needed.reduce<NodeLoad | undefined>(
     (worst, node) => ((node.failed ?? 0) > (worst?.failed ?? 0) ? node : worst),
     undefined,
   );
