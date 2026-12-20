@@ -7,6 +7,7 @@ import {
   hangingProvider,
   retrying,
   timeoutQueue,
+  twoRegions,
 } from "./designs";
 
 /** Level 7: When things fail. */
@@ -1323,6 +1324,70 @@ Pick the asynchronous standby, then try both lags.`,
               correct: false,
               explanation:
                 "It loses about as much: the writes made in the failed region that had not been copied yet.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Lose a region",
+        body: `This design has two regions behind a DNS that sends everyone to east while east passes its checks, every 5 seconds. Users' devices keep the DNS answer for its [[dnsTtl|time to live]], here 300 seconds.`,
+        design: twoRegions(300),
+        task: {
+          instruction:
+            "Press play. Then crash east-1 and east-2: select each and press Crash it in the Inspect tab. Watch the DNS and the error rate.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "outage", node: "east-1" },
+              { kind: "outage", node: "east-2" },
+              { kind: "metric", metric: "errorRate", above: 0.5 },
+            ],
+          },
+          feedback: `Within ten seconds the DNS sends new answers to west. Errors fall only slowly: two minutes later, about three in five requests still fail, because most devices still have the answer that says east. They ask again only when it runs out, spread over five minutes.`,
+        },
+      },
+      {
+        title: "A shorter time to live",
+        body: `The TTL decides how long a switch takes to reach everyone. Records that may need to fail over are often given 30 to 60 seconds.`,
+        task: {
+          instruction:
+            'Select the DNS and set "Time to live" to 30 s. Crash east-1 and east-2 again if they are not down, and wait about 40 seconds.',
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "dns", field: "ttlSeconds", atMost: 60 },
+              { kind: "outage", node: "east-1" },
+              { kind: "outage", node: "east-2" },
+              { kind: "runFor", seconds: 45 },
+              { kind: "metric", metric: "errorRate", below: 0.01 },
+            ],
+          },
+          feedback: `The switch still takes up to ten seconds, and then 30 for the cached answers to run out: about 40 seconds from the crash to no errors, instead of over five minutes. Bring east back, and users return to it the same way after it passes a check.`,
+          example: twoRegions(30),
+        },
+      },
+      {
+        title: "Why not a TTL of zero?",
+        body: `Zero would move every user at the next request.`,
+        question: {
+          prompt: "Why do services not set the TTL to zero?",
+          options: [
+            {
+              text: "Every request would need a lookup first, adding latency and load, and many resolvers keep answers for a minimum time anyway.",
+              correct: true,
+              explanation:
+                "A lookup can take tens of milliseconds. Some providers and devices also ignore very short TTLs. A short TTL is a trade between failing over quickly and looking up often.",
+            },
+            {
+              text: "A TTL of zero is not allowed.",
+              correct: false,
+              explanation: "It is allowed; the cost is in lookups, and in resolvers that do not respect it.",
+            },
+            {
+              text: "It would make the health checks slower.",
+              correct: false,
+              explanation:
+                "The checks run on their own schedule. The TTL only decides how long users keep an answer.",
             },
           ],
         },

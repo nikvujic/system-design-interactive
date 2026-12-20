@@ -58,9 +58,9 @@ export type Condition =
     }
   /**
    * Some external service or server is down now, as its "Take it down" or "Crash it" button makes it; with
-   * `type`, one of that type.
+   * `type`, one of that type, and with `node`, that node.
    */
-  | { kind: "outage"; type?: "external_service" | "server" }
+  | { kind: "outage"; type?: "external_service" | "server"; node?: string }
   /** Every condition listed holds. */
   | { kind: "all"; conditions: Condition[] };
 
@@ -110,7 +110,11 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
       ]),
       ...Bounds,
     }),
-    z.object({ kind: z.literal("outage"), type: z.enum(["external_service", "server"]).optional() }),
+    z.object({
+      kind: z.literal("outage"),
+      type: z.enum(["external_service", "server"]).optional(),
+      node: z.string().min(1).optional(),
+    }),
     z.object({ kind: z.literal("all"), conditions: z.array(ConditionSchema).min(1) }),
   ]),
 );

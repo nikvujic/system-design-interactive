@@ -298,6 +298,35 @@ export const scalingGroup = (rate: number, settings: object = {}) =>
     [edge("users", "web")],
   );
 
+/**
+ * Users -> DNS -> two regions, east first, each a load balancer with health checks in front of two
+ * servers. The DNS checks every 5 seconds and switches after two failed checks.
+ */
+export const twoRegions = (ttlSeconds: number) => {
+  const region = (name: string) => [
+    { ...loadBalancer(), id: `lb-${name}`, healthCheckIntervalMs: 1000 },
+    server(`${name}-1`, 4),
+    server(`${name}-2`, 4),
+  ];
+  return design(
+    [
+      { ...clients(1000), writeShare: 0 },
+      { id: "dns", type: "dns", healthCheckIntervalMs: 5000, unhealthyAfter: 2, ttlSeconds },
+      ...region("east"),
+      ...region("west"),
+    ],
+    [
+      edge("users", "dns"),
+      edge("dns", "lb-east"),
+      edge("dns", "lb-west"),
+      edge("lb-east", "east-1"),
+      edge("lb-east", "east-2"),
+      edge("lb-west", "west-1"),
+      edge("lb-west", "west-2"),
+    ],
+  );
+};
+
 export const cache = (capacityItems: number) => ({
   id: "cache",
   type: "cache" as const,

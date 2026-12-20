@@ -102,7 +102,10 @@ export function conditionMet(
     case "outage":
       return (
         metrics?.nodes.some(
-          (node) => node.down === true && (condition.type === undefined || node.type === condition.type),
+          (node) =>
+            node.down === true &&
+            (condition.type === undefined || node.type === condition.type) &&
+            (condition.node === undefined || node.id === condition.node),
         ) ?? false
       );
     case "all":
