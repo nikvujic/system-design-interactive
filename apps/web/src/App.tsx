@@ -21,18 +21,12 @@ import {
   TaskBanner,
 } from "./lessons/LessonPanel";
 import { useCurrentStep } from "./lessons/use-lesson-step";
-import { Welcome } from "./lessons/Welcome";
+import { useGreeting, Welcome } from "./lessons/Welcome";
 import { keepsLocks, keepsName, nodeLock } from "./problems/locks";
 import { ProblemList, ProblemPanel } from "./problems/ProblemPanel";
 import { ResultSheet } from "./problems/ResultSheet";
 import { useCheck } from "./problems/use-check";
-import {
-  findProblem,
-  isFirstVisit,
-  useOpenLesson,
-  useOpenProblem,
-  useWorkspaceStore,
-} from "./problems/workspace-store";
+import { findProblem, useOpenLesson, useOpenProblem, useWorkspaceStore } from "./problems/workspace-store";
 import { useSimulation } from "./simulation/use-simulation";
 import { Icon } from "./ui/Icon";
 import { useLayoutStore } from "./ui/layout-store";
@@ -96,7 +90,7 @@ export function App() {
   const problem = useOpenProblem();
   const openLesson = useOpenLesson();
   const choosing = useWorkspaceStore((state) => state.choosing);
-  const firstVisit = useWorkspaceStore(isFirstVisit);
+  const greeting = useGreeting(design);
   const check = useCheck();
   const solving = problem && !choosing ? problem : undefined;
   const learning = openLesson && !choosing ? openLesson : undefined;
@@ -218,7 +212,7 @@ export function App() {
                 </div>
               )}
               <div className="canvas-overlays">
-                {firstVisit && <Welcome />}
+                {greeting && <Welcome />}
                 {solving && (
                   <span className="canvas-tag">
                     <Icon name="lock" small /> Practice run · nodes marked "Set by problem" stay as they are

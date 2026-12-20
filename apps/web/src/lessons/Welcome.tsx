@@ -1,10 +1,27 @@
 import { LESSONS, PROBLEMS } from "@sdi/content";
-import { useWorkspaceStore } from "../problems/workspace-store";
+import type { Design } from "@sdi/schema";
+import { useEffect } from "react";
+import { twoServers } from "../examples";
+import { isFirstVisit, useWorkspaceStore } from "../problems/workspace-store";
 import { Icon } from "../ui/Icon";
 
 /**
- * Greets a first visit over the sandbox's example, with the ways to begin. It goes away for good once
- * the visitor picks one, and does not block the canvas behind it.
+ * Whether to show the greeting: on a first visit, while the design is still the untouched example. Any
+ * change to it, or a design of their own from an earlier visit, means they have begun, for good.
+ */
+export function useGreeting(design: Design): boolean {
+  const firstVisit = useWorkspaceStore(isFirstVisit);
+  // A reloaded example is an equal copy, not the same object.
+  const untouched = design === twoServers || JSON.stringify(design) === JSON.stringify(twoServers);
+  useEffect(() => {
+    if (firstVisit && !untouched) useWorkspaceStore.getState().dismissWelcome();
+  }, [firstVisit, untouched]);
+  return firstVisit && untouched;
+}
+
+/**
+ * Greets a first visit over the sandbox's example, with the ways to begin. Only its buttons take the
+ * pointer, so components can be dropped on the canvas through it.
  */
 export function Welcome() {
   const { openLesson, openProblem, dismissWelcome } = useWorkspaceStore.getState();

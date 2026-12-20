@@ -260,6 +260,7 @@
 }
 
 .welcome {
+  pointer-events: none;
   max-width: min(440px, 100%);
   padding: var(--space-4);
   border: 1px solid var(--line);
@@ -272,6 +273,10 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   margin: var(--space-3) 0;
+}
+
+.welcome button {
+  pointer-events: auto;
 }
 
 .welcome .hint {
