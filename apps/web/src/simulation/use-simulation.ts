@@ -22,6 +22,13 @@ export interface SimulationState {
   setSpeed(speed: number): void;
   /** Changes a clients node's traffic in the running simulation only, such as while a slider is dragged. */
   setRequestsPerSecond(nodeId: string, requestsPerSecond: number): void;
+  /**
+   * Takes an external service down in the simulation, or brings it back. It stays down when a change to the
+   * design starts a new run, until it is brought back or the run is restarted.
+   */
+  setOutage(nodeId: string, down: boolean): void;
+  /** Brings every service back. */
+  endOutages(): void;
 }
 
 /**
@@ -47,6 +54,8 @@ export function useSimulation(
   const [speed, setSpeedState] = useState(1);
   // Read when a new run starts, without making the run depend on them.
   const continueRun = useRef({ playing: false, speed: 1 });
+  /** The external services taken down by hand. */
+  const outages = useRef(new Set<string>());
   const currentRates = useRef(rates);
   currentRates.current = rates;
   const [error, setError] = useState<string>();
@@ -89,6 +98,11 @@ export function useSimulation(
     instance.postMessage(loadMessage(design, seed, currentRates.current));
     // Loading resets the worker to normal speed; the speed shown in the dock carries over.
     instance.postMessage({ type: "setSpeed", speed: continueRun.current.speed } satisfies ToWorker);
+    for (const nodeId of outages.current) {
+      if (design.nodes.some((node) => node.id === nodeId && node.type === "external_service"))
+        instance.postMessage({ type: "setOutage", nodeId, down: true } satisfies ToWorker);
+      else outages.current.delete(nodeId);
+    }
     if (continueRun.current.playing) instance.postMessage({ type: "play" } satisfies ToWorker);
     worker.current = instance;
     return () => {
@@ -116,6 +130,11 @@ export function useSimulation(
   }, [rates]);
 
   const send = (message: ToWorker) => worker.current?.postMessage(message);
+  const setOutage = (nodeId: string, down: boolean) => {
+    if (down) outages.current.add(nodeId);
+    else outages.current.delete(nodeId);
+    send({ type: "setOutage", nodeId, down });
+  };
   return {
     metrics,
     playing,
@@ -133,6 +152,7 @@ export function useSimulation(
       setError(undefined);
       setSpeedState(1);
       continueRun.current = { playing: false, speed: 1 };
+      outages.current.clear();
       history.clear();
       if (design) send(loadMessage(design, seed, currentRates.current));
     },
@@ -143,6 +163,10 @@ export function useSimulation(
     },
     setRequestsPerSecond: (nodeId, requestsPerSecond) =>
       send({ type: "setRequestsPerSecond", nodeId, requestsPerSecond }),
+    setOutage,
+    endOutages: () => {
+      for (const nodeId of [...outages.current]) setOutage(nodeId, false);
+    },
   };
 }
 

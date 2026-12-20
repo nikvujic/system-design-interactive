@@ -15,6 +15,8 @@ export type ToWorker =
   /** Simulated seconds per wall-clock second: 1 is real time, 10 is ten times faster. */
   | { type: "setSpeed"; speed: number }
   | { type: "setRequestsPerSecond"; nodeId: string; requestsPerSecond: number }
+  /** Take an external service down, so it answers no calls, or bring it back. */
+  | { type: "setOutage"; nodeId: string; down: boolean }
   /**
    * Apply a design whose structure matches the current run's (`structureKey`) to that run, keeping
    * its time, requests, queues and caches. Only settings such as cores or a cache's size differ.

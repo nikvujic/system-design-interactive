@@ -45,6 +45,7 @@ describe("parseScenario", () => {
           { atSeconds: 30, requestsPerSecond: 8000, rampSeconds: 5 },
           { atSeconds: 60, clients: "users", requestsPerSecond: 2000, rampSeconds: 0 },
         ],
+        outages: [],
       },
     });
   });
@@ -114,5 +115,36 @@ describe("ramps", () => {
       design,
     );
     expect(result.ok).toBe(false);
+  });
+});
+
+describe("outages", () => {
+  const withService = {
+    ...design,
+    nodes: [
+      ...design.nodes,
+      { id: "payments", type: "external_service", responseTime: { kind: "constant", ms: 50 } },
+    ],
+    edges: [...design.edges, { from: "api", to: "payments" }],
+  };
+  const parsed = parseDesign(withService);
+  if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
+  const errors = (outages: object[]) => {
+    const result = parseScenario({ name: "Outage", durationSeconds: 60, outages }, parsed.design);
+    return result.ok ? [] : result.errors;
+  };
+
+  it("name an external service of the design", () => {
+    expect(errors([{ node: "payments", atSeconds: 20, durationSeconds: 20 }])).toEqual([]);
+    expect(errors([{ node: "api", atSeconds: 20, durationSeconds: 20 }])).toEqual([
+      'outages[0].node: "api" is not an external service of the design',
+    ]);
+  });
+
+  it("end within the scenario and do not overlap", () => {
+    expect(errors([{ node: "payments", atSeconds: 50, durationSeconds: 20 }])).toHaveLength(1);
+    const first = { node: "payments", atSeconds: 10, durationSeconds: 20 };
+    expect(errors([first, { ...first, atSeconds: 25 }])).toHaveLength(1);
+    expect(errors([first, { ...first, atSeconds: 30 }])).toEqual([]);
   });
 });

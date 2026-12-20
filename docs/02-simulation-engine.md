@@ -379,14 +379,18 @@ Problems ship with a **visible scenario** (what the user runs) and **hidden scen
 like hidden test cases). See [Problems & grading](05-problems-and-grading.md).
 
 **Implemented so far:** scenarios with traffic events, as JSON (`ScenarioSchema` in `@sdi/schema`):
-`name`, `durationSeconds`, `warmupSeconds` and `events`, each event with `atSeconds`, `requestsPerSecond`,
+`name`, `durationSeconds`, `warmupSeconds`, `outages` (below) and `events`, each event with `atSeconds`, `requestsPerSecond`,
 an optional `clients` node id (every clients node when left out) and an optional `rampSeconds`. The design's
 own rates apply until the first event. Before a run, the engine turns the events into a fixed list of rate
 changes (`trafficSchedule`): a ramp moves the rate in a straight line, in 0.1-second steps, from the rate
 in effect when it starts, and a later event for the same node replaces what an earlier one had planned
 from its moment on; a ramp listed after a change at the same moment starts from that change's rate. A ramp
 must finish by the end of the scenario. A changed rate draws the next arrival gap at the new rate, which is exact for Poisson
-traffic. Failure and recovery events come with the chaos work in Phase 4. `pnpm sim run <design>
+traffic. A scenario's `outages` take an external service down, each with `node`, `atSeconds` and
+`durationSeconds`: the service answers no calls until it is back, so calls made meanwhile wait, or fail once their
+callers give up; calls it had already accepted are still answered. Outages must end with the scenario, and those of one
+service must not overlap. In a live run the same is done by hand (`LiveRun.setOutage`). Failures of other components
+come with the chaos work in Phase 4. `pnpm sim run <design>
 --scenario <file>` runs a scenario; `examples/scenarios/` holds an example.
 
 ---

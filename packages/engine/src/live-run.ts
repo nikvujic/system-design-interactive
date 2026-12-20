@@ -41,6 +41,8 @@ export interface LiveNodeMetrics {
   /** External services only: calls per second not made because the breaker was open, and whether it is now. */
   skippedPerSecond?: number;
   breakerOpen?: boolean;
+  /** External services only: whether it is down now, answering no calls. */
+  down?: boolean;
   /** Servers, databases and caches, over the window: average share of busy cores, from 0 to 1. */
   utilization?: number;
   /** Servers, databases and caches, right now: requests on a core and requests waiting for one. */
@@ -111,6 +113,8 @@ export interface LiveMetrics {
    * database with read replicas. 0 without replicas, since a primary is always current.
    */
   staleReadShare: number;
+  /** Share of calls to external services that requests can go without which brought no answer, from 0 to 1. */
+  wentWithoutShare: number;
   nodes: LiveNodeMetrics[];
   /** One entry per connection, in the order of `design.edges`. */
   edges: LiveEdgeMetrics[];
@@ -266,6 +270,16 @@ export class LiveRun {
   }
 
   /**
+   * Takes an external service down, so it answers no calls, or brings it back, from the current simulated
+   * time on.
+   */
+  setOutage(nodeId: string, down: boolean): void {
+    const external = this.externals.get(nodeId);
+    if (!external) throw new Error(`"${nodeId}" is not an external service in this design`);
+    external.setDown(down);
+  }
+
+  /**
    * How many requests per simulated second each traffic source turns into particles for
    * animation (default 0, off). Sampling never changes the simulation's results.
    */
@@ -315,6 +329,7 @@ export class LiveRun {
     const finished = completed + rejected;
 
     const reads = { all: 0, stale: 0 };
+    const optionalCalls = { all: 0, without: 0 };
     const result: LiveMetrics = {
       timeSeconds: now / MICROS_PER_SECOND,
       windowSeconds: covered,
@@ -354,6 +369,11 @@ export class LiveRun {
         if (external) {
           const { answered, failed, refused, skipped } = external.counts;
           const start = first.servers.get(node.id)!;
+          if (node.type === "external_service" && node.onFailure === "go_without") {
+            const unanswered = failed + refused + skipped - (start.failed + start.rejected + start.skipped!);
+            optionalCalls.without += unanswered;
+            optionalCalls.all += unanswered + answered - start.completed;
+          }
           return {
             id: node.id,
             type: node.type,
@@ -362,6 +382,7 @@ export class LiveRun {
             failedPerSecond: perSecond(failed - start.failed),
             skippedPerSecond: perSecond(skipped - start.skipped!),
             breakerOpen: external.breakerOpen,
+            down: external.isDown,
           };
         }
         const edge = this.cdns.get(node.id);
@@ -469,10 +490,12 @@ export class LiveRun {
         rejectedPerSecond: perSecond(edgeRejected[i]!),
       })),
       eventsProcessed: this.sim.eventsProcessed,
-      // Set below, once the nodes above have added up their reads.
+      // Set below, once the nodes above have added up their reads and calls.
       staleReadShare: 0,
+      wentWithoutShare: 0,
     };
     result.staleReadShare = share(reads.stale, reads.all) ?? 0;
+    result.wentWithoutShare = share(optionalCalls.without, optionalCalls.all) ?? 0;
     const jobs = { workers: 0, done: 0, failed: 0 };
     for (const node of this.design.nodes) {
       const start = first.servers.get(node.id);

@@ -20,6 +20,7 @@ export interface LessonMetrics {
     queueLength?: number;
     oldestJobAgeMs?: number;
     retriesPerSecond?: number;
+    down?: boolean;
   }[];
 }
 
@@ -96,6 +97,8 @@ export function conditionMet(
           (node) => node.type === condition.type && within(node[condition.metric], condition),
         ) ?? false
       );
+    case "outage":
+      return metrics?.nodes.some((node) => node.down === true) ?? false;
     case "all":
       return condition.conditions.every((inner) => conditionMet(inner, design, metrics));
   }

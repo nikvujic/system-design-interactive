@@ -21,6 +21,14 @@ export interface ExternalServiceConfig {
   breakerOpenMs: number;
 }
 
+/** A call made while the service is down, waiting for it to come back. */
+interface HeldCall {
+  /** When its caller gives up; infinity without a timeout. */
+  deadline: Micros;
+  answer: () => void;
+  giveUp: () => void;
+}
+
 /**
  * A service run by someone else. It takes any number of calls at once, but may refuse calls over a
  * rate limit, answer some with an error, or take longer than its callers wait. The callers' side of a
@@ -41,6 +49,10 @@ export class ExternalService {
   /** Goes up whenever the breaker opens or closes, so results of calls made before that are told apart. */
   private period = 0;
 
+  private down = false;
+  /** Calls made while the service is down, to be answered once it is back unless their callers give up. */
+  private readonly held = new Set<HeldCall>();
+
   constructor(
     private readonly sim: Simulation,
     private config: ExternalServiceConfig,
@@ -54,6 +66,20 @@ export class ExternalService {
   /** Whether callers stay away right now. */
   get breakerOpen(): boolean {
     return this.openUntil !== undefined;
+  }
+
+  /** Whether the service is down: it answers no calls until it is back. */
+  get isDown(): boolean {
+    return this.down;
+  }
+
+  /** Takes the service down or brings it back. Calls already accepted before it went down are still answered. */
+  setDown(down: boolean): void {
+    this.down = down;
+    if (down) return;
+    const held = [...this.held];
+    this.held.clear();
+    for (const call of held) call.answer();
   }
 
   /** What a request gets when its call does not work. */
@@ -88,22 +114,51 @@ export class ExternalService {
     }
     const takes = responseTime(this.responses);
     const fails = failureShare > 0 && this.failures.next() < failureShare;
-    const tooSlow = timeoutMs > 0 && takes > ms(timeoutMs);
-    this.sim.schedule(tooSlow ? ms(timeoutMs) : takes, () => {
-      const ok = !fails && !tooSlow;
+    const finish = (ok: boolean) => {
       if (ok) this.counts.answered++;
       else this.counts.failed++;
       this.learn(ok, period);
       reply(ok ? "ok" : without);
+    };
+    /** Plans the end of the call, now that the service starts on it: its answer, or the timeout if that is first. */
+    const answer = (deadline: Micros) => {
+      const at = this.sim.now + takes;
+      const tooSlow = at > deadline;
+      this.sim.schedule(Math.min(at, deadline) - this.sim.now, () => finish(!fails && !tooSlow));
+    };
+    const deadline = timeoutMs > 0 ? this.sim.now + ms(timeoutMs) : Number.POSITIVE_INFINITY;
+    if (!this.down) {
+      answer(deadline);
+      return;
+    }
+    const call: HeldCall = { deadline, answer: () => answer(call.deadline), giveUp: () => finish(false) };
+    this.held.add(call);
+    if (timeoutMs > 0) this.giveUpLater(call);
+  }
+
+  /** Ends a held call at its deadline, unless the service is back by then. */
+  private giveUpLater(call: HeldCall): void {
+    this.sim.schedule(call.deadline - this.sim.now, () => {
+      if (this.held.delete(call)) call.giveUp();
     });
   }
 
-  /** Applies new settings to calls from now on; calls already made keep the old ones. */
+  /**
+   * Applies new settings to calls from now on; calls already made keep the old ones. The exception is a
+   * timeout, which also ends calls waiting without one for a service that is down: otherwise they would
+   * keep their callers full for the whole outage, whatever the new settings are.
+   */
   retune(config: ExternalServiceConfig): void {
     this.config = config;
     const { rateLimitPerSecond } = config;
     this.bucket.retune(rateLimitPerSecond, Math.max(1, rateLimitPerSecond), this.sim.now);
     if (config.breakerFailures === 0) this.close();
+    if (config.timeoutMs === 0) return;
+    for (const call of this.held) {
+      if (call.deadline !== Number.POSITIVE_INFINITY) continue;
+      call.deadline = this.sim.now + ms(config.timeoutMs);
+      this.giveUpLater(call);
+    }
   }
 
   /**

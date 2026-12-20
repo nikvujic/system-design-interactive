@@ -414,13 +414,14 @@ function ExternalServiceNode({ data, id }: Props) {
   const bad = (m?.failedPerSecond ?? 0) + (m?.rejectedPerSecond ?? 0);
   const answered = m?.completedPerSecond ?? 0;
   const open = m?.breakerOpen === true;
+  const down = m?.down === true;
   return (
     <Card
       node={node}
-      detail={`not yours${limit > 0 ? ` · limit ${limit.toLocaleString("en-US")}/s` : ""}`}
+      detail={`${down ? "down" : "not yours"}${limit > 0 ? ` · limit ${limit.toLocaleString("en-US")}/s` : ""}`}
       // A few failing calls are normal for a service over the internet; from a tenth on it is in trouble.
-      heat={!m ? "idle" : open || bad > answered ? "saturated" : bad * 9 > answered ? "busy" : "ok"}
-      trouble={open ? "Breaker open" : "Failing"}
+      heat={!m ? "idle" : open || down || bad > answered ? "saturated" : bad * 9 > answered ? "busy" : "ok"}
+      trouble={open ? "Breaker open" : down ? "Down" : "Failing"}
       inputs
       outputs="links"
     >

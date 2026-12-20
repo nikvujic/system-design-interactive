@@ -187,6 +187,7 @@ export function Inspector({
   onChange,
   onDelete,
   onRename,
+  onOutage,
 }: {
   node: Node;
   /** Servers only: whether it calls a cache or database. */
@@ -199,6 +200,8 @@ export function Inspector({
    * is kept, as for components that come with a lesson or problem.
    */
   onRename?: (name: string) => string | undefined;
+  /** External services only: takes the service down in the running simulation, or brings it back. */
+  onOutage?: (down: boolean) => void;
 }) {
   const schema = useMemo(() => nodeJsonSchema(node.type), [node.type]);
   const cost = nodeCost(node);
@@ -335,6 +338,7 @@ export function Inspector({
         </span>
       </div>
       <LiveFigures node={node} fetchesData={fetchesData} />
+      {node.type === "external_service" && onOutage && <OutageControl nodeId={node.id} onOutage={onOutage} />}
       <div className="section">
         <span className="caption">Settings</span>
         {editableFields(schema)
@@ -351,6 +355,31 @@ export function Inspector({
         </div>
       </div>
     </section>
+  );
+}
+
+/** Takes an external service down while the simulation runs, to see how the design copes, and brings it back. */
+function OutageControl({ nodeId, onOutage }: { nodeId: string; onOutage: (down: boolean) => void }) {
+  const metrics = useNodeMetrics(nodeId);
+  const down = metrics?.down === true;
+  return (
+    <div className="section">
+      <span className="caption">Outage</span>
+      <p className="hint">
+        {down
+          ? "The service is down: it answers no calls until you bring it back."
+          : "Services run by others go down sometimes. Take this one down to see how the design copes."}
+      </p>
+      <button
+        type="button"
+        className="btn"
+        style={{ marginTop: 8 }}
+        disabled={!metrics}
+        onClick={() => onOutage(!down)}
+      >
+        {down ? "Bring it back" : "Take it down"}
+      </button>
+    </div>
   );
 }
 

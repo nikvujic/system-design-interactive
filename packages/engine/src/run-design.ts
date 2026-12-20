@@ -1,5 +1,6 @@
-import type { Design, Node, Scenario, TrafficEvent } from "@sdi/schema";
+import type { Design, Node, Outage, Scenario, TrafficEvent } from "@sdi/schema";
 import { buildDesign, edgeHitRate } from "./build-design";
+import type { ExternalService } from "./external-service";
 import { Histogram } from "./histogram";
 import { latencyOf, type SimRequest } from "./server";
 import { Simulation } from "./simulation";
@@ -18,6 +19,8 @@ export interface RunOptions {
   warmupSeconds?: number;
   /** How the clients' traffic changes during the run (a scenario's events). Default: none. */
   traffic?: readonly TrafficEvent[];
+  /** When external services are down (a scenario's outages). Default: never. */
+  outages?: readonly Outage[];
 }
 
 export interface LatencySummary {
@@ -103,17 +106,23 @@ export interface RunResult {
    * over every database with read replicas. 0 without replicas, since a primary is always current.
    */
   staleReadShare: number;
+  /**
+   * Share of calls after the warm-up to external services that requests can go without which brought no
+   * answer: failed, refused, or never made because of an open circuit breaker. 0 without such services.
+   */
+  wentWithoutShare: number;
   /** Simulation work done; useful for performance reporting. */
   eventsProcessed: number;
 }
 
-/** Runs a design through a scenario: its duration, warm-up and traffic changes. */
+/** Runs a design through a scenario: its duration, warm-up, traffic changes and outages. */
 export function runScenario(design: Design, scenario: Scenario, seed: number): RunResult {
   return runDesign(design, {
     durationSeconds: scenario.durationSeconds,
     warmupSeconds: scenario.warmupSeconds,
     seed,
     traffic: scenario.events,
+    outages: scenario.outages,
   });
 }
 
@@ -165,7 +174,12 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
   });
   // Reads counted before the warm-up ends, subtracted at the end so only measured reads count.
   const readsAtWarmup = { reads: 0, staleReads: 0 };
+  const optional = design.nodes.flatMap((node) =>
+    node.type === "external_service" && node.onFailure === "go_without" ? [externals.get(node.id)!] : [],
+  );
+  let optionalAtWarmup = callTotals(optional);
   sim.schedule(warmupEnd, () => {
+    optionalAtWarmup = callTotals(optional);
     for (const queue of queues.values()) queue.resetLongestWait();
     for (const replication of replications.values()) {
       readsAtWarmup.reads += replication.totals.reads;
@@ -174,6 +188,11 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
   });
   for (const step of trafficSchedule(design, options.traffic ?? [])) {
     sim.schedule(step.atMicros, () => sources.get(step.clients)?.setRate(step.requestsPerSecond));
+  }
+
+  for (const { node, atSeconds, durationSeconds } of options.outages ?? []) {
+    sim.schedule(seconds(atSeconds), () => externals.get(node)?.setDown(true));
+    sim.schedule(seconds(atSeconds + durationSeconds), () => externals.get(node)?.setDown(false));
   }
 
   sim.run(seconds(options.durationSeconds));
@@ -190,6 +209,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     staleReads += replication.totals.staleReads;
   }
   const finished = completed + rejected;
+  const optionalCalls = callTotals(optional);
   return {
     durationSeconds: options.durationSeconds,
     warmupSeconds,
@@ -280,8 +300,22 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     jobs,
     jobErrorRate: share(jobs.failed, jobs.completed + jobs.failed) ?? 0,
     staleReadShare: share(staleReads, reads) ?? 0,
+    wentWithoutShare:
+      share(optionalCalls.without - optionalAtWarmup.without, optionalCalls.all - optionalAtWarmup.all) ?? 0,
     eventsProcessed: sim.eventsProcessed,
   };
+}
+
+/** Calls decided so far by these external services together, and how many of them brought no answer. */
+function callTotals(services: readonly ExternalService[]): { all: number; without: number } {
+  let all = 0;
+  let without = 0;
+  for (const { counts } of services) {
+    const unanswered = counts.failed + counts.refused + counts.skipped;
+    without += unanswered;
+    all += counts.answered + unanswered;
+  }
+  return { all, without };
 }
 
 /** Share of lookups that were hits, or `undefined` without lookups. */

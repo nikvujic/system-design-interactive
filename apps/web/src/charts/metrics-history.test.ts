@@ -19,6 +19,7 @@ function sample(timeSeconds: number, servers: Record<string, number> = { "api-1"
     edges: [],
     eventsProcessed: 0,
     staleReadShare: 0,
+    wentWithoutShare: 0,
   };
 }
 

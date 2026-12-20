@@ -76,6 +76,8 @@ export {
   workSettings,
 } from "./problem";
 export {
+  type Outage,
+  OutageSchema,
   parseScenario,
   type Scenario,
   type ScenarioParseResult,

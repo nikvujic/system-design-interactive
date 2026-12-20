@@ -85,6 +85,13 @@ export const METRICS = {
       "The share of reads that returned old data because their replica had not applied a recent change.",
     consequence: "More replicas share the reads, so each one keeps up better and fewer reads are stale.",
   },
+  wentWithout: {
+    term: "Went without",
+    definition:
+      "The share of calls to a service requests can go without that brought no answer: they failed, took too long, or were not made because the circuit breaker was open.",
+    consequence:
+      "Users still get their page, only without the extra. During an outage this cannot be avoided; afterwards it should fall back to zero quickly.",
+  },
 } as const satisfies Record<string, MetricExplanation>;
 
 export type MetricId = keyof typeof METRICS;

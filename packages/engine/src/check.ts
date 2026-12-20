@@ -44,6 +44,8 @@ function measure(metric: TargetMetric, run: RunResult, design: Design): number |
       return run.jobErrorRate;
     case "staleReadShare":
       return run.staleReadShare;
+    case "wentWithoutShare":
+      return run.wentWithoutShare;
   }
 }
 

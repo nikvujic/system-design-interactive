@@ -108,5 +108,11 @@ export function formatResult({ file, design, scenario, run, seed, wallMs }: Repo
       );
     }
   }
+  if (run.nodes.some((node) => node.optional)) {
+    lines.push(
+      "",
+      `Went without an answer in ${decimal(run.wentWithoutShare * 100, 2)}% of calls that requests can go without`,
+    );
+  }
   return lines.join("\n");
 }

@@ -114,6 +114,30 @@ describe.each(
   testSteps(problem.startingDesign, problem.guide, (design) => ruleViolations(problem, design));
 });
 
+describe("found-26-taken-down-by-an-extra", () => {
+  const problem = PROBLEMS.find((p) => p.id === "found-26-taken-down-by-an-extra")!;
+
+  // Waiting less frees the server too, so only the targets together make a breaker necessary.
+  it.each([100, 130, 140, 150, 200, 300])(
+    "is not passed by a %i ms timeout without a breaker",
+    (timeoutMs) => {
+      const solution = problem.referenceSolutions[0]!;
+      const nodes = solution.nodes.map((node) =>
+        node.type === "external_service" ? { ...node, timeoutMs, breakerFailures: 0 } : node,
+      );
+      const result = checkDesign(
+        { ...solution, nodes },
+        {
+          scenarios: [problem.visibleScenario, ...problem.hiddenScenarios],
+          seeds: problem.seeds,
+          targets: problem.targets,
+        },
+      );
+      expect(result.passed).toBe(false);
+    },
+  );
+});
+
 describe("PROBLEMS", () => {
   it("only refers to glossary terms that exist", () => {
     for (const problem of PROBLEMS) {

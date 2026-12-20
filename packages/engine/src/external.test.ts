@@ -231,6 +231,68 @@ describe("a circuit breaker", () => {
   });
 });
 
+describe("an outage of the service", () => {
+  const outage = { node: "payments", atSeconds: 20, durationSeconds: 20 };
+  const during = (design: Design, outages = [outage]) =>
+    runDesign(design, { durationSeconds: 60, seed: 4, outages });
+
+  it("leaves calls unanswered until the service is back", () => {
+    const result = during(checkout(100, {}));
+    expect(result.errorRate).toBe(0);
+    // The first call of the outage waits all 20 s of it, then 50 ms for its answer.
+    expect(result.latency!.maxMs / 20_050).toBeCloseTo(1, 1);
+    expect(result.latency!.p50Ms).toBeCloseTo(52, 0);
+  });
+
+  it("fails the calls made during it when callers give up first", () => {
+    const result = during(checkout(300, { timeoutMs: 100 }));
+    // A third of the minute.
+    expect(result.errorRate).toBeCloseTo(1 / 3, 1);
+    expect(result.latency!.maxMs).toBeLessThan(105);
+  });
+
+  it("counts the calls requests went without, leaving out the warm-up", () => {
+    const design = checkout(300, { timeoutMs: 100, onFailure: "go_without" });
+    const result = runDesign(design, { durationSeconds: 60, warmupSeconds: 20, seed: 4, outages: [outage] });
+    // 20 of the 40 seconds after the warm-up.
+    expect(result.wentWithoutShare).toBeCloseTo(0.5, 1);
+    expect(result.errorRate).toBe(0);
+    expect(during(design, []).wentWithoutShare).toBe(0);
+    // Requests that fail with their call did not go without anything.
+    expect(during(checkout(300, { timeoutMs: 100 })).wentWithoutShare).toBe(0);
+  });
+
+  it("ends for calls already waiting once callers are given a timeout", () => {
+    // 100 calls without a timeout fill the server; only giving up on them makes room again.
+    const server = { maxInProgress: 100, queueCapacity: 50 };
+    const live = new LiveRun(checkout(300, {}, server), { seed: 1 });
+    live.setOutage("payments", true);
+    live.advance(seconds(5));
+    expect(live.metrics(2).errorRate).toBe(1);
+    live.retune(checkout(300, { timeoutMs: 100, onFailure: "go_without" }, server));
+    live.advance(seconds(5));
+    // 300 a second, each open for 0.1 s, need 30 of the 100 places.
+    expect(live.metrics(2).errorRate).toBe(0);
+    expect(live.metrics(2).latency!.p50Ms).toBeCloseTo(102, 0);
+  });
+
+  it("can be started and ended by hand in a live run", () => {
+    const live = new LiveRun(checkout(100, { timeoutMs: 100, onFailure: "go_without" }), { seed: 1 });
+    const service = () => live.metrics(2).nodes.find((node) => node.id === "payments")!;
+    live.advance(seconds(5));
+    expect(service().down).toBe(false);
+    live.setOutage("payments", true);
+    live.advance(seconds(5));
+    expect(service()).toMatchObject({ down: true, completedPerSecond: 0 });
+    expect(live.metrics(2).wentWithoutShare).toBe(1);
+    live.setOutage("payments", false);
+    live.advance(seconds(5));
+    expect(service()).toMatchObject({ down: false, failedPerSecond: 0 });
+    expect(live.metrics(2).wentWithoutShare).toBe(0);
+    expect(() => live.setOutage("api", true)).toThrow();
+  });
+});
+
 describe("a server's limit on requests in progress", () => {
   it("fills up when a service it calls hangs, and then refuses requests with its cores idle", () => {
     const hung = { responseTime: { kind: "constant", ms: 10_000 } };

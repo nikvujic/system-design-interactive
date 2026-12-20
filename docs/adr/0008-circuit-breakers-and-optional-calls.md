@@ -22,6 +22,12 @@ as a diagram.
 - **All callers share one breaker,** kept with the other caller settings on the external service. Real servers usually
   each keep their own, which open at slightly different moments.
 - **Calls that a request goes without are not reported as a bottleneck,** since they harm nobody.
+- **An external service can be down for a while,** in a scenario (`outages`) or by hand in a live run. A breaker is only
+  worth having if the service fails and recovers, so without this a problem could not ask for one. A service that is
+  down does not answer at all, rather than answering with errors, because that is the harder case: callers have to
+  give up by themselves.
+- **`wentWithoutShare`** measures the calls requests went without. They count as successes otherwise, so a design
+  could pass by never waiting for the answer.
 - Problems that call a service the work depends on lock `onFailure`, so that skipping a payment is not a solution.
 
 ## Consequences

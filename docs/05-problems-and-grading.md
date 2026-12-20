@@ -103,8 +103,9 @@ Submit ─► validate design (schema, unlocked components, locked nodes untouch
 **Implemented so far:** the check itself, in the engine (`checkDesign`). Targets are JSON
 (`TargetSchema` in `@sdi/schema`): a metric (`latencyP99Ms`, `errorRate` as a share from 0 to 1, or
 `monthlyCost`, `jobWaitMs`, the longest a queued job waited for a worker, `jobErrorRate`, the share of
-jobs whose work failed after leaving the queue, or `staleReadShare`, the share of database reads after the
-warm-up that a read replica answered with out-of-date data) and a `max` the value must stay
+jobs whose work failed after leaving the queue, `staleReadShare`, the share of database reads after the
+warm-up that a read replica answered with out-of-date data, or `wentWithoutShare`, the share of calls that
+requests can go without which brought no answer) and a `max` the value must stay
 below. The check runs the design through each scenario with
 each seed, measures at the clients after the warm-up, and keeps each target's worst value over the seeds. A
 scenario passes when every target holds; the design passes when every scenario does. A latency target with
@@ -214,7 +215,9 @@ targets cannot see a backlog, because users never wait for queued jobs. For the 
 a job whose work fails after it left the queue, such as a database write refused by an overloaded database;
 `jobErrorRate` covers that, so a problem with workers that write to a database can require that jobs are
 not lost. Stale reads are also invisible to clients, which get an answer either way, so `staleReadShare`
-lets a problem require that reads return current data. The simulation sends every read to a replica when a
+lets a problem require that reads return current data. Likewise `wentWithoutShare`: a page that goes without an
+optional answer counts as a success, so problem 26, where an outage of a suggestions service takes a shop down, limits
+how many pages may, which rules out giving up so early that good answers are lost. The simulation sends every read to a replica when a
 database has them, so it cannot model read-your-writes routing; problem 12's guide covers that with a
 question.
 
@@ -281,6 +284,7 @@ Done conditions are data, combined with `all`:
 | `runs` | the design passes every rule, so it can run |
 | `runFor` | the practice run has reached this much simulated time |
 | `metric` | the error rate, p99 latency or throughput of the latest window is above or below a value |
+| `outage` | some external service is down, as its Take it down button makes it |
 | `nodeMetric` | some node of a kind has a utilization, hit rate, stale-read share, queue length or oldest-job age above or below a value |
 
 Each step starts with a fresh practice run, so conditions about the run only hold for what happens during

@@ -11,9 +11,16 @@ function runForSeconds(condition: Condition): number {
   return 0;
 }
 
+/** Whether a condition asks for an outage, which the learner starts by hand. */
+function asksForOutage(condition: Condition): boolean {
+  if (condition.kind === "all") return condition.conditions.some(asksForOutage);
+  return condition.kind === "outage";
+}
+
 /**
  * Runs a design the way the practice run would, and returns its design and latest metrics window. A
- * design that cannot run yet, such as one still being built, has no metrics.
+ * design that cannot run yet, such as one still being built, has no metrics. When the condition asks
+ * for an outage, every external service goes down after a few seconds.
  */
 function practiceRun(draft: Design, condition: Condition): { design: Design; metrics?: LessonMetrics } {
   const parsed = parseDesign(draft);
@@ -23,6 +30,11 @@ function practiceRun(draft: Design, condition: Condition): { design: Design; met
     return { design: partial.design };
   }
   const run = new LiveRun(parsed.design, { seed: 1 });
+  if (asksForOutage(condition)) {
+    run.advance(seconds(5));
+    for (const node of parsed.design.nodes)
+      if (node.type === "external_service") run.setOutage(node.id, true);
+  }
   run.advance(seconds(Math.max(15, runForSeconds(condition) + 1)));
   return { design: parsed.design, metrics: run.metrics(5) as LessonMetrics };
 }

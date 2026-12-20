@@ -24,7 +24,7 @@ export const USAGE = `Usage: sim run <design.json> [options]
 Validates a design file, simulates it and prints the results.
 
 Options:
-  --scenario <file>     Run a scenario file: its duration, warm-up and traffic changes
+  --scenario <file>     Run a scenario file: its duration, warm-up, traffic and outages
   --duration <seconds>  Simulated time to run without a scenario (default 60)
   --warmup <seconds>    Initial time left out of the client-side results, without a scenario (default 5)
   --seed <integer>      Seed for the random streams; same seed, same result (default 1)

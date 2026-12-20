@@ -54,6 +54,8 @@ export type Condition =
       above?: number;
       below?: number;
     }
+  /** Some external service is down now, as its "Take it down" button makes it. */
+  | { kind: "outage" }
   /** Every condition listed holds. */
   | { kind: "all"; conditions: Condition[] };
 
@@ -101,6 +103,7 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
       ]),
       ...Bounds,
     }),
+    z.object({ kind: z.literal("outage") }),
     z.object({ kind: z.literal("all"), conditions: z.array(ConditionSchema).min(1) }),
   ]),
 );
