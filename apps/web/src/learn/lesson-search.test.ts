@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { searchLessons } from "./lesson-search";
+import { searchLessons, searchProblems } from "./lesson-search";
 
 const lesson = (id: string, title: string, summary: string, concepts: string[], steps: string[] = []) => ({
   id,
@@ -38,5 +38,20 @@ describe("searchLessons", () => {
 
   it("needs every word to appear", () => {
     expect(ids("replicas storm")).toEqual([]);
+  });
+});
+
+describe("searchProblems", () => {
+  const PROBLEMS = [
+    { title: "Plan for the peak", concepts: ["peak-traffic"], story: "Lunch doubles the orders." },
+    { title: "One hot shard", concepts: ["hot-keys"], story: "One product is everywhere." },
+  ];
+  const titles = (query: string) => searchProblems(PROBLEMS, query).map((p) => p.title);
+
+  it("matches titles, concepts and stories, and lists every problem for an empty query", () => {
+    expect(titles("")).toHaveLength(2);
+    expect(titles("hot keys")).toEqual(["One hot shard"]);
+    expect(titles("LUNCH peak")).toEqual(["Plan for the peak"]);
+    expect(titles("lunch shard")).toEqual([]);
   });
 });

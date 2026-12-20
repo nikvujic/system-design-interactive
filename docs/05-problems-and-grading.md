@@ -59,6 +59,8 @@ postSolveReading: ./learn/load-balancing.mdx   # deeper explanation, unlocked af
 - `locks` replaces `lockedNodes`: a lock fixes a whole node (it cannot be removed and none of its settings
   change), or, with `fields`, only some settings, such as a database's cores, so the rest of that node stays
   editable.
+- `lessons` names the lessons that teach what the problem practises. The brief links to them, and a lesson offers
+  its problems at its last step.
 - `seeds` lists the seeds each scenario runs with (default 1, 2 and 3).
 - `debrief` holds the text shown after solving; `scoring` and percentiles wait for the backend phase.
 - `phases` (optional) lists later phases of the same story, with `phaseTitle` naming the first. Each phase has

@@ -10,6 +10,7 @@ import {
 } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
 import { GLOSSARY, termsIn } from "../glossary";
+import { LESSONS } from "../lessons";
 import { testSteps } from "../steps.testing";
 import { PROBLEMS } from "./index";
 
@@ -120,6 +121,14 @@ describe("PROBLEMS", () => {
       for (const text of [problem.story, problem.debrief, ...problem.hints, ...phaseTexts]) {
         for (const id of termsIn(text)) expect(GLOSSARY, `${problem.id}: [[${id}]]`).toHaveProperty(id);
       }
+    }
+  });
+
+  it("names lessons that exist for every problem", () => {
+    const lessons = new Set(LESSONS.map((lesson) => lesson.id));
+    for (const problem of PROBLEMS) {
+      expect(problem.lessons.length, problem.id).toBeGreaterThan(0);
+      for (const id of problem.lessons) expect(lessons, `${problem.id}: ${id}`).toContain(id);
     }
   });
 

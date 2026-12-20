@@ -525,6 +525,7 @@ export const FOUNDATIONS: Problem[] = [
     track: "foundations",
     difficulty: 1,
     concepts: ["horizontal-scaling", "load-balancing"],
+    lessons: ["lesson-03-load-balancing", "lesson-01-capacity"],
     unlockedComponents: ["server", "load_balancer"],
     story: `Your app was mentioned in a popular newsletter, and traffic jumped to about 2,000 requests per second. Everything still runs on the single server you started with, and users are seeing errors.
 
@@ -612,6 +613,7 @@ This walkthrough scales out, which is how most services grow: a fleet of servers
     track: "foundations",
     difficulty: 2,
     concepts: ["vertical-scaling", "horizontal-scaling", "cost"],
+    lessons: ["lesson-03-load-balancing", "lesson-08-queues"],
     unlockedComponents: ["server", "load_balancer"],
     story: `Traffic is now about 3,000 requests per second, spread over two 4-core servers. Nothing fails, but the slowest requests are getting slow, and finance has capped the bill at $300 a month.
 
@@ -686,6 +688,7 @@ The catch is that one big machine has a ceiling and is a [[singlePointOfFailure|
     track: "foundations",
     difficulty: 2,
     concepts: ["utilization", "queueing", "latency-percentiles"],
+    lessons: ["lesson-02-latency", "lesson-08-queues"],
     unlockedComponents: ["server", "load_balancer"],
     story: `Your two servers are about 85% busy. Nothing is failing, and there seems to be spare room, yet the slowest 1% of requests take noticeably longer than a request needs to be processed.
 
@@ -747,6 +750,7 @@ That is why real services plan for headroom and usually aim to keep servers well
     track: "foundations",
     difficulty: 3,
     concepts: ["load-balancing", "least-connections"],
+    lessons: ["lesson-03-load-balancing"],
     unlockedComponents: ["load_balancer"],
     story: `Your team inherited two servers of different sizes: an old 2-core machine and a newer 6-core one. They have 8 cores between them, more than enough for 2,000 requests per second, yet about 8% of requests fail.
 
@@ -804,6 +808,7 @@ The servers are what they are, and the budget is spent, so you cannot add or res
     track: "foundations",
     difficulty: 3,
     concepts: ["read-replicas", "bottlenecks"],
+    lessons: ["lesson-04-bottlenecks", "lesson-06-read-replicas"],
     unlockedComponents: ["server", "load_balancer"],
     story: `Three servers share one database at 4,000 requests per second, and over a third of requests fail. The database already runs on the largest machine the team can get, so it stays at 2 cores.
 
@@ -879,6 +884,7 @@ Nine in ten requests only read data. Get the error rate under 0.1% and the p99 l
     track: "foundations",
     difficulty: 3,
     concepts: ["caching", "cost", "building-from-scratch"],
+    lessons: ["lesson-05-caching", "lesson-07-cache-hit-rate"],
     unlockedComponents: ["server", "load_balancer", "cache"],
     story: `This time you build the backend yourself. All you have is your users, sending about 3,000 requests per second, and a small 2-core database that holds the data. Nine in ten requests only read, and some data is asked for far more often than the rest.
 
@@ -962,6 +968,7 @@ A [[cache]] holding a tenth of the data answered about two thirds of the reads, 
     track: "foundations",
     difficulty: 3,
     concepts: ["connection-limits", "bottlenecks"],
+    lessons: ["lesson-09-connection-limits"],
     unlockedComponents: ["server", "load_balancer"],
     story: `Three servers share a 4-core database at 3,000 requests per second. About 6% of requests fail, yet the database's dashboard shows it barely half busy. Someone suggests a bigger database, but the budget is spent: the design must stay within $650 a month, and the database keeps its 4 cores.
 
@@ -1019,6 +1026,7 @@ Databases cap their connections for a good reason: each one costs memory and man
     track: "foundations",
     difficulty: 3,
     concepts: ["peak-traffic", "capacity-planning", "queues"],
+    lessons: ["lesson-08-queues", "lesson-18-estimates"],
     unlockedComponents: ["server", "load_balancer"],
     story: `Your app runs on one 4-core server, about 1,200 requests per second on an ordinary day, and the server copes easily. But every hour a notification goes out to all users, and for a few seconds traffic jumps to about 2,000 requests per second.
 
@@ -1091,6 +1099,7 @@ A much bigger queue would have kept every request, but the ones that arrived dur
     track: "foundations",
     difficulty: 4,
     concepts: ["background-work", "queues", "bursts"],
+    lessons: ["lesson-10-background-work"],
     unlockedComponents: ["worker"],
     story: `Your photo app takes about 60 uploads a second. The server answers each upload in a few milliseconds and puts a resize job on a queue; a worker makes the thumbnails, about 40 ms of work each. Users are complaining that their thumbnails take ages to appear.
 
@@ -1163,6 +1172,7 @@ Two cores finish about 40 resizes a second, fewer than the 60 arriving, so the b
     track: "foundations",
     difficulty: 4,
     concepts: ["queues", "background-work", "load-leveling", "connection-limits"],
+    lessons: ["lesson-10-background-work", "lesson-09-connection-limits"],
     unlockedComponents: ["queue", "worker"],
     story: `Your shop takes about 200 orders a second. Two servers check each order and save it in the database, which can write about 600 orders a second and accepts at most 12 connections at a time. Tomorrow there is a flash sale: for 10 seconds, about 1,000 orders a second. In a test run, one order in five failed during the sale.
 
@@ -1238,6 +1248,7 @@ The database decides how fast the backlog drains. Beyond about 6 worker cores, m
     track: "foundations",
     difficulty: 4,
     concepts: ["sharding", "read-replicas", "write-scaling", "hot-keys"],
+    lessons: ["lesson-42-sharding", "lesson-13-shard-keys"],
     unlockedComponents: ["server", "cache"],
     story: `Your chat service handles about 6,000 requests a second, and half of them send a message that the database has to save. The database already runs on the largest machine your provider offers, 8 cores, and it is refusing about one request in fourteen. In the evenings traffic rises to 7,500 requests a second for a while.
 
@@ -1317,6 +1328,7 @@ The database's machine cannot grow, but you can add copies of it (read replicas)
     track: "foundations",
     difficulty: 4,
     concepts: ["read-replicas", "replication-lag", "read-your-writes", "vertical-scaling"],
+    lessons: ["lesson-06-read-replicas", "lesson-17-replication-modes"],
     unlockedComponents: ["server"],
     story: `People edit their profiles on your social app, reload the page, and see the old version. A few minutes later the change is there. Support gets these complaints every evening, when traffic rises from 3,000 to 4,000 requests a second for a while.
 
@@ -1435,6 +1447,7 @@ Here the simplest fix was to drop the replicas: one larger primary handles all t
     track: "foundations",
     difficulty: 5,
     concepts: ["caching", "cache-stampede", "request-coalescing", "ttl"],
+    lessons: ["lesson-22-cache-writes"],
     unlockedComponents: ["server", "cache"],
     story: `Your news site serves 3,000 page views a second, and a few top stories get most of them. Building an article page takes the database about 40 ms, so the servers keep each page in a cache for 10 seconds; editors need the headlines to be no more than 10 seconds old, so that time to live must stay.
 
@@ -1526,6 +1539,7 @@ Other common fixes: refresh a popular item shortly before it expires (early or p
     track: "foundations",
     difficulty: 4,
     concepts: ["retries", "exponential-backoff", "jitter", "overload"],
+    lessons: ["lesson-14-retries"],
     unlockedComponents: ["server", "load_balancer"],
     story: `Your mobile app sends 1,500 requests a second to two servers, which are about half busy. When a push notification goes out, everyone opens the app at once: for one second, 6,000 requests arrive. About 3% of the minute's requests fail, all in that second, though the app already tries each failed request three more times.
 
@@ -1616,6 +1630,7 @@ The app retries right away, 10 ms after a failure. Change how it retries so that
     track: "foundations",
     difficulty: 5,
     concepts: ["sharding", "hot-keys", "caching"],
+    lessons: ["lesson-13-shard-keys", "lesson-05-caching"],
     unlockedComponents: ["server", "cache"],
     story: `Your social network keeps its posts in a database split into 4 shards, behind three servers, at 4,000 requests a second. A celebrity joined last week, and a handful of posts now get a large share of all reads. One shard is overloaded and refuses requests, while the other three are less than two thirds busy.
 
@@ -1696,6 +1711,7 @@ Other ways to handle a hot key: copy the hottest items to several shards and spr
     track: "foundations",
     difficulty: 3,
     concepts: ["cdn", "latency", "object-storage"],
+    lessons: ["lesson-31-cdn-and-object-storage"],
     unlockedComponents: ["cdn"],
     story: `Your shop's 1,000 product images live in object storage in a data center 150 ms from most of your customers, and pages load them 3,000 times a second. Storage answers in about 30 ms, but every image also makes the long trip, and pages feel slow.
 
@@ -1782,6 +1798,7 @@ The same design also takes almost all the load off the origin, which is why CDNs
     track: "foundations",
     difficulty: 4,
     concepts: ["cdn", "caching", "latency", "bottlenecks"],
+    lessons: ["lesson-31-cdn-and-object-storage", "lesson-20-url-shortener"],
     unlockedComponents: ["server", "cache", "cdn"],
     story: `Your link shortener turns short links into redirects to the full address. A campaign made a few thousand of its links popular, and clicks jumped to 5,000 a second. Most of the people clicking are on another continent, 100 ms from your data center. The database, a 2-core machine the team will not change, looks up every link and refuses over a third of the clicks.
 
@@ -1850,6 +1867,7 @@ Real link shorteners do exactly this, with one catch: a redirect served from the
     track: "foundations",
     difficulty: 3,
     concepts: ["rate-limiting", "load-shedding", "latency", "capacity"],
+    lessons: ["lesson-21-rate-limiting"],
     unlockedComponents: ["server"],
     story: `Tickets for a stadium tour go on sale, and 4,000 requests a second hit your API gateway. Behind it, two servers can finish about 3,300 a second. The queues fill, every page takes ages, and some requests fail anyway.
 
@@ -1915,6 +1933,7 @@ The limit has to sit in a narrow band. Above about 3,200 a second the queues bui
     track: "foundations",
     difficulty: 4,
     concepts: ["timeouts", "retries", "queues", "load-shedding"],
+    lessons: ["lesson-25-timeouts-and-breakers", "lesson-14-retries"],
     unlockedComponents: ["server"],
     story: `Traffic has crept up to 3,500 requests a second, a little more than your two servers can finish. Their apps give up on a request after 300 ms and try again, twice. The servers are completely busy, yet almost every request fails.
 
@@ -1988,6 +2007,7 @@ The rule generalizes: never let work wait longer than its caller will. Some syst
     track: "foundations",
     difficulty: 6,
     concepts: ["horizontal-scaling", "caching", "sharding", "capacity-planning"],
+    lessons: ["lesson-05-caching", "lesson-42-sharding"],
     unlockedComponents: ["server", "load_balancer", "cache"],
     phaseTitle: "Launch",
     story: `You are launching a photo site. One 4-core server talks to a 4-core database, and the database machine is the biggest the team will buy. On launch day, 1,500 requests a second arrive, a tenth of them uploads and edits.
@@ -2136,6 +2156,7 @@ Keep errors under 0.1% and the p99 under 25 ms, for at most $2,000 a month. The 
     track: "foundations",
     difficulty: 6,
     concepts: ["background-work", "queues", "bursts", "capacity-planning"],
+    lessons: ["lesson-10-background-work", "lesson-64-code-judge"],
     unlockedComponents: ["worker"],
     phaseTitle: "Practice",
     story: `You run a site where people solve programming problems. The api server puts each submission on a queue and answers at once; a judge, a worker with 16 cores, runs the program against its tests, which keeps one core busy for about 2 seconds. People practising send 20 submissions a second, and their verdicts take longer and longer to appear.
@@ -2252,6 +2273,7 @@ Now no submission may wait more than 2 seconds for a judge, and a sponsor pays: 
     track: "foundations",
     difficulty: 5,
     concepts: ["external-services", "littles-law", "horizontal-scaling", "capacity-planning"],
+    lessons: ["lesson-25-timeouts-and-breakers", "lesson-45-bulkheads"],
     unlockedComponents: ["server", "load_balancer"],
     story: `Your ticket shop sends each order to a payment provider, a service run by another company, and answers the customer when the provider does. The provider takes about 600 ms, and sometimes a few seconds. At 200 orders a second, a third of them are refused, although the 8-core server is only a few percent busy.
 
@@ -2342,6 +2364,7 @@ Real servers differ in how much a waiting request costs: with a thread each, a f
     track: "foundations",
     difficulty: 5,
     concepts: ["external-services", "rate-limits", "background-work", "load-leveling"],
+    lessons: ["lesson-10-background-work", "lesson-21-rate-limiting"],
     unlockedComponents: ["worker"],
     story: `Your shop sends a confirmation email for every order, normally 60 a second. The server puts each email on a queue, and a worker hands them to an email provider, a service run by another company, one per core at a time. After the last sale, when orders jumped to 300 a second for 10 seconds, hundreds of customers never got their email.
 
@@ -2446,6 +2469,7 @@ Limiting how many calls run at once works as long as the provider's speed is ste
     track: "foundations",
     difficulty: 7,
     concepts: ["external-services", "background-work", "retries", "rate-limits", "load-leveling"],
+    lessons: ["lesson-41-backpressure", "lesson-10-background-work"],
     unlockedComponents: ["queue", "worker"],
     story: `Your shop charges each order through a payment provider, a service run by another company, while the customer waits. The provider is not great: it fails one call in ten, accepts at most 100 a second, and takes a third of a second or more. Normally 50 orders arrive a second. When a sale starts, 250 a second do, for 10 seconds.
 
@@ -2561,6 +2585,7 @@ Two things a real shop needs are not simulated. A call can succeed and its answe
     track: "foundations",
     difficulty: 7,
     concepts: ["building-from-scratch", "cdn", "latency", "write-scaling", "capacity-planning"],
+    lessons: ["lesson-31-cdn-and-object-storage", "lesson-42-sharding"],
     unlockedComponents: ["server", "load_balancer", "cache", "cdn"],
     phaseTitle: "The local paper",
     story: `You build the website of a small newspaper, from nothing. There are 5,000 articles in a 2-core database. Readers nearby open 800 a second, a handful of people read from abroad, and a few write comments.

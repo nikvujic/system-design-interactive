@@ -51,6 +51,8 @@ export const ProblemSchema = z
     /** 1 (first steps) to 10. */
     difficulty: z.number().int().min(1).max(10),
     concepts: z.array(z.string().min(1)).min(1),
+    /** Ids of the lessons that teach what this problem practises, the most helpful first. */
+    lessons: z.array(z.string().min(1)).default([]),
     /** The component kinds the user can add. */
     unlockedComponents: z.array(NodeType).min(1),
     /** The narrative, in plain text with blank lines between paragraphs. */

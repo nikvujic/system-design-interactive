@@ -1,4 +1,4 @@
-import { LESSON_LEVELS, LESSONS } from "@sdi/content";
+import { LESSON_LEVELS, LESSONS, PROBLEMS } from "@sdi/content";
 import type { Design, Lesson, Widget } from "@sdi/schema";
 import { useState } from "react";
 import type { NodeKind } from "../design/design-store";
@@ -100,6 +100,12 @@ export function LessonList() {
   );
 }
 
+/** Whether a lesson has anything to run or build, rather than questions and diagrams alone. */
+const usesCanvas = (lesson: Lesson) =>
+  lesson.unlockedComponents?.length !== 0 ||
+  lesson.startingDesign.nodes.length > 0 ||
+  lesson.steps.some((step) => step.design !== undefined);
+
 /** The left panel during a lesson: where it sits among the lessons, and the components it uses. */
 export function LessonSidebar({ lesson, onAdd }: { lesson: Lesson; onAdd: (kind: NodeKind) => void }) {
   const { chooseLesson, restartLesson } = useWorkspaceStore.getState();
@@ -122,7 +128,7 @@ export function LessonSidebar({ lesson, onAdd }: { lesson: Lesson; onAdd: (kind:
         </button>
       </div>
       <div className="side-scroll">
-        {lesson.unlockedComponents?.length === 0 && (
+        {!usesCanvas(lesson) && (
           <p className="hint lesson-no-canvas">
             This lesson uses questions and diagrams instead of components: questions in the panel on the
             right, diagrams on the canvas. Notes and boundaries can be added around them.
@@ -139,7 +145,7 @@ export function LessonSidebar({ lesson, onAdd }: { lesson: Lesson; onAdd: (kind:
 export function lessonFinish(lesson: Lesson): { label: string; action: () => void } {
   const next = LESSONS[LESSONS.findIndex((l) => l.id === lesson.id) + 1];
   return {
-    label: next ? "Finish · next lesson" : "Finish lesson",
+    label: "Finish lesson",
     action: () => {
       const { markFinished, openLesson, chooseLesson } = useWorkspaceStore.getState();
       markFinished(lesson.id);
@@ -313,7 +319,35 @@ export function StepGuide({
           )}
         </div>
       )}
+      {last && done && <PracticeProblems lessonId={walkthrough.id} />}
     </section>
+  );
+}
+
+/** Problems that practise what a lesson taught, offered at its end; opening one finishes the lesson. */
+function PracticeProblems({ lessonId }: { lessonId: string }) {
+  const solved = useWorkspaceStore((state) => state.solved);
+  const problems = PROBLEMS.filter((problem) => problem.lessons.includes(lessonId));
+  if (problems.length === 0) return null;
+  return (
+    <div className="section related">
+      <span className="caption">Try it yourself</span>
+      {problems.map((problem) => (
+        <button
+          key={problem.id}
+          type="button"
+          className="link-button learn"
+          onClick={() => {
+            const { markFinished, openProblem } = useWorkspaceStore.getState();
+            markFinished(lessonId);
+            openProblem(problem.id);
+          }}
+        >
+          <Icon name={solved.includes(problem.id) ? "check" : "play"} small /> {problem.title}
+          <span className="faint">· difficulty {problem.difficulty}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 

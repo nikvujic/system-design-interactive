@@ -1,8 +1,9 @@
-import { PROBLEMS } from "@sdi/content";
+import { LESSONS, PROBLEMS } from "@sdi/content";
 import { type PhasedProblem, phaseTitle } from "@sdi/schema";
 import { useState } from "react";
 import type { NodeKind } from "../design/design-store";
 import { ComponentList, PriceNote } from "../design/Palette";
+import { searchProblems } from "../learn/lesson-search";
 import { Icon } from "../ui/Icon";
 import { RichText } from "../ui/RichText";
 import { checkDescription, formatLimit, TARGET_LABEL } from "./targets";
@@ -14,6 +15,8 @@ export function ProblemList() {
   const openProblem = useWorkspaceStore((state) => state.openProblem);
   const phases = useWorkspaceStore((state) => state.phases);
   const phaseOf = (id: string) => phases[id] ?? 0;
+  const [query, setQuery] = useState("");
+  const shown = searchProblems(PROBLEMS, query);
   return (
     <aside className="side side-left" aria-label="Problems">
       <div className="panel-head">
@@ -23,21 +26,33 @@ export function ProblemList() {
           {solved.length} of {PROBLEMS.length} solved
         </span>
       </div>
+      <div className="lesson-search">
+        <input
+          className="input"
+          type="search"
+          placeholder="Search problems, such as “queue”"
+          aria-label="Search problems"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </div>
       <div className="side-scroll">
+        {shown.length === 0 && <p className="hint lesson-search-empty">No problem matches “{query}”.</p>}
         <ol className="problem-list">
-          {PROBLEMS.map((problem, i) => {
+          {shown.map((problem) => {
             const done = solved.includes(problem.id);
             return (
               <li key={problem.id}>
                 <button type="button" className="problem-item" onClick={() => openProblem(problem.id)}>
                   <span className={done ? "problem-number done" : "problem-number"}>
-                    {done ? <Icon name="check" small /> : i + 1}
+                    {done ? <Icon name="check" small /> : PROBLEMS.indexOf(problem) + 1}
                   </span>
                   <span>
                     <span className="pal-name" style={{ display: "block" }}>
                       {problem.title}
                     </span>
                     <span className="pal-desc">
+                      Difficulty {problem.difficulty} of 10 ·{" "}
                       {problem.phases.length > 0 &&
                         `${problem.phases.length + 1} phases${phaseOf(problem.id) > 0 ? `, on phase ${phaseOf(problem.id) + 1}` : ""} · `}
                       {problem.concepts.map((c) => c.replaceAll("-", " ")).join(" · ")}
@@ -169,8 +184,30 @@ function Brief({ problem, onAllProblems }: { problem: PhasedProblem; onAllProble
         <p className="hint" style={{ marginTop: 8 }}>
           Concepts: {problem.concepts.map((c) => c.replaceAll("-", " ")).join(", ")}
         </p>
+        <HelpfulLessons ids={problem.lessons} />
       </div>
     </>
+  );
+}
+
+/** The lessons that teach what a problem needs, each opening where it was left. The problem keeps its design. */
+function HelpfulLessons({ ids }: { ids: readonly string[] }) {
+  const lessons = ids.flatMap((id) => LESSONS.find((lesson) => lesson.id === id) ?? []);
+  if (lessons.length === 0) return null;
+  return (
+    <div className="related">
+      <span className="caption">Lessons that help</span>
+      {lessons.map((lesson) => (
+        <button
+          key={lesson.id}
+          type="button"
+          className="link-button learn"
+          onClick={() => useWorkspaceStore.getState().openLesson(lesson.id)}
+        >
+          <Icon name="book" small /> {lesson.title}
+        </button>
+      ))}
+    </div>
   );
 }
 

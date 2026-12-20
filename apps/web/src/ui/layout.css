@@ -1758,6 +1758,17 @@ button.problem-number:hover {
   width: 100%;
 }
 
+/* Links between lessons and the problems that practise them. */
+.related {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.hint + .related {
+  margin-top: 10px;
+}
+
 .lesson-search-empty {
   padding: var(--space-3);
 }
