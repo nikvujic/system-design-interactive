@@ -48,6 +48,8 @@ export interface WorkspaceState {
   finished: string[];
   /** The lesson the learner last got further in, or went back to, by id; looking into one does not count. */
   lastLesson: string | undefined;
+  /** Whether the first-visit greeting was closed. */
+  welcomed: boolean;
   /** The phase each problem with phases is in, by problem id; 0, the first, when absent. */
   phases: Record<string, number>;
   /** The design each problem's current later phase started from, by problem id: its "starting design". */
@@ -78,8 +80,18 @@ export interface WorkspaceState {
   /** Closes a problem's guide, forgetting how far it got. */
   closeGuide(problemId: string): void;
   markFinished(lessonId: string): void;
+  dismissWelcome(): void;
   /** Marks a lesson finished, or no longer finished, by hand; its steps' progress stays as it is. */
   toggleFinished(lessonId: string): void;
+}
+
+/** Whether to greet a first visit: nothing begun yet, and the greeting not closed. */
+export function isFirstVisit(state: WorkspaceState): boolean {
+  const begun =
+    Object.keys(state.progress).length > 0 ||
+    Object.keys(state.drafts).length > 0 ||
+    state.finished.length > 0;
+  return !state.welcomed && !begun && state.open === SANDBOX && state.choosing === undefined;
 }
 
 export const WORKSPACE_STORAGE_KEY = "sdi.workspace";
@@ -198,6 +210,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         progress: {},
         finished: [],
         lastLesson: undefined,
+        welcomed: false,
         phases: {},
         phaseStarts: {},
         openSandbox: () => {
@@ -286,6 +299,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           const { [problemId]: _closed, ...rest } = get().progress;
           set({ progress: rest });
         },
+        dismissWelcome: () => set({ welcomed: true }),
         markFinished: (id) => {
           if (!get().finished.includes(id)) set({ finished: [...get().finished, id] });
         },
@@ -298,13 +312,24 @@ export const useWorkspaceStore = create<WorkspaceState>()(
     {
       name: WORKSPACE_STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ open, drafts, solved, progress, finished, lastLesson, phases, phaseStarts }) => ({
+      partialize: ({
         open,
         drafts,
         solved,
         progress,
         finished,
         lastLesson,
+        welcomed,
+        phases,
+        phaseStarts,
+      }) => ({
+        open,
+        drafts,
+        solved,
+        progress,
+        finished,
+        lastLesson,
+        welcomed,
         phases,
         phaseStarts,
       }),

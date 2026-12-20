@@ -2,7 +2,14 @@ import { LESSONS, PROBLEMS } from "@sdi/content";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDesignStore } from "../design/design-store";
 import { twoServers } from "../examples";
-import { designForSlot, findPhasedProblem, lessonSlot, SANDBOX, useWorkspaceStore } from "./workspace-store";
+import {
+  designForSlot,
+  findPhasedProblem,
+  isFirstVisit,
+  lessonSlot,
+  SANDBOX,
+  useWorkspaceStore,
+} from "./workspace-store";
 
 const workspace = () => useWorkspaceStore.getState();
 const designs = () => useDesignStore.getState();
@@ -18,6 +25,7 @@ beforeEach(() => {
     progress: {},
     finished: [],
     lastLesson: undefined,
+    welcomed: false,
     phases: {},
     phaseStarts: {},
   });
@@ -64,6 +72,26 @@ describe("workspace", () => {
     workspace().markSolved(first.id);
     workspace().markSolved(first.id);
     expect(workspace().solved).toEqual([first.id]);
+  });
+});
+
+describe("the first-visit greeting", () => {
+  it("shows in the sandbox until it is closed", () => {
+    expect(isFirstVisit(workspace())).toBe(true);
+    workspace().dismissWelcome();
+    expect(isFirstVisit(workspace())).toBe(false);
+  });
+
+  it("does not come back after a lesson or problem was opened", () => {
+    workspace().openLesson(lesson.id);
+    expect(isFirstVisit(workspace())).toBe(false);
+    workspace().openSandbox();
+    expect(isFirstVisit(workspace())).toBe(false);
+  });
+
+  it("makes way for the lists", () => {
+    workspace().chooseProblem();
+    expect(isFirstVisit(workspace())).toBe(false);
   });
 });
 

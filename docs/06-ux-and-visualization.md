@@ -173,6 +173,10 @@ to play or pause and R to restart, autosave and export/import. Run shortcuts are
 4. They add an LB and a second server, press run, everything turns green → success screen with the concept explanation.
 5. Offer to save the design locally or export it.
 
+**Implemented so far:** a first visit opens the Sandbox with an example design and a greeting over it that offers the
+first lesson, the first problem, or a look around. It does not block the canvas, and does not return once something
+was begun or it was closed. The first lesson plays the part of the coach marks.
+
 ## 6.7 Learning layer
 
 - **Lessons** (format in [Problems & grading §5.8](05-problems-and-grading.md)): the mode switch in the top
