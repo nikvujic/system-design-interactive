@@ -3,13 +3,15 @@ import { type PhasedProblem, phaseTitle } from "@sdi/schema";
 import { useEffect, useState } from "react";
 import { Icon } from "../ui/Icon";
 import { RichText } from "../ui/RichText";
+import { HelpfulLessons } from "./HelpfulLessons";
 import { type CheckOutcome, describeBottleneck, resultHeadline } from "./result";
 import { formatLimit, formatTargetValue, TARGET_LABEL } from "./targets";
 
 /**
  * The result of Check solution, over the editor. A pass shows the debrief and offers the next problem,
  * or for a phase before the last, says what comes next and offers the next phase;
- * a fail shows each scenario's worst numbers against the targets, the bottleneck, and a hint. Escape
+ * a fail shows each scenario's worst numbers against the targets, the bottleneck, hints and the lessons
+ * that help. Escape
  * or "Back to the design" closes it.
  */
 export function ResultSheet({
@@ -123,6 +125,7 @@ export function ResultSheet({
                 </span>
               </p>
             ))}
+          {outcome.kind === "checked" && !passed && <HelpfulLessons ids={problem.lessons} />}
         </div>
 
         <footer className="sheet-foot">

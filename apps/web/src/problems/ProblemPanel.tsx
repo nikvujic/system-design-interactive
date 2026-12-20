@@ -1,4 +1,4 @@
-import { LESSONS, PROBLEMS } from "@sdi/content";
+import { PROBLEMS } from "@sdi/content";
 import { type PhasedProblem, phaseTitle } from "@sdi/schema";
 import { useState } from "react";
 import type { NodeKind } from "../design/design-store";
@@ -6,6 +6,7 @@ import { ComponentList, PriceNote } from "../design/Palette";
 import { searchProblems } from "../learn/lesson-search";
 import { Icon } from "../ui/Icon";
 import { RichText } from "../ui/RichText";
+import { HelpfulLessons } from "./HelpfulLessons";
 import { checkDescription, formatLimit, TARGET_LABEL } from "./targets";
 import { useWorkspaceStore } from "./workspace-store";
 
@@ -187,27 +188,6 @@ function Brief({ problem, onAllProblems }: { problem: PhasedProblem; onAllProble
         <HelpfulLessons ids={problem.lessons} />
       </div>
     </>
-  );
-}
-
-/** The lessons that teach what a problem needs, each opening where it was left. The problem keeps its design. */
-function HelpfulLessons({ ids }: { ids: readonly string[] }) {
-  const lessons = ids.flatMap((id) => LESSONS.find((lesson) => lesson.id === id) ?? []);
-  if (lessons.length === 0) return null;
-  return (
-    <div className="related">
-      <span className="caption">Lessons that help</span>
-      {lessons.map((lesson) => (
-        <button
-          key={lesson.id}
-          type="button"
-          className="link-button learn"
-          onClick={() => useWorkspaceStore.getState().openLesson(lesson.id)}
-        >
-          <Icon name="book" small /> {lesson.title}
-        </button>
-      ))}
-    </div>
   );
 }
 
