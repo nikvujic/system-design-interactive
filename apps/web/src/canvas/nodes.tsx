@@ -169,10 +169,36 @@ function ClientsNode({ data, id }: Props) {
   );
 }
 
-function LoadBalancerNode({ data }: Props) {
+function LoadBalancerNode({ data, id }: Props) {
+  const m = useNodeMetrics(id);
   const { node } = data;
   if (node.type !== "load_balancer") return null;
-  return <Card node={node} detail={optionLabel(node.algorithm).toLowerCase()} inputs outputs />;
+  const out = m?.outOfRotation ?? [];
+  const refused = m?.rejectedPerSecond ?? 0;
+  const checks = node.healthCheckIntervalMs;
+  return (
+    <Card
+      node={node}
+      detail={`${optionLabel(node.algorithm).toLowerCase()}${checks > 0 ? ` · checks ${interval(checks)}` : ""}`}
+      heat={refused > 0 ? "saturated" : out.length > 0 ? "busy" : undefined}
+      trouble={refused > 0 ? "None in rotation" : `${out.length} out`}
+      inputs
+      outputs
+    >
+      {out.length > 0 && (
+        <Figures
+          left={`out: ${out.join(", ")}`}
+          right={refused > 0 ? `${perSecond(refused)} rej` : undefined}
+          rightBad
+        />
+      )}
+    </Card>
+  );
+}
+
+/** A health check interval for a card: "1 s", "500 ms". */
+function interval(ms: number): string {
+  return ms >= 1000 && ms % 100 === 0 ? `${ms / 1000} s` : `${ms} ms`;
 }
 
 function ServerNode({ data, id }: Props) {
@@ -183,6 +209,21 @@ function ServerNode({ data, id }: Props) {
   const limit = node.maxInProgress;
   const open = (m?.inService ?? 0) + (m?.waitingOnCalls ?? 0);
   const full = (limit > 0 && open >= limit) || (node.queueCapacity > 0 && queue >= node.queueCapacity);
+  const down = m?.down === true;
+  if (down) {
+    return (
+      <Card
+        node={node}
+        detail={`${cores(node.cores)} · crashed`}
+        heat="saturated"
+        trouble="Crashed"
+        inputs
+        outputs
+      >
+        <Figures left="0 served" right={`${perSecond(m?.lostPerSecond)} lost`} rightBad />
+      </Card>
+    );
+  }
   return (
     <Card node={node} detail={cores(node.cores)} heat={heat(m?.utilization, full)} inputs outputs>
       <LoadRows metrics={m} />

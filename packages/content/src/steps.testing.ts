@@ -11,16 +11,17 @@ function runForSeconds(condition: Condition): number {
   return 0;
 }
 
-/** Whether a condition asks for an outage, which the learner starts by hand. */
-function asksForOutage(condition: Condition): boolean {
-  if (condition.kind === "all") return condition.conditions.some(asksForOutage);
-  return condition.kind === "outage";
+/** The outage a condition asks for, which the learner starts by hand, if it asks for one. */
+function outageAskedFor(condition: Condition): Extract<Condition, { kind: "outage" }> | undefined {
+  if (condition.kind === "all") return condition.conditions.map(outageAskedFor).find(Boolean);
+  return condition.kind === "outage" ? condition : undefined;
 }
 
 /**
  * Runs a design the way the practice run would, and returns its design and latest metrics window. A
  * design that cannot run yet, such as one still being built, has no metrics. When the condition asks
- * for an outage, every external service goes down after a few seconds.
+ * for an outage, after a few seconds every external service goes down, or the first server crashes when
+ * the condition asks for a server.
  */
 function practiceRun(draft: Design, condition: Condition): { design: Design; metrics?: LessonMetrics } {
   const parsed = parseDesign(draft);
@@ -30,10 +31,15 @@ function practiceRun(draft: Design, condition: Condition): { design: Design; met
     return { design: partial.design };
   }
   const run = new LiveRun(parsed.design, { seed: 1 });
-  if (asksForOutage(condition)) {
+  const outage = outageAskedFor(condition);
+  if (outage) {
     run.advance(seconds(5));
-    for (const node of parsed.design.nodes)
-      if (node.type === "external_service") run.setOutage(node.id, true);
+    const servers = parsed.design.nodes.filter((node) => node.type === "server");
+    const down =
+      outage.type === "server"
+        ? servers.slice(0, 1)
+        : parsed.design.nodes.filter((node) => node.type === "external_service");
+    for (const node of down) run.setOutage(node.id, true);
   }
   run.advance(seconds(Math.max(15, runForSeconds(condition) + 1)));
   return { design: parsed.design, metrics: run.metrics(5) as LessonMetrics };

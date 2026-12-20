@@ -98,7 +98,11 @@ export function conditionMet(
         ) ?? false
       );
     case "outage":
-      return metrics?.nodes.some((node) => node.down === true) ?? false;
+      return (
+        metrics?.nodes.some(
+          (node) => node.down === true && (condition.type === undefined || node.type === condition.type),
+        ) ?? false
+      );
     case "all":
       return condition.conditions.every((inner) => conditionMet(inner, design, metrics));
   }

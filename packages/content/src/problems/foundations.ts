@@ -2821,7 +2821,10 @@ None of this suits a call the page cannot do without, such as a payment: a break
             "Press play and let it run for a few seconds. Then select suggestions and, in the Inspect tab, press Take it down.",
           done: {
             kind: "all",
-            conditions: [{ kind: "outage" }, { kind: "metric", metric: "errorRate", above: 0.5 }],
+            conditions: [
+              { kind: "outage", type: "external_service" },
+              { kind: "metric", metric: "errorRate", above: 0.5 },
+            ],
           },
           feedback: `Within a second the shop turns nearly everyone away. Its cores have nothing to do, but its 100 open pages are all waiting for suggestions, and they will wait for as long as the service is down.`,
         },
@@ -2888,7 +2891,7 @@ Nearly every answer comes within 200 ms, so a [[timeout]] of 300 ms loses almost
                 atLeast: 3,
                 atMost: 100,
               },
-              { kind: "outage" },
+              { kind: "outage", type: "external_service" },
               { kind: "metric", metric: "errorRate", below: 0.005 },
               { kind: "metric", metric: "latencyP99Ms", below: 250 },
             ],

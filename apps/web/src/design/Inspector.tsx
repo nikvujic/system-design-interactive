@@ -338,7 +338,9 @@ export function Inspector({
         </span>
       </div>
       <LiveFigures node={node} fetchesData={fetchesData} />
-      {node.type === "external_service" && onOutage && <OutageControl nodeId={node.id} onOutage={onOutage} />}
+      {(node.type === "external_service" || node.type === "server") && onOutage && (
+        <OutageControl node={node} onOutage={onOutage} />
+      )}
       <div className="section">
         <span className="caption">Settings</span>
         {editableFields(schema)
@@ -358,18 +360,33 @@ export function Inspector({
   );
 }
 
-/** Takes an external service down while the simulation runs, to see how the design copes, and brings it back. */
-function OutageControl({ nodeId, onOutage }: { nodeId: string; onOutage: (down: boolean) => void }) {
-  const metrics = useNodeMetrics(nodeId);
+const OUTAGE_TEXT = {
+  external_service: {
+    caption: "Outage",
+    up: "Services run by others go down sometimes. Take this one down to see how the design copes.",
+    down: "The service is down: it answers no calls until you bring it back.",
+    action: "Take it down",
+  },
+  server: {
+    caption: "Crash",
+    up: "Servers crash: a bad release, a full disk, a failed machine. Crash this one to see how the design copes.",
+    down: "The server is down: the requests inside it were lost, and requests sent to it fail until you bring it back.",
+    action: "Crash it",
+  },
+};
+
+/**
+ * Takes an external service down or crashes a server while the simulation runs, to see how the design
+ * copes, and brings it back.
+ */
+function OutageControl({ node, onOutage }: { node: Node; onOutage: (down: boolean) => void }) {
+  const metrics = useNodeMetrics(node.id);
   const down = metrics?.down === true;
+  const text = OUTAGE_TEXT[node.type === "server" ? "server" : "external_service"];
   return (
     <div className="section">
-      <span className="caption">Outage</span>
-      <p className="hint">
-        {down
-          ? "The service is down: it answers no calls until you bring it back."
-          : "Services run by others go down sometimes. Take this one down to see how the design copes."}
-      </p>
+      <span className="caption">{text.caption}</span>
+      <p className="hint">{down ? text.down : text.up}</p>
       <button
         type="button"
         className="btn"
@@ -377,7 +394,7 @@ function OutageControl({ nodeId, onOutage }: { nodeId: string; onOutage: (down: 
         disabled={!metrics}
         onClick={() => onOutage(!down)}
       >
-        {down ? "Bring it back" : "Take it down"}
+        {down ? "Bring it back" : text.action}
       </button>
     </div>
   );

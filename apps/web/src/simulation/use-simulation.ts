@@ -101,7 +101,11 @@ export function useSimulation(
     // Loading resets the worker to normal speed; the speed shown in the dock carries over.
     instance.postMessage({ type: "setSpeed", speed: continueRun.current.speed } satisfies ToWorker);
     for (const nodeId of outages.current) {
-      if (design.nodes.some((node) => node.id === nodeId && node.type === "external_service"))
+      if (
+        design.nodes.some(
+          (node) => node.id === nodeId && (node.type === "external_service" || node.type === "server"),
+        )
+      )
         instance.postMessage({ type: "setOutage", nodeId, down: true } satisfies ToWorker);
       else outages.current.delete(nodeId);
     }

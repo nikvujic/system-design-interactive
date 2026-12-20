@@ -53,6 +53,19 @@ const metrics = (overrides: Partial<LessonMetrics> = {}): LessonMetrics => ({
 });
 
 describe("conditionMet", () => {
+  it("sees an outage, of any node or of the type asked for", () => {
+    const crashed = metrics({
+      nodes: [
+        { id: "api-1", type: "server", down: true },
+        { id: "api-2", type: "server", down: false },
+      ],
+    });
+    expect(conditionMet({ kind: "outage" }, balanced, crashed)).toBe(true);
+    expect(conditionMet({ kind: "outage", type: "server" }, balanced, crashed)).toBe(true);
+    expect(conditionMet({ kind: "outage", type: "external_service" }, balanced, crashed)).toBe(false);
+    expect(conditionMet({ kind: "outage" }, balanced, metrics())).toBe(false);
+  });
+
   it("counts nodes of a kind", () => {
     expect(conditionMet({ kind: "node", type: "server", min: 2 }, balanced, undefined)).toBe(true);
     expect(conditionMet({ kind: "node", type: "server", min: 3 }, balanced, undefined)).toBe(false);
