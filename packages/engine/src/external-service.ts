@@ -40,6 +40,8 @@ export class ExternalService {
    * limit, and calls never made because the breaker was open.
    */
   readonly counts = { answered: 0, failed: 0, refused: 0, skipped: 0 };
+  /** Calls made, or skipped, for requests that could go without the answer, and how many of them did. */
+  readonly optional = { calls: 0, without: 0 };
   private readonly bucket: TokenBucket;
   private failuresInARow = 0;
   /** While the breaker is open: when one call may be tried again. */
@@ -87,6 +89,13 @@ export class ExternalService {
     return this.config.onFailure === "go_without" ? "ok" : "rejected";
   }
 
+  /** Notes whether a call brought an answer, if its request could go without it: if it gets "ok" either way. */
+  private noteOptional(answered: boolean, without: Outcome): void {
+    if (without !== "ok") return;
+    this.optional.calls++;
+    if (!answered) this.optional.without++;
+  }
+
   /**
    * Asked by a caller before it makes a call: the outcome for its request if the open breaker keeps it
    * from calling, or `undefined` if it should call now. Nothing travels for a skipped call.
@@ -98,6 +107,7 @@ export class ExternalService {
       return undefined;
     }
     this.counts.skipped++;
+    this.noteOptional(false, this.without);
     return this.without;
   }
 
@@ -108,6 +118,7 @@ export class ExternalService {
     const { without, period } = this;
     if (rateLimitPerSecond > 0 && !this.bucket.take(this.sim.now)) {
       this.counts.refused++;
+      this.noteOptional(false, without);
       this.learn(false, period);
       reply(without);
       return;
@@ -117,6 +128,7 @@ export class ExternalService {
     const finish = (ok: boolean) => {
       if (ok) this.counts.answered++;
       else this.counts.failed++;
+      this.noteOptional(ok, without);
       this.learn(ok, period);
       reply(ok ? "ok" : without);
     };

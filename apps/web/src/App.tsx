@@ -126,6 +126,16 @@ export function App() {
   const open = useWorkspaceStore((state) => state.open);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the run pauses when another lesson or problem opens.
   useEffect(() => leaveRun.current(), [choosing, open]);
+  // A design loaded in place of this one starts with its services working, even if the names are the same.
+  const endOutages = useRef(simulation.endOutages);
+  endOutages.current = simulation.endOutages;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: outages end when a whole design is loaded.
+  useEffect(() => endOutages.current(), [loads]);
+  const renameNode = (id: string, name: string) => {
+    const refused = useDesignStore.getState().renameNode(id, name);
+    if (refused === undefined) simulation.renameOutage(id, name);
+    return refused;
+  };
   useRunShortcuts(simulation, controllable !== undefined);
   // A lesson's steps, or the open problem's guide once the learner asks for it.
   const walkthrough = learning ?? (solving && { id: solving.id, steps: solving.guide });
@@ -299,7 +309,7 @@ export function App() {
                     // A name the lesson or problem uses would bring its locks and steps onto this node.
                     keepsName(openLesson ?? problem, name)
                       ? `"${name}" is the name of a component in this ${openLesson ? "lesson" : "problem"}`
-                      : useDesignStore.getState().renameNode(id, name)
+                      : renameNode(id, name)
                 : undefined
             }
             onOutage={controllable && simulation.setOutage}

@@ -27,6 +27,8 @@ export interface SimulationState {
    * design starts a new run, until it is brought back or the run is restarted.
    */
   setOutage(nodeId: string, down: boolean): void;
+  /** Call when a service gets a new name, so that it stays down in the run this starts. */
+  renameOutage(from: string, to: string): void;
   /** Brings every service back. */
   endOutages(): void;
 }
@@ -164,6 +166,9 @@ export function useSimulation(
     setRequestsPerSecond: (nodeId, requestsPerSecond) =>
       send({ type: "setRequestsPerSecond", nodeId, requestsPerSecond }),
     setOutage,
+    renameOutage: (from, to) => {
+      if (outages.current.delete(from)) outages.current.add(to);
+    },
     endOutages: () => {
       for (const nodeId of [...outages.current]) setOutage(nodeId, false);
     },

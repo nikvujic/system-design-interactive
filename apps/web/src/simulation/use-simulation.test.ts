@@ -102,6 +102,21 @@ describe("useSimulation with a service taken down", () => {
     expect(started().messages).toContainEqual(down("payments"));
   });
 
+  it("keeps it down under its new name when it is renamed", () => {
+    const { result, rerender } = start();
+    act(() => result.current.setOutage("payments", true));
+    act(() => result.current.renameOutage("payments", "bank"));
+    const named = (id: string) => (id === "payments" ? "bank" : id);
+    rerender({
+      design: {
+        ...payments,
+        nodes: payments.nodes.map((node) => ({ ...node, id: named(node.id) })),
+        edges: payments.edges.map((edge) => ({ ...edge, to: named(edge.to) })),
+      },
+    });
+    expect(started().messages).toContainEqual(down("bank"));
+  });
+
   it("forgets it when it is brought back, the run restarts, or the service is gone", () => {
     const { result, rerender } = start();
     const expectForgotten = (design: Design) => {

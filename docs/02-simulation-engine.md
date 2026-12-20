@@ -388,7 +388,8 @@ from its moment on; a ramp listed after a change at the same moment starts from 
 must finish by the end of the scenario. A changed rate draws the next arrival gap at the new rate, which is exact for Poisson
 traffic. A scenario's `outages` take an external service down, each with `node`, `atSeconds` and
 `durationSeconds`: the service answers no calls until it is back, so calls made meanwhile wait, or fail once their
-callers give up; calls it had already accepted are still answered. Outages must end with the scenario, and those of one
+callers give up; calls it had already accepted are still answered. Outages must end at least 5 seconds before the scenario,
+since requests still open at the end of a run are not counted, and those of one
 service must not overlap. In a live run the same is done by hand (`LiveRun.setOutage`). Failures of other components
 come with the chaos work in Phase 4. `pnpm sim run <design>
 --scenario <file>` runs a scenario; `examples/scenarios/` holds an example.

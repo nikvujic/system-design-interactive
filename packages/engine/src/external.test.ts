@@ -262,6 +262,26 @@ describe("an outage of the service", () => {
     expect(during(checkout(300, { timeoutMs: 100 })).wentWithoutShare).toBe(0);
   });
 
+  it("goes on through outages that follow each other, in whatever order they are listed", () => {
+    const design = checkout(300, { timeoutMs: 100 });
+    const back = { node: "payments", atSeconds: 30, durationSeconds: 10 };
+    const front = { node: "payments", atSeconds: 20, durationSeconds: 10 };
+    // 20 s of the minute in both orders, as with one outage of 20 s.
+    expect(during(design, [back, front]).errorRate).toBeCloseTo(1 / 3, 1);
+    expect(during(design, [front, back]).errorRate).toBeCloseTo(1 / 3, 1);
+  });
+
+  it("does not count calls that failed their request as gone without after the setting changes", () => {
+    const live = new LiveRun(checkout(100, { timeoutMs: 100 }), { seed: 1 });
+    live.setOutage("payments", true);
+    live.advance(seconds(5));
+    live.setOutage("payments", false);
+    live.retune(checkout(100, { timeoutMs: 100, onFailure: "go_without" }));
+    live.advance(seconds(1));
+    expect(live.metrics(5).errorRate).toBeGreaterThan(0.5);
+    expect(live.metrics(5).wentWithoutShare).toBe(0);
+  });
+
   it("ends for calls already waiting once callers are given a timeout", () => {
     // 100 calls without a timeout fill the server; only giving up on them makes room again.
     const server = { maxInProgress: 100, queueCapacity: 50 };

@@ -141,8 +141,12 @@ describe("outages", () => {
     ]);
   });
 
-  it("end within the scenario and do not overlap", () => {
-    expect(errors([{ node: "payments", atSeconds: 50, durationSeconds: 20 }])).toHaveLength(1);
+  it("end early enough for the requests that waited for them to finish within the scenario", () => {
+    expect(errors([{ node: "payments", atSeconds: 40, durationSeconds: 20 }])).toHaveLength(1);
+    expect(errors([{ node: "payments", atSeconds: 35, durationSeconds: 20 }])).toEqual([]);
+  });
+
+  it("do not overlap", () => {
     const first = { node: "payments", atSeconds: 10, durationSeconds: 20 };
     expect(errors([first, { ...first, atSeconds: 25 }])).toHaveLength(1);
     expect(errors([first, { ...first, atSeconds: 30 }])).toEqual([]);

@@ -174,12 +174,9 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
   });
   // Reads counted before the warm-up ends, subtracted at the end so only measured reads count.
   const readsAtWarmup = { reads: 0, staleReads: 0 };
-  const optional = design.nodes.flatMap((node) =>
-    node.type === "external_service" && node.onFailure === "go_without" ? [externals.get(node.id)!] : [],
-  );
-  let optionalAtWarmup = callTotals(optional);
+  let optionalAtWarmup = optionalCalls(externals.values());
   sim.schedule(warmupEnd, () => {
-    optionalAtWarmup = callTotals(optional);
+    optionalAtWarmup = optionalCalls(externals.values());
     for (const queue of queues.values()) queue.resetLongestWait();
     for (const replication of replications.values()) {
       readsAtWarmup.reads += replication.totals.reads;
@@ -190,10 +187,12 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     sim.schedule(step.atMicros, () => sources.get(step.clients)?.setRate(step.requestsPerSecond));
   }
 
-  for (const { node, atSeconds, durationSeconds } of options.outages ?? []) {
-    sim.schedule(seconds(atSeconds), () => externals.get(node)?.setDown(true));
+  // Ends first: where one outage follows another at once, the service must stay down.
+  const outages = options.outages ?? [];
+  for (const { node, atSeconds, durationSeconds } of outages)
     sim.schedule(seconds(atSeconds + durationSeconds), () => externals.get(node)?.setDown(false));
-  }
+  for (const { node, atSeconds } of outages)
+    sim.schedule(seconds(atSeconds), () => externals.get(node)?.setDown(true));
 
   sim.run(seconds(options.durationSeconds));
   // A request still waiting to retry has failed every try so far; it counts as failed, so a design
@@ -209,7 +208,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     staleReads += replication.totals.staleReads;
   }
   const finished = completed + rejected;
-  const optionalCalls = callTotals(optional);
+  const optional = optionalCalls(externals.values());
   return {
     durationSeconds: options.durationSeconds,
     warmupSeconds,
@@ -301,21 +300,19 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     jobErrorRate: share(jobs.failed, jobs.completed + jobs.failed) ?? 0,
     staleReadShare: share(staleReads, reads) ?? 0,
     wentWithoutShare:
-      share(optionalCalls.without - optionalAtWarmup.without, optionalCalls.all - optionalAtWarmup.all) ?? 0,
+      share(optional.without - optionalAtWarmup.without, optional.calls - optionalAtWarmup.calls) ?? 0,
     eventsProcessed: sim.eventsProcessed,
   };
 }
 
-/** Calls decided so far by these external services together, and how many of them brought no answer. */
-function callTotals(services: readonly ExternalService[]): { all: number; without: number } {
-  let all = 0;
-  let without = 0;
-  for (const { counts } of services) {
-    const unanswered = counts.failed + counts.refused + counts.skipped;
-    without += unanswered;
-    all += counts.answered + unanswered;
+/** The calls requests could go without to these external services together, and how many brought no answer. */
+function optionalCalls(services: Iterable<ExternalService>): { calls: number; without: number } {
+  const total = { calls: 0, without: 0 };
+  for (const { optional } of services) {
+    total.calls += optional.calls;
+    total.without += optional.without;
   }
-  return { all, without };
+  return total;
 }
 
 /** Share of lookups that were hits, or `undefined` without lookups. */

@@ -139,6 +139,8 @@ interface ServerReading {
   passedOn?: number;
   /** External services only: calls not made because the circuit breaker was open. */
   skipped?: number;
+  /** External services only: calls requests could go without, and how many of them brought no answer. */
+  optional?: { calls: number; without: number };
 }
 
 /** Client-side results of one slice of simulated time. */
@@ -369,11 +371,8 @@ export class LiveRun {
         if (external) {
           const { answered, failed, refused, skipped } = external.counts;
           const start = first.servers.get(node.id)!;
-          if (node.type === "external_service" && node.onFailure === "go_without") {
-            const unanswered = failed + refused + skipped - (start.failed + start.rejected + start.skipped!);
-            optionalCalls.without += unanswered;
-            optionalCalls.all += unanswered + answered - start.completed;
-          }
+          optionalCalls.all += external.optional.calls - start.optional!.calls;
+          optionalCalls.without += external.optional.without - start.optional!.without;
           return {
             id: node.id,
             type: node.type,
@@ -568,6 +567,7 @@ export class LiveRun {
         rejected: external.counts.refused,
         failed: external.counts.failed,
         skipped: external.counts.skipped,
+        optional: { ...external.optional },
         busyCoreMicros: 0,
         capacityMicros: 0,
         hits: 0,

@@ -25,6 +25,12 @@ export const OutageSchema = z.object({
 });
 
 /**
+ * What a scenario leaves after an outage. Requests still open when a run ends are not counted, so those
+ * that waited for the service need time to finish, or the outage would look harmless.
+ */
+const AFTER_OUTAGE_SECONDS = 5;
+
+/**
  * A script over simulated time: how long a run lasts, how much of the start is left out of the
  * results while the system fills up, how the traffic changes along the way, and which external services
  * go down. The design's own request rates apply until the first event.
@@ -46,11 +52,11 @@ export const ScenarioSchema = z
       });
     }
     scenario.outages.forEach((outage, i) => {
-      if (outage.atSeconds + outage.durationSeconds > scenario.durationSeconds) {
+      if (outage.atSeconds + outage.durationSeconds > scenario.durationSeconds - AFTER_OUTAGE_SECONDS) {
         ctx.addIssue({
           code: "custom",
           path: ["outages", i, "durationSeconds"],
-          message: "An outage must end by the end of the scenario",
+          message: `An outage must end at least ${AFTER_OUTAGE_SECONDS} seconds before the scenario does`,
         });
       }
       const overlaps = scenario.outages
