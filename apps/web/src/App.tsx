@@ -112,13 +112,14 @@ export function App() {
   const { runnable, problems, rates } = useCheckedDesign(design);
   const simulation = useSimulation(runnable, rates);
   // While a lesson or problem is being chosen, the design behind the list is only a backdrop: its run
-  // pauses and its controls are off, and going back to it carries on where it was.
+  // pauses and its controls are off, and going back to it carries on where it was. Opening something else
+  // directly, as the links between lessons and problems do, pauses too: pressing play is often the first task.
   const controllable = choosing ? undefined : runnable;
   const pauseRun = useRef(simulation.pause);
   pauseRun.current = simulation.pause;
-  useEffect(() => {
-    if (choosing) pauseRun.current();
-  }, [choosing]);
+  const open = useWorkspaceStore((state) => state.open);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the run pauses when another lesson or problem opens.
+  useEffect(() => pauseRun.current(), [choosing, open]);
   useRunShortcuts(simulation, controllable !== undefined);
   // A lesson's steps, or the open problem's guide once the learner asks for it.
   const walkthrough = learning ?? (solving && { id: solving.id, steps: solving.guide });

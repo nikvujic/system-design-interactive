@@ -124,7 +124,11 @@ export function useSimulation(
     live,
     history,
     play: () => send({ type: "play" }),
-    pause: () => send({ type: "pause" }),
+    pause: () => {
+      // Now, not when the worker answers: the design may be replaced before that, and its run must not play.
+      continueRun.current.playing = false;
+      send({ type: "pause" });
+    },
     restart: () => {
       setError(undefined);
       setSpeedState(1);

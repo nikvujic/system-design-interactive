@@ -141,11 +141,11 @@ export function LessonSidebar({ lesson, onAdd }: { lesson: Lesson; onAdd: (kind:
   );
 }
 
-/** Finishes a lesson and opens the next one, or the lesson list after the last. */
+/** Marks a lesson finished and opens the next one, or the lesson list after the last. */
 export function lessonFinish(lesson: Lesson): { label: string; action: () => void } {
   const next = LESSONS[LESSONS.findIndex((l) => l.id === lesson.id) + 1];
   return {
-    label: "Finish lesson",
+    label: next ? "Next lesson" : "Finish lesson",
     action: () => {
       const { markFinished, openLesson, chooseLesson } = useWorkspaceStore.getState();
       markFinished(lesson.id);

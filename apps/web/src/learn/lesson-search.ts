@@ -4,12 +4,10 @@ type Searchable = Pick<Lesson, "id" | "title" | "summary" | "concepts"> & {
   steps: readonly { title: string; body: string }[];
 };
 
-/** Concepts are written as slugs ("hit-rate"); searching treats them as words. */
 const text = (lesson: Searchable) =>
-  [lesson.title, lesson.summary, ...lesson.concepts.map((c) => c.replaceAll("-", " "))]
+  [lesson.title, lesson.summary, ...lesson.concepts]
     .concat(lesson.steps.flatMap((step) => [step.title, step.body]))
-    .join(" ")
-    .toLowerCase();
+    .join(" ");
 
 /**
  * The lessons matching a search, in their usual order: every word of the query must appear in a
@@ -25,17 +23,17 @@ export function searchProblems<T extends Pick<Problem, "title" | "concepts" | "s
   query: string,
 ): T[] {
   return problems.filter(
-    matcher(query, ({ title, concepts, story }) =>
-      [title, ...concepts.map((c) => c.replaceAll("-", " ")), story].join(" ").toLowerCase(),
-    ),
+    matcher(query, ({ title, concepts, story }) => [title, ...concepts, story].join(" ")),
   );
 }
 
 /** Whether an item's text holds every word of the query. */
 function matcher<T>(query: string, textOf: (item: T) => string): (item: T) => boolean {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  // Hyphens count as spaces on both sides, so "rate-limiting" and "rate limiting" find the same.
+  const plain = (text: string) => text.toLowerCase().replaceAll("-", " ");
+  const words = plain(query).split(/\s+/).filter(Boolean);
   return (item) => {
-    const haystack = textOf(item);
+    const haystack = plain(textOf(item));
     return words.every((word) => haystack.includes(word));
   };
 }

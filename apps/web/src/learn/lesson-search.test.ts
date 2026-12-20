@@ -51,6 +51,7 @@ describe("searchProblems", () => {
   it("matches titles, concepts and stories, and lists every problem for an empty query", () => {
     expect(titles("")).toHaveLength(2);
     expect(titles("hot keys")).toEqual(["One hot shard"]);
+    expect(titles("hot-keys")).toEqual(["One hot shard"]);
     expect(titles("LUNCH peak")).toEqual(["Plan for the peak"]);
     expect(titles("lunch shard")).toEqual([]);
   });
