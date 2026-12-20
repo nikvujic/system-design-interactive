@@ -141,6 +141,16 @@ export const GLOSSARY = {
     definition:
       "Switching to a replacement when a component fails, such as promoting a replica to primary when the primary goes down.",
   },
+  healthCheck: {
+    term: "Health check",
+    definition:
+      "A small request a load balancer sends to each server every few seconds. A server that fails several in a row gets no more traffic until it passes one again.",
+  },
+  redundancy: {
+    term: "Redundancy",
+    definition:
+      "Running more copies than the load needs, so the rest can carry it when one fails. N+1 means one more than enough: any single copy can fail without overloading the others.",
+  },
   backOfTheEnvelope: {
     term: "Back-of-the-envelope estimate",
     definition:

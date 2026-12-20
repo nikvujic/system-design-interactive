@@ -58,11 +58,11 @@ what is happening without additional explanation.
 
 **Progress:** the problem format, the content package with its validation tests, problem mode in the editor
 (brief, locks, targets on the tiles, hints), Check solution against the visible and hidden scenarios with
-three seeds, bottleneck detection v1 with a result report, and problems 1 to 26 are built (problem 6 is built
+three seeds, bottleneck detection v1 with a result report, and problems 1 to 27 are built (problem 6 is built
 from scratch). The local check goes
 further than planned: it also runs the hidden scenarios, in the browser. In place of learn cards, the concepts
 are taught by interactive lessons: step-by-step explanations with tasks on the canvas that the app detects,
-seventy of them so far, and a glossary whose definitions appear wherever a term is used. The exit
+seventy-one of them so far, and a glossary whose definitions appear wherever a term is used. The exit
 criterion is met: every lesson, and every phase of every problem through its guide, has been completed in the browser.
 
 Some items from later phases were brought forward because problems and lessons needed them: database sharding
@@ -97,7 +97,8 @@ Only needed for a hosted version with accounts, which is not planned. The app wo
   were brought forward into Phase 2; see [ADR 0003](adr/0003-background-work-through-queues.md) and
   [ADR 0004](adr/0004-cdn-object-storage-and-network-round-trips.md).)
 - Chaos events and failure scenarios.
-- Reliability mechanics: retries, circuit breakers, health checks.
+- Reliability mechanics: retries, circuit breakers, health checks. Server crashes and load balancer health checks
+  are built ([ADR 0009](adr/0009-server-crashes-and-health-checks.md)), with a lesson and problem 27.
 - Traces + waterfall view.
 - First case-study tracks (URL shortener, Rate limiter).
 - Live editing of components during runs (adding servers, resizing caches). Traffic changes arrive in Phase 1.

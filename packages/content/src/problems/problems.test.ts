@@ -138,6 +138,39 @@ describe("found-26-taken-down-by-an-extra", () => {
   );
 });
 
+describe("found-27-a-server-died-at-3am", () => {
+  const problem = PROBLEMS.find((p) => p.id === "found-27-a-server-died-at-3am")!;
+  const check = (design: Design) =>
+    checkDesign(design, {
+      scenarios: [problem.visibleScenario, ...problem.hiddenScenarios],
+      seeds: problem.seeds,
+      targets: problem.targets,
+    }).passed;
+  /** The first reference solution with other servers or load balancer settings. */
+  const variant = (change: { servers?: number; balancer?: object }) => {
+    const solution = problem.referenceSolutions[0]!;
+    const servers = change.servers ?? 3;
+    const nodes = solution.nodes
+      .filter((node) => node.type !== "server" || Number(node.id.slice(4)) <= servers)
+      .map((node) => (node.type === "load_balancer" ? { ...node, ...change.balancer } : node));
+    return {
+      ...solution,
+      nodes,
+      edges: solution.edges.filter((edge) => nodes.some((n) => n.id === edge.to)),
+    };
+  };
+
+  // Each part alone is not enough: the checks must be quick, and the servers left must have room.
+  it.each([
+    ["no health checks", { balancer: { healthCheckIntervalMs: 0 } }],
+    ["checks every 2 s", { balancer: { healthCheckIntervalMs: 2000 } }],
+    ["three failed checks at 1 s", { balancer: { unhealthyAfter: 3 } }],
+    ["two servers with quick checks", { servers: 2, balancer: { healthCheckIntervalMs: 500 } }],
+  ])("is not passed with %s", (_, change) => {
+    expect(check(variant(change))).toBe(false);
+  });
+});
+
 describe("PROBLEMS", () => {
   it("only refers to glossary terms that exist", () => {
     for (const problem of PROBLEMS) {

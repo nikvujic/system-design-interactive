@@ -263,6 +263,20 @@ export const balanced = (rate: number, servers: object[], algorithm?: "round_rob
     [edge("users", "lb"), ...servers.map((s) => edge("lb", (s as { id: string }).id))],
   );
 
+/** 1,200 requests a second to two servers of 4 cores, either of which could carry them alone. */
+export const crashPair = (
+  algorithm: "round_robin" | "least_connections" = "round_robin",
+  healthCheckIntervalMs = 0,
+) => {
+  const pair = balanced(1200, [server("api-1", 4), server("api-2", 4)], algorithm);
+  return {
+    ...pair,
+    nodes: pair.nodes.map((node) =>
+      (node as { type: string }).type === "load_balancer" ? { ...node, healthCheckIntervalMs } : node,
+    ),
+  };
+};
+
 export const cache = (capacityItems: number) => ({
   id: "cache",
   type: "cache" as const,

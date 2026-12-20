@@ -1,5 +1,13 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
-import { design, gatewayInFront, hangingExtra, hangingProvider, retrying, timeoutQueue } from "./designs";
+import {
+  crashPair,
+  design,
+  gatewayInFront,
+  hangingExtra,
+  hangingProvider,
+  retrying,
+  timeoutQueue,
+} from "./designs";
 
 /** Level 7: When things fail. */
 export const FAILURES: Lesson[] = [
@@ -151,6 +159,131 @@ The budget turns reliability into a decision. While budget is left, the team shi
               correct: false,
               explanation:
                 "Many services target 99.9% or 99.95%. The point is to choose a level users need, not the highest number.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-70-server-crashes",
+    title: "When a server crashes",
+    level: 7,
+    summary:
+      "Why two servers are not safe until the load balancer notices a crash, how health checks find one, and why the servers left need room for the load.",
+    concepts: ["redundancy", "health-checks", "load-balancing"],
+    unlockedComponents: [],
+    startingDesign: crashPair(),
+    steps: [
+      {
+        title: "One crash, half the errors",
+        body: `Servers crash: a bad release, a full disk, a machine that fails. Two servers behind a load balancer are meant to make that harmless. Here, 1,200 requests a second go to two servers that could each carry them alone.`,
+        task: {
+          instruction:
+            "Press play and let it run for a few seconds. Then select api-1 and, in the Inspect tab, press Crash it.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "outage", type: "server" },
+              { kind: "metric", metric: "errorRate", above: 0.3 },
+            ],
+          },
+          feedback: `Half of all requests fail, though api-2 is only about a third busy. The load balancer does not know api-1 is gone, so it keeps sending it every other request, and api-1 refuses them all.`,
+        },
+      },
+      {
+        title: "Worse with least connections",
+        body: `Least connections sends each request to the server with the fewest requests in progress. That sounds like it should steer traffic away from a server in trouble.`,
+        task: {
+          instruction:
+            "Select the load balancer and set its algorithm to least connections. Crash api-1 again if it is not down.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "load_balancer", field: "algorithm", equals: "least_connections" },
+              { kind: "outage", type: "server" },
+              { kind: "metric", metric: "errorRate", above: 0.6 },
+            ],
+          },
+          feedback: `Now three in four requests fail. A crashed server refuses each request at once, so it never has any in progress, and it always looks like the least busy server. A server that fails fast looks just like a fast server.`,
+          example: crashPair("least_connections"),
+        },
+      },
+      {
+        title: "Health checks",
+        body: `A [[healthCheck|health check]] is a small request the load balancer sends to each server at a fixed interval. A server that fails a set number of checks in a row gets no more traffic until it passes one again. Here that number is 2.`,
+        task: {
+          instruction:
+            'Select the load balancer and set "Health check every" to 1,000 ms. Crash api-1 again if it is not down.',
+          done: {
+            kind: "all",
+            conditions: [
+              {
+                kind: "setting",
+                type: "load_balancer",
+                field: "healthCheckIntervalMs",
+                atLeast: 100,
+                atMost: 2000,
+              },
+              { kind: "outage", type: "server" },
+              { kind: "metric", metric: "errorRate", below: 0.01 },
+            ],
+          },
+          feedback: `Within two seconds of a crash, api-1 fails two checks and the load balancer shows it out of rotation. Everything goes to api-2, which is now about 70% busy, and nothing fails. Bring api-1 back: one passed check, and it gets traffic again.`,
+          example: crashPair("round_robin", 1000),
+        },
+      },
+      {
+        title: "How quickly?",
+        body: `Until a crash is found, the crashed server still gets its share. With checks every 5 seconds, a common default, and two failures needed, that can last ten seconds.`,
+        question: {
+          prompt: "Why not check every 100 ms and take a server out after a single failed check?",
+          options: [
+            {
+              text: "One slow or lost check would then take a healthy server out, and its load would land on the others.",
+              correct: true,
+              explanation:
+                "A busy server sometimes answers a check late, and a network sometimes drops one. Needing a few failures in a row tells a crash from bad luck. Frequent checks from many load balancers to many servers also add up to real traffic.",
+            },
+            {
+              text: "Health checks cannot run more often than once a second.",
+              correct: false,
+              explanation:
+                "They can; the interval is a setting. The question is what a faster, stricter check costs.",
+            },
+            {
+              text: "It would find crashes more slowly.",
+              correct: false,
+              explanation:
+                "It would find them sooner. The cost is in false alarms: healthy servers taken out for one late answer.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Room to spare",
+        body: `With both servers up, each was about 35% busy; alone, api-2 was about 70% busy. Health checks only help if the servers that are left can carry the load. Having enough servers that any one of them can fail is [[redundancy]], often called N+1.`,
+        question: {
+          prompt:
+            "What would a crash do at 2,000 requests a second, with the same two servers and health checks?",
+          options: [
+            {
+              text: "The server left would need about 120% of what it can do, so many requests would fail until api-1 returns; a third server fixes it.",
+              correct: true,
+              explanation:
+                "Each server finishes about 1,650 requests a second. Two at 60% become one at 120%. Three servers at 40% each become two at 60%, which leaves room. The spare costs money every month, for the night it is needed.",
+            },
+            {
+              text: "Nothing: health checks take care of crashes.",
+              correct: false,
+              explanation:
+                "They stop sending to the crashed server. Its share then lands on the other one, which has to have room for it.",
+            },
+            {
+              text: "The same as without health checks: half of the requests fail.",
+              correct: false,
+              explanation:
+                "Fewer fail than that, since the remaining server finishes about 1,650 of the 2,000 a second. But it is overloaded, its queue fills and the latency climbs.",
             },
           ],
         },

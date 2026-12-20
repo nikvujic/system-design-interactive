@@ -8,13 +8,15 @@ System Design Interactive is a browser app for learning system design. Users bui
 infrastructure components, run a traffic simulation, and see whether the design meets its latency, error-rate,
 availability and cost targets.
 
-**Status:** Phase 2, problem mode ([Roadmap](docs/07-roadmap.md)). Phase 0 delivered the engine core and its
+**Status:** Phase 4, depth ([Roadmap](docs/07-roadmap.md)); Phase 3, a backend with accounts, is optional and not
+planned. Phase 0 delivered the engine core and its
 validation suite; Phase 1 the Sandbox: the editor in `apps/web` with five components, a live simulation in a Web
-Worker, charts and cost. Phase 2 so far: scenarios, checking a design against targets, a bottleneck detector,
+Worker, charts and cost. Phase 2: scenarios, checking a design against targets, a bottleneck detector,
 queues and workers, a CDN, object storage and an API gateway with a rate limit (wave 2, brought forward), external
-services, a network round trip and client timeouts, the problem format (with phases), twenty-six Foundations problems in
-`packages/content`, problem mode in the web app, a glossary, and interactive lessons (seventy so far, with
-case studies at level 9) with tasks the app detects on the canvas.
+services, a network round trip and client timeouts, the problem format (with phases), twenty-seven Foundations problems in
+`packages/content`, problem mode in the web app, a glossary, and interactive lessons (seventy-one so far, with
+case studies at level 9) with tasks the app detects on the canvas. Phase 4 so far: server crashes and load
+balancer health checks.
 
 ## Read first
 
