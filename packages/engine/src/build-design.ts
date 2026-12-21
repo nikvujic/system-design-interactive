@@ -175,7 +175,17 @@ export function buildDesign(
    */
   const deliver = (edgeIndex: number, request: SimRequest) => {
     const trip = tripsBetween[edgeIndex]!;
-    if (trip > 0) request.travel = (request.travel ?? 0) + trip;
+    if (trip > 0) {
+      request.travel = (request.travel ?? 0) + trip;
+      // The users' wait grew at once, so they may give up sooner than their timer was set for.
+      const patience = request.patience;
+      if (patience && !request.settled) {
+        const left = patience.limit - waited(request);
+        sim.schedule(Math.max(0, left), () => {
+          if (!request.settled) giveUp(request);
+        });
+      }
+    }
     arrive(edgeIndex, request);
   };
   const servers = new Map<string, Server>();

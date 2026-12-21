@@ -181,7 +181,7 @@ const RegionLocation = z
       title: "Location",
       choices: LOCATION_LABELS,
       description:
-        "Where this runs. Users with a location of their own travel to it for the round trip between the two places, in place of their network round trip, and a DNS that routes to the nearest region uses it to pick one. Components it sends to are in the same place unless they say otherwise.",
+        "Where this runs. Users with a location of their own travel to it for the round trip between the two places, in place of their network round trip, and a DNS that routes to the nearest region uses it to pick one. Components it sends to are in the same place unless they say otherwise. When what sends to it is in another place, each request travels the round trip between the two.",
     }),
   );
 
@@ -962,7 +962,7 @@ export const ExternalServiceNodeSchema = z.object({
         title: "Callers give up after",
         unit: "ms",
         description:
-          "How long your servers and workers wait for an answer. After that the call counts as failed and they move on. 0: they wait as long as it takes.",
+          "How long your servers and workers wait for an answer, counting the travel there and back when the service is in another place. After that the call counts as failed and they move on; a wait shorter than the round trip still lasts the round trip. 0: they wait as long as it takes.",
       }),
     ),
   /** What a failed, refused or skipped call means for the request or job that made it. */

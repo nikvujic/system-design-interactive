@@ -262,3 +262,36 @@ describe("travel between places", () => {
     expect(result.latency!.meanMs).toBeCloseTo(93, 0);
   });
 });
+
+describe("a client timeout with travel between places", () => {
+  /** Users who wait 100 ms, and a server that takes a second, behind a load balancer: nobody is answered in time. */
+  const slow = (users: Record<string, unknown>, server: Record<string, unknown>) =>
+    parsed({
+      schemaVersion: 2,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: 100, writeShare: 0, timeoutMs: 100, ...users },
+        { id: "lb", type: "load_balancer", location: "europe" },
+        {
+          id: "app",
+          type: "server",
+          cores: 256,
+          queueCapacity: 100,
+          serviceTime: { kind: "constant", ms: 1000 },
+          ...server,
+        },
+      ],
+      edges: [
+        { from: "users", to: "lb" },
+        { from: "lb", to: "app" },
+      ],
+    });
+
+  it("gives up as early as when the users themselves are that far away", () => {
+    // Either way the request travels 90 ms, so users give up 10 ms after sending, and only those sent in the
+    // last 10 ms are still waiting when the run ends.
+    const run = (design: Design) => runDesign(design, { durationSeconds: 5, seed: 1 }).requests.rejected;
+    const usersFar = run(slow({ networkRoundTripMs: 90 }, {}));
+    const serverFar = run(slow({}, { location: "north_america" }));
+    expect(serverFar).toBe(usersFar);
+  });
+});
