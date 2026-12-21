@@ -158,8 +158,8 @@ are not shown as traffic. Live metrics: the targets out of rotation, and request
 Outlier detection (`ejectAfterErrors`, default 0 for off, and `ejectForSeconds`, default 10) watches the answers
 to the requests the load balancer sends. A target that answers `ejectAfterErrors` of them in a row with an error is
 out of rotation for `ejectForSeconds`, then gets its share again. It needs no health checks and also catches a
-server that is up but failing, such as a slowed one whose queue is full. At most half the targets are out for
-errors at once, so a lone target is never taken out ([ADR 0018](adr/0018-outlier-detection.md)).
+server that is up but failing, such as a slowed one whose queue is full. Errors take a target out only while
+fewer than half are out of rotation, for errors or failed checks, so a lone target is never taken out ([ADR 0018](adr/0018-outlier-detection.md)).
 
 ### API Gateway
 LB plus **rate limiting** (token bucket per client / global), auth cost (CPU per request), request routing by operation.

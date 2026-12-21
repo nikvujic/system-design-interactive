@@ -80,19 +80,23 @@ export function useSimulation(
   latestDesign.current = design;
   /** The design the worker is running, to tell a settings change from the one it already has. */
   const running = useRef<Design | undefined>(undefined);
-  // An edit that changes the structure carries the charts on; a design loaded in its place starts them again.
+  // An edit that changes the structure carries the charts on; a design loaded in its place starts them
+  // again. `seenLoads` follows `loads` (in an effect below this one), so a run started in the same render
+  // as a load sees the difference.
   const latestLoads = useRef(loads);
   latestLoads.current = loads;
-  const runLoads = useRef<number | undefined>(undefined);
+  const seenLoads = useRef(loads);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a run is rebuilt when its structure changes; settings changes are sent to it below.
   useEffect(() => {
     const design = latestDesign.current;
     running.current = design;
     live.set(undefined, false);
-    if (design && runLoads.current === latestLoads.current) history.continueAfterChange();
-    else history.clear();
-    runLoads.current = design ? latestLoads.current : undefined;
+    const loaded = seenLoads.current !== latestLoads.current;
+    seenLoads.current = latestLoads.current;
+    // A design that cannot run for a moment, as while a component is half connected, keeps the charts.
+    if (loaded) history.clear();
+    else if (design) history.continueAfterChange();
     traces.clear();
     setMetrics(undefined);
     setPlaying(false);
@@ -135,6 +139,11 @@ export function useSimulation(
       worker.current = undefined;
     };
   }, [structure, seed, live, history]);
+
+  // A design loaded with the same structure keeps its run, and later edits carry on from it.
+  useEffect(() => {
+    seenLoads.current = loads;
+  }, [loads]);
 
   useEffect(() => {
     if (!design || !worker.current || running.current === design) return;

@@ -89,6 +89,14 @@ describe("Outlier detection on a load balancer", () => {
     expect(errorCount(four, three) / 10_000).toBeCloseTo(1, 1);
   });
 
+  it("counts targets out for failed health checks towards the half it may take out", () => {
+    // api-1 crashes and fails its checks; api-2 is so slow it fails too, but it is the last one in rotation.
+    const outages: Outage[] = [crash, { node: "api-2", atSeconds: 20, durationSeconds: 20, slowerBy: 50 }];
+    const watched = balanced({ ejectAfterErrors: 5, ejectForSeconds: 10, healthCheckIntervalMs: 1000 });
+    const result = runDesign(watched, { durationSeconds: 60, seed: 3, outages });
+    expect(result.nodes.find((node) => node.id === "lb")!.rejected ?? 0).toBe(0);
+  });
+
   it("never takes out a load balancer's only target", () => {
     const lone = balanced({ ejectAfterErrors: 1 }, ["api-1"]);
     expect(errorCount(lone) / 20_000).toBeCloseTo(1, 1);

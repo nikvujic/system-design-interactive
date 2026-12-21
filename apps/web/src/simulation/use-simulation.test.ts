@@ -98,6 +98,28 @@ describe("useSimulation's charts when the structure changes", () => {
     expect(result.current.history.current().changes).toEqual([4]);
   });
 
+  it("carry on through a moment when the design cannot run, as while a component is half connected", () => {
+    const hook = renderHook(
+      ({ design, loads }: { design: Design | undefined; loads: number }) =>
+        useSimulation(design, NO_RATES, loads),
+      { initialProps: { design: twoServers as Design | undefined, loads: 0 } },
+    );
+    act(() => started().onmessage?.(report(4)));
+    hook.rerender({ design: undefined, loads: 0 });
+    hook.rerender({ design: another, loads: 0 });
+    act(() => started().onmessage?.(report(1)));
+    expect(hook.result.current.history.current().time).toEqual([4, 5]);
+  });
+
+  it("carry on after an edit that follows a loaded design with the same structure", () => {
+    const { result, rerender } = start();
+    act(() => started().onmessage?.(report(4)));
+    rerender({ design: { ...twoServers }, loads: 1 });
+    rerender({ design: another, loads: 1 });
+    act(() => started().onmessage?.(report(1)));
+    expect(result.current.history.current().time).toEqual([4, 5]);
+  });
+
   it("start again for a design that was loaded", () => {
     const { result, rerender } = start();
     act(() => started().onmessage?.(report(4)));

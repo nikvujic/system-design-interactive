@@ -19,9 +19,9 @@ the answers to the requests they forward and take out a target that keeps failin
   after reaching that target, including one that failed further down, as a proxy counting error responses sees it.
 - **The time out is fixed.** Real proxies often lengthen it each time a target is taken out again; a fixed time is
   simpler to explain and enough to show the effect.
-- **At most half the targets are out at once** (rounded down, so a single target is never taken out). When every
-  target fails, the fault is usually further down, and emptying the rotation would not help. Real proxies have a
-  similar limit, usually a percentage.
+- **Errors take a target out only while fewer than half are out** (rounded down, so a single target is never taken
+  out), counting targets out for failed health checks too. When every target fails, the fault is usually further
+  down, and emptying the rotation would not help. Real proxies have a similar limit, usually a percentage.
 - **Latency does not count.** Only errors take a target out. A slow server is caught once its queue fills and it
   turns requests away, which is how it fails in the simulation.
 - **Health checks and outlier detection work side by side.** A target is in rotation when it passes its checks and

@@ -411,7 +411,7 @@ export const LoadBalancerNodeSchema = z.object({
       field({
         title: "Out after errors in a row",
         description:
-          "Outlier detection: the load balancer watches the answers to the requests it sends, and a target that answers this many with an error in a row gets no requests for a while. It needs no health checks, and it also catches a server that is up but failing, such as one so slow its queue is full. At most half the targets are out at once, so a fault further down that makes every server fail does not empty the rotation. 0: off.",
+          "Outlier detection: the load balancer watches the answers to the requests it sends, and a target that answers this many with an error in a row gets no requests for a while. It needs no health checks, and it also catches a server that is up but failing, such as one so slow its queue is full. Errors take a server out only while fewer than half are out, so a fault further down that makes every server fail does not empty the rotation. 0: off.",
       }),
     ),
   /** How long a target taken out by outlier detection stays out. */

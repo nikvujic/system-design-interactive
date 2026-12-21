@@ -101,7 +101,8 @@ export class MetricsHistory {
     const last = this.columns.time.at(-1);
     if (last === undefined) return;
     this.offset = last;
-    this.columns.changes.push(last);
+    // Several edits before the next sample are one change.
+    if (this.columns.changes.at(-1) !== last) this.columns.changes.push(last);
     this.notify();
   }
 

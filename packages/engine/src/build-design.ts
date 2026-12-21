@@ -1062,8 +1062,9 @@ export function buildDesign(
           sim.schedule(interval, tick);
         };
         startChecks();
-        // At most half the targets are out for errors at once: when a fault further down makes every
-        // target fail, emptying the rotation would only turn its errors into the load balancer's own.
+        // Errors take a target out only while fewer than half are out, for errors or failed checks: when
+        // a fault further down makes every target fail, emptying the rotation would only turn its errors
+        // into the load balancer's own.
         const mostOut = Math.floor(targets.length / 2);
         /** Counts the answer to a request sent to target `i`, taking the target out after too many errors. */
         const watch = (i: number, outcome: Outcome) => {
@@ -1074,7 +1075,7 @@ export function buildDesign(
           }
           errorsInRow[i]!++;
           if (ejected[i] || errorsInRow[i]! < current.ejectAfterErrors) return;
-          if (ejected.filter(Boolean).length >= mostOut) return;
+          if (targets.filter((_, k) => !inRotation(k)).length >= mostOut) return;
           ejected[i] = true;
           const ejection = ++ejections[i]!;
           sim.schedule(seconds(current.ejectForSeconds), () => {
