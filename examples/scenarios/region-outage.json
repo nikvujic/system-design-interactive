@@ -1,0 +1,9 @@
+{
+  "name": "Region outage",
+  "durationSeconds": 300,
+  "warmupSeconds": 10,
+  "outages": [
+    { "node": "east-1", "atSeconds": 60.5, "durationSeconds": 120 },
+    { "node": "east-2", "atSeconds": 60.5, "durationSeconds": 120 }
+  ]
+}

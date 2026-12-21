@@ -1,4 +1,5 @@
 import { type Design, parseDesign } from "@sdi/schema";
+import autoscaling from "../../../examples/autoscaling.json";
 import backgroundJobs from "../../../examples/background-jobs.json";
 import cdnImages from "../../../examples/cdn-images.json";
 import databaseBottleneck from "../../../examples/database-bottleneck.json";
@@ -8,6 +9,7 @@ import oneServerOverloaded from "../../../examples/one-server-overloaded.json";
 import photoSharingPlan from "../../../examples/photo-sharing-plan.json";
 import readReplicas from "../../../examples/read-replicas.json";
 import shardedDatabase from "../../../examples/sharded-database.json";
+import twoRegions from "../../../examples/two-regions.json";
 import twoServersJson from "../../../examples/two-servers.json";
 import unevenServers from "../../../examples/uneven-servers.json";
 
@@ -36,6 +38,8 @@ export const EXAMPLES: readonly Example[] = [
   { file: "background-jobs.json", title: "Background jobs through a queue", json: backgroundJobs },
   { file: "cdn-images.json", title: "Images served through a CDN", json: cdnImages },
   { file: "external-payments.json", title: "Checkout with a payment provider", json: externalPayments },
+  { file: "autoscaling.json", title: "A server group that scales", json: autoscaling },
+  { file: "two-regions.json", title: "Two regions behind DNS", json: twoRegions },
   { file: "photo-sharing-plan.json", title: "A planned photo-sharing system", json: photoSharingPlan },
 ].map(({ file, title, json }) => ({ file, title, design: load(file, json) }));
 

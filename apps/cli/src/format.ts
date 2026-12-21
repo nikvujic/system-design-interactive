@@ -118,6 +118,15 @@ export function formatResult({ file, design, scenario, run, seed, wallMs }: Repo
       lines.push(`Lost        ${node.id}: ${integer(node.lost!)} requests lost to a crash`);
     }
   }
+  const groups = run.nodes.filter((node) => node.servers !== undefined);
+  if (groups.length > 0) {
+    lines.push("");
+    for (const node of groups) {
+      lines.push(
+        `Servers     ${node.id}: ${decimal(node.servers!.average, 1)} on average, at most ${node.servers!.most}`,
+      );
+    }
+  }
   if (run.nodes.some((node) => node.optional)) {
     lines.push(
       "",

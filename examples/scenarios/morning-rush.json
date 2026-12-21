@@ -1,0 +1,6 @@
+{
+  "name": "Morning rush",
+  "durationSeconds": 360,
+  "warmupSeconds": 20,
+  "events": [{ "atSeconds": 60, "requestsPerSecond": 2400, "rampSeconds": 120 }]
+}

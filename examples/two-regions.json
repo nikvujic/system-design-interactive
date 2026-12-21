@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 2,
+  "nodes": [
+    { "id": "users", "type": "clients", "requestsPerSecond": 1000, "writeShare": 0 },
+    { "id": "dns", "type": "dns", "healthCheckIntervalMs": 5000, "unhealthyAfter": 2, "ttlSeconds": 30 },
+    { "id": "lb-east", "type": "load_balancer", "healthCheckIntervalMs": 1000 },
+    {
+      "id": "east-1",
+      "type": "server",
+      "cores": 4,
+      "queueCapacity": 100,
+      "serviceTime": { "kind": "lognormal", "medianMs": 2, "p99Ms": 8 }
+    },
+    {
+      "id": "east-2",
+      "type": "server",
+      "cores": 4,
+      "queueCapacity": 100,
+      "serviceTime": { "kind": "lognormal", "medianMs": 2, "p99Ms": 8 }
+    },
+    { "id": "lb-west", "type": "load_balancer", "healthCheckIntervalMs": 1000 },
+    {
+      "id": "west-1",
+      "type": "server",
+      "cores": 4,
+      "queueCapacity": 100,
+      "serviceTime": { "kind": "lognormal", "medianMs": 2, "p99Ms": 8 }
+    },
+    {
+      "id": "west-2",
+      "type": "server",
+      "cores": 4,
+      "queueCapacity": 100,
+      "serviceTime": { "kind": "lognormal", "medianMs": 2, "p99Ms": 8 }
+    }
+  ],
+  "edges": [
+    { "from": "users", "to": "dns" },
+    { "from": "dns", "to": "lb-east" },
+    { "from": "dns", "to": "lb-west" },
+    { "from": "lb-east", "to": "east-1" },
+    { "from": "lb-east", "to": "east-2" },
+    { "from": "lb-west", "to": "west-1" },
+    { "from": "lb-west", "to": "west-2" }
+  ]
+}

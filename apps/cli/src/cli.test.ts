@@ -124,6 +124,15 @@ describe("sim run --scenario", () => {
     expect(result.stdout).toMatch(/Lost {8}api-1: [\d,]+ requests lost to a crash/);
   });
 
+  it("reports the servers a server group ran during a scenario", () => {
+    const result = cli(["run", "autoscaling.json", "--scenario", "rush.json"], {
+      "/work/autoscaling.json": example("autoscaling.json"),
+      "/work/rush.json": example("scenarios/morning-rush.json"),
+    });
+    expect(result.code).toBe(EXIT_OK);
+    expect(result.stdout).toMatch(/Servers {5}web: [\d.]+ on average, at most \d+/);
+  });
+
   it("refuses --duration or --warmup next to a scenario", () => {
     const result = cli(["run", "two-servers.json", "--scenario", "spike.json", "--duration", "10"], files);
     expect(result.code).toBe(EXIT_USAGE);
