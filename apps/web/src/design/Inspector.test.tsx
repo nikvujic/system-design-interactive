@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LiveStore, LiveStoreContext } from "../canvas/live-store";
 import { startingNode } from "./design-store";
-import { Inspector } from "./Inspector";
+import { Inspector, liveFigures } from "./Inspector";
 
 afterEach(cleanup);
 
@@ -161,5 +161,50 @@ describe("Inspector outage control", () => {
   it("is not offered for a database split into shards", () => {
     withOutage({ ...database, shards: 2 } as Node);
     expect(screen.queryByRole("button", { name: "Take it down" })).toBeNull();
+  });
+});
+
+describe("Inspector live figures", () => {
+  it("shows a function's instances, cold starts and throttled requests", () => {
+    const fn = startingNode("function", "fn");
+    const figures = new Map(
+      liveFigures(
+        fn,
+        {
+          id: "fn",
+          type: "function",
+          instancesBusy: 3,
+          instancesWarm: 12,
+          completedPerSecond: 140,
+          coldStartsPerSecond: 2,
+          rejectedPerSecond: 0,
+        },
+        false,
+      ),
+    );
+    expect(figures.get("Instances")).toBe("3 busy · 12 warm");
+    expect(figures.get("Cold starts")).toBe("2/s");
+    expect(figures.get("Throttled")).toBe("0/s");
+  });
+
+  it("shows a stream's unread events in all and per partition", () => {
+    const stream = startingNode("stream", "events");
+    const figures = new Map(
+      liveFigures(
+        stream,
+        {
+          id: "events",
+          type: "stream",
+          completedPerSecond: 300,
+          queueLength: 1200,
+          partitionLag: [1200, 0, 0, 0],
+          oldestJobAgeMs: 4000,
+        },
+        false,
+      ),
+    );
+    expect(figures.get("Unread")).toBe("1,200");
+    expect(figures.get("Partition 1")).toBe("1,200 unread");
+    expect(figures.get("Partition 4")).toBe("0 unread");
   });
 });
