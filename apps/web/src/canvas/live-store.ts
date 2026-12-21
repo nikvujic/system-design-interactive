@@ -50,14 +50,15 @@ export function useNodeMetrics(id: string): LiveNodeMetrics | undefined {
 }
 
 /**
- * Whether every one of these nodes is down in the latest numbers; `undefined` while there are no numbers
- * for them, as before a run starts.
+ * Whether every one of these nodes that the latest numbers include is down; `undefined` while there are
+ * numbers for none of them, as before a run starts. A node the numbers leave out, such as one just added,
+ * does not count either way.
  */
 export function useAllDown(ids: readonly string[]): boolean | undefined {
   const store = useStore();
   return useSyncExternalStore(store.subscribe, () => {
-    if (ids.length === 0 || store.node(ids[0]!) === undefined) return undefined;
-    return ids.every((id) => store.node(id)?.down === true);
+    const known = ids.flatMap((id) => store.node(id) ?? []);
+    return known.length === 0 ? undefined : known.every((node) => node.down === true);
   });
 }
 

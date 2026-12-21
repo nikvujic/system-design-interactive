@@ -107,6 +107,31 @@ describe("SidePanel zone outage", () => {
     expect(screen.getByRole("button", { name: "Bring zone a back" })).toBeDefined();
   });
 
+  it("judges the zone by the servers the live numbers include", () => {
+    const store = new LiveStore();
+    // api-1, just added, is not in the numbers yet; api-2 is, and it is down.
+    store.set(
+      { nodes: [{ id: "api-2", type: "server", down: true }], edges: [] } as unknown as LiveMetrics,
+      true,
+    );
+    render(
+      <LiveStoreContext value={store}>
+        <SidePanel
+          design={design}
+          selected={design.nodes[0]}
+          collapsed={false}
+          onCollapse={() => {}}
+          onChange={() => {}}
+          onDelete={() => {}}
+          onDeleteEdge={() => {}}
+          onOutage={() => {}}
+        />
+      </LiveStoreContext>,
+    );
+    const button = screen.getByRole("button", { name: "Bring zone a back" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+  });
+
   it("is not offered for a server outside any zone", () => {
     render(
       <LiveStoreContext value={live()}>

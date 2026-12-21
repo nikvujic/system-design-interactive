@@ -16,7 +16,8 @@ a learner needs to see is that copies in one zone fail together, and copies spre
 - **A zone outage crashes every server in the zone.** The inspector of a server in a zone offers Take zone *x*
   down, which crashes each server with the same zone in the same region, using the crashes that already exist
   ([ADR 0009](0009-server-crashes-and-health-checks.md)). The region is a server's place, which it usually takes
-  from its load balancer (`nodePlaces`). The zone counts as down when all its servers are, and bringing it back
+  from its load balancer (`nodePlaces`); servers without a place share one unnamed region, as everything without a
+  location is in the same place. The zone counts as down when all its servers are, and bringing it back
   brings back every server in it at that moment, including one crashed on its own before. Scenarios list the servers of a
   zone outage one by one, as they do for a region outage, so the engine and the scenario format are unchanged.
 - **Only servers have a zone for now.** Databases, caches and other components keep running in a zone outage.
