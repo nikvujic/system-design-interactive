@@ -11,4 +11,12 @@ describe("connectionCarries", () => {
     expect(connectionCarries(withCache, edge("api-1", "db"))).toMatch(/^Queries/);
     expect(connectionCarries(withCache, edge("api-1", "cache"))).toMatch(/^Lookups/);
   });
+
+  it("tells events in a stream from jobs in a queue", () => {
+    const stream = EXAMPLES.find((example) => example.file === "event-stream.json")!.design;
+    const jobs = EXAMPLES.find((example) => example.file === "background-jobs.json")!.design;
+    expect(connectionCarries(stream, edge("api", "orders"))).toMatch(/^Events/);
+    expect(connectionCarries(stream, edge("orders", "reader-1"))).toMatch(/^Events read/);
+    expect(connectionCarries(jobs, edge("jobs", "worker-1"))).toMatch(/^Jobs taken/);
+  });
 });

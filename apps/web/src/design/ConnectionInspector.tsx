@@ -12,7 +12,14 @@ export function connectionCarries(design: Design, edge: Edge): string {
   if (to === "external_service")
     return "Calls to a service run by someone else, whose answer the caller waits for.";
   if (to === "queue") return "Jobs: work handed over to be done later.";
-  if (to === "worker") return "Jobs taken from the queue, one per free core.";
+  if (to === "stream") return "Events: published to the partition their key picks, and kept in order there.";
+  if (to === "worker") {
+    const from = design.nodes.find((node) => node.id === edge.from)?.type;
+    return from === "stream"
+      ? "Events read from the worker's partitions, one at a time from each, up to one per core."
+      : "Jobs taken from the queue, one per free core.";
+  }
+  if (to === "function") return "Requests, each run on an instance of its own.";
   return "Requests from users, on their way to be processed.";
 }
 
