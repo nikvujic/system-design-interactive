@@ -523,7 +523,7 @@ export function buildDesign(
           if (n.type !== "function") return;
           current = n;
           fn.reconfigure({ cores: n.maxConcurrency, serviceTime: runTime(n) });
-          instances.reconfigure(seconds(n.keepWarmSeconds), n.alwaysWarm);
+          instances.reconfigure(seconds(n.keepWarmSeconds), n.alwaysWarm, sim.now);
         });
         break;
       }

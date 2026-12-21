@@ -133,6 +133,22 @@ describe("A serverless function", () => {
     expect(fn.instancesWarm).toBeLessThanOrEqual(1);
   });
 
+  it("keeps shut down the instances a longer keep-warm time set later would have kept, however often it is read", () => {
+    const coldStartsAfterRetune = (readInBetween: boolean) => {
+      const live = new LiveRun(serverless(20, { coldStartMs: 0, keepWarmSeconds: 1 }), { seed: 1 });
+      live.advance(seconds(3));
+      live.retune(serverless(0.001, { coldStartMs: 0, keepWarmSeconds: 1 }));
+      live.advance(seconds(5));
+      if (readInBetween) live.metrics(1);
+      live.retune(serverless(20, { coldStartMs: 0, keepWarmSeconds: 300 }));
+      live.advance(seconds(3));
+      return live.metrics(3).nodes.find((n) => n.id === "fn")!.coldStartsPerSecond;
+    };
+    // The quiet spell outlasted the old keep-warm time, so the instances were gone before the change.
+    expect(coldStartsAfterRetune(false)).toBeGreaterThan(0);
+    expect(coldStartsAfterRetune(false)).toBe(coldStartsAfterRetune(true));
+  });
+
   it("reports instances busy and warm, cold starts and throttled requests while running", () => {
     const live = new LiveRun(serverless(100, { coldStartMs: 200 }), { seed: 1 });
     live.advance(seconds(10));

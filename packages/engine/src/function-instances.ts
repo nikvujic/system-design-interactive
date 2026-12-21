@@ -67,8 +67,12 @@ export class FunctionInstances {
     this.idleSince.push(now);
   }
 
-  /** New settings apply at once: to the instances idle now, and by adding or removing always-warm ones. */
-  reconfigure(keepWarm: Micros, alwaysWarm: number): void {
+  /**
+   * New settings apply at once: to the instances idle now, and by adding or removing always-warm ones.
+   * Instances already idle longer than the old keep-warm time stay shut down, whenever they were last looked at.
+   */
+  reconfigure(keepWarm: Micros, alwaysWarm: number, now: Micros): void {
+    this.shutDownExpired(now);
     this.keepWarm = keepWarm;
     this.alwaysWarm = alwaysWarm;
     const extra = alwaysWarm - (this.alwaysIdle + this.alwaysBusy);
