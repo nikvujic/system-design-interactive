@@ -281,7 +281,7 @@ copies.
 A database without shards can go down, in a scenario's outage or with the Take it down button in the inspector. Its
 read replicas go down with it, queries inside it are lost and queries sent to it fail until it is back. Changes on
 their way to a copy wait for it, and a copy that was down gets the changes it missed when it is back, so a copy
-only falls behind. Live and run metrics count queries lost to the outage.
+only falls behind. While a synchronous copy is down, its source's writes wait until it is back. Live and run metrics count queries lost to the outage.
 
 A copy can take over (`takeOverAfterSeconds`, 0 for never): once the database it copies has been down that long,
 the copy becomes the database for the rest of the run. It saves writes itself, and calls to the old database go to

@@ -127,6 +127,17 @@ describe("a copy whose source goes down", () => {
 });
 
 describe("a copy that goes down", () => {
+  it("with synchronous copying, makes its source's writes wait until it is back", () => {
+    const result = runDesign(europeanCopy({ writeShare: 1 }, { replication: "synchronous" }), {
+      durationSeconds: 10,
+      seed: 1,
+      outages: [{ node: "db-eu", atSeconds: 2, durationSeconds: 2 }],
+    });
+    // Nothing fails: writes saved during the outage are answered once their change reaches the copy after it.
+    expect(result.errorRate).toBe(0);
+    expect(result.latency!.maxMs).toBeGreaterThan(1900);
+  });
+
   it("gets the changes it missed once it is back", () => {
     const run = new LiveRun(europeanCopy({ writeShare: 0.5 }), { seed: 1 });
     run.advance(seconds(2));

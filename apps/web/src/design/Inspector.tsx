@@ -403,7 +403,7 @@ const OUTAGE_TEXT = {
   database: {
     caption: "Outage",
     up: "Databases go down too: a failed disk, a lost machine, a whole region gone. Take this one down to see how the design copes.",
-    down: "The database is down, with its read replicas: queries inside it were lost, and queries sent to it fail until you bring it back. Changes it has not copied to another place yet wait for it.",
+    down: "The database is down, with its read replicas: queries inside it were lost, and queries sent to it fail until you bring it back. Changes it has not copied to another place yet wait for it, and if it is a synchronous copy, so do the writes of the database it copies.",
     action: "Take it down",
   },
 };

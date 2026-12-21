@@ -18,7 +18,10 @@ in a disaster (the RPO), could be described but not seen.
   fail yet, since one shard failing alone is a different question.
 - **Changes are not lost to an outage unless a copy takes over.** While the source is down, changes on their way
   to a copy wait, as if still in its log, and go on once it is back. A copy that is down gets the changes it missed,
-  including those lost inside it, once it is back. Either way the copy only falls further behind.
+  including those lost inside it, once it is back. Either way the copy only falls further behind. While a
+  synchronous copy is down, its source's writes wait for its confirmation until it is back, or until their callers
+  give up, as calls to an external service that is down do. That is how synchronous replication behaves without a
+  fallback to asynchronous copying, and why it ties the source's writes to the copy's region.
 - **A copy can take over** after its source has been down for a set time (`takeOverAfterSeconds` on the copy; 0
   never). From then until the end of the run the copy is the database: it saves writes itself, and every call to
   the old source goes to the copy instead, with the round trip from the caller's place to the copy's. The call is
