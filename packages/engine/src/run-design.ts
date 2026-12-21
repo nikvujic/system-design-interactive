@@ -2,9 +2,9 @@ import type { Design, Node, Outage, Scenario, TrafficEvent } from "@sdi/schema";
 import { buildDesign, edgeHitRate } from "./build-design";
 import type { ExternalService } from "./external-service";
 import { Histogram } from "./histogram";
-import { latencyOf, type SimRequest } from "./server";
+import { latencyOf, type ServerStats, type SimRequest } from "./server";
 import { Simulation } from "./simulation";
-import { MICROS_PER_MS, MICROS_PER_SECOND, seconds } from "./time";
+import { MICROS_PER_MS, MICROS_PER_SECOND, type Micros, seconds } from "./time";
 import { trafficSchedule } from "./traffic";
 
 export interface RunOptions {
@@ -58,12 +58,13 @@ export interface NodeResult {
    */
   lost?: number;
   /**
-   * Serverless functions only: requests that started a new instance, and requests run per second over the
-   * whole run, answered or failed further down (not those refused by the concurrency limit), which the
-   * provider bills.
+   * Serverless functions only: requests that started a new instance over the whole run; and after the
+   * warm-up, requests run per second, answered or failed further down (not those refused by the
+   * concurrency limit), and instances busy on average, which the provider bills.
    */
   coldStarts?: number;
   invocationsPerSecond?: number;
+  busyInstances?: number;
   /** Server groups only: servers paid for on average over the run (starting ones included), and the most at once. */
   servers?: { average: number; most: number };
   /**
@@ -207,8 +208,15 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
   // Reads counted before the warm-up ends, subtracted at the end so only measured reads count.
   const readsAtWarmup = { reads: 0, staleReads: 0 };
   let optionalAtWarmup = optionalCalls(externals.values());
+  // Each function's requests run and instance time at the end of the warm-up, so its bill leaves out the
+  // cold starts of the first requests, as the latency does.
+  const functionsAtWarmup = new Map<string, { runs: number; busy: Micros }>();
   sim.schedule(warmupEnd, () => {
     optionalAtWarmup = optionalCalls(externals.values());
+    for (const id of functions.keys()) {
+      const { completed, failed, busyCoreMicros } = servers.get(id)!.stats;
+      functionsAtWarmup.set(id, { runs: completed + failed, busy: busyCoreMicros });
+    }
     for (const queue of queues.values()) queue.resetLongestWait();
     for (const replication of [...replications.values(), ...copies.values()]) {
       readsAtWarmup.reads += replication.totals.reads;
@@ -247,6 +255,16 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
   }
   const finished = completed + rejected;
   const optional = optionalCalls(externals.values());
+  /** A function's cold starts, and what it ran after the warm-up, for its bill. */
+  const functionBilling = (id: string, stats: ServerStats) => {
+    const start = functionsAtWarmup.get(id) ?? { runs: 0, busy: 0 };
+    const measured = sim.now - warmupEnd;
+    return {
+      coldStarts: functions.get(id)!.coldStarts,
+      invocationsPerSecond: (stats.completed + stats.failed - start.runs) / (measured / MICROS_PER_SECOND),
+      busyInstances: (stats.busyCoreMicros - start.busy) / measured,
+    };
+  };
   return {
     durationSeconds: options.durationSeconds,
     warmupSeconds,
@@ -339,10 +357,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
         averageInFlight: stats.averageInFlight,
         ...(node.type === "server" && { lost: stats.lost }),
         ...(node.type === "database" && { lost: stats.lost + (replicas?.lost ?? 0) }),
-        ...(node.type === "function" && {
-          coldStarts: functions.get(node.id)!.coldStarts,
-          invocationsPerSecond: (stats.completed + stats.failed) / (sim.now / MICROS_PER_SECOND),
-        }),
+        ...(node.type === "function" && functionBilling(node.id, stats)),
         ...(cache && { hitRate: hitRate(cache.hits, cache.misses) }),
         ...(replication &&
           replicas && {

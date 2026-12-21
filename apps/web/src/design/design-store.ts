@@ -553,11 +553,13 @@ export const useDesignStore = create<DesignState>()(
           // The same connections as the original, where the design rules allow them.
           for (const edge of design.edges) {
             const other = design.nodes.find((node) => node.id === (edge.to === id ? edge.from : edge.to));
-            // Clients send along exactly one connection, and servers and workers use at most one
-            // database, cache, queue and external service: the other end already uses the original, so it keeps that.
+            // Clients send along exactly one connection, and servers, server groups, functions and workers
+            // use at most one database, cache, queue and external service: the other end already uses the
+            // original, so it keeps that.
             if (other?.type === "clients") continue;
             const oneEach = ["database", "cache", "queue", "external_service"].includes(original.type);
-            if (oneEach && (other?.type === "server" || other?.type === "worker")) continue;
+            const caller = ["server", "server_group", "function", "worker"].includes(other?.type ?? "");
+            if (oneEach && caller) continue;
             // A copy of a database has one source, which stays the original.
             if (original.type === "database" && other?.type === "database" && edge.from === id) continue;
             const copied =

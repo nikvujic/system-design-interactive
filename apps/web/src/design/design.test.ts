@@ -227,18 +227,35 @@ describe("annotations", () => {
         { from: "jobs", to: "worker-1" },
       ],
     };
-    const parsed = parseDesign(withData);
-    if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
-    for (const id of ["cache", "db", "db-copy", "jobs", "payments"]) {
-      store().setDesign(parsed.design);
-      const copy = store().duplicateNode(id)!;
-      const result = parseDesign(store().design);
-      // Only the copy may still need wiring, as a new queue from the palette does (it needs workers).
-      const errors = result.ok ? [] : result.errors;
-      expect(
-        errors.filter((error) => !error.includes(`"${copy}"`)),
-        id,
-      ).toEqual([]);
+    // The same with a server group or a function in place of the server: each uses one of each too.
+    const callers = [
+      withData.nodes[1],
+      {
+        id: "api",
+        type: "server_group",
+        cores: 2,
+        queueCapacity: 10,
+        serviceTime: { kind: "constant", ms: 1 },
+      },
+      { id: "api", type: "function", serviceTime: { kind: "constant", ms: 1 } },
+    ];
+    for (const caller of callers) {
+      const parsed = parseDesign({
+        ...withData,
+        nodes: withData.nodes.map((n) => (n.id === "api" ? caller : n)),
+      });
+      if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
+      for (const id of ["cache", "db", "db-copy", "jobs", "payments"]) {
+        store().setDesign(parsed.design);
+        const copy = store().duplicateNode(id)!;
+        const result = parseDesign(store().design);
+        // Only the copy may still need wiring, as a new queue from the palette does (it needs workers).
+        const errors = result.ok ? [] : result.errors;
+        expect(
+          errors.filter((error) => !error.includes(`"${copy}"`)),
+          `${caller!.type}: ${id}`,
+        ).toEqual([]);
+      }
     }
   });
 

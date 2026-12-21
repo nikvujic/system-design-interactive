@@ -26,10 +26,16 @@ export function liveCost(design: Design, metrics: LiveMetrics | undefined): numb
     // A serverless function is billed for what it ran over the window.
     ...(node.instancesBusy !== undefined && {
       invocationsPerSecond: (node.completedPerSecond ?? 0) + (node.failedPerSecond ?? 0),
-      utilization: node.utilization ?? 0,
+      busyInstances: (node.utilization ?? 0) * maxConcurrencyOf(design, node.id),
     }),
   }));
   return runCost(design, { nodes });
+}
+
+/** A function's limit on instances, by which its share of busy instances is multiplied. */
+function maxConcurrencyOf(design: Design, id: string): number {
+  const node = design.nodes.find((n) => n.id === id);
+  return node?.type === "function" ? node.maxConcurrency : 0;
 }
 
 export function sparkPath(column: Column): string {

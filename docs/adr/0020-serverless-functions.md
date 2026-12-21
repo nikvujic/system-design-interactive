@@ -21,11 +21,13 @@ a learner needs to see.
   it waits for the database, so a slow database means more instances, and more database connections.
 - **Warm and cold instances.** An instance that finishes waits, warm, for `keepWarmSeconds`. A request takes an
   always-warm instance first, then the most recently used warm one; with none, it starts a new instance and waits
-  `coldStartMs` first. Instances are interchangeable and have no memory size.
+  `coldStartMs` first. Instances are interchangeable and have no memory size. A new keep-warm time applies to the
+  instances idle at that moment too.
 - **The random draws do not depend on cold starts.** The run time is drawn for every request, and a cold start
   only adds to it.
 - **Billed by use.** The static price is the always-warm instances; a run adds $0.20 per million requests run
-  and about $0.0000167 per second an instance is busy (an instance of about 1 GB), kept up for a month. These are
+  and about $0.0000167 per second an instance is busy (an instance of about 1 GB), measured after the warm-up
+  and kept up for a month, so the cold starts of a run's first requests do not count. These are
   initial estimates in the range of public prices. Throttled requests are not billed.
 
 ## Consequences

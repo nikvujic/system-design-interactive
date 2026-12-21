@@ -114,6 +114,25 @@ describe("A serverless function", () => {
     expect(runCost(design, result)).toBeLessThan(100);
   });
 
+  it("leaves the cold starts of the first requests out of the bill, as it does the latency", () => {
+    // At 2,000 a second, a 2 s cold start keeps about 4,000 instances starting at the beginning; once
+    // they are warm the work is the same, so the measured bill must not depend on the cold start.
+    const bill = (coldStartMs: number) => {
+      const design = serverless(2000, { coldStartMs, maxConcurrency: 3000 });
+      return runCost(design, runDesign(design, { durationSeconds: 30, warmupSeconds: 10, seed: 1 }));
+    };
+    expect(bill(2000) / bill(0)).toBeCloseTo(1, 1);
+  });
+
+  it("shuts down idle instances by a shorter keep-warm time set during a run", () => {
+    const live = new LiveRun(serverless(50, { coldStartMs: 0, keepWarmSeconds: 300 }), { seed: 1 });
+    live.advance(seconds(5));
+    live.retune(serverless(0.1, { coldStartMs: 0, keepWarmSeconds: 1 }));
+    live.advance(seconds(5));
+    const fn = live.metrics(2).nodes.find((n) => n.id === "fn")!;
+    expect(fn.instancesWarm).toBeLessThanOrEqual(1);
+  });
+
   it("reports instances busy and warm, cold starts and throttled requests while running", () => {
     const live = new LiveRun(serverless(100, { coldStartMs: 200 }), { seed: 1 });
     live.advance(seconds(10));

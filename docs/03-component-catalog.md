@@ -237,7 +237,7 @@ takes an always-warm instance first, then the most recently used warm one, and o
 waiting the cold start first. An instance keeps its request while it waits for a database, cache, queue or external
 service, so a slow database means more instances at once. Live metrics: instances busy and idle but warm, cold
 starts, and throttled requests per second. Cost: always-warm instances per month, plus the requests run and the
-seconds instances were busy, measured from the run. A function cannot crash or be slowed yet, and queues cannot
+seconds instances were busy, measured from the run after its warm-up. A function cannot crash or be slowed yet, and queues cannot
 trigger one.
 
 ### Worker (Queue Consumer)

@@ -6,9 +6,12 @@ import type { Micros } from "./time";
  * the most recently used warm one, as providers do; with none, it starts a new instance (a cold start).
  */
 export class FunctionInstances {
-  /** When each idle on-demand instance is shut down, oldest first (they are added in time order). */
-  private readonly idleUntil: Micros[] = [];
-  /** Where the instances still warm start in `idleUntil`; those before it have been shut down. */
+  /**
+   * When each idle on-demand instance was freed, oldest first (they are added in time order). It is shut
+   * down once idle for the keep-warm time, read when needed, so a new time applies to idle instances too.
+   */
+  private readonly idleSince: Micros[] = [];
+  /** Where the instances still warm start in `idleSince`; those before it have been shut down. */
   private firstWarm = 0;
   private alwaysIdle: number;
   private alwaysBusy = 0;
@@ -29,7 +32,7 @@ export class FunctionInstances {
   /** Idle instances that would start a request at once: always-warm ones and those still warm. */
   idleWarm(now: Micros): number {
     this.shutDownExpired(now);
-    return this.alwaysIdle + this.idleUntil.length - this.firstWarm;
+    return this.alwaysIdle + this.idleSince.length - this.firstWarm;
   }
 
   /**
@@ -43,8 +46,8 @@ export class FunctionInstances {
       return "always";
     }
     this.shutDownExpired(now);
-    if (this.idleUntil.length > this.firstWarm) {
-      this.idleUntil.pop();
+    if (this.idleSince.length > this.firstWarm) {
+      this.idleSince.pop();
       return "warm";
     }
     this.coldStartCount++;
@@ -61,10 +64,10 @@ export class FunctionInstances {
         return;
       }
     }
-    this.idleUntil.push(now + this.keepWarm);
+    this.idleSince.push(now);
   }
 
-  /** New settings apply to instances freed from now on; always-warm ones are added or removed at once. */
+  /** New settings apply at once: to the instances idle now, and by adding or removing always-warm ones. */
   reconfigure(keepWarm: Micros, alwaysWarm: number): void {
     this.keepWarm = keepWarm;
     this.alwaysWarm = alwaysWarm;
@@ -74,10 +77,12 @@ export class FunctionInstances {
   }
 
   private shutDownExpired(now: Micros): void {
-    while (this.firstWarm < this.idleUntil.length && this.idleUntil[this.firstWarm]! <= now) this.firstWarm++;
+    const freedBy = now - this.keepWarm;
+    while (this.firstWarm < this.idleSince.length && this.idleSince[this.firstWarm]! <= freedBy)
+      this.firstWarm++;
     // Drop the shut-down prefix now and then so memory does not grow without bound.
-    if (this.firstWarm > 1024 && this.firstWarm * 2 > this.idleUntil.length) {
-      this.idleUntil.splice(0, this.firstWarm);
+    if (this.firstWarm > 1024 && this.firstWarm * 2 > this.idleSince.length) {
+      this.idleSince.splice(0, this.firstWarm);
       this.firstWarm = 0;
     }
   }

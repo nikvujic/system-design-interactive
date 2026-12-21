@@ -217,10 +217,15 @@ export function isWorkSetting(field: string, type: Node["type"]): boolean {
 
 /**
  * How long work takes on a component of this kind added to the problem: as on the starting design's
- * first one, or on the reference solutions' when it starts without any. Empty when neither has one.
+ * first one, or on the reference solutions' when it starts without any, those of every phase included,
+ * so a component added in one phase keeps to the rules of the next. Empty when none has one.
  */
 export function workSettings(problem: Problem, type: Node["type"]): Partial<Node> {
-  const designs = [problem.startingDesign, ...problem.referenceSolutions];
+  const designs = [
+    problem.startingDesign,
+    ...problem.referenceSolutions,
+    ...problem.phases.flatMap((phase) => phase.referenceSolutions),
+  ];
   const node = designs.flatMap((design) => design.nodes).find((n) => n.type === type);
   return Object.fromEntries(Object.entries(node ?? {}).filter(([field]) => isWorkSetting(field, type)));
 }

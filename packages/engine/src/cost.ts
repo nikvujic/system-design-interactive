@@ -158,8 +158,7 @@ export function formatMonthly(monthly: number): string {
 /**
  * What a design costs per month at what one run used: like `designCost`, except that a server group is
  * priced at the servers it paid for on average during the run rather than at its fewest, and a serverless
- * function at the requests it ran and the instances busy on average (its share of busy instances,
- * `utilization`, times its limit), kept up for a month.
+ * function at the requests it ran and the instances busy on average, kept up for a month.
  */
 export function runCost(
   design: Design,
@@ -168,7 +167,7 @@ export function runCost(
       id: string;
       servers?: { average: number };
       invocationsPerSecond?: number;
-      utilization?: number;
+      busyInstances?: number;
     }[];
   },
 ): number {
@@ -180,7 +179,7 @@ export function runCost(
       monthly += (average - node.minServers) * node.cores * PRICES.serverPerCore;
     } else if (node.type === "function") {
       const requests = (result?.invocationsPerSecond ?? 0) * SECONDS_PER_MONTH;
-      const busy = (result?.utilization ?? 0) * node.maxConcurrency;
+      const busy = result?.busyInstances ?? 0;
       monthly +=
         (requests / 1_000_000) * PRICES.functionPerMillionRequests +
         busy * SECONDS_PER_MONTH * PRICES.functionPerInstanceSecond;
