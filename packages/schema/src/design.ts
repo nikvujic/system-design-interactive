@@ -1603,6 +1603,13 @@ export const DesignSchema = z
         }
       }
       if (node.type === "server" || node.type === "server_group" || node.type === "function") {
+        if (callsTo(node.id, "queue") > 0 && callsTo(node.id, "stream") > 0) {
+          ctx.addIssue({
+            code: "custom",
+            message: `"${node.id}" can hand its work to a queue or a stream, not both, for now`,
+            path,
+          });
+        }
         const databases = callsTo(node.id, "database");
         const caches = callsTo(node.id, "cache");
         for (const [type, calls] of [

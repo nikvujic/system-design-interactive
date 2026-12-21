@@ -428,6 +428,38 @@ describe("parseDesign with a serverless function", () => {
   });
 });
 
+describe("parseDesign with a stream", () => {
+  it("lets a server hand its work to a queue or a stream, but not both", () => {
+    const worker = (id: string) => ({
+      id,
+      type: "worker",
+      cores: 1,
+      serviceTime: { kind: "constant", ms: 1 },
+    });
+    const result = parseDesign({
+      schemaVersion: 2,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: 10, writeShare: 0 },
+        { id: "api", type: "server", cores: 1, queueCapacity: 10, serviceTime: { kind: "constant", ms: 1 } },
+        { id: "jobs", type: "queue", maxDepth: 100 },
+        { id: "events", type: "stream" },
+        worker("w-1"),
+        worker("w-2"),
+      ],
+      edges: [
+        { from: "users", to: "api" },
+        { from: "api", to: "jobs" },
+        { from: "api", to: "events" },
+        { from: "jobs", to: "w-1" },
+        { from: "events", to: "w-2" },
+      ],
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok)
+      expect(result.errors).toContainEqual(expect.stringContaining("a queue or a stream, not both"));
+  });
+});
+
 describe("parseDesign with DNS", () => {
   it("needs a DNS to connect to at least one region", () => {
     const result = parseDesign({

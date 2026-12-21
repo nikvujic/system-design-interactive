@@ -79,22 +79,32 @@ export class EventStream {
     this.read(partition);
   }
 
-  /** A worker finished an event: its partition can hand over the next one. */
+  /**
+   * A worker finished an event. The core it frees goes round the worker's partitions starting after this
+   * one, so with fewer cores than partitions they take turns rather than this one keeping it.
+   */
   finished(event: SimRequest): void {
     const partition = this.partitionOf.get(event);
     if (partition === undefined) return;
     this.partitionOf.delete(event);
     this.reading[partition] = false;
-    this.inHand[partition % this.consumers.length]!--;
-    this.read(partition);
+    const workers = this.consumers.length;
+    this.inHand[partition % workers]!--;
+    this.readFrom(partition % workers, partition + workers);
   }
 
   /** A worker has a free core: it reads from its partitions that have events waiting. */
   pull(consumer: Consumer): void {
     const index = this.consumers.indexOf(consumer);
-    for (let partition = index; partition < this.logs.length; partition += this.consumers.length) {
-      this.read(partition);
-    }
+    this.readFrom(index, index);
+  }
+
+  /** Offers worker `index`'s partitions a read in turn, from partition `first` round to the one before it. */
+  private readFrom(index: number, first: number): void {
+    const workers = this.consumers.length;
+    const own = Math.ceil((this.logs.length - index) / workers);
+    const start = Math.floor((first - index) / workers);
+    for (let k = 0; k < own; k++) this.read(index + ((start + k) % own) * workers);
   }
 
   /** Hands the partition's next event to its worker, if it is not reading one and the worker has room. */

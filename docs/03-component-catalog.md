@@ -369,7 +369,9 @@ Partitions, consumer groups, ordering per partition, retention, throughput per p
 functions publish events to it and answer at once. An event's partition is its data item modulo the partitions, so
 a skewed popularity makes a hot partition. The workers reading the stream are one consumer group: partition `p`
 belongs to worker `p` modulo their number, each partition hands over one event at a time, in order, and a worker
-reads at most as many partitions at once as it has cores. Workers beyond the partitions get nothing. The log keeps
+reads at most as many partitions at once as it has cores, taking them in turn. Workers beyond the partitions get
+nothing. A server publishes to a queue or a stream, not both. An event its worker fails is counted as a failed job
+and skipped, not read again. The log keeps
 every event; retention, offsets and several consumer groups are not modeled. Live metrics: events in per second,
 unread events per partition and in all, and the oldest unread event's age. Price: $15 a partition a month.
 

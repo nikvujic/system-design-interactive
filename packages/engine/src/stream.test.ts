@@ -83,6 +83,15 @@ describe("An event stream", () => {
     expect(node(result, "reader-1").completed! / 30).toBeCloseTo(100, -1);
   });
 
+  it("lets a worker's partitions take turns when it has fewer cores than partitions", () => {
+    // 300 a second into 4 even partitions on one single-core worker reading 100 a second: every partition
+    // falls behind, and taking turns keeps them about level.
+    const live = new LiveRun(streamed(300, 4, 1, 1), { seed: 1 });
+    live.advance(seconds(10));
+    const lags = live.metrics(5).nodes.find((n) => n.id === "events")!.partitionLag!;
+    expect(Math.min(...lags)).toBeGreaterThan(Math.max(...lags) * 0.8);
+  });
+
   it("puts a popular key's events all in one partition, which falls behind while the others keep up", () => {
     // A strongly skewed key: the most popular key alone is a large share of all events.
     const live = new LiveRun(streamed(300, 4, 4, 8, { popularitySkew: 2 }), { seed: 1 });
