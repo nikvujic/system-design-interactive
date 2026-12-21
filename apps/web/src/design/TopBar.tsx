@@ -188,6 +188,7 @@ export function TopBar({
       <input
         ref={input}
         type="file"
+        aria-label="Design file to import"
         accept="application/json,.json"
         hidden
         onChange={(event) => {
