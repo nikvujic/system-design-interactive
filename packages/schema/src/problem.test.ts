@@ -128,6 +128,50 @@ describe("unreachedNodes", () => {
 });
 
 describe("ruleViolations", () => {
+  it("keeps the order of a DNS's regions, which is its order of preference", () => {
+    const server = (id: string) => ({
+      id,
+      type: "server",
+      cores: 2,
+      queueCapacity: 10,
+      serviceTime: { kind: "constant", ms: 1 },
+    });
+    const regions = {
+      schemaVersion: 2,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: 10, writeShare: 0 },
+        { id: "dns", type: "dns" },
+        server("east"),
+        server("west"),
+        server("south"),
+      ],
+      edges: [
+        { from: "users", to: "dns" },
+        { from: "dns", to: "east" },
+        { from: "dns", to: "west" },
+      ],
+    };
+    const failover = ProblemSchema.parse({
+      ...problem,
+      id: "dns-01-example",
+      startingDesign: regions,
+      locks: [],
+      referenceSolutions: [regions],
+    });
+    const start = failover.startingDesign;
+    const withEdges = (edges: { from: string; to: string }[]) => ({ ...start, edges });
+    // Adding a region after the others is allowed.
+    expect(ruleViolations(failover, withEdges([...start.edges, { from: "dns", to: "south" }]))).toEqual([]);
+    // Removing east and drawing it again puts it last.
+    const redrawn = withEdges([
+      ...start.edges.filter((edge) => edge.to !== "east"),
+      { from: "dns", to: "east" },
+    ]);
+    expect(ruleViolations(failover, redrawn)).toEqual([
+      "dns: the order of the regions it sends users to is set by the problem: east, then west",
+    ]);
+  });
+
   it("accepts the starting design, moved nodes and changes to unlocked settings", () => {
     const changed = edit((design) => ({
       ...design,

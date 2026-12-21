@@ -227,7 +227,9 @@ group ran on average in each run (`runCost`), so a group cannot look cheaper tha
 tenth of the traffic of the lesson, with requests ten times as long, so that its fifteen-minute scenarios check in
 about half a second. In problem 29 every server of a shop's main region crashes for four minutes behind a DNS
 that checks every 30 seconds with a five-minute TTL, and a one-server backup region; it passes with checks every
-5 seconds, a short TTL and a backup as large as the main region, keeping lost service to about half a minute. The simulation sends every read to a replica when a
+5 seconds, a short TTL and a backup as large as the main region, keeping lost service to about half a minute. A DNS in a
+starting design keeps the order of its targets, which is its order of preference, so a design cannot pass by making
+the backup region the first choice (`ruleViolations`). The simulation sends every read to a replica when a
 database has them, so it cannot model read-your-writes routing; problem 12's guide covers that with a
 question.
 

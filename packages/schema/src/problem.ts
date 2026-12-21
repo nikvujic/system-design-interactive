@@ -272,6 +272,19 @@ export function ruleViolations(problem: Problem, design: Design): string[] {
     const changed = fields.filter((field) => JSON.stringify(was[field]) !== JSON.stringify(now[field]));
     if (changed.length > 0) violations.push(setByProblem(lock.node, changed));
   }
+  // A DNS prefers its targets in the order of its connections, so the problem's order is part of the problem.
+  for (const node of problem.startingDesign.nodes) {
+    if (node.type !== "dns") continue;
+    const targetsIn = (d: Pick<Design, "edges">) =>
+      d.edges.filter((edge) => edge.from === node.id).map((edge) => edge.to);
+    const given = targetsIn(problem.startingDesign);
+    const kept = targetsIn(design).filter((to) => given.includes(to));
+    if (kept.join() !== given.filter((to) => kept.includes(to)).join()) {
+      violations.push(
+        `${node.id}: the order of the regions it sends users to is set by the problem: ${given.join(", then ")}`,
+      );
+    }
+  }
   return violations;
 }
 
