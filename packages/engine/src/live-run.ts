@@ -106,6 +106,11 @@ export interface LiveNodeMetrics {
    * oldest job not with a worker came, in milliseconds (0 without any), counting jobs due for a retry.
    */
   oldestJobAgeMs?: number;
+  /**
+   * Streams only, right now: events not yet read in each partition. `queueLength` adds them up, and
+   * `oldestJobAgeMs` is the oldest unread event's age; `completedPerSecond` counts events published.
+   */
+  partitionLag?: number[];
   /** Queues only, right now: how long the job next in line has waited for a worker, in milliseconds. */
   backlogAgeMs?: number;
   /** Queues only, right now: failed jobs waiting out the delay before their next try. */
@@ -233,6 +238,7 @@ export class LiveRun {
   private readonly takeovers: BuiltDesign["takeovers"];
   private readonly shardings: Map<string, Sharding>;
   private readonly queues: Map<string, MessageQueue>;
+  private readonly streams: BuiltDesign["streams"];
   private readonly sources: Map<string, PoissonSource>;
   private readonly tuners: Map<string, (node: Node) => void>;
   private readonly buckets: Bucket[] = [];
@@ -286,6 +292,7 @@ export class LiveRun {
     this.takeovers = built.takeovers;
     this.shardings = built.shardings;
     this.queues = built.queues;
+    this.streams = built.streams;
     this.sources = built.sources;
     this.tuners = built.retune;
     this.startBucket();
@@ -511,6 +518,19 @@ export class LiveRun {
             oldestJobAgeMs: queue.oldestAge / MICROS_PER_MS,
             backlogAgeMs: queue.backlogAge / MICROS_PER_MS,
             jobsToRetry: queue.waitingToRetry.size,
+          };
+        }
+        const stream = this.streams.get(node.id);
+        if (stream) {
+          const start = first.servers.get(node.id)!;
+          return {
+            id: node.id,
+            type: node.type,
+            completedPerSecond: perSecond(stream.published - start.completed),
+            rejectedPerSecond: 0,
+            queueLength: stream.depth,
+            partitionLag: stream.partitionLags,
+            oldestJobAgeMs: stream.oldestAge / MICROS_PER_MS,
           };
         }
         const sharding = this.shardings.get(node.id);
@@ -756,6 +776,17 @@ export class LiveRun {
         hits: edge.files.hits,
         misses: edge.files.misses,
         passedOn: edge.passedOn,
+      });
+    }
+    for (const [id, stream] of this.streams) {
+      servers.set(id, {
+        completed: stream.published,
+        rejected: 0,
+        failed: 0,
+        busyCoreMicros: 0,
+        capacityMicros: 0,
+        hits: 0,
+        misses: 0,
       });
     }
     for (const [id, queue] of this.queues) {

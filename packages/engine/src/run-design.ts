@@ -110,7 +110,8 @@ export interface RunResult {
   /** Per-node view over the whole run, including the warm-up. */
   nodes: NodeResult[];
   /**
-   * With queues: the longest from a job being queued to a worker starting it after the warm-up, counting
+   * With queues or streams: the longest from a job being queued (or an event published) to a worker
+   * starting it after the warm-up, counting
    * jobs still waiting at the end, in milliseconds. A retry counts from when the job was first queued.
    * 0 without queues.
    */
@@ -200,6 +201,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     takeovers,
     shardings,
     queues,
+    streams,
     sources,
     waitingToRetry,
   } = buildDesign(sim, design, options.seed, record, {
@@ -218,6 +220,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
       functionsAtWarmup.set(id, { runs: completed + failed, busy: busyCoreMicros });
     }
     for (const queue of queues.values()) queue.resetLongestWait();
+    for (const stream of streams.values()) stream.resetLongestWait();
     for (const replication of [...replications.values(), ...copies.values()]) {
       readsAtWarmup.reads += replication.totals.reads;
       readsAtWarmup.staleReads += replication.totals.staleReads;
@@ -282,6 +285,17 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
           rejected: queue.stats.rejected,
           jobsWaitingAtEnd: queue.depth,
           oldestJobAgeMs: queue.oldestAge / MICROS_PER_MS,
+        };
+      }
+      const stream = streams.get(node.id);
+      if (stream) {
+        return {
+          id: node.id,
+          type: node.type,
+          completed: stream.published,
+          rejected: 0,
+          jobsWaitingAtEnd: stream.depth,
+          oldestJobAgeMs: stream.oldestAge / MICROS_PER_MS,
         };
       }
       const sharding = shardings.get(node.id);
@@ -376,7 +390,10 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
         }),
       };
     }),
-    longestJobWaitMs: Math.max(0, ...[...queues.values()].map((q) => q.longestWait / MICROS_PER_MS)),
+    longestJobWaitMs: Math.max(
+      0,
+      ...[...queues.values(), ...streams.values()].map((source) => source.longestWait / MICROS_PER_MS),
+    ),
     jobs,
     jobErrorRate: share(jobs.failed, jobs.completed + jobs.failed) ?? 0,
     staleReadShare: share(staleReads, reads) ?? 0,

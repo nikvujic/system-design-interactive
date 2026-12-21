@@ -34,6 +34,7 @@ const TUNABLE: Record<Node["type"], readonly string[]> = {
   database: ["cores", "maxConnections", "readTime", "writeTime"],
   cache: ["capacityItems", "maxConnections", "lookupTime", "ttlSeconds", "onMiss"],
   queue: ["maxDepth", "retries", "retryDelayMs"],
+  stream: [],
   worker: ["cores", "serviceTime"],
   cdn: ["edgeRoundTripMs", "cacheableShare", "capacityItems", "ttlSeconds"],
   object_storage: ["responseTime"],

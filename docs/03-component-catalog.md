@@ -362,8 +362,16 @@ doubling for each retry; once its retries are used up it is lost, where a real s
 dead-letter queue ([ADR 0007](adr/0007-retrying-failed-jobs.md)). There is no visibility timeout, and no job is
 done twice.
 
-### Log / Stream (Kafka-like) (later)
+### Log / Stream (Kafka-like)
 Partitions, consumer groups, ordering per partition, retention, throughput per partition. Teaches partition count as a parallelism cap.
+
+**Implemented so far** ([ADR 0021](adr/0021-event-streams.md)): `partitions` (default 4). Servers, server groups and
+functions publish events to it and answer at once. An event's partition is its data item modulo the partitions, so
+a skewed popularity makes a hot partition. The workers reading the stream are one consumer group: partition `p`
+belongs to worker `p` modulo their number, each partition hands over one event at a time, in order, and a worker
+reads at most as many partitions at once as it has cores. Workers beyond the partitions get nothing. The log keeps
+every event; retention, offsets and several consumer groups are not modeled. Live metrics: events in per second,
+unread events per partition and in all, and the oldest unread event's age. Price: $15 a partition a month.
 
 ---
 
@@ -460,5 +468,5 @@ estimated.
 | 1 (MVP) | Clients, Server, Load Balancer, Database, Cache | Scaling, LB algorithms, caching, read replicas, connection pools |
 | 2 | Queue, Worker, CDN, Object Storage, API Gateway | Async processing, static content, rate limiting |
 | 3 | Regions/AZs, DNS, Server Group (autoscaling), chaos events | High availability, failover, autoscaling |
-| 4 | Sharding, NoSQL, Kafka-like stream, Serverless | Partitioning, hot keys, event-driven architectures (sharding and serverless functions are built) |
+| 4 | Sharding, NoSQL, Kafka-like stream, Serverless | Partitioning, hot keys, event-driven architectures (sharding, serverless functions and streams are built) |
 | 5 | Search, multi-region data replication | Global systems |

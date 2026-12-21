@@ -58,6 +58,12 @@ const PATHS = {
       <path d="M14.5 14l4 4.5M18.5 14l-4 4.5" />
     </>
   ),
+  stream: (
+    <>
+      <path d="M3 6.5h13M3 12h13M3 17.5h13" />
+      <path d="M17.5 4.5 20 6.5l-2.5 2M17.5 10 20 12l-2.5 2M17.5 15.5 20 17.5l-2.5 2" />
+    </>
+  ),
   worker: (
     <>
       <circle cx="12" cy="12" r="3" />
@@ -214,6 +220,7 @@ export const NODE_ICON: Record<Node["type"], IconName> = {
   database: "database",
   cache: "cache",
   queue: "queue",
+  stream: "stream",
   worker: "worker",
   cdn: "cdn",
   object_storage: "storage",

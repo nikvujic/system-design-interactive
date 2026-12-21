@@ -469,6 +469,72 @@ function queueHeat(m: LiveNodeMetrics | undefined, maxDepth: number): Heat {
   return (m.backlogAgeMs ?? 0) > 1000 ? "busy" : "ok";
 }
 
+/** A compact count, such as 950, 1.2k or 34k. */
+const compact = (count: number) =>
+  count < 1000
+    ? String(count)
+    : count < 10_000
+      ? `${(count / 1000).toFixed(1)}k`
+      : `${Math.round(count / 1000)}k`;
+
+/**
+ * One small column per partition, filled to its unread events against the most behind, and colored from
+ * 500 unread up, so a partition that falls behind stands out. Drawn before a run too, empty.
+ */
+function PartitionStrip({ partitions, lags }: { partitions: number; lags: number[] | undefined }) {
+  const most = Math.max(1, ...(lags ?? []));
+  return (
+    <ol className="node-shards" aria-label="Partitions">
+      {Array.from({ length: partitions }, (_, i) => {
+        const lag = lags?.[i];
+        const name = `Partition ${i + 1}`;
+        return (
+          <li
+            key={name}
+            className={`node-shard ${lag === undefined ? "" : heat(Math.min(1, lag / 500))}`}
+            title={lag === undefined ? name : `${name}: ${lag.toLocaleString("en-US")} unread`}
+          >
+            <span className="node-shard-bar">
+              <span
+                className="node-shard-fill"
+                style={{ height: `${lag === undefined ? 0 : (lag / most) * 100}%` }}
+              />
+            </span>
+            <span className="node-shard-label">{lag === undefined ? `P${i + 1}` : compact(lag)}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** An event stream: its partitions with their unread events, and how far its readers are behind. */
+function StreamNode({ data, id }: Props) {
+  const m = useNodeMetrics(id);
+  const { node } = data;
+  if (node.type !== "stream") return null;
+  const unread = m?.queueLength ?? 0;
+  return (
+    <Card
+      node={node}
+      place={data.place}
+      detail={`${node.partitions} partitions`}
+      heat={m ? heat(Math.min(1, (m.oldestJobAgeMs ?? 0) / 5000)) : undefined}
+      inputs
+      outputs
+    >
+      <PartitionStrip partitions={node.partitions} lags={m?.partitionLag} />
+      <Figures
+        left={`${perSecond(m?.completedPerSecond)} in`}
+        right={
+          unread === 0 ? "caught up" : `${compact(unread)} unread · ${lag(m?.oldestJobAgeMs ?? 0)} behind`
+        }
+        rightBad={unread > 0 && (m?.oldestJobAgeMs ?? 0) > 1000}
+      />
+    </Card>
+  );
+}
+
 function QueueNode({ data, id }: Props) {
   const m = useNodeMetrics(id);
   const { node } = data;
@@ -653,6 +719,7 @@ export const nodeTypes = {
   worker: WorkerNode,
   server_group: ServerGroupNode,
   function: FunctionNode,
+  stream: StreamNode,
   dns: DnsNode,
   cdn: CdnNode,
   object_storage: ObjectStorageNode,

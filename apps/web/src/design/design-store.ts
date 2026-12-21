@@ -67,6 +67,7 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     alwaysWarm: 0,
     location: "none",
   }),
+  stream: (id) => ({ id, type: "stream", partitions: 4 }),
   dns: (id) => ({
     id,
     type: "dns",
@@ -248,6 +249,7 @@ const ID_PREFIX: Record<NodeKind, string> = {
   server: "server",
   server_group: "group",
   function: "fn",
+  stream: "stream",
   dns: "dns",
   database: "db",
   cache: "cache",

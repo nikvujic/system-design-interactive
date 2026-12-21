@@ -264,7 +264,7 @@ describe("parseDesign with background work", () => {
     expect(errorsOf(noWorkers)).toEqual(
       expect.arrayContaining([
         expect.stringContaining('Queue "jobs" needs at least one worker'),
-        expect.stringContaining('Worker "worker-1" needs a queue to take work from'),
+        expect.stringContaining('Worker "worker-1" needs a queue or a stream to take work from'),
       ]),
     );
   });

@@ -107,6 +107,16 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
         );
       return figures;
     }
+    case "stream":
+      return [
+        ["Published", perSecond(m.completedPerSecond)],
+        ["Unread", (m.queueLength ?? 0).toLocaleString("en-US")],
+        ["Oldest unread", (m.oldestJobAgeMs ?? 0) === 0 ? "none" : lag(m.oldestJobAgeMs ?? 0)],
+        ...(m.partitionLag ?? []).map((value, i): [string, string] => [
+          `Partition ${i + 1}`,
+          `${value.toLocaleString("en-US")} unread`,
+        ]),
+      ];
     case "queue": {
       const figures: [string, string][] = [
         [

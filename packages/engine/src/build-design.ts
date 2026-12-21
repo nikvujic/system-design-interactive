@@ -7,6 +7,7 @@ import {
   roundTripBetween,
   type ServiceTimeSpec,
 } from "@sdi/schema";
+import { EventStream } from "./event-stream";
 import { ExternalService } from "./external-service";
 import { FunctionInstances } from "./function-instances";
 import { LruCache } from "./lru-cache";
@@ -77,6 +78,8 @@ export interface BuiltDesign {
   balancers: Map<string, { refused: number; outOfRotation: () => string[] }>;
   /** Message queues, by node id. Their workers are in `servers`. */
   queues: Map<string, MessageQueue>;
+  /** Event streams, by node id. Their workers are in `servers`. */
+  streams: Map<string, EventStream>;
   sources: Map<string, PoissonSource>;
   /** Client requests that failed a try and are waiting to be sent again. */
   waitingToRetry: ReadonlySet<SimRequest>;
@@ -250,6 +253,7 @@ export function buildDesign(
   );
   // Queues too, so workers can be attached to them whatever order the nodes come in.
   const queues = new Map<string, MessageQueue>();
+  const streams = new Map<string, EventStream>();
   /** Each cache's current settings, read on every lookup so they can change while running. */
   const cacheSettings = new Map<string, { onMiss: string }>();
   const cdns = new Map<string, CdnEdge>();
@@ -284,6 +288,7 @@ export function buildDesign(
       cacheSettings.set(node.id, { onMiss: node.onMiss });
     }
     if (node.type === "queue") queues.set(node.id, new MessageQueue(sim, queueSettings(node)));
+    if (node.type === "stream") streams.set(node.id, new EventStream(sim, node.partitions));
     if (node.type === "cdn") {
       const ttl = node.ttlSeconds > 0 ? seconds(node.ttlSeconds) : undefined;
       cdns.set(node.id, { files: new LruCache(node.capacityItems, itemCount, ttl), passedOn: 0 });
@@ -328,7 +333,7 @@ export function buildDesign(
    */
   const callFrom = (id: string): ServerConfig["call"] => {
     const data = workCallFrom(id);
-    const queueEdge = edgeTo(id, "queue");
+    const queueEdge = edgeTo(id, "queue") ?? edgeTo(id, "stream");
     if (queueEdge === undefined) return data;
     // A server with a queue hands each request's remaining work to it as a job, then answers the
     // client without waiting for the job; a refused job fails the request.
@@ -449,6 +454,7 @@ export function buildDesign(
   const needsItems =
     caches.size > 0 ||
     cdns.size > 0 ||
+    streams.size > 0 ||
     design.nodes.some((node) => node.type === "database" && (node.readReplicas > 0 || node.shards > 1)) ||
     design.edges.some((edge) => typeOf.get(edge.from) === "database");
 
@@ -739,8 +745,52 @@ export function buildDesign(
         });
         break;
       }
+      case "stream": {
+        const stream = streams.get(node.id)!;
+        // The log keeps every event, so publishing always succeeds.
+        receivers.set(node.id, (event) => {
+          stream.publish(event);
+          event.reply!("ok");
+        });
+        break;
+      }
       case "worker": {
-        const queueEdge = design.edges.findIndex((edge) => edge.to === node.id && queues.has(edge.from));
+        const sourceEdge = design.edges.findIndex(
+          (edge) => edge.to === node.id && (queues.has(edge.from) || streams.has(edge.from)),
+        );
+        const stream = streams.get(design.edges[sourceEdge]!.from);
+        if (stream) {
+          // A stream hands each event to the worker its partition belongs to, one per partition at a time.
+          const consumer: Consumer = {
+            worker: new Server(
+              sim,
+              {
+                cores: node.cores,
+                queueCapacity: 0,
+                serviceTime: toServiceTime(node.serviceTime),
+                call: workCallFrom(node.id),
+                holdCoreWhileCalling: true,
+                onCoreFree: () => stream.pull(consumer),
+              },
+              createStream(seed, node.id),
+              (event, outcome) => {
+                stream.finished(event);
+                onJobResult?.(event, outcome);
+              },
+            ),
+            send: (event) => deliver(sourceEdge, event),
+          };
+          stream.addConsumer(consumer);
+          servers.set(node.id, consumer.worker);
+          receivers.set(node.id, (event) => consumer.worker.receive(event));
+          retune.set(node.id, (n) => {
+            if (n.type === "worker") {
+              consumer.worker.reconfigure({ cores: n.cores, serviceTime: toServiceTime(n.serviceTime) });
+            }
+          });
+          break;
+        }
+        const queueEdge = sourceEdge;
         const queue = queues.get(design.edges[queueEdge]!.from)!;
         const consumer: Consumer = {
           worker: new Server(
@@ -1331,6 +1381,7 @@ export function buildDesign(
     takeovers,
     shardings,
     queues,
+    streams,
     sources,
     waitingToRetry,
     retune,

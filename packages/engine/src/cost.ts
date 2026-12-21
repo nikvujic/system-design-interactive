@@ -29,6 +29,8 @@ export const PRICES = {
   apiGateway: 25,
   /** Object storage at a flat price, about a terabyte stored; requests and data sent out are not modeled. */
   objectStorage: 25,
+  /** A managed event stream, priced per partition; real ones also charge for data stored and sent. */
+  streamPerPartition: 15,
   /** A serverless function: per million requests run, and per second an instance (about 1 GB) runs. */
   functionPerMillionRequests: 0.2,
   functionPerInstanceSecond: 0.0000166667,
@@ -66,6 +68,12 @@ export function nodeCost(node: Node): NodeCost {
       return { id, monthly: PRICES.loadBalancer, explanation: `flat ${dollars(PRICES.loadBalancer)}` };
     case "dns":
       return { id, monthly: PRICES.dns, explanation: `flat ${dollars(PRICES.dns)}, with health checks` };
+    case "stream":
+      return {
+        id,
+        monthly: node.partitions * PRICES.streamPerPartition,
+        explanation: `${node.partitions} partitions × ${dollars(PRICES.streamPerPartition)}`,
+      };
     case "queue":
       return { id, monthly: PRICES.queue, explanation: `flat ${dollars(PRICES.queue)}` };
     case "api_gateway":

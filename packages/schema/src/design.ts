@@ -794,6 +794,28 @@ export const CacheNodeSchema = z.object({
  * A message queue: servers hand it work to do later, and workers take that work from it, oldest
  * first. Handing work over and taking it are instant; a full queue refuses new work.
  */
+/**
+ * An event stream (a partitioned log, like Kafka): published events are kept in order in partitions,
+ * chosen by each event's key, and the workers reading it share the partitions out among themselves.
+ */
+export const StreamNodeSchema = z.object({
+  ...NodeBase,
+  type: z.literal("stream"),
+  partitions: z
+    .number()
+    .int()
+    .min(1)
+    .max(32)
+    .default(4)
+    .meta(
+      field({
+        title: "Partitions",
+        description:
+          "The parts the stream is split into. Each event goes to the partition its key picks, so events with the same key stay in order. Each partition is read by one worker at a time, one event after another, so the partitions cap how many events are worked on at once: workers beyond them have nothing to read.",
+      }),
+    ),
+});
+
 export const QueueNodeSchema = z.object({
   ...NodeBase,
   type: z.literal("queue"),
@@ -1194,6 +1216,7 @@ export const NodeSchema = z.discriminatedUnion("type", [
   ApiGatewayNodeSchema,
   ExternalServiceNodeSchema,
   FunctionNodeSchema,
+  StreamNodeSchema,
 ]);
 
 /** Which node types each node type can send requests to. */
@@ -1210,12 +1233,13 @@ const SENDS_TO: Record<Node["type"], readonly Node["type"][]> = {
   ],
   dns: ["load_balancer", "server", "server_group", "api_gateway"],
   load_balancer: ["load_balancer", "server", "server_group", "function"],
-  server: ["cache", "database", "queue", "external_service"],
-  server_group: ["cache", "database", "queue", "external_service"],
-  function: ["cache", "database", "queue", "external_service"],
+  server: ["cache", "database", "queue", "stream", "external_service"],
+  server_group: ["cache", "database", "queue", "stream", "external_service"],
+  function: ["cache", "database", "queue", "stream", "external_service"],
   database: ["database"],
   cache: [],
   queue: ["worker"],
+  stream: ["worker"],
   worker: ["database", "external_service"],
   cdn: ["load_balancer", "server", "server_group", "function", "object_storage", "api_gateway"],
   object_storage: [],
@@ -1238,6 +1262,7 @@ const TYPE_NAME: Record<Node["type"], string> = {
   database: "database",
   cache: "cache",
   queue: "queue",
+  stream: "stream",
   worker: "worker",
   cdn: "CDN",
   object_storage: "object storage",
@@ -1536,21 +1561,29 @@ export const DesignSchema = z
           path,
         });
       }
+      if (node.type === "stream" && count === 0) {
+        ctx.addIssue({
+          code: "custom",
+          message: `Stream "${node.id}" needs at least one worker to read its events`,
+          path,
+        });
+      }
       if (node.type === "worker") {
-        const queues = design.edges.filter(
-          (edge) => edge.to === node.id && design.nodes.find((n) => n.id === edge.from)?.type === "queue",
-        ).length;
-        if (queues === 0) {
+        const sources = design.edges.filter((edge) => {
+          const type = design.nodes.find((n) => n.id === edge.from)?.type;
+          return edge.to === node.id && (type === "queue" || type === "stream");
+        }).length;
+        if (sources === 0) {
           ctx.addIssue({
             code: "custom",
-            message: `Worker "${node.id}" needs a queue to take work from`,
+            message: `Worker "${node.id}" needs a queue or a stream to take work from`,
             path,
           });
         }
-        if (queues > 1) {
+        if (sources > 1) {
           ctx.addIssue({
             code: "custom",
-            message: `Worker "${node.id}" can take work from only one queue for now`,
+            message: `Worker "${node.id}" can take work from only one queue or stream for now`,
             path,
           });
         }
@@ -1576,6 +1609,7 @@ export const DesignSchema = z
           ["database", databases],
           ["cache", caches],
           ["queue", callsTo(node.id, "queue")],
+          ["stream", callsTo(node.id, "stream")],
           ["external service", callsTo(node.id, "external_service")],
         ] as const) {
           if (calls > 1) {
@@ -1702,6 +1736,7 @@ export function nodeJsonSchema(type: Node["type"]): JsonSchema {
     server: ServerNodeSchema,
     server_group: ServerGroupNodeSchema,
     function: FunctionNodeSchema,
+    stream: StreamNodeSchema,
     dns: DnsNodeSchema,
     database: DatabaseNodeSchema,
     cache: CacheNodeSchema,
