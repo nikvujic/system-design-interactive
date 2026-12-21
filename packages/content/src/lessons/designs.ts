@@ -935,3 +935,26 @@ export const functionApi = (rate: number, settings: object = {}) =>
     ],
     [edge("users", "api")],
   );
+
+/**
+ * Orders published as events, 300 a second, to a stream of `partitions` read by three workers of 2 cores;
+ * reading an event takes about 9 ms. With `skew`, a few order keys (such as one big customer) are far more
+ * common than the rest.
+ */
+export const messageLog = (partitions: number, skew = 0) => {
+  const ids = ["reader-1", "reader-2", "reader-3"];
+  return design(
+    [
+      { ...clients(300), writeShare: 0, dataItems: 10_000, popularitySkew: skew },
+      { ...server("api", 4), serviceTime: { kind: "constant" as const, ms: 0.5 } },
+      { id: "events", type: "stream" as const, partitions },
+      ...ids.map((id) => ({
+        id,
+        type: "worker" as const,
+        cores: 2,
+        serviceTime: { kind: "lognormal" as const, medianMs: 8, p99Ms: 25 },
+      })),
+    ],
+    [edge("users", "api"), edge("api", "events"), ...ids.map((id) => edge("events", id))],
+  );
+};

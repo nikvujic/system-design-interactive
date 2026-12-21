@@ -10,6 +10,7 @@ import {
   handedOff,
   lostCache,
   mapTiles,
+  messageLog,
   notifications,
   rollingDeploy,
   stockEngines,
@@ -3135,6 +3136,81 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
               correct: false,
               explanation:
                 "That works but stores every old address too; compaction keeps what a reader needs.",
+            },
+          ],
+        },
+      },
+      {
+        title: "One partition",
+        body: `Here orders are published as events to a stream, and three readers in one consumer group process them, each event taking about 9 ms. The stream has a single partition.`,
+        design: messageLog(1),
+        task: {
+          instruction: "Press play and watch the stream and the readers.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "runFor", seconds: 5 },
+              { kind: "nodeMetric", type: "stream", metric: "queueLength", above: 300 },
+            ],
+          },
+          feedback: `Unread events pile up, and only reader-1 has any work. A partition is read one event at a time, in order, so one partition gets through about 110 events a second, however many readers wait. The other two have nothing to read.`,
+        },
+      },
+      {
+        title: "More partitions",
+        body: `Each partition belongs to one reader of the group, so more partitions let more readers work at once.`,
+        task: {
+          instruction: 'Select the stream and set "Partitions" to 6.',
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "stream", field: "partitions", atLeast: 3 },
+              { kind: "runFor", seconds: 5 },
+              { kind: "nodeMetric", type: "stream", metric: "queueLength", below: 50 },
+            ],
+          },
+          feedback: `Each reader now has two partitions and is about 45% busy, and the stream keeps up. The partition count is the cap on readers: with 6 partitions, a seventh reader would have nothing to do, which is why streams are often given more partitions than they need at first.`,
+          example: messageLog(6),
+        },
+      },
+      {
+        title: "A big customer",
+        body: `Orders are keyed by customer, so each customer's orders stay in order. One customer places far more orders than all the others.`,
+        design: messageLog(6, 2),
+        task: {
+          instruction: "Press play and watch the partitions on the stream.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "runFor", seconds: 5 },
+              { kind: "nodeMetric", type: "stream", metric: "queueLength", above: 300 },
+            ],
+          },
+          feedback: `One partition falls further behind every second while the other five are empty. All of the big customer's orders share one key, so they all land in one partition, which is read one event at a time. Its reader uses one core; the rest of the group waits.`,
+        },
+      },
+      {
+        title: "A hot key",
+        body: `Doubling the partitions to 12 changes nothing here: the big customer's key still picks a single partition. This is a [[hotKey|hot key]].`,
+        question: {
+          prompt: "What would let the big customer's orders keep up?",
+          options: [
+            {
+              text: "Split its key, such as customer plus a number from 1 to 8, so its orders spread over several partitions, giving up strict order among them; or make each event quicker to process.",
+              correct: true,
+              explanation:
+                "Order only holds within a partition, so spreading one key means accepting that its events may be processed out of order, which is often fine for orders that do not depend on each other.",
+            },
+            {
+              text: "Add more readers.",
+              correct: false,
+              explanation:
+                "A partition is read by one reader at a time, so extra readers have nothing to take.",
+            },
+            {
+              text: "Add more partitions.",
+              correct: false,
+              explanation: "The key still maps to one partition, however many there are.",
             },
           ],
         },
