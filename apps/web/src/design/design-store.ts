@@ -55,6 +55,7 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     serviceTime: { kind: "lognormal", medianMs: 2, p99Ms: 8 },
     location: "none",
     dnsWeight: 1,
+    zone: "none",
   }),
   dns: (id) => ({
     id,

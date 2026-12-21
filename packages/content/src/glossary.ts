@@ -161,6 +161,11 @@ export const GLOSSARY = {
     definition:
       "A small request a load balancer sends to each server every few seconds. A server that fails several in a row gets no more traffic until it passes one again.",
   },
+  availabilityZone: {
+    term: "Availability zone",
+    definition:
+      "One of the separate data centers that make up a cloud region, each with its own power, cooling and network, a millisecond or two from the others. Spreading servers and database copies over zones keeps a region running when one data center fails.",
+  },
   outlierDetection: {
     term: "Outlier detection",
     definition:

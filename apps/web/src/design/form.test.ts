@@ -11,6 +11,7 @@ const server: Node = {
   serviceTime: { kind: "lognormal", medianMs: 2, p99Ms: 8 },
   location: "none",
   dnsWeight: 1,
+  zone: "none",
   position: { x: 1, y: 2 },
 };
 
@@ -23,6 +24,7 @@ describe("form helpers", () => {
       "serviceTime",
       "location",
       "dnsWeight",
+      "zone",
     ]);
     expect(editableFields(nodeJsonSchema("clients")).map(([name]) => name)).toEqual([
       "requestsPerSecond",

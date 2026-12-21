@@ -535,6 +535,21 @@ export const ServerNodeSchema = z.object({
   serviceTime: ServiceTimeSchema,
   location: RegionLocation,
   dnsWeight: DnsWeight,
+  /**
+   * The availability zone the server runs in, within its region. It changes nothing in the simulation by
+   * itself; a zone outage crashes every server in the zone.
+   */
+  zone: z
+    .enum(["none", "a", "b", "c"])
+    .default("none")
+    .meta(
+      field({
+        title: "Zone",
+        description:
+          "Which availability zone of its region the server runs in: a separate data center with its own power and network, a millisecond or two from the others. A whole zone can fail at once, so servers spread over zones keep running when one goes. None: not placed in a zone.",
+        choices: { none: "None", a: "Zone a", b: "Zone b", c: "Zone c" },
+      }),
+    ),
 });
 
 /**

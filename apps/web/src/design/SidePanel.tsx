@@ -124,6 +124,12 @@ export function SidePanel({
             onDelete={() => onDelete(selected.id)}
             onRename={onRename && ((name) => onRename(selected.id, name))}
             onOutage={onOutage && ((down) => onOutage(selected.id, down))}
+            onZoneOutage={
+              onOutage &&
+              ((down) => {
+                for (const id of zoneServers(design, selected)) onOutage(id, down);
+              })
+            }
             onSlow={onSlow && ((factor) => onSlow(selected.id, factor))}
           />
         ) : edge && selectedEdge !== undefined ? (
@@ -191,4 +197,15 @@ function Overview({ design }: { design: Design }) {
       </div>
     </section>
   );
+}
+
+/**
+ * The servers in the same zone of the same region (location) as `node`, itself included; none when it is
+ * not a server in a zone.
+ */
+function zoneServers(design: Design, node: Node): string[] {
+  if (node.type !== "server" || node.zone === "none") return [];
+  return design.nodes
+    .filter((n) => n.type === "server" && n.zone === node.zone && n.location === node.location)
+    .map((n) => n.id);
 }

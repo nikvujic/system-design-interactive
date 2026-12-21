@@ -8,6 +8,7 @@ const server = (id: string, cores: number): Node => ({
   maxInProgress: 0,
   location: "none",
   dnsWeight: 1,
+  zone: "none",
   cores,
   queueCapacity: 100,
   serviceTime: { kind: "constant", ms: 2 },

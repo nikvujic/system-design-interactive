@@ -13,6 +13,7 @@ import {
   twoContinents,
   twoRegions,
   unevenRegions,
+  zonedPair,
 } from "./designs";
 
 /** Level 7: When things fail. */
@@ -369,6 +370,69 @@ The budget turns reliability into a decision. While budget is left, the team shi
               correct: false,
               explanation:
                 "Not always: that depends on how much room the servers have. The limit is about faults further down, not capacity.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A whole zone fails",
+        body: `A cloud region is made of [[availabilityZone|availability zones]]: separate data centers a millisecond or two apart, each with its own power and network. Here both servers run in zone a.`,
+        design: zonedPair("a"),
+        task: {
+          instruction: "Press play. Select api-1 and, in the Inspect tab, press Take zone a down.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "outage", node: "api-1" },
+              { kind: "outage", node: "api-2" },
+              { kind: "metric", metric: "errorRate", above: 0.9 },
+            ],
+          },
+          feedback: `Both servers crash together. The health checks take them out, and the load balancer has nothing left to send to. Two servers protect against one machine failing, not against the data center they share.`,
+        },
+      },
+      {
+        title: "Spread over zones",
+        body: `The same two servers, back up, both in zone a again.`,
+        design: zonedPair("a"),
+        task: {
+          instruction:
+            'Press play. Select api-2 and set its "Zone" to Zone b. Then select api-1 and press Take zone a down.',
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "server", field: "zone", equals: "b" },
+              { kind: "outage", node: "api-1" },
+              { kind: "metric", metric: "errorRate", below: 0.01 },
+            ],
+          },
+          feedback: `Zone a takes only api-1 with it. Within two seconds the health checks take it out, and api-2 in zone b carries everything at about 70% busy. Spreading copies over zones is how a region survives a data center failing; its servers still need room for the load, as before.`,
+          example: zonedPair("b"),
+        },
+      },
+      {
+        title: "Zones or regions?",
+        body: `Regions protect against a whole region failing, as the regions lesson shows. Zones protect against one data center failing.`,
+        question: {
+          prompt: "Why do most systems spread over zones first, and over regions only when they must?",
+          options: [
+            {
+              text: "Zones are a millisecond or two apart, so servers in every zone can share one database, and it can be copied synchronously to another zone at little cost. Regions are far apart, and everything across them is slower.",
+              correct: true,
+              explanation:
+                "Across zones, a synchronous copy adds a couple of milliseconds to each write; across an ocean it adds about 90. That is why the usual setup is a database copied synchronously within a region, across zones, and asynchronously to other regions.",
+            },
+            {
+              text: "Regions are more likely to fail than zones.",
+              correct: false,
+              explanation:
+                "A whole region failing is rarer than one data center failing. Regions cost more because of distance, not because they fail more.",
+            },
+            {
+              text: "A zone outage cannot affect a database.",
+              correct: false,
+              explanation:
+                "It can take down any machine in that zone, the database included. That is why databases also keep a copy in another zone.",
             },
           ],
         },

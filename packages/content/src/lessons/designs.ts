@@ -906,3 +906,17 @@ export const driverLocations = (shards: number) => {
     [edge("drivers", "lb"), ...ids.flatMap((id) => [edge("lb", id), edge(id, "locations")])],
   );
 };
+
+/** The crash pair with health checks every second, api-1 in zone a and api-2 in `api2Zone`. */
+export const zonedPair = (api2Zone: "a" | "b") => {
+  const pair = crashPair("round_robin", 1000);
+  return {
+    ...pair,
+    nodes: pair.nodes.map((node) => {
+      const id = (node as { id: string }).id;
+      if (id === "api-1") return { ...node, zone: "a" };
+      if (id === "api-2") return { ...node, zone: api2Zone };
+      return node;
+    }),
+  };
+};

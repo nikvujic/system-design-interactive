@@ -222,12 +222,13 @@ function ServerNode({ data, id }: Props) {
   const open = (m?.inService ?? 0) + (m?.waitingOnCalls ?? 0);
   const full = (limit > 0 && open >= limit) || (node.queueCapacity > 0 && queue >= node.queueCapacity);
   const down = m?.down === true;
+  const zone = node.zone !== "none" ? ` · zone ${node.zone}` : "";
   if (down) {
     return (
       <Card
         node={node}
         place={data.place}
-        detail={`${cores(node.cores)} · crashed`}
+        detail={`${cores(node.cores)}${zone} · crashed`}
         heat="saturated"
         trouble="Crashed"
         inputs
@@ -241,7 +242,7 @@ function ServerNode({ data, id }: Props) {
     <Card
       node={node}
       place={data.place}
-      detail={`${cores(node.cores)}${slowedBy(m)}`}
+      detail={`${cores(node.cores)}${zone}${slowedBy(m)}`}
       heat={m?.slowerBy ? atLeastBusy(heat(m.utilization, full)) : heat(m?.utilization, full)}
       trouble={m?.slowerBy ? "Slowed" : undefined}
       inputs

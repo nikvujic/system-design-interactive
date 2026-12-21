@@ -201,7 +201,9 @@ time is not modeled; a server is back the moment its outage ends. A server can a
 with the Slow it down button (ten times as long for each request): it keeps answering, so health checks pass,
 which is how a slow server differs from a crashed one ([ADR 0012](adr/0012-slow-downs.md)). Outlier detection on
 its load balancer can still take it out once its full queue turns requests away
-([ADR 0018](adr/0018-outlier-detection.md)).
+([ADR 0018](adr/0018-outlier-detection.md)). A server can be placed in an availability zone (`zone`, none or a to
+c), which changes nothing by itself; Take zone *x* down in its inspector crashes every server in that zone of the
+same location ([ADR 0019](adr/0019-availability-zones.md)).
 
 ### Server Group (Auto Scaling Group)
 A server with `replicas` plus scaling policy: target CPU %, min/max instances, cooldown, boot time. Teaches scaling lag.

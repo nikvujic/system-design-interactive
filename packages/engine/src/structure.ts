@@ -19,7 +19,7 @@ const TUNABLE: Record<Node["type"], readonly string[]> = {
     "dnsWeight",
   ],
   dns: ["healthCheckIntervalMs", "unhealthyAfter", "ttlSeconds"],
-  server: ["cores", "queueCapacity", "maxInProgress", "serviceTime", "dnsWeight"],
+  server: ["cores", "queueCapacity", "maxInProgress", "serviceTime", "dnsWeight", "zone"],
   server_group: [
     "cores",
     "queueCapacity",
