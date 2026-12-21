@@ -259,6 +259,29 @@ describe("annotations", () => {
     }
   });
 
+  it("leaves a copied stream for the learner to connect, since a server publishes to only one", () => {
+    const parsed = parseDesign({
+      schemaVersion: 2,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: 100, writeShare: 0 },
+        { id: "api", type: "server", cores: 2, queueCapacity: 10, serviceTime: { kind: "constant", ms: 1 } },
+        { id: "events", type: "stream", partitions: 2 },
+        { id: "reader-1", type: "worker", cores: 1, serviceTime: { kind: "constant", ms: 1 } },
+      ],
+      edges: [
+        { from: "users", to: "api" },
+        { from: "api", to: "events" },
+        { from: "events", to: "reader-1" },
+      ],
+    });
+    if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
+    store().setDesign(parsed.design);
+    const copy = store().duplicateNode("events")!;
+    const result = parseDesign(store().design);
+    const errors = result.ok ? [] : result.errors;
+    expect(errors.filter((error) => !error.includes(`"${copy}"`))).toEqual([]);
+  });
+
   it("keeps a copy's id within the 64 characters an id may have", () => {
     const long = "a".repeat(64);
     store().setDesign({
