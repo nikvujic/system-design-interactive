@@ -6,6 +6,7 @@ import {
   crawler,
   design,
   fileSync,
+  handedOff,
   lostCache,
   mapTiles,
   notifications,
@@ -2768,6 +2769,40 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
               explanation: "Posts belong in a durable store; the index is derived data.",
             },
           ],
+        },
+      },
+      {
+        title: "How late is a new post?",
+        body: `New posts reach the index through a queue: the server answers the user at once and puts an index update in the queue, and indexers, the workers, add the post to the index. Here users write 200 posts a second, and two indexers take about 50 ms per post on each of their 4 cores.`,
+        design: handedOff(200, 2),
+        task: {
+          instruction:
+            "Press play and select the queue, jobs. Watch for half a minute how long its oldest update has waited.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "runFor", seconds: 30 },
+              { kind: "nodeMetric", type: "queue", metric: "oldestJobAgeMs", above: 3000 },
+            ],
+          },
+          feedback: `Both indexers are 100% busy and the wait keeps growing, by about a second and a half every 10 seconds. A post written now will not show up in search for many seconds, and later for minutes. Nothing fails, and users posting see no error: the lag is invisible unless something measures it.`,
+        },
+      },
+      {
+        title: "Indexers that keep up",
+        body: `Two indexers finish about 170 updates a second, fewer than the 200 that arrive.`,
+        task: {
+          instruction: "Add a third worker and connect the queue to it.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "node", type: "worker", min: 3 },
+              { kind: "runFor", seconds: 30 },
+              { kind: "nodeMetric", type: "queue", metric: "oldestJobAgeMs", below: 1000 },
+            ],
+          },
+          feedback: `Three indexers are about 80% busy and the queue stays nearly empty, so a post is searchable within a fraction of a second. Search systems watch exactly this, the indexing lag, and alert when it grows, because users notice a missing post long before anyone notices a busy indexer.`,
+          example: handedOff(200, 3),
         },
       },
     ],
