@@ -129,6 +129,9 @@ steps) can continue here; the larger items of Phase 5 are not started.
 
 ## Phase 5: Scale & community (later)
 
+**Progress:** serverless functions are built ([ADR 0020](adr/0020-serverless-functions.md)). Sharding and copies of
+a database in other regions came earlier, in Phases 2 and 4.
+
 - Wave 4-5 components (sharding, streams, serverless, multi-region data).
 - Hybrid fluid engine for very high RPS, if profiling demands it.
 - Problem authoring UI, community problems with moderation.

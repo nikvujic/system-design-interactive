@@ -60,6 +60,17 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
           m.dnsAnswer ?? "–",
         ],
       ];
+    case "function":
+      return [
+        [
+          "Instances",
+          `${m.instancesBusy ?? 0} busy · ${m.instancesWarm ?? 0} idle and warm (of ${node.maxConcurrency} at most)`,
+        ],
+        ["Served", perSecond(m.completedPerSecond)],
+        ["Cold starts", perSecond(m.coldStartsPerSecond)],
+        ["Throttled", perSecond(m.rejectedPerSecond)],
+        ...(fetchesData ? ([["Failed calls", perSecond(m.failedPerSecond)]] as [string, string][]) : []),
+      ];
     case "server_group":
       return [
         ["Busy", percent(m.utilization)],

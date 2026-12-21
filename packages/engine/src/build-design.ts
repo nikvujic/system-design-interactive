@@ -8,6 +8,7 @@ import {
   type ServiceTimeSpec,
 } from "@sdi/schema";
 import { ExternalService } from "./external-service";
+import { FunctionInstances } from "./function-instances";
 import { LruCache } from "./lru-cache";
 import { type Consumer, MessageQueue, type QueueSettings } from "./message-queue";
 import type { ParticleSampler } from "./particles";
@@ -65,6 +66,8 @@ export interface BuiltDesign {
   externals: Map<string, ExternalService>;
   /** Server groups, which start and stop servers with their load. */
   groups: Map<string, ServerGroup>;
+  /** Each serverless function's idle instances and cold starts. Its running instances are in `servers`. */
+  functions: Map<string, FunctionInstances>;
   /**
    * Each DNS's current answer, as the target or targets it sends users to now, and the route for a
    * request from users in a given place.
@@ -253,6 +256,7 @@ export function buildDesign(
   const gateways = new Map<string, { passed: number; refused: number }>();
   const externals = new Map<string, ExternalService>();
   const groups = new Map<string, ServerGroup>();
+  const functions = new Map<string, FunctionInstances>();
   const dns = new Map<string, { answer: () => string; route: (users: Location) => Route }>();
   /**
    * Whether requests sent to a node can be answered, as a health check through it would find: some
@@ -473,6 +477,53 @@ export function buildDesign(
             maxInProgress: n.maxInProgress || undefined,
             serviceTime: toServiceTime(n.serviceTime),
           });
+        });
+        break;
+      }
+      case "function": {
+        let current = node;
+        const instances = new FunctionInstances(seconds(node.keepWarmSeconds), node.alwaysWarm);
+        /** The kind of instance each running request took, to hand it back when the request leaves. */
+        const taken = new Map<SimRequest, "always" | "warm" | "cold">();
+        const runTime = (n: typeof node) => {
+          const work = toServiceTime(n.serviceTime);
+          return (rng: RandomStream, request: SimRequest) => {
+            // The work is drawn either way, so cold starts do not change any later draw.
+            const time = work(rng);
+            const kind = instances.acquire(sim.now);
+            taken.set(request, kind);
+            return kind === "cold" ? time + ms(current.coldStartMs) : time;
+          };
+        };
+        // One core per instance, with no queue: a request beyond the limit is throttled at once, and an
+        // instance stays with its request while it waits for the database, as a function's does.
+        const fn = new Server(
+          sim,
+          {
+            cores: node.maxConcurrency,
+            queueCapacity: 0,
+            serviceTime: runTime(node),
+            call: callFrom(node.id),
+            holdCoreWhileCalling: true,
+          },
+          createStream(seed, node.id),
+          (request, outcome) => {
+            const kind = taken.get(request);
+            if (kind !== undefined) {
+              taken.delete(request);
+              instances.release(kind, sim.now);
+            }
+            finish(request, node.id, outcome);
+          },
+        );
+        servers.set(node.id, fn);
+        functions.set(node.id, instances);
+        receivers.set(node.id, (request) => fn.receive(request));
+        retune.set(node.id, (n) => {
+          if (n.type !== "function") return;
+          current = n;
+          fn.reconfigure({ cores: n.maxConcurrency, serviceTime: runTime(n) });
+          instances.reconfigure(seconds(n.keepWarmSeconds), n.alwaysWarm);
         });
         break;
       }
@@ -1271,6 +1322,7 @@ export function buildDesign(
     gateways,
     externals,
     groups,
+    functions,
     dns,
     balancers,
     replications,

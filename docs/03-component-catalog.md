@@ -221,8 +221,24 @@ servers; a finished run reports the servers paid for on average (starting ones i
 metrics: running and starting servers, and the group's load. A group cannot crash, and its servers have no limit on
 requests in progress yet.
 
-### Serverless Function (later)
+### Serverless Function
 Per-invocation billing, near-unlimited concurrency, **cold starts** (100 ms-1 s+), concurrency limits. Good contrast problem against servers.
+
+| Config | Default | Notes |
+|---|---|---|
+| Run time | median 20 ms, p99 80 ms | The work on a warm instance |
+| Most at once (`maxConcurrency`) | 1,000 instances | Beyond it, requests are refused (throttled), not queued |
+| Cold start (`coldStartMs`) | 500 ms | Added when no idle warm instance is free |
+| Kept warm for (`keepWarmSeconds`) | 300 s | How long an idle instance stays ready |
+| Always warm (`alwaysWarm`) | 0 | Provisioned instances, paid for all the time |
+
+**Implemented so far** ([ADR 0020](adr/0020-serverless-functions.md)): one instance per request in progress. A request
+takes an always-warm instance first, then the most recently used warm one, and otherwise starts a new instance,
+waiting the cold start first. An instance keeps its request while it waits for a database, cache, queue or external
+service, so a slow database means more instances at once. Live metrics: instances busy and idle but warm, cold
+starts, and throttled requests per second. Cost: always-warm instances per month, plus the requests run and the
+seconds instances were busy, measured from the run. A function cannot crash or be slowed yet, and queues cannot
+trigger one.
 
 ### Worker (Queue Consumer)
 Like a server, but pulls from a queue at its own pace. Configured with concurrency and handlers.
@@ -444,5 +460,5 @@ estimated.
 | 1 (MVP) | Clients, Server, Load Balancer, Database, Cache | Scaling, LB algorithms, caching, read replicas, connection pools |
 | 2 | Queue, Worker, CDN, Object Storage, API Gateway | Async processing, static content, rate limiting |
 | 3 | Regions/AZs, DNS, Server Group (autoscaling), chaos events | High availability, failover, autoscaling |
-| 4 | Sharding, NoSQL, Kafka-like stream, Serverless | Partitioning, hot keys, event-driven architectures |
+| 4 | Sharding, NoSQL, Kafka-like stream, Serverless | Partitioning, hot keys, event-driven architectures (sharding and serverless functions are built) |
 | 5 | Search, multi-region data replication | Global systems |

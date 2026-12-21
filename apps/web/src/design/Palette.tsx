@@ -23,7 +23,7 @@ const ANNOTATIONS: { kind: Annotation["kind"]; icon: IconName; label: string; de
 const GROUPS: { title: string; kinds: NodeKind[] }[] = [
   { title: "Traffic", kinds: ["clients"] },
   { title: "Edge", kinds: ["dns", "load_balancer", "api_gateway", "cdn"] },
-  { title: "Compute", kinds: ["server", "server_group"] },
+  { title: "Compute", kinds: ["server", "server_group", "function"] },
   { title: "Data", kinds: ["cache", "database", "object_storage"] },
   { title: "Background work", kinds: ["queue", "worker"] },
   { title: "Outside", kinds: ["external_service"] },
@@ -32,6 +32,7 @@ const GROUPS: { title: string; kinds: NodeKind[] }[] = [
 /** What a component costs per month with its starting settings. */
 function startingPrice(kind: NodeKind): string {
   if (kind === "external_service") return "per call";
+  if (kind === "function") return "per request";
   const monthly = nodeCost(startingNode(kind, kind)).monthly;
   return monthly === 0 ? "free" : formatMonthly(monthly).replace("/month", "");
 }

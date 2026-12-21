@@ -23,6 +23,11 @@ export function liveCost(design: Design, metrics: LiveMetrics | undefined): numb
     ...(node.serversRunning !== undefined && {
       servers: { average: node.serversRunning + (node.serversStarting ?? 0) },
     }),
+    // A serverless function is billed for what it ran over the window.
+    ...(node.instancesBusy !== undefined && {
+      invocationsPerSecond: (node.completedPerSecond ?? 0) + (node.failedPerSecond ?? 0),
+      utilization: node.utilization ?? 0,
+    }),
   }));
   return runCost(design, { nodes });
 }

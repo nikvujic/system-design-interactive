@@ -30,6 +30,7 @@ const TUNABLE: Record<Node["type"], readonly string[]> = {
     "bootSeconds",
     "dnsWeight",
   ],
+  function: ["serviceTime", "maxConcurrency", "coldStartMs", "keepWarmSeconds", "alwaysWarm"],
   database: ["cores", "maxConnections", "readTime", "writeTime"],
   cache: ["capacityItems", "maxConnections", "lookupTime", "ttlSeconds", "onMiss"],
   queue: ["maxDepth", "retries", "retryDelayMs"],

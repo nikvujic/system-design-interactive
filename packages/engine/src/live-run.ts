@@ -52,6 +52,14 @@ export interface LiveNodeMetrics {
   lostWrites?: number;
   /** DNS only, right now: the target it sends users to, though some may still use an older answer. */
   dnsAnswer?: string;
+  /**
+   * Serverless functions only. Right now: instances running a request and idle instances still warm.
+   * Over the window: requests per second that started a new instance. `rejectedPerSecond` counts requests
+   * refused by the concurrency limit (throttled).
+   */
+  instancesBusy?: number;
+  instancesWarm?: number;
+  coldStartsPerSecond?: number;
   /** Server groups only, right now: servers taking requests, and servers started but not taking any yet. */
   serversRunning?: number;
   serversStarting?: number;
@@ -172,6 +180,8 @@ interface ServerReading {
   optional?: { calls: number; without: number };
   /** Servers only: requests lost to crashes. */
   lost?: number;
+  /** Serverless functions only: cold starts so far. */
+  coldStarts?: number;
 }
 
 /** Client-side results of one slice of simulated time. */
@@ -215,6 +225,7 @@ export class LiveRun {
   private readonly externals: Map<string, ExternalService>;
   private readonly balancers: BuiltDesign["balancers"];
   private readonly groups: BuiltDesign["groups"];
+  private readonly functions: BuiltDesign["functions"];
   private readonly dns: BuiltDesign["dns"];
   private readonly replications: Map<string, Replication>;
   private readonly copies: Map<string, Replication>;
@@ -267,6 +278,7 @@ export class LiveRun {
     this.externals = built.externals;
     this.balancers = built.balancers;
     this.groups = built.groups;
+    this.functions = built.functions;
     this.dns = built.dns;
     this.replications = built.replications;
     this.copies = built.copies;
@@ -592,8 +604,13 @@ export class LiveRun {
               stats.lost - start.lost! + (replicas ? replicas.lost - replicasAtStart!.lost : 0),
             ),
           }),
-          ...((node.type === "server" || node.type === "worker") && {
+          ...((node.type === "server" || node.type === "worker" || node.type === "function") && {
             failedPerSecond: perSecond(stats.failed - start.failed),
+          }),
+          ...(node.type === "function" && {
+            instancesBusy: server.inService,
+            instancesWarm: this.functions.get(node.id)!.idleWarm(this.sim.now),
+            coldStartsPerSecond: perSecond(this.functions.get(node.id)!.coldStarts - start.coldStarts!),
           }),
           ...(replication &&
             replicas && {
@@ -670,8 +687,10 @@ export class LiveRun {
       const misses = cache?.misses ?? 0;
       const replicas = this.replications.get(id)?.totals;
       const copied = this.copies.get(id)?.totals;
+      const instances = this.functions.get(id);
       servers.set(id, {
         ...(copied && { copied }),
+        ...(instances && { coldStarts: instances.coldStarts }),
         completed,
         rejected,
         failed,

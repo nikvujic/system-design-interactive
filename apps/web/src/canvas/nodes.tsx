@@ -285,6 +285,40 @@ function DnsNode({ data, id }: Props) {
   );
 }
 
+/**
+ * A serverless function: requests served and refused by its concurrency limit, and its instances, busy
+ * and idle but warm, with the requests that had to start a new one.
+ */
+function FunctionNode({ data, id }: Props) {
+  const m = useNodeMetrics(id);
+  const { node } = data;
+  if (node.type !== "function") return null;
+  const throttled = (m?.rejectedPerSecond ?? 0) > 0;
+  const busy = m?.instancesBusy ?? 0;
+  return (
+    <Card
+      node={node}
+      place={data.place}
+      detail={`up to ${node.maxConcurrency.toLocaleString("en-US")} · cold start ${node.coldStartMs} ms`}
+      heat={throttled ? "saturated" : heat(busy / node.maxConcurrency)}
+      trouble={throttled ? "Throttled" : undefined}
+      inputs
+      outputs
+    >
+      <Figures
+        left={`${perSecond(m?.completedPerSecond)} served`}
+        right={throttled ? `${perSecond(m?.rejectedPerSecond)} throttled` : undefined}
+        rightBad
+      />
+      <Figures
+        left={`${busy} busy · ${m?.instancesWarm ?? 0} warm`}
+        right={`${perSecond(m?.coldStartsPerSecond)} cold starts`}
+        rightBad={(m?.coldStartsPerSecond ?? 0) > 0}
+      />
+    </Card>
+  );
+}
+
 function ServerGroupNode({ data, id }: Props) {
   const m = useNodeMetrics(id);
   const { node } = data;
@@ -618,6 +652,7 @@ export const nodeTypes = {
   queue: QueueNode,
   worker: WorkerNode,
   server_group: ServerGroupNode,
+  function: FunctionNode,
   dns: DnsNode,
   cdn: CdnNode,
   object_storage: ObjectStorageNode,

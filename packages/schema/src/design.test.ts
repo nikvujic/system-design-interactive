@@ -378,6 +378,56 @@ describe("parseDesign with a server group", () => {
   });
 });
 
+describe("parseDesign with a serverless function", () => {
+  const time = { kind: "constant", ms: 1 };
+  const db = (id: string) => ({
+    id,
+    type: "database",
+    cores: 4,
+    maxConnections: 100,
+    readTime: time,
+    writeTime: time,
+  });
+  const functionDesign = (extra: { nodes?: object[]; edges?: object[] } = {}) =>
+    parseDesign({
+      schemaVersion: 2,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: 100, writeShare: 0 },
+        { id: "gateway", type: "api_gateway", rateLimitPerSecond: 0, burst: 100, overheadMs: 1 },
+        { id: "fn", type: "function", serviceTime: { kind: "constant", ms: 20 } },
+        ...(extra.nodes ?? []),
+      ],
+      edges: [{ from: "users", to: "gateway" }, { from: "gateway", to: "fn" }, ...(extra.edges ?? [])],
+    });
+
+  it("fills in its defaults and can sit behind an API gateway", () => {
+    const result = functionDesign();
+    expect(result.ok && result.design.nodes[2]).toMatchObject({
+      maxConcurrency: 1000,
+      coldStartMs: 500,
+      keepWarmSeconds: 300,
+      alwaysWarm: 0,
+    });
+  });
+
+  it("calls a database like a server, one at most", () => {
+    expect(canSendTo("function", "database")).toBe(true);
+    expect(canSendTo("function", "server")).toBe(false);
+    const two = functionDesign({
+      nodes: [db("db-1"), db("db-2")],
+      edges: [
+        { from: "fn", to: "db-1" },
+        { from: "fn", to: "db-2" },
+      ],
+    });
+    expect(two.ok).toBe(false);
+    if (!two.ok)
+      expect(two.errors).toContainEqual(
+        expect.stringContaining('Function "fn" can connect to only one database'),
+      );
+  });
+});
+
 describe("parseDesign with DNS", () => {
   it("needs a DNS to connect to at least one region", () => {
     const result = parseDesign({

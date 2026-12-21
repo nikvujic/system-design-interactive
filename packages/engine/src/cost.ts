@@ -29,7 +29,15 @@ export const PRICES = {
   apiGateway: 25,
   /** Object storage at a flat price, about a terabyte stored; requests and data sent out are not modeled. */
   objectStorage: 25,
+  /** A serverless function: per million requests run, and per second an instance (about 1 GB) runs. */
+  functionPerMillionRequests: 0.2,
+  functionPerInstanceSecond: 0.0000166667,
+  /** An instance of a function kept always warm, per month, whether it runs requests or not. */
+  functionAlwaysWarm: 11,
 } as const;
+
+/** Seconds in an average month (365 days / 12), to turn a rate per second into a monthly bill. */
+const SECONDS_PER_MONTH = 2_628_000;
 
 export interface NodeCost {
   id: string;
@@ -76,6 +84,15 @@ export function nodeCost(node: Node): NodeCost {
       };
     case "external_service":
       return { id, monthly: 0, explanation: "billed per call by its provider; not modeled" };
+    case "function":
+      return {
+        id,
+        monthly: node.alwaysWarm * PRICES.functionAlwaysWarm,
+        explanation:
+          node.alwaysWarm > 0
+            ? `${node.alwaysWarm} always warm × ${dollars(PRICES.functionAlwaysWarm)}, plus each request and second of run time`
+            : "billed per request and per second of run time",
+      };
     case "server_group":
       return {
         id,
@@ -140,17 +157,34 @@ export function formatMonthly(monthly: number): string {
 
 /**
  * What a design costs per month at what one run used: like `designCost`, except that a server group is
- * priced at the servers it paid for on average during the run rather than at its fewest.
+ * priced at the servers it paid for on average during the run rather than at its fewest, and a serverless
+ * function at the requests it ran and the instances busy on average (its share of busy instances,
+ * `utilization`, times its limit), kept up for a month.
  */
 export function runCost(
   design: Design,
-  run: { nodes: readonly { id: string; servers?: { average: number } }[] },
+  run: {
+    nodes: readonly {
+      id: string;
+      servers?: { average: number };
+      invocationsPerSecond?: number;
+      utilization?: number;
+    }[];
+  },
 ): number {
   let monthly = designCost(design).monthly;
   for (const node of design.nodes) {
-    if (node.type !== "server_group") continue;
-    const average = run.nodes.find((result) => result.id === node.id)?.servers?.average ?? node.minServers;
-    monthly += (average - node.minServers) * node.cores * PRICES.serverPerCore;
+    const result = run.nodes.find((r) => r.id === node.id);
+    if (node.type === "server_group") {
+      const average = result?.servers?.average ?? node.minServers;
+      monthly += (average - node.minServers) * node.cores * PRICES.serverPerCore;
+    } else if (node.type === "function") {
+      const requests = (result?.invocationsPerSecond ?? 0) * SECONDS_PER_MONTH;
+      const busy = (result?.utilization ?? 0) * node.maxConcurrency;
+      monthly +=
+        (requests / 1_000_000) * PRICES.functionPerMillionRequests +
+        busy * SECONDS_PER_MONTH * PRICES.functionPerInstanceSecond;
+    }
   }
   return monthly;
 }

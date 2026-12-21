@@ -51,6 +51,13 @@ const PATHS = {
       <rect x="15" y="6" width="4" height="12" rx="1" strokeDasharray="2 2" />
     </>
   ),
+  function: (
+    <>
+      <path d="M15.5 4.5c-2.5-.6-4 .5-4.5 3L9.5 17c-.4 2.4-1.9 3.2-4 2.5" />
+      <path d="M8 10.5h7" />
+      <path d="M14.5 14l4 4.5M18.5 14l-4 4.5" />
+    </>
+  ),
   worker: (
     <>
       <circle cx="12" cy="12" r="3" />
@@ -202,6 +209,7 @@ export const NODE_ICON: Record<Node["type"], IconName> = {
   load_balancer: "lb",
   server: "server",
   server_group: "server",
+  function: "function",
   dns: "lb",
   database: "database",
   cache: "cache",

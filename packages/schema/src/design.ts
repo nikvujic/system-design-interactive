@@ -871,6 +871,81 @@ export const WorkerNodeSchema = z.object({
 });
 
 /**
+ * A serverless function: the provider runs one instance per request in progress, starts new ones on
+ * demand (a cold start), keeps idle ones warm for a while, and bills per request and per second of run
+ * time rather than per machine.
+ */
+export const FunctionNodeSchema = z.object({
+  ...NodeBase,
+  type: z.literal("function"),
+  serviceTime: ServiceTimeSchema.meta(
+    field({
+      title: "Run time",
+      description:
+        "How long one request's work takes on a warm instance, not counting a cold start or waiting for the database.",
+    }),
+  ),
+  /** Instances running at once; a request beyond them is refused (throttled). */
+  maxConcurrency: z
+    .number()
+    .int()
+    .min(1)
+    .max(3000)
+    .default(1000)
+    .meta(
+      field({
+        title: "Most at once",
+        unit: "instances",
+        description:
+          "The limit on instances running at the same time, one request each. A request that finds them all busy is refused at once (throttled); nothing waits in a queue.",
+      }),
+    ),
+  coldStartMs: z
+    .number()
+    .int()
+    .min(0)
+    .max(10_000)
+    .default(500)
+    .meta(
+      field({
+        title: "Cold start",
+        unit: "ms",
+        description:
+          "How long a new instance takes to start before it can run a request: loading the code and setting up connections. A request that finds no idle warm instance waits this long first.",
+      }),
+    ),
+  keepWarmSeconds: z
+    .number()
+    .int()
+    .min(1)
+    .max(3600)
+    .default(300)
+    .meta(
+      field({
+        title: "Kept warm for",
+        unit: "s",
+        description:
+          "How long the provider keeps an idle instance before shutting it down. A request that arrives while one is idle and warm starts at once.",
+      }),
+    ),
+  alwaysWarm: z
+    .number()
+    .int()
+    .min(0)
+    .max(1000)
+    .default(0)
+    .meta(
+      field({
+        title: "Always warm",
+        unit: "instances",
+        description:
+          "Instances kept running whether used or not (provisioned concurrency), so the first requests of a rise skip the cold start. They are paid for all the time.",
+      }),
+    ),
+  location: RegionLocation,
+});
+
+/**
  * A content delivery network: copies of files kept at edge locations near the users. A request for a
  * file it holds is answered at the edge; anything else travels on to its origin, and the answer is
  * kept for the next request.
@@ -1118,22 +1193,33 @@ export const NodeSchema = z.discriminatedUnion("type", [
   ObjectStorageNodeSchema,
   ApiGatewayNodeSchema,
   ExternalServiceNodeSchema,
+  FunctionNodeSchema,
 ]);
 
 /** Which node types each node type can send requests to. */
 const SENDS_TO: Record<Node["type"], readonly Node["type"][]> = {
-  clients: ["load_balancer", "server", "server_group", "cdn", "object_storage", "api_gateway", "dns"],
+  clients: [
+    "load_balancer",
+    "server",
+    "server_group",
+    "function",
+    "cdn",
+    "object_storage",
+    "api_gateway",
+    "dns",
+  ],
   dns: ["load_balancer", "server", "server_group", "api_gateway"],
-  load_balancer: ["load_balancer", "server", "server_group"],
+  load_balancer: ["load_balancer", "server", "server_group", "function"],
   server: ["cache", "database", "queue", "external_service"],
   server_group: ["cache", "database", "queue", "external_service"],
+  function: ["cache", "database", "queue", "external_service"],
   database: ["database"],
   cache: [],
   queue: ["worker"],
   worker: ["database", "external_service"],
-  cdn: ["load_balancer", "server", "server_group", "object_storage", "api_gateway"],
+  cdn: ["load_balancer", "server", "server_group", "function", "object_storage", "api_gateway"],
   object_storage: [],
-  api_gateway: ["load_balancer", "server", "server_group"],
+  api_gateway: ["load_balancer", "server", "server_group", "function"],
   external_service: [],
 };
 
@@ -1147,6 +1233,7 @@ const TYPE_NAME: Record<Node["type"], string> = {
   load_balancer: "load balancer",
   server: "server",
   server_group: "server group",
+  function: "function",
   dns: "DNS",
   database: "database",
   cache: "cache",
@@ -1482,7 +1569,7 @@ export const DesignSchema = z
           });
         }
       }
-      if (node.type === "server" || node.type === "server_group") {
+      if (node.type === "server" || node.type === "server_group" || node.type === "function") {
         const databases = callsTo(node.id, "database");
         const caches = callsTo(node.id, "cache");
         for (const [type, calls] of [
@@ -1494,7 +1581,7 @@ export const DesignSchema = z
           if (calls > 1) {
             ctx.addIssue({
               code: "custom",
-              message: `${node.type === "server" ? "Server" : "Server group"} "${node.id}" can connect to only one ${type} for now`,
+              message: `${{ server: "Server", server_group: "Server group", function: "Function" }[node.type]} "${node.id}" can connect to only one ${type} for now`,
               path,
             });
           }
@@ -1614,6 +1701,7 @@ export function nodeJsonSchema(type: Node["type"]): JsonSchema {
     load_balancer: LoadBalancerNodeSchema,
     server: ServerNodeSchema,
     server_group: ServerGroupNodeSchema,
+    function: FunctionNodeSchema,
     dns: DnsNodeSchema,
     database: DatabaseNodeSchema,
     cache: CacheNodeSchema,

@@ -59,6 +59,13 @@ Plain-language definitions of the concepts used in these docs. Many of these wil
 - **Dead-letter queue (DLQ)**: where messages go after failing repeatedly.
 - **Stream / log (Kafka)**: an ordered, durable, replayable sequence of events split into **partitions**.
 
+## Serverless
+
+- **Serverless function**: code the provider runs per request, starting instances on demand and billing per request and run time instead of per machine.
+- **Cold start**: the delay while a new function instance starts, paid by the request that found no warm instance.
+- **Provisioned concurrency**: function instances kept warm all the time, so a rise in traffic skips cold starts, paid for whether used or not.
+- **Throttling**: refusing requests beyond a limit, such as a function's concurrency limit, instead of queueing them.
+
 ## Reliability
 
 - **Availability**: % of time the system works. "Three nines" (99.9%) ≈ 8.8 hours of downtime per year; "four nines" ≈ 53 minutes.

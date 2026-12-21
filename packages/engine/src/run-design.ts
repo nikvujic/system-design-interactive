@@ -57,6 +57,13 @@ export interface NodeResult {
    * it while down (a database's replicas included).
    */
   lost?: number;
+  /**
+   * Serverless functions only: requests that started a new instance, and requests run per second over the
+   * whole run, answered or failed further down (not those refused by the concurrency limit), which the
+   * provider bills.
+   */
+  coldStarts?: number;
+  invocationsPerSecond?: number;
   /** Server groups only: servers paid for on average over the run (starting ones included), and the most at once. */
   servers?: { average: number; most: number };
   /**
@@ -184,6 +191,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     gateways,
     externals,
     groups,
+    functions,
     balancers,
     replications,
     copies,
@@ -331,6 +339,10 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
         averageInFlight: stats.averageInFlight,
         ...(node.type === "server" && { lost: stats.lost }),
         ...(node.type === "database" && { lost: stats.lost + (replicas?.lost ?? 0) }),
+        ...(node.type === "function" && {
+          coldStarts: functions.get(node.id)!.coldStarts,
+          invocationsPerSecond: (stats.completed + stats.failed) / (sim.now / MICROS_PER_SECOND),
+        }),
         ...(cache && { hitRate: hitRate(cache.hits, cache.misses) }),
         ...(replication &&
           replicas && {
