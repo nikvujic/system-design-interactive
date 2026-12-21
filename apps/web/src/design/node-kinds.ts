@@ -12,7 +12,7 @@ export const NODE_KIND: Record<Node["type"], { label: string; description: strin
   database: { label: "Database", description: "Stores the data" },
   queue: { label: "Queue", description: "Holds jobs for later" },
   stream: { label: "Stream", description: "An ordered log of events, in partitions" },
-  worker: { label: "Worker", description: "Does queued jobs" },
+  worker: { label: "Worker", description: "Does queued jobs or reads a stream" },
   cdn: { label: "CDN", description: "Serves files near the users" },
   object_storage: { label: "Object storage", description: "Holds files and images" },
   external_service: { label: "External service", description: "Run by others, such as payments" },
