@@ -207,14 +207,6 @@ describe("calls between places", () => {
     expect(run({})).toBeCloseTo(3, 0);
   });
 
-  it("follow a server's own place over the one it gets from its load balancer", () => {
-    const result = runDesign(callsAcross({ location: "north_america" }, { location: "north_america" }), {
-      durationSeconds: 10,
-      seed: 1,
-    });
-    expect(result.latency!.meanMs).toBeCloseTo(3, 0);
-  });
-
   it("keep the request open on the server while the call travels", () => {
     // 200 requests a second open for 93 ms each is about 19 at once: more than 10 refuses some.
     const limited = { maxInProgress: 10 };
@@ -225,5 +217,48 @@ describe("calls between places", () => {
     const near = runDesign(callsAcross({ location: "europe" }, limited), { durationSeconds: 10, seed: 1 });
     expect(far.errorRate).toBeGreaterThan(0.2);
     expect(near.errorRate).toBe(0);
+  });
+});
+
+describe("travel between places", () => {
+  /** Users to a load balancer in Europe, one server behind it, which calls a payment service in Asia. */
+  const payments = (service: Record<string, unknown>) =>
+    parsed({
+      schemaVersion: 2,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: 100, writeShare: 0 },
+        { id: "lb", type: "load_balancer", location: "europe" },
+        { id: "app", type: "server", cores: 8, queueCapacity: 100, serviceTime: { kind: "constant", ms: 2 } },
+        {
+          id: "payments",
+          type: "external_service",
+          responseTime: { kind: "constant", ms: 50 },
+          location: "asia",
+          ...service,
+        },
+      ],
+      edges: [
+        { from: "users", to: "lb" },
+        { from: "lb", to: "app" },
+        { from: "app", to: "payments" },
+      ],
+    });
+
+  it("counts the trip to a service towards the caller's timeout for it", () => {
+    // 170 ms to Asia and back and 50 ms of work: 220 ms, more than the 200 ms the server waits.
+    const short = runDesign(payments({ timeoutMs: 200 }), { durationSeconds: 10, seed: 1 });
+    expect(short.errorRate).toBe(1);
+    const long = runDesign(payments({ timeoutMs: 300 }), { durationSeconds: 10, seed: 1 });
+    expect(long.errorRate).toBe(0);
+    expect(long.latency!.meanMs).toBeCloseTo(222, 0);
+  });
+
+  it("adds the round trip when a load balancer passes a request to a server in another place", () => {
+    // The server says it is in North America, next to the database, but its traffic arrives in Europe.
+    const result = runDesign(callsAcross({ location: "north_america" }, { location: "north_america" }), {
+      durationSeconds: 10,
+      seed: 1,
+    });
+    expect(result.latency!.meanMs).toBeCloseTo(93, 0);
   });
 });

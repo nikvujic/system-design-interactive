@@ -151,12 +151,32 @@ export function buildDesign(
   // Receivers are looked up when a request is delivered, so nodes can be built in any order.
   const receivers = new Map<string, Receiver>();
   const typeOf = new Map(design.nodes.map((node) => [node.id, node.type]));
-  const deliver = (edgeIndex: number, request: SimRequest) => {
+  /** Hands a request to the node at the other end of a connection, at once. */
+  const arrive = (edgeIndex: number, request: SimRequest) => {
     const edge = design.edges[edgeIndex]!;
     particles?.hop(request, edge.from, edge.to, sim.now);
     request.trace?.arrive(edge.to, typeOf.get(edge.to)!, sim.now);
     onHop?.(request, edgeIndex);
     receivers.get(edge.to)!(request);
+  };
+  const places = nodePlaces(design);
+  /**
+   * How long travel along each connection takes there and back, in microseconds: the round trip between
+   * two places, and nothing within one place or when either is not set.
+   */
+  const tripsBetween = design.edges.map((edge) => {
+    const from = places.get(edge.from) ?? "none";
+    const to = places.get(edge.to) ?? "none";
+    return from === to ? 0 : ms(roundTripBetween(from, to) ?? 0);
+  });
+  /**
+   * Passes a request on along a connection, as a load balancer or gateway does. Between two places it
+   * travels there and its answer back, which adds to its latency; calls, which wait, go through `ask`.
+   */
+  const deliver = (edgeIndex: number, request: SimRequest) => {
+    const trip = tripsBetween[edgeIndex]!;
+    if (trip > 0) request.travel = (request.travel ?? 0) + trip;
+    arrive(edgeIndex, request);
   };
   const servers = new Map<string, Server>();
   /**
@@ -240,16 +260,6 @@ export function buildDesign(
   /** The connection from `id` to a node of this type, if it has one. */
   const edgeTo = (id: string, type: Node["type"]) =>
     edgesFrom(id).find((index) => design.nodes.find((n) => n.id === design.edges[index]!.to)?.type === type);
-  const places = nodePlaces(design);
-  /**
-   * How long a call along each connection travels there and back, in microseconds: the round trip between
-   * two places, and nothing within one place or when either is not set.
-   */
-  const callTrips = design.edges.map((edge) => {
-    const from = places.get(edge.from) ?? "none";
-    const to = places.get(edge.to) ?? "none";
-    return from === to ? 0 : ms(roundTripBetween(from, to) ?? 0);
-  });
   /**
    * Sends a request along a connection; `reply` gets the outcome from the node at the other end. A call
    * to another place arrives after half the round trip and its answer comes back after the other half,
@@ -262,15 +272,16 @@ export function buildDesign(
           reply(outcome);
         }
       : reply;
-    const trip = callTrips[edgeIndex]!;
+    const trip = tripsBetween[edgeIndex]!;
+    request.callTrip = trip;
     if (trip === 0) {
       request.reply = answer;
-      deliver(edgeIndex, request);
+      arrive(edgeIndex, request);
       return;
     }
     const there = Math.floor(trip / 2);
     request.reply = (outcome) => sim.schedule(trip - there, () => answer(outcome));
-    sim.schedule(there, () => deliver(edgeIndex, request));
+    sim.schedule(there, () => arrive(edgeIndex, request));
   };
   /**
    * What a server does after processing a request. With a database, it sends one query. With a
@@ -341,8 +352,8 @@ export function buildDesign(
         reply(query);
         const waiters = fetching.get(item);
         fetching.delete(item);
-        // The waiting requests get the same answer. It is always an answer: a database refuses a
-        // query the moment it arrives, before any other request could start waiting for it.
+        // The waiting requests get the same answer, a refusal too: with a database in another place,
+        // more requests can start waiting while the query travels to it.
         for (const waiter of waiters ?? []) waiter(query);
       });
     };

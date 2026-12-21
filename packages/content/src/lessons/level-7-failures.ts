@@ -1542,7 +1542,7 @@ Pick the asynchronous standby, then try both lags.`,
             kind: "all",
             conditions: [
               { kind: "runFor", seconds: 5 },
-              { kind: "metric", metric: "latencyP99Ms", above: 100 },
+              { kind: "metric", metric: "latencyP99Ms", above: 110 },
             ],
           },
           feedback: `The p99 is back above 110 ms, worse than sending Europeans to North America in the first place: they now save the trip to the servers but pay it on every query. Servers near the users help only if their data is near too.`,

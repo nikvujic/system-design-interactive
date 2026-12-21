@@ -58,7 +58,9 @@ America and Asia and 170 ms between Europe and Asia, initial estimates
 gateways, databases, caches and external services have the same setting, for where they run. A component without
 one is where what sends to it is, so servers behind a load balancer in Europe are in Europe; one reached from two
 different places has no place. A call from a server or worker to a component in another place waits for the round
-trip between them, holding the request open; calls within one place take no time
+trip between them, holding the request open, and counts it towards its timeout for an external service; a load
+balancer or gateway passing a request to another place adds the round trip to its latency; within one place nothing
+is added
 ([ADR 0014](adr/0014-calls-between-regions.md)).
 
 **Implemented so far:** Poisson traffic at a set rate, the number of different data items requested (default

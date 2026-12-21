@@ -20,6 +20,11 @@ export interface SimRequest {
   travel?: Micros;
   /** The users' round trip to the servers, carried so a CDN can add it to a request it passes on. */
   originTrip?: Micros;
+  /**
+   * The round trip of the call it is on now, between the caller's place and the one called; a service
+   * that times out its caller counts it, since the caller's wait includes it.
+   */
+  callTrip?: Micros;
   /** Behind a DNS: the connection it sends this request on, picked by the users before sending. */
   dnsEdge?: number;
   /**

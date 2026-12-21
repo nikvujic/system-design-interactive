@@ -154,7 +154,7 @@ export function nodePlaces(design: {
     const node = byId.get(id);
     if (!node) return "none";
     let place: Location = "location" in node && node.type !== "clients" ? node.location : "none";
-    // A loop of connections gives no place of its own; the component on it keeps "not set".
+    // Designs cannot have loops of connections; a draft that does only gets "not set" for some on it.
     if (place === "none" && !visiting.has(id)) {
       visiting.add(id);
       const senders = new Set(
