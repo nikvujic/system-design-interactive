@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 2,
+  "nodes": [
+    { "id": "users", "type": "clients", "requestsPerSecond": 200, "writeShare": 0.1 },
+    {
+      "id": "api",
+      "type": "function",
+      "serviceTime": { "kind": "lognormal", "medianMs": 20, "p99Ms": 80 },
+      "coldStartMs": 500,
+      "keepWarmSeconds": 300
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "cores": 4,
+      "maxConnections": 100,
+      "readTime": { "kind": "lognormal", "medianMs": 0.5, "p99Ms": 2.5 },
+      "writeTime": { "kind": "lognormal", "medianMs": 2, "p99Ms": 6 }
+    }
+  ],
+  "edges": [{ "from": "users", "to": "api" }, { "from": "api", "to": "db" }]
+}

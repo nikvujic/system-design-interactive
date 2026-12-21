@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 2,
+  "nodes": [
+    { "id": "users", "type": "clients", "requestsPerSecond": 300, "writeShare": 0, "popularitySkew": 0 },
+    {
+      "id": "api",
+      "type": "server",
+      "cores": 4,
+      "queueCapacity": 100,
+      "serviceTime": { "kind": "constant", "ms": 0.5 }
+    },
+    { "id": "orders", "type": "stream", "partitions": 6 },
+    {
+      "id": "reader-1",
+      "type": "worker",
+      "cores": 2,
+      "serviceTime": { "kind": "lognormal", "medianMs": 8, "p99Ms": 25 }
+    },
+    {
+      "id": "reader-2",
+      "type": "worker",
+      "cores": 2,
+      "serviceTime": { "kind": "lognormal", "medianMs": 8, "p99Ms": 25 }
+    },
+    {
+      "id": "reader-3",
+      "type": "worker",
+      "cores": 2,
+      "serviceTime": { "kind": "lognormal", "medianMs": 8, "p99Ms": 25 }
+    }
+  ],
+  "edges": [
+    { "from": "users", "to": "api" },
+    { "from": "api", "to": "orders" },
+    { "from": "orders", "to": "reader-1" },
+    { "from": "orders", "to": "reader-2" },
+    { "from": "orders", "to": "reader-3" }
+  ]
+}

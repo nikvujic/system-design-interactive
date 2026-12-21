@@ -4,10 +4,12 @@ import backgroundJobs from "../../../examples/background-jobs.json";
 import cdnImages from "../../../examples/cdn-images.json";
 import databaseBottleneck from "../../../examples/database-bottleneck.json";
 import databaseWithCache from "../../../examples/database-with-cache.json";
+import eventStream from "../../../examples/event-stream.json";
 import externalPayments from "../../../examples/external-payments.json";
 import oneServerOverloaded from "../../../examples/one-server-overloaded.json";
 import photoSharingPlan from "../../../examples/photo-sharing-plan.json";
 import readReplicas from "../../../examples/read-replicas.json";
+import serverlessApi from "../../../examples/serverless-api.json";
 import shardedDatabase from "../../../examples/sharded-database.json";
 import twoRegions from "../../../examples/two-regions.json";
 import twoServersJson from "../../../examples/two-servers.json";
@@ -40,6 +42,8 @@ export const EXAMPLES: readonly Example[] = [
   { file: "external-payments.json", title: "Checkout with a payment provider", json: externalPayments },
   { file: "autoscaling.json", title: "A server group that scales", json: autoscaling },
   { file: "two-regions.json", title: "Two regions behind DNS", json: twoRegions },
+  { file: "serverless-api.json", title: "A serverless function and a database", json: serverlessApi },
+  { file: "event-stream.json", title: "Orders through an event stream", json: eventStream },
   { file: "photo-sharing-plan.json", title: "A planned photo-sharing system", json: photoSharingPlan },
 ].map(({ file, title, json }) => ({ file, title, design: load(file, json) }));
 

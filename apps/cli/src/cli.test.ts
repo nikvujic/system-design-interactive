@@ -52,6 +52,15 @@ describe("sim run", () => {
     for (const shard of [1, 2, 3, 4]) expect(result.stdout).toMatch(new RegExp(`db shard ${shard}\\s+shard`));
   });
 
+  it("prices a serverless function at what the run used, as a check does", () => {
+    const { stdout } = cli(["run", "examples/serverless-api.json"], {
+      "/work/examples/serverless-api.json": example("serverless-api.json"),
+    });
+    // The database's $240, plus about 200 requests a second and their run time.
+    const cost = Number(stdout.match(/Cost\s+\$([\d,]+)/)![1]!.replace(",", ""));
+    expect(cost).toBeGreaterThan(300);
+  });
+
   it("lists the validation problems and exits with 1", () => {
     const design = JSON.parse(example("two-servers.json"));
     design.nodes[2].cores = "four";

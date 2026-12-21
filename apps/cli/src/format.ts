@@ -1,4 +1,4 @@
-import { designCost, formatMonthly, type RunResult } from "@sdi/engine";
+import { formatMonthly, type RunResult, runCost } from "@sdi/engine";
 import type { Design, Scenario } from "@sdi/schema";
 
 interface Report {
@@ -51,7 +51,8 @@ export function formatResult({ file, design, scenario, run, seed, wallMs }: Repo
     );
   }
   lines.push(
-    `Cost        ${formatMonthly(designCost(design).monthly)} at representative prices (initial estimates)`,
+    // As a check prices it: server groups at the servers they ran on average, functions at what they ran.
+    `Cost        ${formatMonthly(runCost(design, run))} at representative prices (initial estimates)`,
   );
   lines.push("");
 
