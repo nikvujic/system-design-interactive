@@ -391,7 +391,9 @@ traffic. A scenario's `outages` take an external service or a server down, each 
 callers give up; calls it had already accepted are still answered. A server crashes: every request inside it (on a
 core, in its queue or waiting for a node it called) fails at that moment, as a dropped connection does, and requests
 sent to it while it is down fail at once. It comes back empty, and answers that arrive later for requests it lost are
-ignored ([ADR 0009](adr/0009-server-crashes-and-health-checks.md)). Outages must end at least 5 seconds before the scenario,
+ignored ([ADR 0009](adr/0009-server-crashes-and-health-checks.md)). An outage with `slowerBy` slows its node instead:
+a server or an unsharded database takes that many times its service time for each request started meanwhile, and an
+external service that many times its response time for each call ([ADR 0012](adr/0012-slow-downs.md)). Outages must end at least 5 seconds before the scenario,
 since requests still open at the end of a run are not counted (a service slower than that needs more), and those of one
 node must not overlap. In a live run the same is done by hand (`LiveRun.setOutage`). Databases, caches and the other
 components do not fail yet. `pnpm sim run <design>

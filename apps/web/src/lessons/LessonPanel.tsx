@@ -207,7 +207,8 @@ export function StepGuide({
   widgetOnCanvas = false,
 }: {
   current: CurrentStep;
-  onLoad: (design: Design) => void;
+  /** `scene` is set when a step brings its own design, a new situation that starts without earlier outages. */
+  onLoad: (design: Design, scene?: boolean) => void;
   finish: { label: string; action: () => void };
   /** Shown as a way to leave the walkthrough, for guides. */
   onClose?: () => void;
@@ -221,7 +222,7 @@ export function StepGuide({
     const design = walkthrough.steps[target]?.design;
     const reached = useWorkspaceStore.getState().progress[walkthrough.id]?.reached ?? 0;
     useWorkspaceStore.getState().showStep(walkthrough.id, target);
-    if (target > reached && design) onLoad(design);
+    if (target > reached && design) onLoad(design, true);
   };
 
   return (

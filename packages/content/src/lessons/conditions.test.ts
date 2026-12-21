@@ -64,6 +64,9 @@ describe("conditionMet", () => {
     expect(conditionMet({ kind: "outage", type: "server" }, balanced, crashed)).toBe(true);
     expect(conditionMet({ kind: "outage", type: "external_service" }, balanced, crashed)).toBe(false);
     expect(conditionMet({ kind: "outage" }, balanced, metrics())).toBe(false);
+    const slowed = metrics({ nodes: [{ id: "api-1", type: "server", slowerBy: 10 }] });
+    expect(conditionMet({ kind: "outage", node: "api-1", slow: true }, balanced, slowed)).toBe(true);
+    expect(conditionMet({ kind: "outage", node: "api-1" }, balanced, slowed)).toBe(false);
   });
 
   it("counts nodes of a kind", () => {

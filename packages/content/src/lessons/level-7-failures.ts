@@ -290,6 +290,40 @@ The budget turns reliability into a decision. While budget is left, the team shi
           ],
         },
       },
+      {
+        title: "Slow, not dead",
+        body: `Servers also fail by getting slow: a failing disk, a busy neighbour on the same machine, a long pause. The load balancer here checks every second, and the servers share the traffic in turn again.`,
+        design: crashPair("round_robin", 1000),
+        task: {
+          instruction: "Press play. Select api-1 and, in the Inspect tab, press Slow it down.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "outage", node: "api-1", slow: true },
+              { kind: "metric", metric: "errorRate", above: 0.2 },
+            ],
+          },
+          feedback: `api-1 still answers, so it passes every health check and stays in rotation. But each request now takes ten times as long, so it can finish only a fraction of its half: its queue fills and it turns the rest away. About a third of all requests fail, and the slowest that get through take most of a second.`,
+        },
+      },
+      {
+        title: "Let the counting notice",
+        body: `Least connections sends each request to the server with the fewest requests in progress.`,
+        task: {
+          instruction:
+            "Select the load balancer and set its algorithm to least connections. Slow api-1 again if it is back to normal.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "load_balancer", field: "algorithm", equals: "least_connections" },
+              { kind: "outage", node: "api-1", slow: true },
+              { kind: "metric", metric: "errorRate", below: 0.01 },
+            ],
+          },
+          feedback: `No errors. api-1's requests stay open ten times longer, so it always has more in progress, and least connections sends it only what it can finish, about 150 a second; api-2 takes the rest. The counting that made a crashed server look free makes a slow one look busy. Real load balancers add outlier detection for this: taking out servers whose answers are slow or failing, not only the ones that stop answering.`,
+          example: crashPair("least_connections", 1000),
+        },
+      },
     ],
   },
   {

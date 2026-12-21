@@ -167,7 +167,9 @@ does. At the limit, new requests wait in the queue even with idle cores. The ins
 that call something ([ADR 0006](adr/0006-external-services-and-requests-in-progress.md)). A server can call one
 database, one cache, one queue and one external service. A server can crash, in a scenario's outage or with the
 Crash it button in the inspector: the requests inside it are lost and it refuses new ones until it is back. Boot
-time is not modeled; a server is back the moment its outage ends.
+time is not modeled; a server is back the moment its outage ends. A server can also be slowed, in a scenario or
+with the Slow it down button (ten times as long for each request): it keeps answering, so health checks pass,
+which is how a slow server differs from a crashed one ([ADR 0012](adr/0012-slow-downs.md)).
 
 ### Server Group (Auto Scaling Group)
 A server with `replicas` plus scaling policy: target CPU %, min/max instances, cooldown, boot time. Teaches scaling lag.

@@ -69,6 +69,9 @@ export class SimController {
         case "setOutage":
           this.requireRun().setOutage(message.nodeId, message.down);
           break;
+        case "setSlowerBy":
+          this.requireRun().setSlowerBy(message.nodeId, message.factor);
+          break;
         case "retune":
           if (!this.requireRun().retune(message.design)) {
             throw new Error("The design's structure changed; it needs a new run");

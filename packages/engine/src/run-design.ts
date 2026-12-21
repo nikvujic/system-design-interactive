@@ -196,10 +196,16 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
 
   // Ends first: where one outage follows another at once, the node must stay down.
   const outages = options.outages ?? [];
-  const setDown = (node: string, down: boolean) => (externals.get(node) ?? servers.get(node))?.setDown(down);
-  for (const { node, atSeconds, durationSeconds } of outages)
-    sim.schedule(seconds(atSeconds + durationSeconds), () => setDown(node, false));
-  for (const { node, atSeconds } of outages) sim.schedule(seconds(atSeconds), () => setDown(node, true));
+  // A slowed node keeps answering, more slowly; the others go down.
+  const affect = (node: string, slowerBy: number | undefined, on: boolean) => {
+    const target = externals.get(node) ?? servers.get(node);
+    if (slowerBy === undefined) target?.setDown(on);
+    else target?.setSlowerBy(on ? slowerBy : 1);
+  };
+  for (const { node, atSeconds, durationSeconds, slowerBy } of outages)
+    sim.schedule(seconds(atSeconds + durationSeconds), () => affect(node, slowerBy, false));
+  for (const { node, atSeconds, slowerBy } of outages)
+    sim.schedule(seconds(atSeconds), () => affect(node, slowerBy, true));
 
   sim.run(seconds(options.durationSeconds));
   // A request still waiting to retry has failed every try so far; it counts as failed, so a design

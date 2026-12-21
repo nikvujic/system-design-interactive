@@ -205,6 +205,7 @@ export function Inspector({
   onDelete,
   onRename,
   onOutage,
+  onSlow,
 }: {
   node: Node;
   /** Servers only: whether it calls a cache or database. */
@@ -219,6 +220,7 @@ export function Inspector({
   onRename?: (name: string) => string | undefined;
   /** External services only: takes the service down in the running simulation, or brings it back. */
   onOutage?: (down: boolean) => void;
+  onSlow?: (factor: number) => void;
 }) {
   const schema = useMemo(() => nodeJsonSchema(node.type), [node.type]);
   const cost = nodeCost(node);
@@ -358,6 +360,10 @@ export function Inspector({
       {(node.type === "external_service" || node.type === "server") && onOutage && (
         <OutageControl node={node} onOutage={onOutage} />
       )}
+      {(node.type === "external_service" ||
+        node.type === "server" ||
+        (node.type === "database" && node.shards === 1)) &&
+        onSlow && <SlowControl nodeId={node.id} onSlow={onSlow} />}
       <div className="section">
         <span className="caption">Settings</span>
         {editableFields(schema)
@@ -412,6 +418,37 @@ function OutageControl({ node, onOutage }: { node: Node; onOutage: (down: boolea
         onClick={() => onOutage(!down)}
       >
         {down ? "Bring it back" : text.action}
+      </button>
+    </div>
+  );
+}
+
+/** How many times as long a slowed component takes. */
+const SLOWER_BY = 10;
+
+/**
+ * Slows a component while the simulation runs, as a slow disk or a busy neighbour does: it keeps
+ * answering, ten times more slowly, so health checks still pass.
+ */
+function SlowControl({ nodeId, onSlow }: { nodeId: string; onSlow: (factor: number) => void }) {
+  const metrics = useNodeMetrics(nodeId);
+  const slowed = (metrics?.slowerBy ?? 1) > 1;
+  return (
+    <div className="section">
+      <span className="caption">Slow-down</span>
+      <p className="hint">
+        {slowed
+          ? `Everything here takes ${SLOWER_BY} times as long until you set it back. It still answers, so health checks pass.`
+          : "Components also fail by getting slow rather than stopping. Slow this one down to see what notices."}
+      </p>
+      <button
+        type="button"
+        className="btn"
+        style={{ marginTop: 8 }}
+        disabled={!metrics}
+        onClick={() => onSlow(slowed ? 1 : SLOWER_BY)}
+      >
+        {slowed ? "Back to normal speed" : `Slow it down (×${SLOWER_BY})`}
       </button>
     </div>
   );

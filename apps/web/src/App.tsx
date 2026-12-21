@@ -314,6 +314,7 @@ export function App() {
                 : undefined
             }
             onOutage={controllable && simulation.setOutage}
+            onSlow={controllable && simulation.setSlowerBy}
             onDeleteEdge={(key) => editing.remove([], [key])}
             note={
               choosing &&
@@ -327,7 +328,11 @@ export function App() {
                 content: (
                   <StepGuide
                     current={current}
-                    onLoad={setDesign}
+                    onLoad={(next, scene) => {
+                      // A step's own design is a new situation; an example keeps the outage its step is about.
+                      if (scene) simulation.endOutages();
+                      setDesign(next);
+                    }}
                     finish={
                       learning
                         ? lessonFinish(learning)

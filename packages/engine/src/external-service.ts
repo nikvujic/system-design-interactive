@@ -52,6 +52,7 @@ export class ExternalService {
   private period = 0;
 
   private down = false;
+  private slowerBy = 1;
   /** Calls made while the service is down, to be answered once it is back unless their callers give up. */
   private readonly held = new Set<HeldCall>();
 
@@ -73,6 +74,17 @@ export class ExternalService {
   /** Whether the service is down: it answers no calls until it is back. */
   get isDown(): boolean {
     return this.down;
+  }
+
+  /** How many times as long each call takes as its response time says; 1 normally. */
+  get slowdown(): number {
+    return this.slowerBy;
+  }
+
+  /** Makes each call from now on take `factor` times its response time; 1 is normal speed. */
+  setSlowerBy(factor: number): void {
+    if (!(factor >= 1)) throw new RangeError(`factor must be at least 1, got ${factor}`);
+    this.slowerBy = factor;
   }
 
   /** Takes the service down or brings it back. Calls already accepted before it went down are still answered. */
@@ -123,7 +135,7 @@ export class ExternalService {
       reply(without);
       return;
     }
-    const takes = responseTime(this.responses);
+    const takes = Math.round(responseTime(this.responses) * this.slowerBy);
     const fails = failureShare > 0 && this.failures.next() < failureShare;
     const finish = (ok: boolean) => {
       if (ok) this.counts.answered++;

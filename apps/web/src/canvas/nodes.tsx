@@ -39,6 +39,12 @@ export function lag(ms: number): string {
 const duration = (seconds: number) =>
   seconds % 3600 === 0 ? `${seconds / 3600} h` : seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`;
 
+/** " · slowed ×10" for a component that is slowed now, otherwise nothing. */
+const slowedBy = (m: LiveNodeMetrics | undefined) => (m?.slowerBy ? ` · slowed ×${m.slowerBy}` : "");
+
+/** A slowed component shows its state label even when its load alone would not. */
+const atLeastBusy = (load: Heat): Heat => (load === "saturated" ? "saturated" : "busy");
+
 const cores = (count: number) => `${count} ${count === 1 ? "core" : "cores"}`;
 
 /** The card every node is drawn as: icon, name and kind, a load state label, then its rows. */
@@ -225,7 +231,14 @@ function ServerNode({ data, id }: Props) {
     );
   }
   return (
-    <Card node={node} detail={cores(node.cores)} heat={heat(m?.utilization, full)} inputs outputs>
+    <Card
+      node={node}
+      detail={`${cores(node.cores)}${slowedBy(m)}`}
+      heat={m?.slowerBy ? atLeastBusy(heat(m.utilization, full)) : heat(m?.utilization, full)}
+      trouble={m?.slowerBy ? "Slowed" : undefined}
+      inputs
+      outputs
+    >
       <LoadRows metrics={m} />
       {node.queueCapacity > 0 && (
         <Bar
@@ -330,8 +343,13 @@ function DatabaseNode({ data, id }: Props) {
   return (
     <Card
       node={node}
-      detail={`${cores(node.cores)}${sharded ? ` × ${node.shards} shards` : ""}${replicas > 0 ? ` · ${replicas} replica${replicas === 1 ? "" : "s"}` : ""}`}
-      heat={heat(busiest, connections >= node.maxConnections)}
+      detail={`${cores(node.cores)}${sharded ? ` × ${node.shards} shards` : ""}${replicas > 0 ? ` · ${replicas} replica${replicas === 1 ? "" : "s"}` : ""}${slowedBy(m)}`}
+      heat={
+        m?.slowerBy
+          ? atLeastBusy(heat(busiest, connections >= node.maxConnections))
+          : heat(busiest, connections >= node.maxConnections)
+      }
+      trouble={m?.slowerBy ? "Slowed" : undefined}
       inputs
       outputs="links"
     >
@@ -499,10 +517,18 @@ function ExternalServiceNode({ data, id }: Props) {
   return (
     <Card
       node={node}
-      detail={`${down ? "down" : "not yours"}${limit > 0 ? ` · limit ${limit.toLocaleString("en-US")}/s` : ""}`}
+      detail={`${down ? "down" : "not yours"}${limit > 0 ? ` · limit ${limit.toLocaleString("en-US")}/s` : ""}${slowedBy(m)}`}
       // A few failing calls are normal for a service over the internet; from a tenth on it is in trouble.
-      heat={!m ? "idle" : open || down || bad > answered ? "saturated" : bad * 9 > answered ? "busy" : "ok"}
-      trouble={open ? "Breaker open" : down ? "Down" : "Failing"}
+      heat={
+        !m
+          ? "idle"
+          : open || down || bad > answered
+            ? "saturated"
+            : bad * 9 > answered || m.slowerBy
+              ? "busy"
+              : "ok"
+      }
+      trouble={open ? "Breaker open" : down ? "Down" : m?.slowerBy ? "Slowed" : "Failing"}
       inputs
       outputs="links"
     >

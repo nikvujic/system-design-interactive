@@ -20,8 +20,8 @@ function outagesAskedFor(condition: Condition): Extract<Condition, { kind: "outa
 /**
  * Runs a design the way the practice run would, and returns its design and latest metrics window. A
  * design that cannot run yet, such as one still being built, has no metrics. When the condition asks
- * for an outage, after a few seconds the nodes it names go down; one naming none takes down every external
- * service, or crashes the first server when it asks for a server.
+ * for an outage, after a few seconds the nodes it names go down, or are slowed ten times; one naming none
+ * takes down every external service, or crashes or slows the first server when it asks for a server.
  */
 function practiceRun(draft: Design, condition: Condition): { design: Design; metrics?: LessonMetrics } {
   const parsed = parseDesign(draft);
@@ -37,7 +37,8 @@ function practiceRun(draft: Design, condition: Condition): { design: Design; met
     const servers = parsed.design.nodes.filter((node) => node.type === "server");
     const down = new Set<string>();
     for (const outage of outages) {
-      if (outage.node !== undefined) down.add(outage.node);
+      if (outage.slow) run.setSlowerBy(outage.node ?? servers[0]!.id, 10);
+      else if (outage.node !== undefined) down.add(outage.node);
       else if (outage.type === "server") down.add(servers[0]!.id);
       else for (const node of parsed.design.nodes) if (node.type === "external_service") down.add(node.id);
     }

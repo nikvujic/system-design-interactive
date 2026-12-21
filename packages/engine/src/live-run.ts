@@ -49,6 +49,8 @@ export interface LiveNodeMetrics {
   /** Server groups only, right now: servers taking requests, and servers started but not taking any yet. */
   serversRunning?: number;
   serversStarting?: number;
+  /** Servers, databases and external services that are slowed now: how many times as long each request takes. */
+  slowerBy?: number;
   /** Servers only, over the window: requests per second lost to a crash, inside it or sent to it while down. */
   lostPerSecond?: number;
   /**
@@ -305,6 +307,20 @@ export class LiveRun {
     node.setDown(down);
   }
 
+  /**
+   * Makes a server, an unsharded database or an external service take `factor` times as long for each
+   * request or call from now on; 1 is normal speed.
+   */
+  setSlowerBy(nodeId: string, factor: number): void {
+    const type = this.design.nodes.find((node) => node.id === nodeId)?.type;
+    const target =
+      this.externals.get(nodeId) ??
+      (type === "server" || type === "database" ? this.servers.get(nodeId) : undefined);
+    if (!target)
+      throw new Error(`"${nodeId}" is not a server, unsharded database or external service in this design`);
+    target.setSlowerBy(factor);
+  }
+
   private isServer(nodeId: string): boolean {
     return this.design.nodes.some((node) => node.id === nodeId && node.type === "server");
   }
@@ -423,6 +439,7 @@ export class LiveRun {
             skippedPerSecond: perSecond(skipped - start.skipped!),
             breakerOpen: external.breakerOpen,
             down: external.isDown,
+            ...(external.slowdown > 1 && { slowerBy: external.slowdown }),
           };
         }
         const edge = this.cdns.get(node.id);
@@ -533,6 +550,7 @@ export class LiveRun {
           completedPerSecond: perSecond(completed),
           rejectedPerSecond: perSecond(rejected),
           utilization: covered === 0 ? 0 : busyShare(stats, start),
+          ...(server.slowdown > 1 && { slowerBy: server.slowdown }),
           inService: server.inService,
           queueLength: server.queueLength,
           ...(node.type === "server" && {

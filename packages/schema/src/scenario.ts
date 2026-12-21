@@ -23,6 +23,12 @@ export const OutageSchema = z.object({
   node: z.string().min(1),
   atSeconds: z.number().min(0),
   durationSeconds: z.number().min(0.1),
+  /**
+   * When set, the node does not go down but takes this many times as long for each request or call: a
+   * slow disk, a busy neighbour, a long pause. Servers, databases without shards and external services can
+   * be slowed.
+   */
+  slowerBy: z.number().min(2).max(100).optional(),
 });
 
 /**
@@ -134,8 +140,23 @@ export function parseScenario(input: unknown, design: Design): ScenarioParseResu
       .filter((node) => node.type === "external_service" || node.type === "server")
       .map((node) => node.id),
   );
+  const canSlow = new Set(
+    design.nodes
+      .filter(
+        (node) =>
+          node.type === "external_service" ||
+          node.type === "server" ||
+          (node.type === "database" && node.shards === 1),
+      )
+      .map((node) => node.id),
+  );
   result.data.outages.forEach((outage, i) => {
-    if (!canGoDown.has(outage.node))
+    if (outage.slowerBy !== undefined) {
+      if (!canSlow.has(outage.node))
+        errors.push(
+          `outages[${i}].node: "${outage.node}" is not a server, unsharded database or external service of the design`,
+        );
+    } else if (!canGoDown.has(outage.node))
       errors.push(`outages[${i}].node: "${outage.node}" is not an external service or server of the design`);
   });
   return errors.length > 0 ? { ok: false, errors } : { ok: true, scenario: result.data };

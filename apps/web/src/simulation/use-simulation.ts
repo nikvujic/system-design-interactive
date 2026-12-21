@@ -30,9 +30,11 @@ export interface SimulationState {
    * design starts a new run, until it is brought back or the run is restarted.
    */
   setOutage(nodeId: string, down: boolean): void;
+  /** Slows a server, a database or an external service in the simulation; 1 is normal speed. Kept like an outage. */
+  setSlowerBy(nodeId: string, factor: number): void;
   /** Call when a service gets a new name, so that it stays down in the run this starts. */
   renameOutage(from: string, to: string): void;
-  /** Brings every service back. */
+  /** Brings every service back, at normal speed. */
   endOutages(): void;
 }
 
@@ -61,6 +63,8 @@ export function useSimulation(
   const continueRun = useRef({ playing: false, speed: 1 });
   /** The external services taken down by hand. */
   const outages = useRef(new Set<string>());
+  /** The nodes slowed by hand, and how many times as long they take. */
+  const slowed = useRef(new Map<string, number>());
   const currentRates = useRef(rates);
   currentRates.current = rates;
   const [error, setError] = useState<string>();
@@ -115,6 +119,19 @@ export function useSimulation(
         instance.postMessage({ type: "setOutage", nodeId, down: true } satisfies ToWorker);
       else outages.current.delete(nodeId);
     }
+    for (const [nodeId, factor] of slowed.current) {
+      if (
+        design.nodes.some(
+          (node) =>
+            node.id === nodeId &&
+            (node.type === "external_service" ||
+              node.type === "server" ||
+              (node.type === "database" && node.shards === 1)),
+        )
+      )
+        instance.postMessage({ type: "setSlowerBy", nodeId, factor } satisfies ToWorker);
+      else slowed.current.delete(nodeId);
+    }
     if (continueRun.current.playing) instance.postMessage({ type: "play" } satisfies ToWorker);
     worker.current = instance;
     return () => {
@@ -147,6 +164,11 @@ export function useSimulation(
     else outages.current.delete(nodeId);
     send({ type: "setOutage", nodeId, down });
   };
+  const setSlowerBy = (nodeId: string, factor: number) => {
+    if (factor > 1) slowed.current.set(nodeId, factor);
+    else slowed.current.delete(nodeId);
+    send({ type: "setSlowerBy", nodeId, factor });
+  };
   return {
     metrics,
     playing,
@@ -166,6 +188,7 @@ export function useSimulation(
       setSpeedState(1);
       continueRun.current = { playing: false, speed: 1 };
       outages.current.clear();
+      slowed.current.clear();
       history.clear();
       if (design) send(loadMessage(design, seed, currentRates.current));
     },
@@ -177,11 +200,18 @@ export function useSimulation(
     setRequestsPerSecond: (nodeId, requestsPerSecond) =>
       send({ type: "setRequestsPerSecond", nodeId, requestsPerSecond }),
     setOutage,
+    setSlowerBy,
     renameOutage: (from, to) => {
       if (outages.current.delete(from)) outages.current.add(to);
+      const factor = slowed.current.get(from);
+      if (factor !== undefined) {
+        slowed.current.delete(from);
+        slowed.current.set(to, factor);
+      }
     },
     endOutages: () => {
       for (const nodeId of [...outages.current]) setOutage(nodeId, false);
+      for (const nodeId of [...slowed.current.keys()]) setSlowerBy(nodeId, 1);
     },
   };
 }

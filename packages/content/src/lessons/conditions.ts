@@ -24,6 +24,7 @@ export interface LessonMetrics {
     serversStarting?: number;
     completedPerSecond?: number;
     down?: boolean;
+    slowerBy?: number;
   }[];
 }
 
@@ -104,7 +105,7 @@ export function conditionMet(
       return (
         metrics?.nodes.some(
           (node) =>
-            node.down === true &&
+            (condition.slow ? (node.slowerBy ?? 1) > 1 : node.down === true) &&
             (condition.type === undefined || node.type === condition.type) &&
             (condition.node === undefined || node.id === condition.node),
         ) ?? false

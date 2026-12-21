@@ -165,6 +165,7 @@ export class Server {
   private slots: (SimRequest | undefined)[] = [];
   private freeSlots: number[] = [];
   private down = false;
+  private slowerBy = 1;
   /** Counts crashes. Work started before the latest one finds a different number and is dropped. */
   private crashes = 0;
 
@@ -255,6 +256,17 @@ export class Server {
     return this.down;
   }
 
+  /** How many times as long each request takes as its service time says; 1 normally. */
+  get slowdown(): number {
+    return this.slowerBy;
+  }
+
+  /** Makes each request that starts from now on take `factor` times its service time; 1 is normal speed. */
+  setSlowerBy(factor: number): void {
+    if (!(factor >= 1)) throw new RangeError(`factor must be at least 1, got ${factor}`);
+    this.slowerBy = factor;
+  }
+
   /**
    * Crashes the server or brings it back. A crash fails every request inside it at once, as a client
    * whose connection drops sees, and the server refuses requests until it is back, empty.
@@ -304,7 +316,8 @@ export class Server {
     this.slots[slot] = request;
     request.trace?.start(this.sim.now);
     const crashes = this.crashes;
-    this.sim.schedule(this.config.serviceTime(this.rng, request), () => {
+    const time = this.config.serviceTime(this.rng, request);
+    this.sim.schedule(this.slowerBy === 1 ? time : Math.round(time * this.slowerBy), () => {
       if (crashes === this.crashes) this.finish(request, slot);
     });
   }

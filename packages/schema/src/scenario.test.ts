@@ -142,6 +142,14 @@ describe("outages", () => {
     ]);
   });
 
+  it("can slow a server or an external service instead of taking it down, but not the clients", () => {
+    expect(errors([{ node: "api", atSeconds: 20, durationSeconds: 20, slowerBy: 10 }])).toEqual([]);
+    expect(errors([{ node: "payments", atSeconds: 20, durationSeconds: 20, slowerBy: 10 }])).toEqual([]);
+    expect(errors([{ node: "users", atSeconds: 20, durationSeconds: 20, slowerBy: 10 }])).toEqual([
+      'outages[0].node: "users" is not a server, unsharded database or external service of the design',
+    ]);
+  });
+
   it("end early enough for the requests that waited for them to finish within the scenario", () => {
     expect(errors([{ node: "payments", atSeconds: 40, durationSeconds: 20 }])).toHaveLength(1);
     expect(errors([{ node: "payments", atSeconds: 35, durationSeconds: 20 }])).toEqual([]);

@@ -17,6 +17,8 @@ export type ToWorker =
   | { type: "setRequestsPerSecond"; nodeId: string; requestsPerSecond: number }
   /** Take an external service down, so it answers no calls, or crash a server, or bring either back. */
   | { type: "setOutage"; nodeId: string; down: boolean }
+  /** Make a server, a database or an external service take `factor` times as long; 1 is normal speed. */
+  | { type: "setSlowerBy"; nodeId: string; factor: number }
   /**
    * Apply a design whose structure matches the current run's (`structureKey`) to that run, keeping
    * its time, requests, queues and caches. Only settings such as cores or a cache's size differ.

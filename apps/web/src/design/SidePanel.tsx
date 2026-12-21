@@ -24,6 +24,7 @@ export function SidePanel({
   onDelete,
   onRename,
   onOutage,
+  onSlow,
   guide,
   note,
   tab = "inspect",
@@ -40,6 +41,7 @@ export function SidePanel({
   onRename?: ((id: string, name: string) => string | undefined) | undefined;
   /** Takes an external service down in the running simulation, or brings it back. */
   onOutage?: (id: string, down: boolean) => void;
+  onSlow?: (id: string, factor: number) => void;
   /** The selected connection's index in `design.edges`, shown when no node is selected. */
   selectedEdge?: number;
   onDeleteEdge: (edgeKey: string) => void;
@@ -122,6 +124,7 @@ export function SidePanel({
             onDelete={() => onDelete(selected.id)}
             onRename={onRename && ((name) => onRename(selected.id, name))}
             onOutage={onOutage && ((down) => onOutage(selected.id, down))}
+            onSlow={onSlow && ((factor) => onSlow(selected.id, factor))}
           />
         ) : edge && selectedEdge !== undefined ? (
           <ConnectionInspector
