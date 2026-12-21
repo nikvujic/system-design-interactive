@@ -86,11 +86,13 @@ export interface NodeResult {
    */
   shards?: { completed: number; rejected: number; utilization: number }[];
   /**
-   * Queues only: `completed` and `rejected` count jobs taken in and refused; these are the jobs still
-   * waiting at the end of the run and how long the oldest of them had waited, in milliseconds.
+   * Queues and streams only: `completed` and `rejected` count jobs taken in (events published) and refused;
+   * these are the jobs still waiting at the end of the run, how long the oldest of them had waited, and the
+   * longest any waited to be taken after the warm-up, in milliseconds.
    */
   jobsWaitingAtEnd?: number;
   oldestJobAgeMs?: number;
+  longestJobWaitMs?: number;
 }
 
 export interface RunResult {
@@ -285,6 +287,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
           rejected: queue.stats.rejected,
           jobsWaitingAtEnd: queue.depth,
           oldestJobAgeMs: queue.oldestAge / MICROS_PER_MS,
+          longestJobWaitMs: queue.longestWait / MICROS_PER_MS,
         };
       }
       const stream = streams.get(node.id);
@@ -296,6 +299,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
           rejected: 0,
           jobsWaitingAtEnd: stream.depth,
           oldestJobAgeMs: stream.oldestAge / MICROS_PER_MS,
+          longestJobWaitMs: stream.longestWait / MICROS_PER_MS,
         };
       }
       const sharding = shardings.get(node.id);

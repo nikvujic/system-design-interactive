@@ -201,4 +201,15 @@ describe("findBottleneck", () => {
     });
     expect(findBottleneck(run(stream))).toMatchObject({ nodeId: "events", kind: "behind" });
   });
+
+  it("names a queue that fell behind during a burst and caught up, from its longest wait", () => {
+    const nodes = [
+      { id: "api", utilization: 0.3, rejected: 0 },
+      { id: "jobs", oldestJobAgeMs: 0, longestJobWaitMs: 8000 },
+    ];
+    expect(findBottleneck({ nodes })).toMatchObject({ nodeId: "jobs", kind: "behind" });
+    // A busy server comes first: the queue may only be holding work while it waits.
+    const busy = [{ id: "api", utilization: 0.85, rejected: 0 }, nodes[1]!];
+    expect(findBottleneck({ nodes: busy })).toMatchObject({ nodeId: "api", kind: "busy" });
+  });
 });

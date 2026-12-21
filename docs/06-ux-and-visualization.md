@@ -76,8 +76,8 @@ oldest waiting job has waited right now; Check solution measures the longest wai
   main setting (cores for servers and databases, capacity for caches), duplicates it (a copy with the same settings,
   placed below and connected to and from the same components; a second connection from users is not made, and a copied database, cache, queue or stream is left for the learner to connect, since a server, server group,
   function or worker uses only one of each) and deletes it. Connections thicken under the pointer;
-  clicking one selects it, and the side panel shows what travels along it (requests, queries or cache
-  lookups), its live traffic and the share turned away, with a button to remove it.
+  clicking one selects it, and the side panel shows what travels along it (requests, queries, cache
+  lookups, calls to an outside service, jobs, or events published to and read from a stream), its live traffic and the share turned away, with a button to remove it.
 
 ## 6.2 Visual language on the canvas
 

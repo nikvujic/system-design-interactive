@@ -277,6 +277,7 @@ describe("annotations", () => {
     if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
     store().setDesign(parsed.design);
     const copy = store().duplicateNode("events")!;
+    expect(store().design.edges.filter((edge) => edge.from === copy || edge.to === copy)).toEqual([]);
     const result = parseDesign(store().design);
     const errors = result.ok ? [] : result.errors;
     expect(errors.filter((error) => !error.includes(`"${copy}"`))).toEqual([]);
