@@ -100,7 +100,8 @@ Only needed for a hosted version with accounts, which is not planned. The app wo
   failover that survives a region outage. (Queue and Worker, then CDN, Object storage and API Gateway,
   were brought forward into Phase 2; see [ADR 0003](adr/0003-background-work-through-queues.md) and
   [ADR 0004](adr/0004-cdn-object-storage-and-network-round-trips.md).)
-- Chaos events and failure scenarios.
+- Chaos events and failure scenarios. Built so far: crashes of servers, outages of external services, region
+  outages as crashes of every server in a region, and slow-downs ([ADR 0012](adr/0012-slow-downs.md)).
 - Reliability mechanics: retries, circuit breakers, health checks. Server crashes and load balancer health checks
   are built ([ADR 0009](adr/0009-server-crashes-and-health-checks.md)), with a lesson and problem 27.
 - Traces + waterfall view. A first version is built: sampled request traces in live runs and a waterfall of
