@@ -14,31 +14,39 @@ architecture decision records under `docs/adr/` when the repository is ready for
 - Content should be original. Research may inform topic selection, but published text, diagrams, and
   solutions should not be copied.
 
-## Questions to resolve before or during implementation
+## Questions answered during implementation
 
 ### Product and content
 
-- Which problem should be the first end-to-end example, and what behavior should it demonstrate?
-- Which simulation results must be visible in the initial prototype for its core idea to be understandable?
+- **First end-to-end example:** problem 1, one server that cannot carry its traffic, fixed by adding a load
+  balancer and a second server. It shows queueing, rejections and the effect of horizontal scaling.
+- **Results visible from the start:** latency (p50 and p99), error rate, throughput and monthly cost as tiles,
+  traffic and failures on each connection, and how busy each component is, with charts over time
+  ([UX & visualization](06-ux-and-visualization.md)).
 
 ### Simulation
 
-- Should the initial engine use discrete-event simulation as proposed in [Simulation Engine](02-simulation-engine.md),
-  and what validation results are required before building the editor?
-- What event-volume and wall-clock performance targets are appropriate for the first engine benchmark?
-- Which service-time distributions and component capacity values need sourced calibration before they appear
-  as representative defaults?
-- What is the minimum server resource model for the first simulation: CPU, concurrency, bounded queues, or
-  some subset?
-- Must results be bit-identical across browsers, or only on the same JavaScript engine? Cross-engine
-  determinism would require engine-independent `log` and `exp` implementations (see
-  [Simulation Engine §2.2](02-simulation-engine.md)). This matters most if server-side grading is added.
+- **Engine model:** discrete-event simulation, as proposed in [Simulation Engine](02-simulation-engine.md). The
+  editor was built after the validation suite (M/M/1, M/M/c and Little's law within tolerance) passed.
+- **Benchmark target:** a three-node design at 5,000 requests a second simulates 60 seconds in under 2 seconds of
+  wall time; the benchmark runs with `pnpm bench`.
+- **Calibration:** component defaults are labelled as initial estimates in the
+  [Component catalog](03-component-catalog.md). None is presented as measured.
+- **Server resource model:** cores, a bounded queue, and connection or in-progress limits where a component needs
+  them. Memory is not modelled.
 
 ### Implementation
 
-- Which API style is appropriate if a backend becomes necessary: REST with OpenAPI or tRPC?
-- Which routing library should the web application use?
-- Which persistence and hosting choices should be revisited if the prototype grows beyond local use?
+- **Backend API style:** not needed. The app has no backend, and Phase 3 is optional and not planned.
+- **Routing library:** none. The app has three modes (Sandbox, Lessons, Problems) kept in a store, without URLs
+  per page.
+- **Persistence:** designs and progress are stored in the browser's local storage, with JSON export and import.
 
-These questions do not all block the initial engine spike. Resolve only the choices needed to keep each
-implementation phase coherent, and update this document as answers become clear.
+## Questions still open
+
+- **Determinism across browsers.** Results are identical for the same design, scenario and seed on the same
+  JavaScript engine. The engine uses `Math.log` and `Math.exp`, whose last bits may differ between engines, so
+  results are not guaranteed to be bit-identical across browsers. This would matter only if checks ran on a
+  server and had to match the browser exactly.
+- **Hosting.** If the prototype grows beyond local use, persistence and hosting would need to be revisited
+  (see Phase 3 in the [Roadmap](07-roadmap.md)).
