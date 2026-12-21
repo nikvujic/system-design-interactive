@@ -35,8 +35,8 @@ in multi-region designs: moving the servers near the users and leaving the data 
 ## Consequences
 
 - Designs without locations are unchanged.
-- Replication between regions (read replicas or a standby elsewhere) is not modeled: replicas are part of their
-  database node and share its place. A replication lag that grows with distance remains later work.
+- Read replicas are part of their database node and share its place. Copies of a database in another place are
+  added in [ADR 0015](0015-copies-of-a-database-in-other-regions.md).
 - A CDN reaching its origin keeps its own model ([ADR 0004](0004-cdn-object-storage-and-network-round-trips.md)).
 - Request traces show a call's travel as time the caller waits for it, and travel added where a request is passed
   on as part of the users' network time, without spans of their own.

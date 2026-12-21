@@ -43,6 +43,8 @@ export interface BuiltDesign {
   caches: Map<string, LruCache>;
   /** Each CDN's edge: what it holds, and the requests it passed on without looking (writes, files it may not keep). */
   cdns: Map<string, CdnEdge>;
+  /** Each database that is a copy of another: its replication from that database. */
+  copies: Map<string, Replication>;
   /** The read replicas of each database that has them. */
   replications: Map<string, Replication>;
   /** The shards of each database that has more than one. Such a database is not in `servers`. */
@@ -388,12 +390,27 @@ export function buildDesign(
   const waitingToRetry = new Set<SimRequest>();
   const replications = new Map<string, Replication>();
   const shardings = new Map<string, Sharding>();
-  // Requests need a data item when a cache looks it up, replicas track which items are out of date
-  // or shards decide where an item lives.
+  /** Each primary database's count of writes to each item, shared by its read replicas and copies. */
+  const versions = new Map<string, Int32Array>();
+  const versionsOf = (id: string) => {
+    let counts = versions.get(id);
+    if (!counts) {
+      counts = new Int32Array(itemCount);
+      versions.set(id, counts);
+    }
+    return counts;
+  };
+  /** Each database's copies: how a change reaches each, and whether its writes wait for it. */
+  const copiesOf = new Map<string, { replication: Replication; synchronous: boolean; back: number }[]>();
+  /** Each copy database's replication from the database it copies. */
+  const copiesByNode = new Map<string, Replication>();
+  // Requests need a data item when a cache looks it up, replicas or copies track which items are out of
+  // date or shards decide where an item lives.
   const needsItems =
     caches.size > 0 ||
     cdns.size > 0 ||
-    design.nodes.some((node) => node.type === "database" && (node.readReplicas > 0 || node.shards > 1));
+    design.nodes.some((node) => node.type === "database" && (node.readReplicas > 0 || node.shards > 1)) ||
+    design.edges.some((edge) => typeOf.get(edge.from) === "database");
 
   for (const node of design.nodes) {
     switch (node.type) {
@@ -488,11 +505,67 @@ export function buildDesign(
           receivers.set(node.id, (request) => sharding.receive(request));
           break;
         }
-        const replication = node.readReplicas > 0 ? new Replication(sim, itemCount) : undefined;
+        const primaryEdge = design.edges.findIndex(
+          (edge) => edge.to === node.id && typeOf.get(edge.from) === "database",
+        );
+        if (primaryEdge >= 0) {
+          // A copy of another database, maybe in another place: reads are answered here, writes go there.
+          const primaryId = design.edges[primaryEdge]!.from;
+          const trip = tripsBetween[primaryEdge]!;
+          const there = Math.floor(trip / 2);
+          const copying = new Replication(sim, versionsOf(primaryId), there);
+          const copy = new Server(sim, config, createStream(seed, node.id), (request, outcome) => {
+            if (outcome === "ok" && copying.finished(0, request)) return;
+            request.reply!(outcome);
+          });
+          copying.addReplica(copy);
+          const copies = copiesOf.get(primaryId) ?? [];
+          copies.push({
+            replication: copying,
+            synchronous: node.replication === "synchronous",
+            back: trip - there,
+          });
+          copiesOf.set(primaryId, copies);
+          copiesByNode.set(node.id, copying);
+          servers.set(node.id, copy);
+          machines.push(copy);
+          receivers.set(node.id, (request) => {
+            if (!request.write) {
+              copy.receive(request);
+              return;
+            }
+            const reply = request.reply!;
+            request.reply = (outcome) => sim.schedule(trip - there, () => reply(outcome));
+            sim.schedule(there, () => receivers.get(primaryId)!(request));
+          });
+          break;
+        }
+        const versions = versionsOf(node.id);
+        const replication = node.readReplicas > 0 ? new Replication(sim, versions) : undefined;
         const database = new Server(sim, config, createStream(seed, node.id), (request, outcome) => {
-          if (outcome === "ok" && request.write) replication?.commit(request.item!);
           // The answer goes back to the server that asked, which then answers the client.
-          request.reply!(outcome);
+          if (outcome !== "ok" || !request.write || request.item === undefined) {
+            request.reply!(outcome);
+            return;
+          }
+          const version = ++versions[request.item]!;
+          replication?.copy(request.item, version);
+          const copies = copiesOf.get(node.id) ?? [];
+          // A synchronous copy's confirmation travels back before the write is answered.
+          let waiting = copies.filter((c) => c.synchronous).length;
+          for (const c of copies) {
+            c.replication.copy(
+              request.item,
+              version,
+              c.synchronous
+                ? () =>
+                    sim.schedule(c.back, () => {
+                      if (--waiting === 0) request.reply!(outcome);
+                    })
+                : undefined,
+            );
+          }
+          if (waiting === 0) request.reply!(outcome);
         });
         servers.set(node.id, database);
         machines.push(database);
@@ -992,6 +1065,7 @@ export function buildDesign(
     dns,
     balancers,
     replications,
+    copies: copiesByNode,
     shardings,
     queues,
     sources,

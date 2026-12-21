@@ -15,6 +15,8 @@ export type CanvasNodeData = {
    * Where it runs: its own location, or the one it gets from what sends to it. For users, where they are.
    */
   place: Location;
+  /** Databases only: the database this one is a copy of, if it is one. */
+  copyOf?: string;
   /** Servers only: whether it calls a cache or database, so its box shows what waits for them. */
   fetchesData?: boolean;
 };
@@ -76,6 +78,12 @@ export function toFlow(design: Design): { nodes: CanvasNode[]; edges: CanvasEdge
   const places = nodePlaces(design);
   const placeOf = (node: DesignNode): Location =>
     node.type === "clients" ? node.location : (places.get(node.id) ?? "none");
+  const copyOf = (id: string) => {
+    const primary = design.edges.find(
+      (edge) => edge.to === id && design.nodes.find((n) => n.id === edge.from)?.type === "database",
+    );
+    return primary ? { copyOf: primary.from } : {};
+  };
   const components = design.nodes.map(
     (node): ComponentNode => ({
       id: node.id,
@@ -84,7 +92,9 @@ export function toFlow(design: Design): { nodes: CanvasNode[]; edges: CanvasEdge
       data:
         node.type === "server"
           ? { node, place: placeOf(node), fetchesData: design.edges.some((edge) => edge.from === node.id) }
-          : { node, place: placeOf(node) },
+          : node.type === "database"
+            ? { node, place: placeOf(node), ...copyOf(node.id) }
+            : { node, place: placeOf(node) },
     }),
   );
   const nodes: CanvasNode[] = [...annotations, ...components];

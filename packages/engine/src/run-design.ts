@@ -172,6 +172,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     groups,
     balancers,
     replications,
+    copies,
     shardings,
     queues,
     sources,
@@ -185,7 +186,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
   sim.schedule(warmupEnd, () => {
     optionalAtWarmup = optionalCalls(externals.values());
     for (const queue of queues.values()) queue.resetLongestWait();
-    for (const replication of replications.values()) {
+    for (const replication of [...replications.values(), ...copies.values()]) {
       readsAtWarmup.reads += replication.totals.reads;
       readsAtWarmup.staleReads += replication.totals.staleReads;
     }
@@ -216,7 +217,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
   const measuredSeconds = options.durationSeconds - warmupSeconds;
   let reads = -readsAtWarmup.reads;
   let staleReads = -readsAtWarmup.staleReads;
-  for (const replication of replications.values()) {
+  for (const replication of [...replications.values(), ...copies.values()]) {
     reads += replication.totals.reads;
     staleReads += replication.totals.staleReads;
   }
@@ -303,6 +304,8 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
       const cache = caches.get(node.id);
       const replication = replications.get(node.id);
       const replicas = replication?.totals;
+      // A copy's own reads, from the replication that keeps it up to date.
+      const copied = copies.get(node.id)?.totals;
       return {
         id: node.id,
         type: node.type,
@@ -322,6 +325,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
             },
             staleReadShare: share(replicas.staleReads, replicas.reads),
           }),
+        ...(copied && { staleReadShare: share(copied.staleReads, copied.reads) }),
       };
     }),
     longestJobWaitMs: Math.max(0, ...[...queues.values()].map((q) => q.longestWait / MICROS_PER_MS)),

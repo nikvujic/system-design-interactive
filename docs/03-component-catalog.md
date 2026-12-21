@@ -270,6 +270,14 @@ popular item keeps one shard busy however many there are. The node's utilization
 report every shard separately. Range sharding, resharding while running, and read replicas on a sharded database
 are not supported yet; the schema refuses shards combined with replicas.
 
+A database can connect to another database, which then is a copy of it, usually in another region
+([ADR 0015](adr/0015-copies-of-a-database-in-other-regions.md)). The copy answers reads where it is and passes
+writes on to the database it copies. Each saved change travels to the copy over half the round trip between their
+places, so the copy falls behind by at least that, and its reads can be stale. With `replication` set to
+synchronous on the copy, a write is answered only after the copy has applied it and confirmed it, adding the round
+trip to every write. A copy has one source and no replicas, shards or copies of its own; a sharded database has no
+copies.
+
 ### NoSQL / Key-Value Store (DynamoDB/Cassandra-like)
 Partitioned by key, horizontally scalable, per-partition throughput limits (hot partitions!),
 tunable consistency (read your quorum: latency vs staleness).

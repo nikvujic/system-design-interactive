@@ -7,6 +7,8 @@ interface ReplicatedWrite extends SimRequest {
   /** Which change of the item this is: the item's version on the primary after the write. */
   version: number;
   applied: boolean;
+  /** Called once the replica has applied it. */
+  onApplied?: () => void;
 }
 
 /** Running totals of all replicas of one database together. */
@@ -21,29 +23,30 @@ export interface ReplicaTotals {
 }
 
 /**
- * Read replicas of one database, kept up to date by asynchronous replication: the primary answers a
- * write as soon as it has saved it, then sends the change to every replica, which applies it like a
- * write query of its own. Until a replica has applied a change, reads of that item on it return the
- * previous data (a stale read). The delay is the replication lag; it grows when replicas are busy.
+ * Replicas of one database: its read replicas, or a copy of it in another place. The primary saves a
+ * write, then sends the change to every replica, which applies it like a write query of its own. Until a
+ * replica has applied a change, reads of that item on it return the previous data (a stale read). The
+ * delay is the replication lag: the change's travel to the replica, and its wait there when the replica
+ * is busy.
  *
- * Staleness is tracked per data item with version numbers: the primary counts the writes to each
- * item, and each replica remembers the latest version it has applied.
+ * Staleness is tracked per data item with version numbers: the primary counts the writes to each item
+ * in `committed`, shared with every replication of it, and each replica remembers the latest version it
+ * has applied.
  */
 export class Replication {
   private readonly replicas: Server[] = [];
   private readonly applied: Int32Array[] = [];
   private readonly pending: Fifo<ReplicatedWrite>[] = [];
-  private readonly committed: Int32Array;
   private next = 0;
   private reads = 0;
   private staleReads = 0;
 
+  /** `travel` is how long a change takes to reach the replicas. */
   constructor(
     private readonly sim: Simulation,
-    private readonly itemCount: number,
-  ) {
-    this.committed = new Int32Array(itemCount);
-  }
+    private readonly committed: Int32Array,
+    private readonly travel: Micros = 0,
+  ) {}
 
   get replicaCount(): number {
     return this.replicas.length;
@@ -51,7 +54,7 @@ export class Replication {
 
   addReplica(replica: Server): void {
     this.replicas.push(replica);
-    this.applied.push(new Int32Array(this.itemCount));
+    this.applied.push(new Int32Array(this.committed.length));
     this.pending.push(new Fifo());
   }
 
@@ -62,9 +65,11 @@ export class Replication {
     replica.receive(request);
   }
 
-  /** The primary saved a write of `item`: send the change to every replica. */
-  commit(item: number): void {
-    const version = ++this.committed[item]!;
+  /**
+   * The primary saved version `version` of `item`: send the change to every replica. `onApplied` is called
+   * for each replica that applies it.
+   */
+  copy(item: number, version: number, onApplied?: () => void): void {
     this.replicas.forEach((replica, index) => {
       const change: ReplicatedWrite = {
         id: -1,
@@ -75,8 +80,11 @@ export class Replication {
         version,
         applied: false,
       };
+      if (onApplied) change.onApplied = onApplied;
+      // Pending from now, so the lag counts the travel too.
       this.pending[index]!.push(change);
-      replica.receive(change);
+      if (this.travel > 0) this.sim.schedule(this.travel, () => replica.receive(change));
+      else replica.receive(change);
     });
   }
 
@@ -91,6 +99,7 @@ export class Replication {
       // Changes start in order but may finish out of order on several cores.
       versions[change.item!] = Math.max(versions[change.item!]!, change.version);
       change.applied = true;
+      change.onApplied?.();
       const pending = this.pending[index]!;
       while (pending.peek()?.applied) pending.shift();
       return true;

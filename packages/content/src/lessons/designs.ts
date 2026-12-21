@@ -393,6 +393,31 @@ export const farData = (europeCache: "none" | "unconnected" | "connected") => {
   ]);
 };
 
+/**
+ * The two continents with nearest routing, each user writing one request in ten. Each region's servers
+ * query a database next to them: the one in North America, and a copy of it in Europe, copied
+ * `replication`ly. Writes made in Europe are passed on to North America.
+ */
+export const regionalCopy = (replication: "asynchronous" | "synchronous") => {
+  const base = twoContinents("nearest");
+  const db = (id: string, location: string) => ({ ...database(8), id, maxConnections: 400, location });
+  return design(
+    [
+      ...base.nodes.map((node) => ("writeShare" in node ? { ...node, writeShare: 0.1 } : node)),
+      db("db-na", "north_america"),
+      { ...db("db-eu", "europe"), replication },
+    ],
+    [
+      ...base.edges,
+      edge("na-1", "db-na"),
+      edge("na-2", "db-na"),
+      edge("eu-1", "db-eu"),
+      edge("eu-2", "db-eu"),
+      edge("db-na", "db-eu"),
+    ],
+  );
+};
+
 /** Users 40 ms away, a roomy server, and a database of 2 cores at about 90% busy. */
 export const busyDatabaseFarUsers = () =>
   design(

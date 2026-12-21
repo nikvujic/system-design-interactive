@@ -650,6 +650,7 @@ describe("migrateDesign", () => {
       readTime: { kind: "constant", ms: 1 },
       writeTime: { kind: "constant", ms: 1 },
       location: "none",
+      replication: "asynchronous",
     });
     // Drafts are upgraded too, for browser data and imported files.
     expect(parseDraftDesign(version1).ok).toBe(true);
@@ -761,5 +762,70 @@ describe("nodePlaces", () => {
     );
     expect(places.get("lb")).toBe("none");
     expect(places.get("db")).toBe("none");
+  });
+});
+
+describe("copies of a database", () => {
+  const db = (id: string, extra: object = {}) => ({
+    id,
+    type: "database",
+    cores: 2,
+    maxConnections: 10,
+    readTime: { kind: "constant", ms: 1 },
+    writeTime: { kind: "constant", ms: 1 },
+    ...extra,
+  });
+  const withCopies = (databases: object[], copies: [string, string][]) => ({
+    schemaVersion: 2,
+    nodes: [
+      { id: "users", type: "clients", requestsPerSecond: 10, writeShare: 0 },
+      server("app"),
+      ...databases,
+    ],
+    edges: [
+      { from: "users", to: "app" },
+      { from: "app", to: "copy" },
+      ...copies.map(([from, to]) => ({ from, to })),
+    ],
+  });
+
+  it("lets a database copy another, in a place of its own", () => {
+    const result = parseDesign(
+      withCopies(
+        [db("main", { location: "north_america" }), db("copy", { location: "europe" })],
+        [["main", "copy"]],
+      ),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(nodePlaces(result.design).get("copy")).toBe("europe");
+  });
+
+  it("takes a copy's place from what uses it, not from the database it copies", () => {
+    const result = parseDesign(
+      withCopies([db("main", { location: "north_america" }), db("copy")], [["main", "copy"]]),
+    );
+    if (!result.ok) throw new Error(result.errors.join("\n"));
+    expect(nodePlaces(result.design).get("copy")).toBe("none");
+  });
+
+  it("refuses a copy of two databases, a copy with replicas, and copies of a sharded database", () => {
+    expect(
+      errorsOf(
+        withCopies(
+          [db("a"), db("b"), db("copy")],
+          [
+            ["a", "copy"],
+            ["b", "copy"],
+          ],
+        ),
+      ),
+    ).toEqual([expect.stringContaining('"copy" can be a copy of only one database')]);
+    expect(errorsOf(withCopies([db("main"), db("copy", { readReplicas: 1 })], [["main", "copy"]]))).toEqual([
+      expect.stringContaining('"copy" is a copy of another'),
+    ]);
+    expect(errorsOf(withCopies([db("main", { shards: 2 }), db("copy")], [["main", "copy"]]))).toEqual([
+      expect.stringContaining('"main" is sharded'),
+    ]);
   });
 });

@@ -291,6 +291,12 @@ does not wait behind queued reads, so the lag of a busy replica is overstated he
 the same cost as the original write. A check can require current data: `staleReadShare` is the share of database reads
 after the warm-up that a replica answered with out-of-date data, over every database with replicas.
 
+A database can also have copies: database nodes of their own, connected from it, usually in another place. A copy
+answers reads, passes writes on to its source across the distance, and receives each saved change after half the
+round trip between them, sharing the source's version numbers for staleness. A synchronous copy makes its source
+wait for the change to be applied and confirmed before answering the write
+([ADR 0015](adr/0015-copies-of-a-database-in-other-regions.md)).
+
 **Implemented so far: calls to external services.** Servers and workers can call an external service with a
 response time, a rate limit, a share of failing calls and a timeout after which callers give up, and a server can
 limit its requests in progress, so a slow dependency can fill it while its cores are idle

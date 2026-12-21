@@ -354,7 +354,7 @@ function DatabaseNode({ data, id }: Props) {
     <Card
       node={node}
       place={data.place}
-      detail={`${cores(node.cores)}${sharded ? ` × ${node.shards} shards` : ""}${replicas > 0 ? ` · ${replicas} replica${replicas === 1 ? "" : "s"}` : ""}${slowedBy(m)}`}
+      detail={`${data.copyOf ? `copy of ${data.copyOf}${node.replication === "synchronous" ? ", synchronous" : ""} · ` : ""}${cores(node.cores)}${sharded ? ` × ${node.shards} shards` : ""}${replicas > 0 ? ` · ${replicas} replica${replicas === 1 ? "" : "s"}` : ""}${slowedBy(m)}`}
       heat={
         m?.slowerBy
           ? atLeastBusy(heat(busiest, connections >= node.maxConnections))
@@ -362,9 +362,19 @@ function DatabaseNode({ data, id }: Props) {
       }
       trouble={m?.slowerBy ? "Slowed" : undefined}
       inputs
-      outputs="links"
+      outputs
     >
       <LoadRows metrics={m} />
+      {data.copyOf && (
+        <Figures
+          left={
+            m?.replicationLagMs === undefined ? "– behind" : `${Math.round(m.replicationLagMs)} ms behind`
+          }
+          right={
+            m?.staleReadShare === undefined ? undefined : `${(m.staleReadShare * 100).toFixed(1)}% stale`
+          }
+        />
+      )}
       {sharded && <ShardStrip shards={node.shards} utilization={m?.shardUtilization} />}
       {replicas > 0 && (
         <Figures

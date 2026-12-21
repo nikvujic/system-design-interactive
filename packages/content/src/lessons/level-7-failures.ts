@@ -7,6 +7,7 @@ import {
   gatewayInFront,
   hangingExtra,
   hangingProvider,
+  regionalCopy,
   retrying,
   timeoutQueue,
   twoContinents,
@@ -1590,6 +1591,67 @@ Pick the asynchronous standby, then try both lags.`,
               correct: false,
               explanation:
                 "More servers each make the same trip. They help when servers are busy, not when requests are slow from travelling.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A copy in Europe",
+        body: `Another answer: give Europe a copy of the whole database. db-na copies every change it saves to db-eu, and the European servers read from db-eu. Their writes still have to reach db-na, which owns the data, so db-eu passes them on across the ocean.`,
+        design: regionalCopy("asynchronous"),
+        task: {
+          instruction: "Press play and run for about 10 seconds. Look at db-eu: how far behind is it?",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "runFor", seconds: 10 },
+              { kind: "nodeMetric", type: "database", metric: "staleReadShare", above: 0.01 },
+            ],
+          },
+          feedback: `European reads are answered in Europe now, but the p99 stays around 115 ms: the writes, one in ten European requests, still cross to North America. And each change reaches db-eu only after its trip over, so db-eu runs up to about 45 ms behind, and about 4% of its reads return data that has already changed. That [[replicationLag|replication lag]] is the distance between the regions, not a slow database.`,
+        },
+      },
+      {
+        title: "Copy synchronously",
+        body: `If North America is lost, the changes still on their way to Europe are lost with it, although their users were told they were saved. Copying synchronously closes that gap: db-na answers a write only once db-eu has it too.`,
+        task: {
+          instruction: 'Select db-eu and set "Copying" to Synchronous. Run for about 10 seconds.',
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "database", field: "replication", equals: "synchronous" },
+              { kind: "runFor", seconds: 10 },
+              { kind: "metric", metric: "latencyP99Ms", above: 180 },
+            ],
+          },
+          feedback: `The p99 jumps to about 205 ms. Every write now waits for its change to cross the ocean and be confirmed, Americans' writes too, which never needed Europe before. In return no confirmed write exists only in North America: losing it loses nothing users were told was saved, an [[rpo|RPO]] of zero.`,
+          example: regionalCopy("synchronous"),
+        },
+      },
+      {
+        title: "Which to copy how",
+        body: `Synchronous copying across regions costs a round trip on every write; asynchronous copying can lose the last moments of writes in a disaster.`,
+        question: {
+          prompt:
+            "A service stores payments and the likes on its posts. How should each be copied to the other region?",
+          options: [
+            {
+              text: "Payments synchronously, since losing one that a customer was told went through is costly; likes asynchronously, since losing a few seconds of them is not.",
+              correct: true,
+              explanation:
+                "The extra round trip is worth paying where a lost write is expensive and writes are few. Many systems split their data this way, or copy synchronously to a nearby second site and asynchronously to a far region.",
+            },
+            {
+              text: "Both synchronously: data should never be lost.",
+              correct: false,
+              explanation:
+                "Every like would then wait for the ocean too. For data whose loss hardly matters, that slows every user to protect little.",
+            },
+            {
+              text: "Both asynchronously: the lag is only tens of milliseconds.",
+              correct: false,
+              explanation:
+                "The lag is small, but in a disaster those tens of milliseconds of payments are gone after their customers were told they succeeded.",
             },
           ],
         },

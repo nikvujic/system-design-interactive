@@ -159,7 +159,13 @@ export function nodePlaces(design: {
       visiting.add(id);
       const senders = new Set(
         design.edges
-          .filter((edge) => edge.to === id && byId.get(edge.from)?.type !== "clients")
+          // Users are not a place, and a database's copy is where it is, not where its primary is.
+          .filter(
+            (edge) =>
+              edge.to === id &&
+              byId.get(edge.from)?.type !== "clients" &&
+              !(byId.get(edge.from)?.type === "database" && node.type === "database"),
+          )
           .map((edge) => placeOf(edge.from)),
       );
       visiting.delete(id);
@@ -621,6 +627,17 @@ export const DatabaseNodeSchema = z
       }),
     ),
     location: CalledLocation,
+    /** For a copy of another database: whether that database waits for this copy before answering a write. */
+    replication: z
+      .enum(["asynchronous", "synchronous"])
+      .default("asynchronous")
+      .meta(
+        field({
+          title: "Copying",
+          description:
+            "Only for a database that copies another, connected from it. Asynchronous: the other database answers a write as soon as it has saved it, and the change reaches this copy after travelling here, so reads here can be out of date for a while. Synchronous: it waits until this copy has the change too, adding the round trip between them to every write, so no confirmed write is missing here if the other database is lost. Writes sent to a copy are passed on to the database it copies.",
+        }),
+      ),
   })
   .refine((database) => database.maxConnections >= database.cores, {
     message: "Max connections must be at least the number of cores",
@@ -1032,7 +1049,7 @@ const SENDS_TO: Record<Node["type"], readonly Node["type"][]> = {
   load_balancer: ["load_balancer", "server", "server_group"],
   server: ["cache", "database", "queue", "external_service"],
   server_group: ["cache", "database", "queue", "external_service"],
-  database: [],
+  database: ["database"],
   cache: [],
   queue: ["worker"],
   worker: ["database", "external_service"],
@@ -1308,6 +1325,33 @@ export const DesignSchema = z
           message: `CDN "${node.id}" must connect to exactly one origin, where it fetches what it does not hold`,
           path,
         });
+      }
+      if (node.type === "database") {
+        const primaries = design.edges.filter(
+          (edge) => edge.to === node.id && byId.get(edge.from)?.type === "database",
+        ).length;
+        const copies = callsTo(node.id, "database");
+        if (primaries > 1) {
+          ctx.addIssue({
+            code: "custom",
+            message: `Database "${node.id}" can be a copy of only one database`,
+            path,
+          });
+        }
+        if (primaries > 0 && (node.readReplicas > 0 || node.shards > 1 || copies > 0)) {
+          ctx.addIssue({
+            code: "custom",
+            message: `Database "${node.id}" is a copy of another, so it cannot have read replicas, shards or copies of its own yet`,
+            path,
+          });
+        }
+        if (copies > 0 && node.shards > 1) {
+          ctx.addIssue({
+            code: "custom",
+            message: `Database "${node.id}" is sharded, so it cannot have copies yet`,
+            path,
+          });
+        }
       }
       if (node.type === "queue" && count === 0) {
         ctx.addIssue({

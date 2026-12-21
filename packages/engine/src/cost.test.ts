@@ -22,6 +22,7 @@ const database = (readReplicas: number): Node => ({
   readTime: { kind: "constant", ms: 1 },
   writeTime: { kind: "constant", ms: 2 },
   location: "none",
+  replication: "asynchronous",
 });
 
 describe("cost", () => {

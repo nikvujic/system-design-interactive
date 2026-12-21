@@ -68,7 +68,8 @@ export interface LiveNodeMetrics {
   /**
    * Databases with read replicas only. Over the window: the replicas' average share of busy cores,
    * and the share of their reads that returned data older than the primary's (`undefined` without
-   * reads). Right now: how far behind the replicas are, in milliseconds.
+   * reads). Right now: how far behind the replicas are, in milliseconds. A copy of another database
+   * has the last two for itself.
    */
   replicaUtilization?: number;
   staleReadShare?: number;
@@ -150,6 +151,8 @@ interface ServerReading {
   misses: number;
   /** Databases with read replicas only. */
   replicas?: ReplicaTotals;
+  /** Copies of another database only: its reads and the stale ones among them. */
+  copied?: ReplicaTotals;
   /** CDNs only: requests passed to the origin without a lookup. */
   passedOn?: number;
   /** External services only: calls not made because the circuit breaker was open. */
@@ -203,6 +206,7 @@ export class LiveRun {
   private readonly groups: BuiltDesign["groups"];
   private readonly dns: BuiltDesign["dns"];
   private readonly replications: Map<string, Replication>;
+  private readonly copies: Map<string, Replication>;
   private readonly shardings: Map<string, Sharding>;
   private readonly queues: Map<string, MessageQueue>;
   private readonly sources: Map<string, PoissonSource>;
@@ -252,6 +256,7 @@ export class LiveRun {
     this.groups = built.groups;
     this.dns = built.dns;
     this.replications = built.replications;
+    this.copies = built.copies;
     this.shardings = built.shardings;
     this.queues = built.queues;
     this.sources = built.sources;
@@ -535,8 +540,12 @@ export class LiveRun {
         const replicasAtStart = start.replicas;
         const replicaReads = replicas ? replicas.reads - replicasAtStart!.reads : 0;
         const staleReads = replicas ? replicas.staleReads - replicasAtStart!.staleReads : 0;
-        reads.all += replicaReads;
-        reads.stale += staleReads;
+        const copying = this.copies.get(node.id);
+        const copied = copying?.totals;
+        const copiedReads = copied ? copied.reads - start.copied!.reads : 0;
+        const copiedStale = copied ? copied.staleReads - start.copied!.staleReads : 0;
+        reads.all += replicaReads + copiedReads;
+        reads.stale += staleReads + copiedStale;
         // Requests served by the node: the primary's, plus the replicas' reads.
         const completed =
           stats.completed -
@@ -567,6 +576,10 @@ export class LiveRun {
               staleReadShare: share(staleReads, replicaReads),
               replicationLagMs: replication.lag / MICROS_PER_MS,
             }),
+          ...(copying && {
+            staleReadShare: share(copiedStale, copiedReads),
+            replicationLagMs: copying.lag / MICROS_PER_MS,
+          }),
           ...(cache && {
             hitRate: hitRate(cache.hits - start.hits, cache.misses - start.misses),
             storedItems: cache.size,
@@ -626,7 +639,9 @@ export class LiveRun {
       const hits = cache?.hits ?? 0;
       const misses = cache?.misses ?? 0;
       const replicas = this.replications.get(id)?.totals;
+      const copied = this.copies.get(id)?.totals;
       servers.set(id, {
+        ...(copied && { copied }),
         completed,
         rejected,
         failed,
