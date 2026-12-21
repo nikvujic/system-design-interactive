@@ -107,9 +107,9 @@ describe("SidePanel zone outage", () => {
     expect(screen.getByRole("button", { name: "Bring zone a back" })).toBeDefined();
   });
 
-  it("judges the zone by the servers the live numbers include", () => {
+  it("waits until the running simulation has every server in the zone", () => {
     const store = new LiveStore();
-    // api-1, just added, is not in the numbers yet; api-2 is, and it is down.
+    // api-1, just added, is not in the run yet: an outage sent for it would name a server the run lacks.
     store.set(
       { nodes: [{ id: "api-2", type: "server", down: true }], edges: [] } as unknown as LiveMetrics,
       true,
@@ -128,8 +128,8 @@ describe("SidePanel zone outage", () => {
         />
       </LiveStoreContext>,
     );
-    const button = screen.getByRole("button", { name: "Bring zone a back" }) as HTMLButtonElement;
-    expect(button.disabled).toBe(false);
+    const button = screen.getByRole("button", { name: "Take zone a down" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
   });
 
   it("is not offered for a server outside any zone", () => {
