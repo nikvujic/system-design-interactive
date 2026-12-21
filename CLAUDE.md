@@ -24,7 +24,7 @@ The documents in `docs/` are the source of truth. Read the ones relevant to your
 
 | Task | Read |
 |---|---|
-| Anything | [README](README.md), [Open design questions](docs/08-decisions-needed.md) |
+| Anything | [README](README.md), [Design questions](docs/08-decisions-needed.md) |
 | Simulation engine | [Simulation engine](docs/02-simulation-engine.md), [Component catalog](docs/03-component-catalog.md) |
 | App structure, tooling | [Technical architecture](docs/04-technical-architecture.md) |
 | Problems, grading, content | [Problems & grading](docs/05-problems-and-grading.md) |

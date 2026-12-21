@@ -4,12 +4,27 @@ A LeetCode-style platform for **system design**. Instead of writing code, users 
 (load balancers, servers, caches, databases, queues, CDNs...), configure them, and run a **realistic traffic
 simulation** to see whether the design meets its targets: latency, error rate, availability, and cost.
 
-> Status: early development. The simulation engine (Phase 0) and the Sandbox (Phase 1) are built: a browser
-> editor with clients, DNS, load balancers, API gateways, CDNs, servers, server groups that scale, databases (with read replicas and shards),
-> caches, object storage, queues, workers and external services, running a live simulation. Problem mode is built:
-> seventy-two interactive lessons, twenty-seven of them case studies, teach system design step by step, and thirty-two
-> Foundations problems, three of them in three phases, can be solved and checked in the browser. See the
-> [Roadmap](docs/07-roadmap.md).
+> Status: a working prototype that runs entirely in the browser, with no accounts and no backend. The
+> simulation engine (Phase 0), the Sandbox (Phase 1), problem mode with lessons (Phase 2) and the depth work of
+> Phase 4 are built; the optional backend of Phase 3 is not planned. See the [Roadmap](docs/07-roadmap.md).
+
+## What it does
+
+- **Sandbox:** build a design from clients, DNS, load balancers, API gateways, CDNs, servers, server groups that
+  scale, databases (with read replicas, shards and copies in other regions), caches, object storage, queues,
+  workers and external services. Press play to watch traffic flow, queues fill and latency climb, and change
+  settings or traffic while it runs.
+- **Failures:** crash servers, take databases and external services down, slow components down, and watch health
+  checks, outlier detection, circuit breakers, retries, DNS failover and database copies that take over respond.
+- **Regions:** place users and regions on continents, and route users by failover, nearest region or weight.
+- **Lessons:** seventy-two interactive lessons, twenty-seven of them case studies, teach system design step by
+  step, with tasks the app detects on the canvas.
+- **Problems:** thirty-two Foundations problems, three of them in three phases, each checked in the browser
+  against hidden scenarios and several seeds, with a report on what held the design back.
+- **Insight:** charts over time, request traces with a waterfall view, a monthly cost estimate, and a glossary
+  whose definitions appear wherever a term is used.
+
+Designs are saved in the browser and can be exported and imported as JSON.
 
 ## Getting started
 
@@ -25,7 +40,7 @@ pnpm test                                  # all tests, including the engine val
 The [examples](examples/README.md) folder has designs that show common situations, such as a database
 bottleneck and the effect of a cache. They can be run with `pnpm sim run` or imported in the Sandbox.
 
-## Planning documents
+## Documents
 
 Read them in this order:
 
@@ -38,7 +53,7 @@ Read them in this order:
 | 5 | [Problems & grading](docs/05-problems-and-grading.md) | Problem format, how solutions are judged, content strategy |
 | 6 | [UX & visualization](docs/06-ux-and-visualization.md) | Editor, traffic on connections, dashboards, the learning loop |
 | 7 | [Roadmap](docs/07-roadmap.md) | Phased delivery plan with exit criteria |
-| 8 | [Open design questions](docs/08-decisions-needed.md) | Decisions to resolve as implementation proceeds |
+| 8 | [Design questions](docs/08-decisions-needed.md) | Questions answered during implementation, and those still open |
 | 9 | [Glossary](docs/09-glossary.md) | System design concepts explained, as a reference while reading |
 
 The [Glossary](docs/09-glossary.md) defines the system design terms used throughout these documents.

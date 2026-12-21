@@ -1,4 +1,4 @@
-# 8. Open Design Questions
+# 8. Design Questions
 
 This document tracks project-level questions that affect implementation. Record resolved decisions in
 architecture decision records under `docs/adr/` when the repository is ready for them.
