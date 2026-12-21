@@ -819,3 +819,90 @@ export const chatAnswers = (gpus: 2 | 3) => {
     [edge("users", "lb"), ...ids.slice(0, gpus).map((id) => edge("lb", id))],
   );
 };
+
+/**
+ * Orders for one busy stock (3,500 a second) and for all the others (2,000 a second) on matching
+ * engines of one core each, about 0.17 ms an order. Shared, both go to engine-1; split, the other
+ * stocks have engine-2.
+ */
+export const stockEngines = (split: boolean) => {
+  const engine = (id: string) => ({
+    id,
+    type: "server" as const,
+    cores: 1,
+    queueCapacity: 1000,
+    serviceTime: { kind: "lognormal" as const, medianMs: 0.15, p99Ms: 0.4 },
+  });
+  const orders = (id: string, requestsPerSecond: number) => ({
+    ...clients(requestsPerSecond),
+    id,
+    writeShare: 0,
+  });
+  return design(
+    [
+      orders("busy-stock", 3500),
+      orders("other-stocks", 2000),
+      engine("engine-1"),
+      ...(split ? [engine("engine-2")] : []),
+    ],
+    [edge("busy-stock", "engine-1"), edge("other-stocks", split ? "engine-2" : "engine-1")],
+  );
+};
+
+/**
+ * Everyone loading the same top-100 list, 2,000 times a second, through two servers. Working the list
+ * out takes the 4-core database about 50 ms. A cache sits beside the servers: unconnected unless
+ * `cached`, with the given time to live and behaviour on a miss.
+ */
+export const topList = (
+  cached: boolean,
+  ttlSeconds = 0,
+  onMiss: "every_request_fetches" | "first_request_fetches" = "every_request_fetches",
+) => {
+  const ids = ["api-1", "api-2"];
+  // Saved places, so the cache sits by the servers before anything is connected to it.
+  const places: Record<string, [number, number]> = {
+    users: [0, 0.5],
+    lb: [1, 0.5],
+    "api-1": [2, 0],
+    "api-2": [2, 1],
+    cache: [3, -0.5],
+    db: [3, 1],
+  };
+  const nodes = [
+    { ...clients(2000), dataItems: 1, writeShare: 0 },
+    loadBalancer(),
+    ...ids.map((id) => server(id, 4)),
+    { ...cache(10), ttlSeconds, onMiss },
+    { ...database(4), readTime: { kind: "lognormal" as const, medianMs: 50, p99Ms: 150 } },
+  ].map((node) => ({ ...node, ...at(...places[node.id]!) }));
+  return design(nodes, [
+    edge("users", "lb"),
+    ...ids.flatMap((id) => [edge("lb", id), ...(cached ? [edge(id, "cache")] : []), edge(id, "db")]),
+  ]);
+};
+
+/**
+ * A city's 20,000 drivers each sending their location every 4 seconds, 5,000 updates a second, through
+ * two servers to an in-memory location store of 2 cores (about 0.45 ms a write), split into `shards`.
+ */
+export const driverLocations = (shards: number) => {
+  const ids = ["api-1", "api-2"];
+  return design(
+    [
+      { ...clients(5000), id: "drivers", dataItems: 20_000, popularitySkew: 0, writeShare: 1 },
+      loadBalancer(),
+      ...ids.map((id) => ({
+        ...server(id, 4),
+        serviceTime: { kind: "lognormal" as const, medianMs: 0.5, p99Ms: 2 },
+      })),
+      {
+        ...database(2),
+        id: "locations",
+        shards,
+        writeTime: { kind: "lognormal" as const, medianMs: 0.4, p99Ms: 1.5 },
+      },
+    ],
+    [edge("drivers", "lb"), ...ids.flatMap((id) => [edge("lb", id), edge(id, "locations")])],
+  );
+};

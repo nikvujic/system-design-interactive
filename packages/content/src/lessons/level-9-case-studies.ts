@@ -5,13 +5,16 @@ import {
   commentServers,
   crawler,
   design,
+  driverLocations,
   fileSync,
   handedOff,
   lostCache,
   mapTiles,
   notifications,
   rollingDeploy,
+  stockEngines,
   suggestions,
+  topList,
   transcoding,
   urlShortener,
 } from "./designs";
@@ -608,6 +611,39 @@ The first question is how a message reaches the recipient's app the moment it is
                 "[[consistentHashing|Consistent hashing]] spreads many keys evenly, but all these requests are for the same few keys, so they still land together.",
             },
           ],
+        },
+      },
+      {
+        title: "One city's locations",
+        body: `Take one city: 20,000 drivers, each phone sending its location every 4 seconds, so 5,000 updates a second. They go to a location store kept in memory, drawn here as a database with 2 cores that takes about 0.45 ms per write.`,
+        design: driverLocations(1),
+        task: {
+          instruction: "Press play.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "runFor", seconds: 3 },
+              { kind: "metric", metric: "errorRate", above: 0.1 },
+            ],
+          },
+          feedback: `The store can write about 4,400 locations a second, fewer than arrive. It is always full: about one update in seven is refused, and the rest wait around 25 ms. Reads are not the problem here; writes are, and a read replica would not help with them.`,
+        },
+      },
+      {
+        title: "Split the drivers",
+        body: `[[sharding|Shards]] each hold part of the drivers, so each takes part of the writes.`,
+        task: {
+          instruction: 'Select the location store and set "Shards" to 2.',
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "database", field: "shards", atLeast: 2 },
+              { kind: "runFor", seconds: 5 },
+              { kind: "metric", metric: "errorRate", below: 0.01 },
+            ],
+          },
+          feedback: `Each shard holds about half of the drivers and is about 60% busy, and no update is refused. Here drivers are split by their id, which spreads them evenly. Split by place, as in the step before, each city's searches stay on one shard, but a busy downtown can make its shard the hot one.`,
+          example: driverLocations(2),
         },
       },
     ],
@@ -2165,6 +2201,60 @@ In the diagram every listener plays the song twice; pick the number of listeners
           ],
         },
       },
+      {
+        title: "Everyone wants the same list",
+        body: `The game's front page shows the top 100 players to everyone, 2,000 times a second. Working the list out is a heavy query: about 50 ms of the database's time.`,
+        design: topList(false),
+        task: {
+          instruction: "Press play.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "runFor", seconds: 3 },
+              { kind: "metric", metric: "errorRate", above: 0.5 },
+            ],
+          },
+          feedback: `Nearly every request fails. 2,000 queries a second at 50 ms each would keep 100 cores busy, and the database has 4. Yet every one of those queries works out the same list.`,
+        },
+      },
+      {
+        title: "Keep the list for a second",
+        body: `Nobody minds if the top 100 is a second old. A cache can keep the list, and its time to live says how old it may get before the next request works it out again.`,
+        task: {
+          instruction:
+            'Connect api-1 and api-2 to the cache, then select the cache and set "Time to live" to 1 second.',
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "connectionBetween", from: "api-1", to: "cache", exists: true },
+              { kind: "connectionBetween", from: "api-2", to: "cache", exists: true },
+              { kind: "setting", type: "cache", field: "ttlSeconds", atLeast: 1, atMost: 2 },
+              { kind: "runFor", seconds: 5 },
+              { kind: "metric", metric: "errorRate", below: 0.01 },
+            ],
+          },
+          feedback: `Errors are gone and the typical request takes 2 ms, but the p99 is still in the hundreds of milliseconds. Each second the list expires, and every request in the next 50 ms misses at once and asks the database for the same list: a small [[cacheStampede|stampede]], once a second.`,
+          example: topList(true, 1),
+        },
+      },
+      {
+        title: "One query per refresh",
+        body: `With [[requestCoalescing|request coalescing]], only the first request that misses works the list out, and the others wait for its answer.`,
+        task: {
+          instruction: 'Select the cache and set "On a miss" to First request fetches.',
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "cache", field: "onMiss", equals: "first_request_fetches" },
+              { kind: "setting", type: "cache", field: "ttlSeconds", atLeast: 1, atMost: 2 },
+              { kind: "runFor", seconds: 5 },
+              { kind: "metric", metric: "latencyP99Ms", below: 100 },
+            ],
+          },
+          feedback: `The database now works the list out about twice a second, once for each server, and the p99 falls to about 50 ms: only the requests that arrive during a refresh wait for it. Real leaderboards often go one step further and have a background job refresh the list every second, so no request ever waits.`,
+          example: topList(true, 1, "first_request_fetches"),
+        },
+      },
     ],
   },
   {
@@ -3326,6 +3416,69 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
               text: "Email a summary at the end of the day.",
               correct: false,
               explanation: "Traders need each update within microseconds, not hours.",
+            },
+          ],
+        },
+      },
+      {
+        title: "One engine for many stocks",
+        body: `Here each clients node is the order flow for some stocks, and each server is a matching engine: one core, about 0.17 ms an order. One busy stock sends 3,500 orders a second, all the others together 2,000, and both go to engine-1.`,
+        design: stockEngines(false),
+        task: {
+          instruction: "Press play and look at the p50 and p99 latency.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "runFor", seconds: 5 },
+              { kind: "metric", metric: "latencyP99Ms", above: 3 },
+            ],
+          },
+          feedback: `engine-1 is about 90% busy. A typical order still takes under a millisecond, but the slowest 1% wait about 5 ms behind the orders ahead of them. One core cannot be helped by more threads: that would lose the single order of events that makes matching fair.`,
+        },
+      },
+      {
+        title: "Give the busy stock room",
+        body: `Different stocks are independent, so other stocks can move to another engine. Exchanges do this between trading days, so that each engine has headroom for its busiest moments.`,
+        task: {
+          instruction:
+            "Select engine-1 and press Duplicate in its toolbar. Then select the connection from other-stocks to engine-1, press Delete, and connect other-stocks to the new engine.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "node", type: "server", min: 2 },
+              { kind: "connectionBetween", from: "other-stocks", to: "engine-1", exists: false },
+              { kind: "runs" },
+              { kind: "runFor", seconds: 5 },
+              { kind: "metric", metric: "latencyP99Ms", below: 1.5 },
+            ],
+          },
+          feedback: `The busy stock now has engine-1 to itself, at under 60% busy, and the other stocks use about a third of the new engine. The p99 falls from about 5 ms to under 1 ms. The busy stock's own 3,500 orders a second are still handled one after another, as fairness requires.`,
+          example: stockEngines(true),
+        },
+      },
+      {
+        title: "Busier than one core",
+        body: `Moving the other stocks away only helps until the busy stock alone fills its engine.`,
+        question: {
+          prompt: "What can an exchange do when one stock alone needs more than its single core can match?",
+          options: [
+            {
+              text: "Make each order take less time: keep the book in memory, never wait for a disk or the network inside the engine, and do the checks before orders reach it.",
+              correct: true,
+              explanation:
+                "That is why matching engines are built so carefully for speed. Splitting one stock over several engines would need them to agree on the order of every event, which costs more time than it saves.",
+            },
+            {
+              text: "Put a load balancer in front of several engines for that stock.",
+              correct: false,
+              explanation:
+                "Each engine would see only part of the orders, so a buyer on one and a seller on another would never be matched, and the order of arrival would no longer be one sequence.",
+            },
+            {
+              text: "Accept that its orders wait longer.",
+              correct: false,
+              explanation:
+                "Close to full, waits grow very quickly, as the p99 above showed at 90%. Exchanges plan for headroom instead.",
             },
           ],
         },
