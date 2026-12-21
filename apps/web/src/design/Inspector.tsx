@@ -2,7 +2,7 @@ import type { MetricId } from "@sdi/content";
 import { formatMonthly, type LiveNodeMetrics, nodeCost } from "@sdi/engine";
 import { canGoDown, canSlowDown, type JsonSchema, type Node, nodeJsonSchema } from "@sdi/schema";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { useNodeMetrics } from "../canvas/live-store";
+import { useAllDown, useNodeMetrics } from "../canvas/live-store";
 import { lag } from "../canvas/nodes";
 import { isSettingLocked, nodeLock } from "../problems/locks";
 import { useOpenProblem } from "../problems/workspace-store";
@@ -221,6 +221,7 @@ export function Inspector({
   onDelete,
   onRename,
   onOutage,
+  zoneServers = [],
   onZoneOutage,
   onSlow,
 }: {
@@ -237,6 +238,8 @@ export function Inspector({
   onRename?: (name: string) => string | undefined;
   /** External services only: takes the service down in the running simulation, or brings it back. */
   onOutage?: (down: boolean) => void;
+  /** Servers in a zone only: the servers in its zone of its region, itself included. */
+  zoneServers?: readonly string[];
   /** Servers in a zone only: crashes every server in its zone, or brings them all back. */
   onZoneOutage?: (down: boolean) => void;
   onSlow?: (factor: number) => void;
@@ -378,7 +381,7 @@ export function Inspector({
       <LiveFigures node={node} fetchesData={fetchesData} />
       {canGoDown(node) && onOutage && <OutageControl node={node} onOutage={onOutage} />}
       {node.type === "server" && node.zone !== "none" && onZoneOutage && (
-        <ZoneOutageControl nodeId={node.id} zone={node.zone} onZoneOutage={onZoneOutage} />
+        <ZoneOutageControl servers={zoneServers} zone={node.zone} onZoneOutage={onZoneOutage} />
       )}
       {canSlowDown(node) && onSlow && <SlowControl nodeId={node.id} onSlow={onSlow} />}
       <div className="section">
@@ -449,32 +452,32 @@ function OutageControl({ node, onOutage }: { node: Node; onOutage: (down: boolea
 
 /**
  * Crashes every server in a zone at once, as a power or network failure in one data center does, and
- * brings them back. Whether the zone is down is read from the selected server.
+ * brings back every server then in it. The zone counts as down when all its servers are.
  */
 function ZoneOutageControl({
-  nodeId,
+  servers,
   zone,
   onZoneOutage,
 }: {
-  nodeId: string;
+  servers: readonly string[];
   zone: string;
   onZoneOutage: (down: boolean) => void;
 }) {
-  const metrics = useNodeMetrics(nodeId);
-  const down = metrics?.down === true;
+  const allDown = useAllDown(servers);
+  const down = allDown === true;
   return (
     <div className="section">
       <span className="caption">Zone outage</span>
       <p className="hint">
         {down
-          ? `This server is down. Bringing zone ${zone} back brings back every server in it.`
+          ? `Every server in zone ${zone} is down. Bringing the zone back brings them all back.`
           : `A whole zone can fail at once: power, cooling or the network of one data center. Take zone ${zone} down to crash every server in it.`}
       </p>
       <button
         type="button"
         className="btn"
         style={{ marginTop: 8 }}
-        disabled={!metrics}
+        disabled={allDown === undefined}
         onClick={() => onZoneOutage(!down)}
       >
         {down ? `Bring zone ${zone} back` : `Take zone ${zone} down`}

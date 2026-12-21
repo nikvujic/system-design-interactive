@@ -203,7 +203,7 @@ which is how a slow server differs from a crashed one ([ADR 0012](adr/0012-slow-
 its load balancer can still take it out once its full queue turns requests away
 ([ADR 0018](adr/0018-outlier-detection.md)). A server can be placed in an availability zone (`zone`, none or a to
 c), which changes nothing by itself; Take zone *x* down in its inspector crashes every server in that zone of the
-same location ([ADR 0019](adr/0019-availability-zones.md)).
+same region (its place, usually taken from its load balancer) ([ADR 0019](adr/0019-availability-zones.md)).
 
 ### Server Group (Auto Scaling Group)
 A server with `replicas` plus scaling policy: target CPU %, min/max instances, cooldown, boot time. Teaches scaling lag.

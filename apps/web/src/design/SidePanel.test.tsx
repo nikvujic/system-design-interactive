@@ -26,12 +26,11 @@ describe("SidePanel zone outage", () => {
     annotations: [],
     links: [],
   } as unknown as Design;
-  const live = () => {
+  /** Live numbers for every node of `shown`, with the servers in `down` crashed. */
+  const live = (shown: Design = design, down: string[] = []) => {
     const store = new LiveStore();
-    store.set(
-      { nodes: design.nodes.map((n) => ({ id: n.id, type: n.type })), edges: [] } as unknown as LiveMetrics,
-      true,
-    );
+    const nodes = shown.nodes.map((n) => ({ id: n.id, type: n.type, down: down.includes(n.id) }));
+    store.set({ nodes, edges: [] } as unknown as LiveMetrics, true);
     return store;
   };
 
@@ -56,6 +55,56 @@ describe("SidePanel zone outage", () => {
       ["api-1", true],
       ["api-2", true],
     ]);
+  });
+
+  it("tells regions apart by the place a server takes from its load balancer", () => {
+    const lb = (id: string, location: string) => ({ ...startingNode("load_balancer", id), location }) as Node;
+    const regions: Design = {
+      ...design,
+      nodes: [lb("lb-na", "north_america"), lb("lb-eu", "europe"), server("na-1", "a"), server("eu-1", "a")],
+      edges: [
+        { from: "lb-na", to: "na-1" },
+        { from: "lb-eu", to: "eu-1" },
+      ],
+    };
+    const onOutage = vi.fn<(id: string, down: boolean) => void>();
+    render(
+      <LiveStoreContext value={live(regions)}>
+        <SidePanel
+          design={regions}
+          selected={regions.nodes[2]}
+          collapsed={false}
+          onCollapse={() => {}}
+          onChange={() => {}}
+          onDelete={() => {}}
+          onDeleteEdge={() => {}}
+          onOutage={onOutage}
+        />
+      </LiveStoreContext>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Take zone a down" }));
+    expect(onOutage.mock.calls).toEqual([["na-1", true]]);
+  });
+
+  it("offers to bring the zone back only when every server in it is down", () => {
+    const panel = (down: string[]) => (
+      <LiveStoreContext value={live(design, down)}>
+        <SidePanel
+          design={design}
+          selected={design.nodes[0]}
+          collapsed={false}
+          onCollapse={() => {}}
+          onChange={() => {}}
+          onDelete={() => {}}
+          onDeleteEdge={() => {}}
+          onOutage={() => {}}
+        />
+      </LiveStoreContext>
+    );
+    const { rerender } = render(panel(["api-1"]));
+    expect(screen.getByRole("button", { name: "Take zone a down" })).toBeDefined();
+    rerender(panel(["api-1", "api-2"]));
+    expect(screen.getByRole("button", { name: "Bring zone a back" })).toBeDefined();
   });
 
   it("is not offered for a server outside any zone", () => {

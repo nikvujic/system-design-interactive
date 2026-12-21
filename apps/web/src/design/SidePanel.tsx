@@ -1,5 +1,5 @@
 import { designCost, formatMonthly } from "@sdi/engine";
-import type { Design, Node } from "@sdi/schema";
+import { type Design, type Node, nodePlaces } from "@sdi/schema";
 import type { ReactNode } from "react";
 import { useOpenProblem } from "../problems/workspace-store";
 import { Icon } from "../ui/Icon";
@@ -124,6 +124,7 @@ export function SidePanel({
             onDelete={() => onDelete(selected.id)}
             onRename={onRename && ((name) => onRename(selected.id, name))}
             onOutage={onOutage && ((down) => onOutage(selected.id, down))}
+            zoneServers={zoneServers(design, selected)}
             onZoneOutage={
               onOutage &&
               ((down) => {
@@ -200,12 +201,14 @@ function Overview({ design }: { design: Design }) {
 }
 
 /**
- * The servers in the same zone of the same region (location) as `node`, itself included; none when it is
- * not a server in a zone.
+ * The servers in the same zone of the same region as `node`, itself included; none when it is not a
+ * server in a zone. A server's region is its place, which it usually takes from its load balancer.
  */
 function zoneServers(design: Design, node: Node): string[] {
   if (node.type !== "server" || node.zone === "none") return [];
+  const places = nodePlaces(design);
+  const place = places.get(node.id) ?? "none";
   return design.nodes
-    .filter((n) => n.type === "server" && n.zone === node.zone && n.location === node.location)
+    .filter((n) => n.type === "server" && n.zone === node.zone && (places.get(n.id) ?? "none") === place)
     .map((n) => n.id);
 }

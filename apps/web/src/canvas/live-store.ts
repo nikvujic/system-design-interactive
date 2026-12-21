@@ -49,6 +49,18 @@ export function useNodeMetrics(id: string): LiveNodeMetrics | undefined {
   return useSyncExternalStore(store.subscribe, () => store.node(id));
 }
 
+/**
+ * Whether every one of these nodes is down in the latest numbers; `undefined` while there are no numbers
+ * for them, as before a run starts.
+ */
+export function useAllDown(ids: readonly string[]): boolean | undefined {
+  const store = useStore();
+  return useSyncExternalStore(store.subscribe, () => {
+    if (ids.length === 0 || store.node(ids[0]!) === undefined) return undefined;
+    return ids.every((id) => store.node(id)?.down === true);
+  });
+}
+
 /** The latest traffic on one connection (its index in `design.edges`). */
 export function useEdgeMetrics(index: number): LiveEdgeMetrics | undefined {
   const store = useStore();
