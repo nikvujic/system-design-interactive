@@ -36,7 +36,8 @@ benchmarks:
 **First measurement (Phase 0 benchmark, `pnpm bench`, Node.js 24 on one development machine):** about
 6-7.5 million events/sec for clients → round-robin → 3-8 servers with lognormal service times. 60 s of
 simulated time at 5,000 requests/second took about 80 ms of wall-clock time. Browser Web Worker performance
-is not yet measured.
+is not yet measured. The benchmark also runs whole example designs (queues, a cache, a serverless function, a
+stream, two regions) for 60 s each; on the same machine each took between about 10 and 300 ms.
 
 If measurements support these estimates, they may cover the initial problem set. For larger numbers, use
 **scale presentation** only where equivalence has been validated: a problem can

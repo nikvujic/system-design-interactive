@@ -7,11 +7,15 @@
  * Phase 0 exit criterion (docs/07-roadmap.md): 60 s of simulated time at 5,000 requests/second
  * in under 2 s of wall-clock time.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { performance } from "node:perf_hooks";
+import { parseDesign } from "@sdi/schema";
 import {
   createStream,
   lognormalServiceTime,
   ms,
+  runDesign,
   Server,
   Simulation,
   seconds,
@@ -102,3 +106,35 @@ console.log(
   `\nPhase 0 exit criterion (${exitRun.scenario} in < ${format(EXIT_CRITERION_MS)} ms): ` +
     `${passed ? "PASS" : "FAIL"} (${format(exitRun.wallMs)} ms)`,
 );
+
+/**
+ * Whole designs from the repository's examples, built and run as the app runs them, so the cost of every
+ * component's behavior (queues, streams, functions, regions) is measured too.
+ */
+const DESIGNS = [
+  "two-servers.json",
+  "database-with-cache.json",
+  "background-jobs.json",
+  "serverless-api.json",
+  "event-stream.json",
+  "two-regions.json",
+];
+const examples = join(import.meta.dirname, "../../../examples");
+const designRows = DESIGNS.map((file) => {
+  const parsed = parseDesign(JSON.parse(readFileSync(join(examples, file), "utf8")));
+  if (!parsed.ok) throw new Error(`${file}: ${parsed.errors.join("; ")}`);
+  const times = Array.from({ length: REPEATS }, () => {
+    const start = performance.now();
+    const result = runDesign(parsed.design, { durationSeconds: 60, seed: 1 });
+    return { wallMs: performance.now() - start, events: result.eventsProcessed };
+  });
+  const wallMs = median(times.map((t) => t.wallMs));
+  return {
+    design: file,
+    events: format(times[0]!.events),
+    "wall time": `${format(wallMs)} ms`,
+    "events/sec": format(times[0]!.events / (wallMs / 1_000)),
+  };
+});
+console.log("\nExample designs, 60 s each, built and run as the app runs them\n");
+console.table(designRows);
