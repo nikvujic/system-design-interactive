@@ -174,7 +174,7 @@ function TrafficSlider({
   onRelease: (rate: number) => void;
 }) {
   const [rate, setRate] = useState(node.requestsPerSecond);
-  const locked = isSettingLocked(useOpenProblem(), node.id, "requestsPerSecond");
+  const locked = isSettingLocked(useOpenProblem(), node, "requestsPerSecond");
   const range = sliderRange(node.requestsPerSecond);
   const release = () => {
     if (rate !== node.requestsPerSecond) onRelease(rate);

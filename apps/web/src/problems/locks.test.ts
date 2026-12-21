@@ -15,18 +15,36 @@ describe("locks", () => {
   });
 
   it("locks every setting of a locked node, and only the listed settings otherwise", () => {
-    expect(isSettingLocked(databaseProblem, "users", "requestsPerSecond")).toBe(true);
-    expect(isSettingLocked(databaseProblem, "db", "cores")).toBe(true);
-    expect(isSettingLocked(databaseProblem, "db", "readReplicas")).toBe(false);
+    expect(isSettingLocked(databaseProblem, { id: "users", type: "clients" }, "requestsPerSecond")).toBe(
+      true,
+    );
+    expect(isSettingLocked(databaseProblem, { id: "db", type: "database" }, "cores")).toBe(true);
+    expect(isSettingLocked(databaseProblem, { id: "db", type: "database" }, "readReplicas")).toBe(false);
   });
 });
 
 describe("how long work takes", () => {
   it("is fixed on every component in a problem, also one the learner adds, and free elsewhere", () => {
-    expect(isSettingLocked(databaseProblem, "api-1", "serviceTime")).toBe(true);
-    expect(isSettingLocked(databaseProblem, "server-1", "serviceTime")).toBe(true);
-    expect(isSettingLocked(databaseProblem, "server-1", "cores")).toBe(false);
-    expect(isSettingLocked(undefined, "server-1", "serviceTime")).toBe(false);
+    expect(isSettingLocked(databaseProblem, { id: "api-1", type: "server" }, "serviceTime")).toBe(true);
+    expect(isSettingLocked(databaseProblem, { id: "server-1", type: "server" }, "serviceTime")).toBe(true);
+    expect(isSettingLocked(databaseProblem, { id: "server-1", type: "server" }, "cores")).toBe(false);
+    expect(isSettingLocked(undefined, { id: "server-1", type: "server" }, "serviceTime")).toBe(false);
+  });
+
+  it("fixes where the users are, which decides how far they travel, but not where a region runs", () => {
+    const shortLinks = PROBLEMS.find((problem) => problem.id === "found-17-short-links")!;
+    expect(isSettingLocked(shortLinks, { id: "users", type: "clients" }, "location")).toBe(true);
+    expect(isSettingLocked(shortLinks, { id: "lb", type: "load_balancer" }, "location")).toBe(false);
+    // Placing the users next to the servers would replace their fixed 100 ms with 20 ms.
+    const nearby = {
+      ...shortLinks.startingDesign,
+      nodes: shortLinks.startingDesign.nodes.map((node) =>
+        node.type === "clients" || node.type === "load_balancer"
+          ? { ...node, location: "europe" as const }
+          : node,
+      ),
+    };
+    expect(ruleViolations(shortLinks, nearby)).toEqual([expect.stringContaining("users")]);
   });
 
   it.each(PROBLEMS.map((problem) => [problem.id, problem] as const))(

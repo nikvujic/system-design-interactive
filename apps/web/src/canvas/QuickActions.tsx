@@ -74,7 +74,7 @@ export function QuickActions({ node }: { node: Node }) {
   const duplicable = !offered || offered.includes(node.type);
   /** The node after the step, or why the step is not possible. */
   const stepTo = (value: number): { node?: Node; reason?: string } => {
-    if (setting && isSettingLocked(problem, node.id, setting.field)) return { reason: "Set by the problem" };
+    if (setting && isSettingLocked(problem, node, setting.field)) return { reason: "Set by the problem" };
     if (!setting || value === setting.value) return { reason: "Already at the limit" };
     const result = editNode(node, [setting.field], value);
     return result.ok ? { node: result.node } : { reason: [...result.errors.values()].join(" ") };

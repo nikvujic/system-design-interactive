@@ -233,7 +233,7 @@ export function Inspector({
   const errors = rejected?.node === node ? rejected.errors : new Map<string, string>();
   const problem = useOpenProblem();
   /** Whether the open problem fixes the top-level setting a field belongs to. */
-  const isLocked = (path: string[]) => isSettingLocked(problem, node.id, path[0]!);
+  const isLocked = (path: string[]) => isSettingLocked(problem, node, path[0]!);
 
   /** Applies a field's value; with `quiet`, an invalid one is skipped without showing an error. */
   const commit = (path: string[], value: unknown, quiet = false, group?: string) => {

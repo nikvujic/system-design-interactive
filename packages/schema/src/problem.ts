@@ -206,9 +206,13 @@ const WORK_SETTINGS: ReadonlySet<string> = new Set([
   "networkRoundTripMs",
 ]);
 
-/** Whether a setting describes how work goes rather than a design choice (see `WORK_SETTINGS`); every problem fixes these. */
-export function isWorkSetting(field: string): boolean {
-  return WORK_SETTINGS.has(field);
+/**
+ * Whether a setting of a component of this kind describes how work goes rather than a design choice (see
+ * `WORK_SETTINGS`); every problem fixes these. Where the users are is one too, since it decides how far
+ * they travel, while where a region runs is the design's choice.
+ */
+export function isWorkSetting(field: string, type: Node["type"]): boolean {
+  return WORK_SETTINGS.has(field) || (type === "clients" && field === "location");
 }
 
 /**
@@ -218,14 +222,14 @@ export function isWorkSetting(field: string): boolean {
 export function workSettings(problem: Problem, type: Node["type"]): Partial<Node> {
   const designs = [problem.startingDesign, ...problem.referenceSolutions];
   const node = designs.flatMap((design) => design.nodes).find((n) => n.type === type);
-  return Object.fromEntries(Object.entries(node ?? {}).filter(([field]) => isWorkSetting(field)));
+  return Object.fromEntries(Object.entries(node ?? {}).filter(([field]) => isWorkSetting(field, type)));
 }
 
 /** The times a problem sets for a component: its own in the starting design, or its kind's when added. */
 function timesFor(problem: Problem, node: Node): Partial<Node> {
   const own = problem.startingDesign.nodes.find((n) => n.id === node.id && n.type === node.type);
   return own
-    ? Object.fromEntries(Object.entries(own).filter(([field]) => isWorkSetting(field)))
+    ? Object.fromEntries(Object.entries(own).filter(([field]) => isWorkSetting(field, node.type)))
     : workSettings(problem, node.type);
 }
 

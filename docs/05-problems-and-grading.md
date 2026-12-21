@@ -76,7 +76,8 @@ problem sets. How long work or a trip takes (service, read, write, lookup and re
 gateway's overhead) and how many requests a server can have open describe the situation rather than the design, so
 every problem fixes them on every component without a lock: a component the learner adds gets the values of the
 starting design's first one of its kind, or of the reference solutions'. Otherwise typing in a faster server would
-solve any problem. Moving nodes is always allowed.
+solve any problem. Where the users are (their location) is fixed the same way, since it decides how far they
+travel; where a region runs is a design choice. Moving nodes is always allowed.
 
 ## 5.3 Grading model
 

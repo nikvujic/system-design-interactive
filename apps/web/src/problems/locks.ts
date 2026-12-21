@@ -17,9 +17,13 @@ export function nodeLock(
  * Whether a setting of a node is set by the problem: by one of its locks, or because it says how long
  * work takes, which every problem fixes on every component.
  */
-export function isSettingLocked(problem: Problem | undefined, nodeId: string, field: string): boolean {
-  if (problem && isWorkSetting(field)) return true;
-  const lock = nodeLock(problem, nodeId);
+export function isSettingLocked(
+  problem: Problem | undefined,
+  node: Pick<Node, "id" | "type">,
+  field: string,
+): boolean {
+  if (problem && isWorkSetting(field, node.type)) return true;
+  const lock = nodeLock(problem, node.id);
   return lock === "node" || lock?.includes(field) === true;
 }
 
@@ -29,7 +33,7 @@ export function keepsLocks(problem: Problem | undefined, before: Node, after: No
   fields.delete("position");
   return [...fields].every(
     (field) =>
-      !isSettingLocked(problem, before.id, field) ||
+      !isSettingLocked(problem, before, field) ||
       JSON.stringify((before as Record<string, unknown>)[field]) ===
         JSON.stringify((after as Record<string, unknown>)[field]),
   );
