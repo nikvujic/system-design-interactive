@@ -27,9 +27,9 @@ export interface Bottleneck {
   /**
    * `rejecting`: it turns requests away, so they fail. `crashed`: it crashed, and the requests inside it
    * and sent to it while down failed. `saturated`: 90% busy or more, so requests queue and latency
-   * climbs. `failing`: calls to it fail or time out, without it being full. `busy`: 70% busy or more, the
-   * first place latency rises. `behind`: with nothing busy, a queue or stream where a job or event waited a
-   * second or more, so work piled up there.
+   * climbs. `failing`: calls to it fail or time out, without it being full. `behind`: a queue or stream where
+   * a job or event waited five seconds or more, or one second with nothing busy, so work piled up there.
+   * `busy`: 70% busy or more, the first place latency rises.
    */
   kind: "rejecting" | "crashed" | "saturated" | "failing" | "behind" | "busy";
   /** The busiest part's share of busy cores, from 0 to 1. */
@@ -40,14 +40,18 @@ export interface Bottleneck {
 /** Load from which a component counts as saturated, and as busy (see the canvas's node states). */
 const SATURATED = 0.9;
 const BUSY = 0.7;
-/** How long the oldest waiting job must have waited for a queue or stream to count as behind. */
+/**
+ * How long a job must have waited for its queue or stream to count as behind: from a second when nothing is
+ * busy, and from five seconds even when something is.
+ */
 const BEHIND_MS = 1000;
+const LONG_BEHIND_MS = 5000;
 
 /**
  * Finds the component holding the design back. The one where the most requests failed comes first,
  * turned away or lost to a crash; without such failures, the busiest component at 90% or more, then an
- * external service whose calls fail, then the busiest at 70% or more, and then a queue or stream where a job
- * waited a second or more. A design with room everywhere has no bottleneck.
+ * external service whose calls fail, then a queue or stream where a job waited five seconds or more, then the
+ * busiest at 70% or more, and then a queue or stream where a job waited a second or more. A design with room everywhere has no bottleneck.
  *
  * This looks at totals for the whole run or window. It does not yet say when a component saturated,
  * or follow a slow database back to the servers waiting on it.
@@ -85,17 +89,20 @@ export function findBottleneck(run: { nodes: readonly NodeLoad[] }): Bottleneck 
     undefined,
   );
   if (failing) return { nodeId: failing.id, kind: "failing", utilization: 0, rejected: 0 };
-  if (busiest && busiest.utilization >= BUSY) {
-    const { nodeId, utilization, rejected } = busiest;
-    return { nodeId, utilization, rejected, kind: "busy" };
-  }
+  // A long wait is a backlog that only grows, ahead of a component that is merely busy; a short one may be
+  // a queue doing its job, holding work while busy consumers catch up, so it comes after them.
   const waited = (node: NodeLoad) => Math.max(node.oldestJobAgeMs ?? 0, node.longestJobWaitMs ?? 0);
   const behind = needed.reduce<NodeLoad | undefined>(
     (worst, node) => (waited(node) > (worst ? waited(worst) : 0) ? node : worst),
     undefined,
   );
-  if (behind && waited(behind) >= BEHIND_MS) {
-    return { nodeId: behind.id, kind: "behind", utilization: 0, rejected: 0 };
+  const behindBy = behind ? waited(behind) : 0;
+  const fellBehind = { nodeId: behind?.id ?? "", kind: "behind" as const, utilization: 0, rejected: 0 };
+  if (behindBy >= LONG_BEHIND_MS) return fellBehind;
+  if (busiest && busiest.utilization >= BUSY) {
+    const { nodeId, utilization, rejected } = busiest;
+    return { nodeId, utilization, rejected, kind: "busy" };
   }
+  if (behindBy >= BEHIND_MS) return fellBehind;
   return undefined;
 }

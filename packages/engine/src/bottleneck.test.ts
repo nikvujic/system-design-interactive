@@ -208,8 +208,12 @@ describe("findBottleneck", () => {
       { id: "jobs", oldestJobAgeMs: 0, longestJobWaitMs: 8000 },
     ];
     expect(findBottleneck({ nodes })).toMatchObject({ nodeId: "jobs", kind: "behind" });
-    // A busy server comes first: the queue may only be holding work while it waits.
-    const busy = [{ id: "api", utilization: 0.85, rejected: 0 }, nodes[1]!];
-    expect(findBottleneck({ nodes: busy })).toMatchObject({ nodeId: "api", kind: "busy" });
+    // A wait of 8 s is a backlog, even beside a busy server.
+    const busy = { id: "api", utilization: 0.85, rejected: 0 };
+    expect(findBottleneck({ nodes: [busy, nodes[1]!] })).toMatchObject({ nodeId: "jobs", kind: "behind" });
+    // A wait of 2 s may only be the queue holding work, so the busy server comes first.
+    const short = { id: "jobs", oldestJobAgeMs: 0, longestJobWaitMs: 2000 };
+    expect(findBottleneck({ nodes: [busy, short] })).toMatchObject({ nodeId: "api", kind: "busy" });
+    expect(findBottleneck({ nodes: [nodes[0]!, short] })).toMatchObject({ nodeId: "jobs", kind: "behind" });
   });
 });
