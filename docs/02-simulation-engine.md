@@ -255,6 +255,9 @@ Users and the entry of a region can also have a location (North America, Europe 
 the users' round trip comes from a fixed table between places instead (initial estimates, 20 to 170 ms), and a
 DNS routing to the nearest region picks each request's region before it is sent, so its travel is known from the
 start and counts towards a client timeout ([ADR 0013](adr/0013-locations-and-nearest-region-routing.md)).
+Calls a server or worker makes to a component in another place are delayed by half the round trip each way, and
+the caller keeps the request open meanwhile; calls within one place take no time. A component without a location
+is where what sends to it is ([ADR 0014](adr/0014-calls-between-regions.md)).
 
 ---
 

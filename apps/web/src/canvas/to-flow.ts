@@ -1,10 +1,20 @@
-import type { Annotation, Design, Node as DesignNode } from "@sdi/schema";
+import {
+  type Annotation,
+  type Design,
+  type Node as DesignNode,
+  type Location,
+  nodePlaces,
+} from "@sdi/schema";
 import { type Edge, MarkerType, type Node } from "@xyflow/react";
 import { layoutDesign } from "./layout";
 
 /** What each canvas node receives: its part of the design. Live numbers come from the live store. */
 export type CanvasNodeData = {
   node: DesignNode;
+  /**
+   * Where it runs: its own location, or the one it gets from what sends to it. For users, where they are.
+   */
+  place: Location;
   /** Servers only: whether it calls a cache or database, so its box shows what waits for them. */
   fetchesData?: boolean;
 };
@@ -63,6 +73,9 @@ export function toFlow(design: Design): { nodes: CanvasNode[]; edges: CanvasEdge
         }),
       }),
     );
+  const places = nodePlaces(design);
+  const placeOf = (node: DesignNode): Location =>
+    node.type === "clients" ? node.location : (places.get(node.id) ?? "none");
   const components = design.nodes.map(
     (node): ComponentNode => ({
       id: node.id,
@@ -70,8 +83,8 @@ export function toFlow(design: Design): { nodes: CanvasNode[]; edges: CanvasEdge
       position: positions.get(node.id) ?? { x: 0, y: 0 },
       data:
         node.type === "server"
-          ? { node, fetchesData: design.edges.some((edge) => edge.from === node.id) }
-          : { node },
+          ? { node, place: placeOf(node), fetchesData: design.edges.some((edge) => edge.from === node.id) }
+          : { node, place: placeOf(node) },
     }),
   );
   const nodes: CanvasNode[] = [...annotations, ...components];

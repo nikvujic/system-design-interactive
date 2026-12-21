@@ -32,5 +32,5 @@ between users and each region, and a DNS that picks a region per user.
 
 - A design without locations draws the same random numbers and gives the same results as before.
 - Locations and routing are part of a design's structure: changing them restarts a live run.
-- Lookups still add no latency, and weighted routing and distance between regions themselves (for replication or
-  calls between regions) are not modeled.
+- Lookups still add no latency, and weighted routing is not modeled. Calls between regions are added in
+  [ADR 0014](0014-calls-between-regions.md).

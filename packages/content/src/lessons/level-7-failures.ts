@@ -3,6 +3,7 @@ import {
   busyDatabaseFarUsers,
   crashPair,
   design,
+  farData,
   gatewayInFront,
   hangingExtra,
   hangingProvider,
@@ -1527,6 +1528,68 @@ Pick the asynchronous standby, then try both lags.`,
               correct: false,
               explanation:
                 "That is one choice, synchronous replication, and it adds the ocean trip to every write. Many systems replicate asynchronously and accept a short lag.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Servers near, data far",
+        body: `Here the regions share one database, in North America. The European servers are in Europe, like their load balancer, so each of their queries crosses the ocean and back, about 90 ms, while the server keeps the request open.`,
+        design: farData("none"),
+        task: {
+          instruction: "Press play and look at the p99 latency.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "runFor", seconds: 5 },
+              { kind: "metric", metric: "latencyP99Ms", above: 100 },
+            ],
+          },
+          feedback: `The p99 is back above 110 ms, worse than sending Europeans to North America in the first place: they now save the trip to the servers but pay it on every query. Servers near the users help only if their data is near too.`,
+        },
+      },
+      {
+        title: "A cache in Europe",
+        body: `A cache next to the European servers can answer reads it has seen before without crossing the ocean. Here is one, cache-eu, not connected yet.`,
+        design: farData("unconnected"),
+        task: {
+          instruction:
+            "Connect eu-1 and eu-2 to cache-eu: it is then in Europe, since only European servers use it. Press play and run for about 20 seconds.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "connection", from: "server", to: "cache", nodes: ["eu-1", "eu-2"] },
+              { kind: "runFor", seconds: 15 },
+              { kind: "nodeMetric", type: "cache", metric: "hitRate", above: 0.4 },
+            ],
+          },
+          feedback: `About half of the European reads are now answered in Europe, and the average latency drops. The p99 does not: the misses and every write still cross the ocean to the database, and they are more than 1% of requests. A cache hides distance only for reads that repeat.`,
+          example: farData("connected"),
+        },
+      },
+      {
+        title: "Writes from far away",
+        body: `Writes cannot be answered by a cache: they have to reach the database that owns the data.`,
+        question: {
+          prompt: "How do services keep European users' writes from crossing the ocean?",
+          options: [
+            {
+              text: "Keep each user's records in their home region, so a European's writes go to a database in Europe.",
+              correct: true,
+              explanation:
+                "Splitting data by user's region keeps most reads and writes local. What crosses is the rare request that touches another region's users, or a copy kept elsewhere for failover.",
+            },
+            {
+              text: "Make the database faster.",
+              correct: false,
+              explanation:
+                "The query already takes a millisecond or two. The 90 ms is the distance, which no database speed removes.",
+            },
+            {
+              text: "Add more European servers.",
+              correct: false,
+              explanation:
+                "More servers each make the same trip. They help when servers are busy, not when requests are slow from travelling.",
             },
           ],
         },

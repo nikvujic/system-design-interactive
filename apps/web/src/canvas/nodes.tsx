@@ -51,6 +51,8 @@ const cores = (count: number) => `${count} ${count === 1 ? "core" : "cores"}`;
 /** The card every node is drawn as: icon, name and kind, a load state label, then its rows. */
 function Card(props: {
   node: ComponentNode["data"]["node"];
+  /** Where it runs, its own location or the one it gets from what sends to it. */
+  place: ComponentNode["data"]["place"];
   detail: string;
   heat?: Heat;
   /** The state label in place of "Busy" or "Saturated", for trouble that is not load. */
@@ -64,10 +66,7 @@ function Card(props: {
   const locked = nodeLock(useOpenProblem(), id) !== undefined;
   const load = props.heat === "busy" ? "Busy" : props.heat === "saturated" ? "Saturated" : undefined;
   const state = load && (props.trouble ?? load);
-  const place =
-    "location" in props.node && props.node.location !== "none"
-      ? ` · in ${LOCATION_LABELS[props.node.location]}`
-      : "";
+  const place = props.place !== "none" ? ` · in ${LOCATION_LABELS[props.place]}` : "";
   return (
     <div className={`node ${props.heat ?? ""}`} data-kind={type}>
       <QuickActions node={props.node} />
@@ -162,7 +161,7 @@ function ClientsNode({ data, id }: Props) {
   const away = node.networkRoundTripMs > 0 ? `${node.networkRoundTripMs} ms away · ` : "";
   const timeout = node.timeoutMs > 0 ? ` · waits ${node.timeoutMs} ms` : "";
   return (
-    <Card node={node} detail={`${away}${writes}${retries}${timeout}`} outputs>
+    <Card node={node} place={data.place} detail={`${away}${writes}${retries}${timeout}`} outputs>
       <Figures left={`${perSecond(m?.requestsPerSecond ?? node.requestsPerSecond)} sent`} />
       {/* One figure per row: with retries and timeouts the numbers are too wide to share a line. */}
       {node.retries > 0 && (
@@ -191,6 +190,7 @@ function LoadBalancerNode({ data, id }: Props) {
   return (
     <Card
       node={node}
+      place={data.place}
       detail={`${optionLabel(node.algorithm).toLowerCase()}${checks > 0 ? ` · checks ${interval(checks)}` : ""}`}
       heat={refused > 0 ? "saturated" : out.length > 0 ? "busy" : undefined}
       trouble={refused > 0 ? "None in rotation" : `${out.length} out`}
@@ -226,6 +226,7 @@ function ServerNode({ data, id }: Props) {
     return (
       <Card
         node={node}
+        place={data.place}
         detail={`${cores(node.cores)} · crashed`}
         heat="saturated"
         trouble="Crashed"
@@ -239,6 +240,7 @@ function ServerNode({ data, id }: Props) {
   return (
     <Card
       node={node}
+      place={data.place}
       detail={`${cores(node.cores)}${slowedBy(m)}`}
       heat={m?.slowerBy ? atLeastBusy(heat(m.utilization, full)) : heat(m?.utilization, full)}
       trouble={m?.slowerBy ? "Slowed" : undefined}
@@ -272,6 +274,7 @@ function DnsNode({ data, id }: Props) {
   return (
     <Card
       node={node}
+      place={data.place}
       detail={`${node.routing === "nearest" ? "nearest · " : ""}TTL ${node.ttlSeconds} s · checks ${interval(node.healthCheckIntervalMs)}`}
       inputs
       outputs
@@ -290,6 +293,7 @@ function ServerGroupNode({ data, id }: Props) {
   return (
     <Card
       node={node}
+      place={data.place}
       detail={`${node.minServers}–${node.maxServers} × ${cores(node.cores)}`}
       heat={heat(m?.utilization)}
       inputs
@@ -349,6 +353,7 @@ function DatabaseNode({ data, id }: Props) {
   return (
     <Card
       node={node}
+      place={data.place}
       detail={`${cores(node.cores)}${sharded ? ` × ${node.shards} shards` : ""}${replicas > 0 ? ` · ${replicas} replica${replicas === 1 ? "" : "s"}` : ""}${slowedBy(m)}`}
       heat={
         m?.slowerBy
@@ -380,6 +385,7 @@ function CacheNode({ data, id }: Props) {
   return (
     <Card
       node={node}
+      place={data.place}
       detail={`${node.capacityItems.toLocaleString("en-US")} items${node.ttlSeconds > 0 ? ` · TTL ${node.ttlSeconds} s` : ""}${node.onMiss === "first_request_fetches" ? " · coalesced" : ""}`}
       heat={heat(m?.utilization)}
       inputs
@@ -413,6 +419,7 @@ function QueueNode({ data, id }: Props) {
   return (
     <Card
       node={node}
+      place={data.place}
       detail={`up to ${node.maxDepth.toLocaleString("en-US")} jobs`}
       heat={queueHeat(m, node.maxDepth)}
       inputs
@@ -449,7 +456,14 @@ function WorkerNode({ data, id }: Props) {
   const { node } = data;
   if (node.type !== "worker") return null;
   return (
-    <Card node={node} detail={cores(node.cores)} heat={heat(m?.utilization)} inputs outputs>
+    <Card
+      node={node}
+      place={data.place}
+      detail={cores(node.cores)}
+      heat={heat(m?.utilization)}
+      inputs
+      outputs
+    >
       <Bar value={m?.utilization ?? 0} label={percentOrDash(m?.utilization)} className="load" />
       <Figures
         left={
@@ -473,7 +487,7 @@ function CdnNode({ data, id }: Props) {
     .filter(Boolean)
     .join(" · ");
   return (
-    <Card node={node} detail={detail || "keeps files until full"} inputs outputs>
+    <Card node={node} place={data.place} detail={detail || "keeps files until full"} inputs outputs>
       <Bar value={m?.hitRate ?? 0} label={`hit ${percentOrDash(m?.hitRate)}`} className="load" />
       <Figures
         left={
@@ -496,6 +510,7 @@ function ApiGatewayNode({ data, id }: Props) {
   return (
     <Card
       node={node}
+      place={data.place}
       detail={limit > 0 ? `limit ${limit.toLocaleString("en-US")}/s` : "no rate limit"}
       heat={refused > 0 ? "saturated" : heat(used)}
       inputs
@@ -523,6 +538,7 @@ function ExternalServiceNode({ data, id }: Props) {
   return (
     <Card
       node={node}
+      place={data.place}
       detail={`${down ? "down" : "not yours"}${limit > 0 ? ` · limit ${limit.toLocaleString("en-US")}/s` : ""}${slowedBy(m)}`}
       // A few failing calls are normal for a service over the internet; from a tenth on it is in trouble.
       heat={
@@ -559,7 +575,7 @@ function ObjectStorageNode({ data, id }: Props) {
   const { node } = data;
   if (node.type !== "object_storage") return null;
   return (
-    <Card node={node} detail="unlimited" inputs outputs="links">
+    <Card node={node} place={data.place} detail="unlimited" inputs outputs="links">
       <Figures
         left={m?.completedPerSecond === undefined ? "– served" : `${perSecond(m.completedPerSecond)} served`}
       />

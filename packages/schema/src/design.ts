@@ -136,6 +136,42 @@ export function roundTripBetween(a: Location, b: Location): number | undefined {
   return ROUND_TRIPS[[a, b].sort().join("|")];
 }
 
+/**
+ * Where each component runs: its own location when set, else the place of what sends to it when that is
+ * a single place (servers behind a load balancer in Europe are in Europe), else not set. Users are not
+ * somewhere a component runs, so what only users send to has no place unless it says so.
+ */
+export function nodePlaces(design: {
+  nodes: readonly Node[];
+  edges: readonly Edge[];
+}): Map<string, Location> {
+  const byId = new Map(design.nodes.map((node) => [node.id, node]));
+  const places = new Map<string, Location>();
+  const visiting = new Set<string>();
+  const placeOf = (id: string): Location => {
+    const known = places.get(id);
+    if (known) return known;
+    const node = byId.get(id);
+    if (!node) return "none";
+    let place: Location = "location" in node && node.type !== "clients" ? node.location : "none";
+    // A loop of connections gives no place of its own; the component on it keeps "not set".
+    if (place === "none" && !visiting.has(id)) {
+      visiting.add(id);
+      const senders = new Set(
+        design.edges
+          .filter((edge) => edge.to === id && byId.get(edge.from)?.type !== "clients")
+          .map((edge) => placeOf(edge.from)),
+      );
+      visiting.delete(id);
+      if (senders.size === 1) place = [...senders][0]!;
+    }
+    places.set(id, place);
+    return place;
+  };
+  for (const node of design.nodes) placeOf(node.id);
+  return places;
+}
+
 /** Where a region's entry runs, for the users' travel to it. */
 const RegionLocation = z
   .enum(LOCATIONS)
@@ -145,7 +181,20 @@ const RegionLocation = z
       title: "Location",
       choices: LOCATION_LABELS,
       description:
-        "Where this runs. Users with a location of their own travel to it for the round trip between the two places, in place of their network round trip, and a DNS that routes to the nearest region uses it to pick one.",
+        "Where this runs. Users with a location of their own travel to it for the round trip between the two places, in place of their network round trip, and a DNS that routes to the nearest region uses it to pick one. Components it sends to are in the same place unless they say otherwise.",
+    }),
+  );
+
+/** Where a component that servers and workers call runs, for the time their calls travel. */
+const CalledLocation = z
+  .enum(LOCATIONS)
+  .default("none")
+  .meta(
+    field({
+      title: "Location",
+      choices: LOCATION_LABELS,
+      description:
+        "Where this runs. A server or worker in another place waits for the round trip between the two places on every call to it, holding its request open meanwhile. Not set: in the same place as whatever calls it.",
     }),
   );
 
@@ -571,6 +620,7 @@ export const DatabaseNodeSchema = z
           "How long one query that changes data takes on a core, not counting waiting. Usually longer than a read, because the change must be saved safely to disk.",
       }),
     ),
+    location: CalledLocation,
   })
   .refine((database) => database.maxConnections >= database.cores, {
     message: "Max connections must be at least the number of cores",
@@ -643,6 +693,7 @@ export const CacheNodeSchema = z.object({
       description: "How long one lookup takes, not counting waiting.",
     }),
   ),
+  location: CalledLocation,
 });
 
 /**
@@ -955,6 +1006,7 @@ export const ExternalServiceNodeSchema = z.object({
           "How long your servers stay away before they try one call again. Only matters with a circuit breaker.",
       }),
     ),
+  location: CalledLocation,
 });
 
 export const NodeSchema = z.discriminatedUnion("type", [

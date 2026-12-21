@@ -33,6 +33,7 @@ export {
   NodeIdSchema,
   NodeSchema,
   nodeJsonSchema,
+  nodePlaces,
   type ObjectStorageNode,
   ObjectStorageNodeSchema,
   type ParseResult,

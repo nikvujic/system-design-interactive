@@ -2,6 +2,7 @@ import {
   type Design,
   type Location,
   type Node,
+  nodePlaces,
   type QueueNode,
   roundTripBetween,
   type ServiceTimeSpec,
@@ -239,15 +240,37 @@ export function buildDesign(
   /** The connection from `id` to a node of this type, if it has one. */
   const edgeTo = (id: string, type: Node["type"]) =>
     edgesFrom(id).find((index) => design.nodes.find((n) => n.id === design.edges[index]!.to)?.type === type);
-  /** Sends a request along a connection; `reply` gets the outcome from the node at the other end. */
+  const places = nodePlaces(design);
+  /**
+   * How long a call along each connection travels there and back, in microseconds: the round trip between
+   * two places, and nothing within one place or when either is not set.
+   */
+  const callTrips = design.edges.map((edge) => {
+    const from = places.get(edge.from) ?? "none";
+    const to = places.get(edge.to) ?? "none";
+    return from === to ? 0 : ms(roundTripBetween(from, to) ?? 0);
+  });
+  /**
+   * Sends a request along a connection; `reply` gets the outcome from the node at the other end. A call
+   * to another place arrives after half the round trip and its answer comes back after the other half,
+   * while the caller keeps the request open.
+   */
   const ask = (edgeIndex: number, request: SimRequest, reply: (outcome: Outcome) => void) => {
-    request.reply = request.trace
-      ? (outcome) => {
+    const answer = request.trace
+      ? (outcome: Outcome) => {
           request.trace?.answered(outcome, sim.now);
           reply(outcome);
         }
       : reply;
-    deliver(edgeIndex, request);
+    const trip = callTrips[edgeIndex]!;
+    if (trip === 0) {
+      request.reply = answer;
+      deliver(edgeIndex, request);
+      return;
+    }
+    const there = Math.floor(trip / 2);
+    request.reply = (outcome) => sim.schedule(trip - there, () => answer(outcome));
+    sim.schedule(there, () => deliver(edgeIndex, request));
   };
   /**
    * What a server does after processing a request. With a database, it sends one query. With a
@@ -639,10 +662,7 @@ export function buildDesign(
       case "dns": {
         const outgoing = edgesFrom(node.id);
         const targets = outgoing.map((index) => design.edges[index]!.to);
-        const placeOf = targets.map((id) => {
-          const target = design.nodes.find((n) => n.id === id);
-          return target && "location" in target ? target.location : "none";
-        });
+        const placeOf = targets.map((id) => places.get(id) ?? "none");
         let current = node;
         // The targets as its checks see them now.
         const failedChecks = targets.map(() => 0);
@@ -839,7 +859,7 @@ export function buildDesign(
         const entry = design.nodes.find((n) => n.id === design.edges[edgeIndex]!.to)!;
         // A CDN in front adds its own, shorter trip, and the users' trip only for what it passes on.
         const viaCdn = entry.type === "cdn";
-        const entryPlace: Location = "location" in entry ? entry.location : "none";
+        const entryPlace = places.get(entry.id) ?? "none";
         // Items come from their own random stream ("#" cannot appear in a node id), so adding a
         // cache does not change when requests arrive.
         const pickItem = needsItems ? zipfPicker(node.dataItems, node.popularitySkew) : undefined;

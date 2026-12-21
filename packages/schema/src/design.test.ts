@@ -3,6 +3,7 @@ import {
   canSendTo,
   DESIGN_SCHEMA_VERSION,
   nodeJsonSchema,
+  nodePlaces,
   parseDesign,
   parseDraftDesign,
   roundTripBetween,
@@ -648,6 +649,7 @@ describe("migrateDesign", () => {
       shards: 1,
       readTime: { kind: "constant", ms: 1 },
       writeTime: { kind: "constant", ms: 1 },
+      location: "none",
     });
     // Drafts are upgraded too, for browser data and imported files.
     expect(parseDraftDesign(version1).ok).toBe(true);
@@ -700,5 +702,64 @@ describe("roundTripBetween", () => {
   it("knows no round trip when either place is not set", () => {
     expect(roundTripBetween("none", "europe")).toBeUndefined();
     expect(roundTripBetween("asia", "none")).toBeUndefined();
+  });
+});
+
+describe("nodePlaces", () => {
+  const placed = (nodes: object[], edges: object[]) => {
+    const result = parseDesign({ schemaVersion: 2, nodes, edges });
+    if (!result.ok) throw new Error(result.errors.join("\n"));
+    return nodePlaces(result.design);
+  };
+  const users = { id: "users", type: "clients", requestsPerSecond: 10, writeShare: 0, location: "asia" };
+  const database = (location?: string) => ({
+    id: "db",
+    type: "database",
+    cores: 2,
+    maxConnections: 10,
+    readTime: { kind: "constant", ms: 1 },
+    writeTime: { kind: "constant", ms: 1 },
+    ...(location ? { location } : {}),
+  });
+
+  it("puts components in the place of what sends to them, unless they have their own", () => {
+    const places = placed(
+      [
+        users,
+        { id: "lb", type: "load_balancer", location: "europe" },
+        server("app"),
+        database("north_america"),
+      ],
+      [
+        { from: "users", to: "lb" },
+        { from: "lb", to: "app" },
+        { from: "app", to: "db" },
+      ],
+    );
+    expect(places.get("app")).toBe("europe");
+    expect(places.get("db")).toBe("north_america");
+    // The users' place is where they are, not where anything runs.
+    expect(places.get("users")).toBe("none");
+  });
+
+  it("gives no place to a component reached from two different places", () => {
+    const places = placed(
+      [
+        users,
+        { id: "lb", type: "load_balancer" },
+        { ...server("eu"), location: "europe" },
+        { ...server("na"), location: "north_america" },
+        database(),
+      ],
+      [
+        { from: "users", to: "lb" },
+        { from: "lb", to: "eu" },
+        { from: "lb", to: "na" },
+        { from: "eu", to: "db" },
+        { from: "na", to: "db" },
+      ],
+    );
+    expect(places.get("lb")).toBe("none");
+    expect(places.get("db")).toBe("none");
   });
 });

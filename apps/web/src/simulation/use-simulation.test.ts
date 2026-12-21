@@ -83,6 +83,7 @@ describe("useSimulation with a service taken down", () => {
         onFailure: "fail_request",
         breakerFailures: 0,
         breakerOpenMs: 5000,
+        location: "none",
       },
     ],
     edges: [...twoServers.edges, { from: "api-1", to: "payments" }],

@@ -99,7 +99,9 @@ Only needed for a hosted version with accounts, which is not planned. The app wo
   outage is the crash of all its servers. The regions lesson has hands-on steps with it, and problem 29 asks for a
   failover that survives a region outage. Users and regions can have a location, with a round trip between places,
   and the DNS can send each user to the nearest region ([ADR 0013](adr/0013-locations-and-nearest-region-routing.md)),
-  with steps at the end of the regions lesson and problem 30. (Queue and Worker, then CDN, Object storage and API Gateway,
+  with steps at the end of the regions lesson and problem 30. Calls between regions wait for the round trip between
+  them ([ADR 0014](adr/0014-calls-between-regions.md)), and the regions lesson shows servers near the users with
+  their data far away. (Queue and Worker, then CDN, Object storage and API Gateway,
   were brought forward into Phase 2; see [ADR 0003](adr/0003-background-work-through-queues.md) and
   [ADR 0004](adr/0004-cdn-object-storage-and-network-round-trips.md).)
 - Chaos events and failure scenarios. Built so far: crashes of servers, outages of external services, region

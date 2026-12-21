@@ -54,8 +54,12 @@ Location: `location` (North America, Europe, Asia, or not set) says where the us
 or the region a DNS sends them to, has a location too, their round trip is the one between the two places instead
 of `networkRoundTripMs`: 20 ms within one place, 90 ms between North America and Europe, 150 ms between North
 America and Asia and 170 ms between Europe and Asia, initial estimates
-([ADR 0013](adr/0013-locations-and-nearest-region-routing.md)). Load balancers, servers, server groups and API
-gateways have the same setting, for where they run.
+([ADR 0013](adr/0013-locations-and-nearest-region-routing.md)). Load balancers, servers, server groups, API
+gateways, databases, caches and external services have the same setting, for where they run. A component without
+one is where what sends to it is, so servers behind a load balancer in Europe are in Europe; one reached from two
+different places has no place. A call from a server or worker to a component in another place waits for the round
+trip between them, holding the request open; calls within one place take no time
+([ADR 0014](adr/0014-calls-between-regions.md)).
 
 **Implemented so far:** Poisson traffic at a set rate, the number of different data items requested (default
 100,000), their popularity skew (default 1) and the share of requests that write (default 0.1). These defaults

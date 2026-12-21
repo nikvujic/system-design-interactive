@@ -21,6 +21,7 @@ const database = (readReplicas: number): Node => ({
   shards: 1,
   readTime: { kind: "constant", ms: 1 },
   writeTime: { kind: "constant", ms: 2 },
+  location: "none",
 });
 
 describe("cost", () => {
@@ -64,6 +65,7 @@ describe("cost", () => {
       lookupTime: { kind: "constant", ms: 0.01 },
       ttlSeconds: 0,
       onMiss: "every_request_fetches",
+      location: "none",
     };
     // 100,000 items x 10 KB = 1 GB.
     expect(nodeCost(cache)).toEqual({

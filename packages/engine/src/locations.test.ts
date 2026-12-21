@@ -159,3 +159,71 @@ describe("DNS routing to the nearest region", () => {
     expect(far.errorRate).toBeCloseTo(0.5, 1);
   });
 });
+
+/**
+ * Users connected to a load balancer in Europe with one server behind it, which reads from a database:
+ * 2 ms on the server and 1 ms in the database, both fixed.
+ */
+function callsAcross(database: Record<string, unknown>, server: Record<string, unknown> = {}): Design {
+  return parsed({
+    schemaVersion: 2,
+    nodes: [
+      { id: "users", type: "clients", requestsPerSecond: 200, writeShare: 0 },
+      { id: "lb", type: "load_balancer", location: "europe" },
+      {
+        ...{ id: "app", type: "server", cores: 8, queueCapacity: 100 },
+        serviceTime: { kind: "constant", ms: 2 },
+        ...server,
+      },
+      {
+        id: "db",
+        type: "database",
+        cores: 8,
+        maxConnections: 1000,
+        readTime: { kind: "constant", ms: 1 },
+        writeTime: { kind: "constant", ms: 1 },
+        ...database,
+      },
+    ],
+    edges: [
+      { from: "users", to: "lb" },
+      { from: "lb", to: "app" },
+      { from: "app", to: "db" },
+    ],
+  });
+}
+
+describe("calls between places", () => {
+  it("make a server wait for the round trip between its place and the one it calls", () => {
+    // The server is in Europe because its load balancer is: 3 ms of work and 90 ms to North America and back.
+    const result = runDesign(callsAcross({ location: "north_america" }), { durationSeconds: 10, seed: 1 });
+    expect(result.latency!.meanMs).toBeCloseTo(93, 0);
+  });
+
+  it("take no time within one place, or when the place called is not set", () => {
+    const run = (database: Record<string, unknown>) =>
+      runDesign(callsAcross(database), { durationSeconds: 10, seed: 1 }).latency!.meanMs;
+    expect(run({ location: "europe" })).toBeCloseTo(3, 0);
+    expect(run({})).toBeCloseTo(3, 0);
+  });
+
+  it("follow a server's own place over the one it gets from its load balancer", () => {
+    const result = runDesign(callsAcross({ location: "north_america" }, { location: "north_america" }), {
+      durationSeconds: 10,
+      seed: 1,
+    });
+    expect(result.latency!.meanMs).toBeCloseTo(3, 0);
+  });
+
+  it("keep the request open on the server while the call travels", () => {
+    // 200 requests a second open for 93 ms each is about 19 at once: more than 10 refuses some.
+    const limited = { maxInProgress: 10 };
+    const far = runDesign(callsAcross({ location: "north_america" }, limited), {
+      durationSeconds: 10,
+      seed: 1,
+    });
+    const near = runDesign(callsAcross({ location: "europe" }, limited), { durationSeconds: 10, seed: 1 });
+    expect(far.errorRate).toBeGreaterThan(0.2);
+    expect(near.errorRate).toBe(0);
+  });
+});

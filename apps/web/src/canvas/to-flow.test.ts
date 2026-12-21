@@ -32,6 +32,18 @@ describe("layoutDesign", () => {
 });
 
 describe("toFlow", () => {
+  it("gives each card the place it runs in, from its load balancer when it has none of its own", () => {
+    const parsed = parseDesign({
+      ...twoServers,
+      nodes: twoServers.nodes.map((node) => (node.id === "lb" ? { ...node, location: "europe" } : node)),
+    });
+    if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
+    const places = Object.fromEntries(
+      toFlow(parsed.design).nodes.map((n) => [n.id, "node" in n.data ? n.data.place : undefined]),
+    );
+    expect(places).toMatchObject({ users: "none", lb: "europe", "api-1": "europe", "api-2": "europe" });
+  });
+
   it("turns design nodes and connections into canvas nodes and edges", () => {
     const { nodes, edges } = toFlow(twoServers);
     expect(nodes.map((n) => [n.id, n.type])).toEqual([

@@ -359,6 +359,40 @@ export const twoContinents = (routing: "failover" | "nearest") => {
   );
 };
 
+/**
+ * The two continents with nearest routing, each user writing one request in ten, and one database in North
+ * America that every server queries. With a cache, it is next to the European servers: unconnected, or
+ * connected from both, so they look reads up there first. It is in Europe since only they use it.
+ */
+export const farData = (europeCache: "none" | "unconnected" | "connected") => {
+  // Saved places, so a cache nothing connects to yet sits by the European servers.
+  const places: Record<string, [number, number]> = {
+    "users-na": [0, 0.5],
+    "users-eu": [0, 2.5],
+    dns: [1, 1.5],
+    "lb-na": [2, 0.5],
+    "lb-eu": [2, 2.5],
+    "na-1": [3, 0],
+    "na-2": [3, 1],
+    "eu-1": [3, 2],
+    "eu-2": [3, 3],
+    db: [4, 1],
+    "cache-eu": [4, 3],
+  };
+  const base = twoContinents("nearest");
+  const nodes = [
+    ...base.nodes.map((node) => ("writeShare" in node ? { ...node, writeShare: 0.1 } : node)),
+    { ...database(8), maxConnections: 400, location: "north_america" },
+    ...(europeCache === "none" ? [] : [{ ...cache(10_000), id: "cache-eu" }]),
+  ].map((node) => ({ ...node, ...at(...places[(node as { id: string }).id]!) }));
+  const servers = ["na-1", "na-2", "eu-1", "eu-2"];
+  return design(nodes, [
+    ...base.edges,
+    ...servers.map((id) => edge(id, "db")),
+    ...(europeCache === "connected" ? [edge("eu-1", "cache-eu"), edge("eu-2", "cache-eu")] : []),
+  ]);
+};
+
 /** Users 40 ms away, a roomy server, and a database of 2 cores at about 90% busy. */
 export const busyDatabaseFarUsers = () =>
   design(

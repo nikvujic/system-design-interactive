@@ -248,6 +248,7 @@ describe("ruleViolations", () => {
               lookupTime: { kind: "constant", ms: 0.01 },
               ttlSeconds: 0,
               onMiss: "every_request_fetches",
+              location: "none",
             }
           : node,
       ),
@@ -268,6 +269,7 @@ describe("ruleViolations", () => {
           lookupTime: { kind: "constant", ms: 0.01 },
           ttlSeconds: 0,
           onMiss: "every_request_fetches" as const,
+          location: "none" as const,
         },
       ],
     }));
