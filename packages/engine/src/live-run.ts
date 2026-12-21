@@ -140,6 +140,8 @@ export interface LiveMetrics {
   staleReadShare: number;
   /** Share of calls to external services that requests can go without which brought no answer, from 0 to 1. */
   wentWithoutShare: number;
+  /** Writes lost since the run started by copies of databases that took over (see `RunResult.lostWrites`). */
+  lostWrites: number;
   nodes: LiveNodeMetrics[];
   /** One entry per connection, in the order of `design.edges`. */
   edges: LiveEdgeMetrics[];
@@ -622,7 +624,9 @@ export class LiveRun {
       // Set below, once the nodes above have added up their reads and calls.
       staleReadShare: 0,
       wentWithoutShare: 0,
+      lostWrites: 0,
     };
+    for (const copying of this.copies.values()) result.lostWrites += copying.lostWrites;
     result.staleReadShare = share(reads.stale, reads.all) ?? 0;
     result.wentWithoutShare = share(optionalCalls.without, optionalCalls.all) ?? 0;
     const jobs = { workers: 0, done: 0, failed: 0 };

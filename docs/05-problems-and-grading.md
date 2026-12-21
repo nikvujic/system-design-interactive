@@ -105,8 +105,9 @@ Submit ─► validate design (schema, unlocked components, locked nodes untouch
 (`TargetSchema` in `@sdi/schema`): a metric (`latencyP99Ms`, `errorRate` as a share from 0 to 1, or
 `monthlyCost`, `jobWaitMs`, the longest a queued job waited for a worker, `jobErrorRate`, the share of
 jobs whose work failed after leaving the queue, `staleReadShare`, the share of database reads after the
-warm-up that a read replica answered with out-of-date data, or `wentWithoutShare`, the share of calls that
-requests can go without which brought no answer) and a `max` the value must stay
+warm-up that a read replica answered with out-of-date data, `wentWithoutShare`, the share of calls that
+requests can go without which brought no answer, or `lostWrites`, the confirmed writes a database copy never got
+because it took over first, over the whole run) and a `max` the value must stay
 below. The check runs the design through each scenario with
 each seed, measures at the clients after the warm-up, and keeps each target's worst value over the seeds. A
 scenario passes when every target holds; the design passes when every scenario does. A latency target with
@@ -234,7 +235,13 @@ the backup region the first choice (`ruleViolations`). In problem 30, 40% of an 
 only region is in North America, so their requests travel 90 ms each; it passes with a region in Europe, the DNS
 routing to the nearest region, and three European servers for a European evening of 650 requests a second. Failover
 routing, a new load balancer whose location is not set, two servers (p99 over 200 ms in the evening) and four (over
-the budget) each fail. The simulation sends every read to a replica when a
+the budget) each fail. In problem 31 an app's database in North America fails for good, and its copy in Europe has
+to take over: a wait of up to about 14 seconds keeps errors under 5%, no takeover or a 20-second wait does not,
+and a synchronous copy, which loses no writes, pushes a normal day's p99 over 200 ms. Its targets include fewer
+than 10 lost writes (`lostWrites`): an asynchronous copy loses about five in the failure. In problem 32 a DNS
+fails over to a region of three servers while a one-server region idles; it passes with weighted routing at about
+3 to 1, while equal weights, 2 to 1 or a second server in the small region (over the budget) fail. The
+simulation sends every read to a replica when a
 database has them, so it cannot model read-your-writes routing; problem 12's guide covers that with a
 question.
 

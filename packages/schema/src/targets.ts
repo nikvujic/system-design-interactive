@@ -7,6 +7,8 @@ import { z } from "zod";
  * error rate is the share of jobs whose work failed after they left the queue, from 0 to 1. Stale reads
  * are the share of database reads that returned out-of-date data from a read replica, from 0 to 1. Went
  * without is the share of calls to external services their requests can go without that brought no answer.
+ * Lost writes count the writes users were told were saved that a database copy never got before it took
+ * over from its source, over the whole run.
  */
 export const TargetSchema = z.object({
   metric: z.enum([
@@ -17,6 +19,7 @@ export const TargetSchema = z.object({
     "jobErrorRate",
     "staleReadShare",
     "wentWithoutShare",
+    "lostWrites",
   ]),
   max: z.number().positive(),
 });

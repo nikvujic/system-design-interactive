@@ -1,5 +1,6 @@
 import { type Design, parseDesign } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
+import { checkDesign } from "./check";
 import { LiveRun } from "./live-run";
 import { runDesign } from "./run-design";
 import { seconds } from "./time";
@@ -230,6 +231,30 @@ describe("a copy that takes over", () => {
     const lost = run.metrics(1).nodes.find((n) => n.id === "db-eu")!.lostWrites!;
     expect(lost).toBeGreaterThan(0);
     expect(lost).toBeLessThan(15);
+  });
+
+  it("counts the writes lost for the whole run and live, for a target to check", () => {
+    const outages = [{ node: "db-na", atSeconds: 2, durationSeconds: 6 }];
+    const result = runDesign(americanDatabase(), { durationSeconds: 10, seed: 1, outages });
+    expect(result.lostWrites).toBeGreaterThan(0);
+    expect(result.lostWrites).toBe(node(result, "db-eu").lostWrites);
+    const check = checkDesign(americanDatabase(), {
+      scenarios: [{ name: "down", durationSeconds: 10, warmupSeconds: 0, events: [], outages }],
+      seeds: [1],
+      targets: [{ metric: "lostWrites", max: 1 }],
+    });
+    expect(check.passed).toBe(false);
+    const run = new LiveRun(americanDatabase(), { seed: 1 });
+    run.advance(seconds(2));
+    run.setOutage("db-na", true);
+    run.advance(seconds(2));
+    const live = run.metrics(1);
+    expect(live.lostWrites).toBe(live.nodes.find((n) => n.id === "db-eu")!.lostWrites);
+    // Without a takeover nothing is lost, so the total is 0 rather than missing.
+    expect(
+      runDesign(americanDatabase({ takeOverAfterSeconds: 0 }), { durationSeconds: 10, seed: 1, outages })
+        .lostWrites,
+    ).toBe(0);
   });
 
   it("loses none with synchronous copying, whose writes were not yet confirmed", () => {

@@ -46,6 +46,8 @@ function measure(metric: TargetMetric, run: RunResult, design: Design): number |
       return run.staleReadShare;
     case "wentWithoutShare":
       return run.wentWithoutShare;
+    case "lostWrites":
+      return run.lostWrites;
   }
 }
 

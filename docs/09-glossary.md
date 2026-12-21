@@ -44,6 +44,7 @@ Plain-language definitions of the concepts used in these docs. Many of these wil
 - **Hot key / hot partition**: one key (a celebrity's profile) gets so much traffic that the single node holding it is overloaded.
 - **Read replica**: a copy of the database that serves reads; the primary handles writes and streams changes to replicas.
 - **Replication lag**: delay before a write on the primary appears on replicas. Reading from a replica can return **stale** data.
+- **Asynchronous / synchronous replication**: asynchronous confirms a write before the copy has it (fast, but a copy that takes over loses the writes still on their way); synchronous waits for the copy (nothing lost, every write slower).
 - **Sharding (partitioning)**: splitting data across multiple databases by key (e.g. user_id). Scales writes, but adds complexity.
 - **Consistent hashing**: a way of assigning keys to shards so adding/removing a shard moves only a small fraction of keys.
 - **Connection pool**: a fixed set of reusable DB connections. DBs support limited connections; too many app servers can exhaust them.

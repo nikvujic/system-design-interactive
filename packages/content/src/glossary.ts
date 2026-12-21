@@ -529,6 +529,11 @@ export const GLOSSARY = {
     definition:
       "A copy of a database that answers reads. All writes still go to the main database (the primary), which passes every change on to its replicas.",
   },
+  asyncReplication: {
+    term: "Asynchronous replication",
+    definition:
+      "Copying changes to another database after confirming them to the user, so writes stay fast but a copy that takes over loses the changes still on their way. Synchronous replication waits for the copy before confirming, so it loses none, and every write takes longer.",
+  },
   replicationLag: {
     term: "Replication lag",
     definition:

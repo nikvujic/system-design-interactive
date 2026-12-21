@@ -125,6 +125,11 @@ export interface RunResult {
    * answer: failed, refused, or never made because of an open circuit breaker. 0 without such services.
    */
   wentWithoutShare: number;
+  /**
+   * Writes users were told were saved that a copy of a database never got because it took over from its
+   * source first, over the whole run. 0 without a takeover.
+   */
+  lostWrites: number;
   /** Simulation work done; useful for performance reporting. */
   eventsProcessed: number;
 }
@@ -350,6 +355,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     staleReadShare: share(staleReads, reads) ?? 0,
     wentWithoutShare:
       share(optional.without - optionalAtWarmup.without, optional.calls - optionalAtWarmup.calls) ?? 0,
+    lostWrites: [...copies.values()].reduce((sum, copying) => sum + copying.lostWrites, 0),
     eventsProcessed: sim.eventsProcessed,
   };
 }

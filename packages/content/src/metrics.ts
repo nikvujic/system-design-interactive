@@ -92,6 +92,13 @@ export const METRICS = {
     consequence:
       "Users still get their page, only without the extra. During an outage this cannot be avoided; afterwards it should fall back to zero quickly.",
   },
+  lostWrites: {
+    term: "Writes lost",
+    definition:
+      "Writes users were told were saved that a copy of a database never got, because it took over from its source while they were still on their way. Counted since the run started.",
+    consequence:
+      "Those users saved something that is now gone. A copy that waits longer before taking over loses none when its source comes back in time; a synchronous copy loses none at all, but every write waits for it.",
+  },
 } as const satisfies Record<string, MetricExplanation>;
 
 export type MetricId = keyof typeof METRICS;

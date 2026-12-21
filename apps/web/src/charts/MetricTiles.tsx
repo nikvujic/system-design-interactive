@@ -208,6 +208,15 @@ export function MetricTiles({
           target={targetFor("wentWithoutShare", metrics?.wentWithoutShare)}
         />
       )}
+      {targets.some((target) => target.metric === "lostWrites") && (
+        <Tile
+          metric="lostWrites"
+          value={metrics === undefined ? "–" : number(metrics.lostWrites)}
+          unit=""
+          note="since the run started"
+          target={targetFor("lostWrites", metrics?.lostWrites)}
+        />
+      )}
       <Tile
         metric="cost"
         value={`$${number(cost)}`}
