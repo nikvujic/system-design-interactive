@@ -183,7 +183,7 @@ describe("annotations", () => {
     expect(edges).toContainEqual({ from: copy, to: "api-2" });
   });
 
-  it("breaks no rule for existing components when a cache, database, queue or external service is duplicated", () => {
+  it("breaks no rule for existing components when a cache, database, copy, queue or external service is duplicated", () => {
     // Servers and workers use at most one of each, so the copies are left for the learner to connect.
     const withData = {
       schemaVersion: 2,
@@ -205,11 +205,20 @@ describe("annotations", () => {
           readTime: { kind: "constant", ms: 1 },
           writeTime: { kind: "constant", ms: 1 },
         },
+        {
+          id: "db-copy",
+          type: "database",
+          cores: 2,
+          maxConnections: 10,
+          readTime: { kind: "constant", ms: 1 },
+          writeTime: { kind: "constant", ms: 1 },
+        },
         { id: "jobs", type: "queue", maxDepth: 100 },
         { id: "worker-1", type: "worker", cores: 1, serviceTime: { kind: "constant", ms: 1 } },
         { id: "payments", type: "external_service", responseTime: { kind: "constant", ms: 1 } },
       ],
       edges: [
+        { from: "db", to: "db-copy" },
         { from: "api", to: "payments" },
         { from: "users", to: "api" },
         { from: "api", to: "cache" },
@@ -220,7 +229,7 @@ describe("annotations", () => {
     };
     const parsed = parseDesign(withData);
     if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
-    for (const id of ["cache", "db", "jobs", "payments"]) {
+    for (const id of ["cache", "db", "db-copy", "jobs", "payments"]) {
       store().setDesign(parsed.design);
       const copy = store().duplicateNode(id)!;
       const result = parseDesign(store().design);

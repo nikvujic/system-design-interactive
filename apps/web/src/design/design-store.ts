@@ -539,6 +539,8 @@ export const useDesignStore = create<DesignState>()(
             if (other?.type === "clients") continue;
             const oneEach = ["database", "cache", "queue", "external_service"].includes(original.type);
             if (oneEach && (other?.type === "server" || other?.type === "worker")) continue;
+            // A copy of a database has one source, which stays the original.
+            if (original.type === "database" && other?.type === "database" && edge.from === id) continue;
             const copied =
               edge.to === id
                 ? { from: edge.from, to: copyId }
