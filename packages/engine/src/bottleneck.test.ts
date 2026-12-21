@@ -175,4 +175,30 @@ describe("findBottleneck", () => {
       rejected: 300,
     });
   });
+
+  it("names a stream that ends the run behind, though its readers have room", () => {
+    // 300 events a second into one partition that gets through about 100: unread events pile up while
+    // the reader's other cores wait.
+    const stream = design({
+      schemaVersion: 2,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: 300, writeShare: 0 },
+        {
+          id: "api",
+          type: "server",
+          cores: 8,
+          queueCapacity: 100,
+          serviceTime: { kind: "constant", ms: 0.1 },
+        },
+        { id: "events", type: "stream", partitions: 1 },
+        { id: "reader", type: "worker", cores: 4, serviceTime: { kind: "constant", ms: 10 } },
+      ],
+      edges: [
+        { from: "users", to: "api" },
+        { from: "api", to: "events" },
+        { from: "events", to: "reader" },
+      ],
+    });
+    expect(findBottleneck(run(stream))).toMatchObject({ nodeId: "events", kind: "behind" });
+  });
 });
