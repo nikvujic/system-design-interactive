@@ -71,8 +71,9 @@ mechanics), each with validation tests. A CDN, object storage and an API gateway
 simulated too, with a simple network round trip between users and the data center
 ([ADR 0004](adr/0004-cdn-object-storage-and-network-round-trips.md)), and so are external services that servers
 and workers call ([ADR 0006](adr/0006-external-services-and-requests-in-progress.md)), including outages of
-them ([ADR 0008](adr/0008-circuit-breakers-and-optional-calls.md)), the first of the Phase 4 failure events. Other components, such as DNS or a
-search index, can be drawn as planned components for sketching a system, but are not simulated yet.
+them ([ADR 0008](adr/0008-circuit-breakers-and-optional-calls.md)), the first of the Phase 4 failure events. Other components, such as a search
+index or logging, can be drawn as planned components for sketching a system, but are not simulated. (DNS was
+first one of them and is simulated since Phase 4.)
 
 ---
 

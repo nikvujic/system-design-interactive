@@ -199,7 +199,9 @@ database, one cache, one queue and one external service. A server can crash, in 
 Crash it button in the inspector: the requests inside it are lost and it refuses new ones until it is back. Boot
 time is not modeled; a server is back the moment its outage ends. A server can also be slowed, in a scenario or
 with the Slow it down button (ten times as long for each request): it keeps answering, so health checks pass,
-which is how a slow server differs from a crashed one ([ADR 0012](adr/0012-slow-downs.md)).
+which is how a slow server differs from a crashed one ([ADR 0012](adr/0012-slow-downs.md)). Outlier detection on
+its load balancer can still take it out once its full queue turns requests away
+([ADR 0018](adr/0018-outlier-detection.md)).
 
 ### Server Group (Auto Scaling Group)
 A server with `replicas` plus scaling policy: target CPU %, min/max instances, cooldown, boot time. Teaches scaling lag.

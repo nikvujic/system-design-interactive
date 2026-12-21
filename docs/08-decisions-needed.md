@@ -29,7 +29,7 @@ architecture decision records under `docs/adr/` when the repository is ready for
 - **Engine model:** discrete-event simulation, as proposed in [Simulation Engine](02-simulation-engine.md). The
   editor was built after the validation suite (M/M/1, M/M/c and Little's law within tolerance) passed.
 - **Benchmark target:** a three-node design at 5,000 requests a second simulates 60 seconds in under 2 seconds of
-  wall time; the benchmark runs with `pnpm bench`.
+  wall time; the benchmark runs with `pnpm bench` and takes about 90 ms for that design on a development machine.
 - **Calibration:** component defaults are labelled as initial estimates in the
   [Component catalog](03-component-catalog.md). None is presented as measured.
 - **Server resource model:** cores, a bounded queue, and connection or in-progress limits where a component needs

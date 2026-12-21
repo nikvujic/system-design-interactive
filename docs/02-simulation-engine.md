@@ -350,8 +350,8 @@ Also model: TTL expiry, cold start (empty cache after restart → **thundering h
 requested and how skewed their popularity is (a Zipf distribution); all clients share the same items. Cache size
 is a number of items rather than gigabytes, because items have no size yet. The cache starts empty in every run,
 so the cold start is visible. A write removes its item from the cache (invalidation); writes pick items with the
-same popularity as reads, so the most-read items are also changed most often. TTL is not modeled, and a read that
-misses while a write to the same item is in progress can store the old data; stale reads are not measured yet.
+same popularity as reads, so the most-read items are also changed most often. A read that misses while a write to
+the same item is in progress can store the old data; stale reads from a cache are not measured.
 
 A time to live (`ttlSeconds`) makes stored items expire; storing an item again starts a new time to live, reading
 it does not. When a popular item expires and its database query is slow, every request for it misses until the
