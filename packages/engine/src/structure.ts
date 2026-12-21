@@ -11,7 +11,13 @@ const TUNABLE: Record<Node["type"], readonly string[]> = {
     "networkRoundTripMs",
     "timeoutMs",
   ],
-  load_balancer: ["healthCheckIntervalMs", "unhealthyAfter", "dnsWeight"],
+  load_balancer: [
+    "healthCheckIntervalMs",
+    "unhealthyAfter",
+    "ejectAfterErrors",
+    "ejectForSeconds",
+    "dnsWeight",
+  ],
   dns: ["healthCheckIntervalMs", "unhealthyAfter", "ttlSeconds"],
   server: ["cores", "queueCapacity", "maxInProgress", "serviceTime", "dnsWeight"],
   server_group: [

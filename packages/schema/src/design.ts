@@ -400,6 +400,35 @@ export const LoadBalancerNodeSchema = z.object({
           "How many health checks in a row a server must fail before the load balancer stops sending to it. One is quickest, but a single slow answer would then take a healthy server out. Only matters with health checks.",
       }),
     ),
+  /** Errors in a row from a target before it is taken out for a while (outlier detection); 0 never. */
+  ejectAfterErrors: z
+    .number()
+    .int()
+    .min(0)
+    .max(20)
+    .default(0)
+    .meta(
+      field({
+        title: "Out after errors in a row",
+        description:
+          "Outlier detection: the load balancer watches the answers to the requests it sends, and a target that answers this many with an error in a row gets no requests for a while. It needs no health checks, and it also catches a server that is up but failing, such as one so slow its queue is full. At most half the targets are out at once, so a fault further down that makes every server fail does not empty the rotation. 0: off.",
+      }),
+    ),
+  /** How long a target taken out by outlier detection stays out. */
+  ejectForSeconds: z
+    .number()
+    .int()
+    .min(1)
+    .max(300)
+    .default(10)
+    .meta(
+      field({
+        title: "Out for",
+        unit: "s",
+        description:
+          "How long a target taken out for errors gets no requests. Then it gets its share again, and goes out again if it is still failing. Only matters when errors take targets out.",
+      }),
+    ),
   location: RegionLocation,
   dnsWeight: DnsWeight,
 });

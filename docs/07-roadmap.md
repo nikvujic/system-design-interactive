@@ -111,7 +111,8 @@ Only needed for a hosted version with accounts, which is not planned. The app wo
 - Chaos events and failure scenarios. Built so far: crashes of servers, outages of external services and of
   databases, region outages as crashes of every server in a region, and slow-downs ([ADR 0012](adr/0012-slow-downs.md)).
 - Reliability mechanics: retries, circuit breakers, health checks. Server crashes and load balancer health checks
-  are built ([ADR 0009](adr/0009-server-crashes-and-health-checks.md)), with a lesson and problem 27.
+  are built ([ADR 0009](adr/0009-server-crashes-and-health-checks.md)), with a lesson and problem 27, and so is
+  outlier detection, which takes out a server that keeps failing ([ADR 0018](adr/0018-outlier-detection.md)).
 - Traces + waterfall view. A first version is built: sampled request traces in live runs and a waterfall of
   the slowest, a typical or a failed recent request in the charts drawer.
 - First case-study tracks (URL shortener, Rate limiter).

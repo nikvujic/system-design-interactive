@@ -161,6 +161,11 @@ export const GLOSSARY = {
     definition:
       "A small request a load balancer sends to each server every few seconds. A server that fails several in a row gets no more traffic until it passes one again.",
   },
+  outlierDetection: {
+    term: "Outlier detection",
+    definition:
+      "A load balancer taking a server out of rotation for a while after it answers several requests in a row with an error. It watches real traffic instead of sending checks, so it also catches servers that are up but failing.",
+  },
   redundancy: {
     term: "Redundancy",
     definition:

@@ -132,6 +132,7 @@ may not keep included) and files kept. These starting values are initial estimat
 | Layer | L7 | L4 / L7 (L7 adds ~0.5-1 ms but enables path routing) |
 | Algorithm | Round robin | Round robin, least connections, random, **power of two choices**, consistent hash (sticky) |
 | Health check interval / threshold | off / 2 failures | Determines how long a dead backend keeps getting traffic |
+| Outlier detection: errors in a row / time out | off / 10 s | Takes out a backend that is up but failing |
 | Capacity | very high (tier-dependent) | LBs rarely bottleneck, but they can |
 
 Teaching note: least-connections vs round robin matters a lot when backends are **heterogeneous** or
@@ -153,6 +154,12 @@ answering 503 does. Without health checks a crashed server keeps its turn, and l
 than its share, because it fails requests at once and so never has any in progress. Checks cost no capacity and
 are not shown as traffic. Live metrics: the targets out of rotation, and requests refused per second
 ([ADR 0009](adr/0009-server-crashes-and-health-checks.md)).
+
+Outlier detection (`ejectAfterErrors`, default 0 for off, and `ejectForSeconds`, default 10) watches the answers
+to the requests the load balancer sends. A target that answers `ejectAfterErrors` of them in a row with an error is
+out of rotation for `ejectForSeconds`, then gets its share again. It needs no health checks and also catches a
+server that is up but failing, such as a slowed one whose queue is full. At most half the targets are out for
+errors at once, so a lone target is never taken out ([ADR 0018](adr/0018-outlier-detection.md)).
 
 ### API Gateway
 LB plus **rate limiting** (token bucket per client / global), auth cost (CPU per request), request routing by operation.

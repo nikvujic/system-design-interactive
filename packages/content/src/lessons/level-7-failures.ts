@@ -176,7 +176,7 @@ The budget turns reliability into a decision. While budget is left, the team shi
     title: "When a server crashes",
     level: 7,
     summary:
-      "Why two servers are not safe until the load balancer notices a crash, how health checks find one, and why the servers left need room for the load.",
+      "Why two servers are not safe until the load balancer notices a crash, how health checks find one, how outlier detection catches a server that is slow, and why the servers left need room for the load.",
     concepts: ["redundancy", "health-checks", "load-balancing"],
     unlockedComponents: [],
     startingDesign: crashPair(),
@@ -326,6 +326,51 @@ The budget turns reliability into a decision. While budget is left, the team shi
           },
           feedback: `No errors. api-1's requests stay open ten times longer, so it always has more in progress, and least connections sends it only what it can finish, about 150 a second; api-2 takes the rest. The counting that made a crashed server look free makes a slow one look busy. Real load balancers add outlier detection for this: taking out servers whose answers are slow or failing, not only the ones that stop answering.`,
           example: crashPair("least_connections", 1000),
+        },
+      },
+      {
+        title: "Out for its errors",
+        body: `[[outlierDetection|Outlier detection]] is the other answer. The load balancer watches the answers to the requests it sends anyway, and a server that answers several in a row with an error is taken out of rotation for a while. No extra check requests are needed, and it catches servers that are up but failing.`,
+        task: {
+          instruction:
+            'Select the load balancer, set its algorithm back to round robin and set "Out after errors in a row" to 5. Slow api-1 again if it is back to normal.',
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "load_balancer", field: "algorithm", equals: "round_robin" },
+              { kind: "setting", type: "load_balancer", field: "ejectAfterErrors", atLeast: 1, atMost: 10 },
+              { kind: "outage", node: "api-1", slow: true },
+              { kind: "metric", metric: "errorRate", below: 0.01 },
+            ],
+          },
+          feedback: `Within a moment of its queue filling, api-1 turns away five requests in a row and goes out of rotation for 10 seconds. Then it gets its turn again, fills up and goes out again. About one request in 1,500 fails, and p99 is around 17 ms, lower than least connections managed, because the slow server gets almost nothing. The count has to be "in a row": api-1 still finishes some requests between its errors, and with 20 needed, its successes keep resetting the count, so it stays in and a third of its requests fail.`,
+          example: crashPair("round_robin", 1000, 5),
+        },
+      },
+      {
+        title: "Never all of them",
+        body: `The load balancer here never takes out more than half of its servers for errors, whatever they answer.`,
+        question: {
+          prompt: "Why stop at half, when the other servers are failing too?",
+          options: [
+            {
+              text: "When every server fails, the fault is usually further down, such as a database that is down. Taking them all out would not fix that, and would leave nothing to serve once it is back.",
+              correct: true,
+              explanation:
+                "Outlier detection assumes one bad server among good ones. If they all fail together, the servers are not the problem. Real load balancers have the same kind of limit, often a percentage of the hosts.",
+            },
+            {
+              text: "So the load balancer can save money on the servers it keeps.",
+              correct: false,
+              explanation: "Servers taken out of rotation still run and still cost the same.",
+            },
+            {
+              text: "Because half of the servers is enough to carry all the traffic.",
+              correct: false,
+              explanation:
+                "Not always: that depends on how much room the servers have. The limit is about faults further down, not capacity.",
+            },
+          ],
         },
       },
     ],

@@ -66,6 +66,7 @@ Plain-language definitions of the concepts used in these docs. Many of these wil
 - **Availability zone**: an isolated datacenter within a region. Spreading across AZs survives a datacenter outage.
 - **Failover**: switching to a backup when the primary fails. Takes time, and may lose recent data.
 - **Health check**: the LB periodically pings servers and stops sending traffic to unhealthy ones.
+- **Outlier detection**: the LB watches the answers to real requests and takes a server out of rotation for a while after several errors in a row; at most half the servers are out at once.
 - **Timeout**: give up waiting after X ms. Without timeouts, slow dependencies hold your resources forever.
 - **Retry with exponential backoff + jitter**: retry after 100 ms, 200 ms, 400 ms... with randomness, so clients don't retry in sync.
 - **Retry storm**: everyone retries a struggling service at once, multiplying its load and keeping it down.

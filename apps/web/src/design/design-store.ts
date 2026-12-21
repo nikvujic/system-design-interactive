@@ -41,6 +41,8 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     algorithm: "round_robin",
     healthCheckIntervalMs: 0,
     unhealthyAfter: 2,
+    ejectAfterErrors: 0,
+    ejectForSeconds: 10,
     location: "none",
     dnsWeight: 1,
   }),

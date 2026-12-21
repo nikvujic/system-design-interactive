@@ -1016,12 +1016,18 @@ export function buildDesign(
         const outgoing = edgesFrom(node.id);
         const targets = outgoing.map((index) => design.edges[index]!.to);
         let next = 0;
-        // With health checks: failed checks in a row for each target, and whether it gets requests.
+        // With health checks: failed checks in a row for each target, and whether it passes them.
         const failedChecks = outgoing.map(() => 0);
-        const inRotation = outgoing.map(() => true);
+        const passing = outgoing.map(() => true);
+        // With outlier detection: errors in a row from each target, and whether it is out for them.
+        // `ejections` counts each target's times out, so a return planned for an earlier one is ignored.
+        const errorsInRow = outgoing.map(() => 0);
+        const ejected = outgoing.map(() => false);
+        const ejections = outgoing.map(() => 0);
+        const inRotation = (i: number) => passing[i]! && !ejected[i];
         const state = {
           refused: 0,
-          outOfRotation: () => targets.filter((_, i) => !inRotation[i]),
+          outOfRotation: () => targets.filter((_, i) => !inRotation(i)),
         };
         balancers.set(node.id, state);
         let current = node;
@@ -1032,10 +1038,10 @@ export function buildDesign(
             // Only servers crash; a load balancer behind this one always answers.
             if (servers.get(targets[i]!)?.isDown) {
               failedChecks[i]!++;
-              if (failedChecks[i]! >= current.unhealthyAfter) inRotation[i] = false;
+              if (failedChecks[i]! >= current.unhealthyAfter) passing[i] = false;
             } else {
               failedChecks[i] = 0;
-              inRotation[i] = true;
+              passing[i] = true;
             }
           }
         };
@@ -1044,7 +1050,7 @@ export function buildDesign(
           const round = ++rounds;
           if (current.healthCheckIntervalMs === 0) {
             failedChecks.fill(0);
-            inRotation.fill(true);
+            passing.fill(true);
             return;
           }
           const interval = ms(current.healthCheckIntervalMs);
@@ -1056,11 +1062,48 @@ export function buildDesign(
           sim.schedule(interval, tick);
         };
         startChecks();
+        // At most half the targets are out for errors at once: when a fault further down makes every
+        // target fail, emptying the rotation would only turn its errors into the load balancer's own.
+        const mostOut = Math.floor(targets.length / 2);
+        /** Counts the answer to a request sent to target `i`, taking the target out after too many errors. */
+        const watch = (i: number, outcome: Outcome) => {
+          if (current.ejectAfterErrors === 0) return;
+          if (outcome === "ok") {
+            errorsInRow[i] = 0;
+            return;
+          }
+          errorsInRow[i]!++;
+          if (ejected[i] || errorsInRow[i]! < current.ejectAfterErrors) return;
+          if (ejected.filter(Boolean).length >= mostOut) return;
+          ejected[i] = true;
+          const ejection = ++ejections[i]!;
+          sim.schedule(seconds(current.ejectForSeconds), () => {
+            if (ejection !== ejections[i]) return;
+            ejected[i] = false;
+            errorsInRow[i] = 0;
+          });
+        };
+        /** Sends a request to target `i`, watching its answer when outlier detection is on. */
+        const sendTo = (i: number, request: SimRequest) => {
+          if (current.ejectAfterErrors > 0) {
+            request.whenFinished ??= [];
+            request.whenFinished.push((outcome) => watch(i, outcome));
+          }
+          deliver(outgoing[i]!, request);
+        };
         retune.set(node.id, (n) => {
           if (n.type !== "load_balancer") return;
           const restart = n.healthCheckIntervalMs !== current.healthCheckIntervalMs;
           current = n;
           if (restart) startChecks();
+          // Turning outlier detection off puts every target taken out by it back.
+          if (n.ejectAfterErrors === 0) {
+            for (let i = 0; i < targets.length; i++) {
+              if (ejected[i]) ejections[i]!++;
+            }
+            ejected.fill(false);
+            errorsInRow.fill(0);
+          }
         });
         /** Without a target in rotation, the load balancer answers the request with an error itself. */
         const refuse = (request: SimRequest) => {
@@ -1077,7 +1120,7 @@ export function buildDesign(
             let pick = -1;
             for (let k = 0; k < outgoing.length; k++) {
               const i = (next + k) % outgoing.length;
-              if (inRotation[i] && (pick === -1 || inProgress[i]! < inProgress[pick]!)) pick = i;
+              if (inRotation(i) && (pick === -1 || inProgress[i]! < inProgress[pick]!)) pick = i;
             }
             if (pick === -1) {
               refuse(request);
@@ -1089,7 +1132,7 @@ export function buildDesign(
             request.whenFinished.push(() => {
               inProgress[pick]!--;
             });
-            deliver(outgoing[pick]!, request);
+            sendTo(pick, request);
           });
           break;
         }
@@ -1097,9 +1140,9 @@ export function buildDesign(
           // The next target in turn that is in rotation.
           for (let k = 0; k < outgoing.length; k++) {
             const i = (next + k) % outgoing.length;
-            if (!inRotation[i]) continue;
+            if (!inRotation(i)) continue;
             next = (i + 1) % outgoing.length;
-            deliver(outgoing[i]!, request);
+            sendTo(i, request);
             return;
           }
           refuse(request);

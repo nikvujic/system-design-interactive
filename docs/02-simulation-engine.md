@@ -273,6 +273,7 @@ These are what make the product feel professional rather than a toy. Each one is
 | **Retry budget** | Outbound calls | The fix for retry storms |
 | **Circuit breaker** | Outbound calls | Fail fast, let a dependency recover |
 | **Health checks** | Load balancer | Dead nodes keep receiving traffic until they're detected (detection delay!) |
+| **Outlier detection** | Load balancer | A node that is up but failing is taken out without any checks; never more than half |
 | **Rate limiting** (token bucket) | API gateway, LB | Protecting the system vs. rejecting users |
 | **Load shedding** | Server accept queue | Better to serve 80% fast than 100% never |
 | **Autoscaling** | Server groups | Scaling **lag** (new instances take 60-180 s to boot): why you scale before the spike |

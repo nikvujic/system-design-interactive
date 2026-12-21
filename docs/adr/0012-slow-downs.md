@@ -20,7 +20,7 @@ They are harder to handle, because the component still answers its health checks
   disk that becomes slow.
 - **Health checks still pass.** A slowed server answers, so a load balancer keeps it in rotation; least connections
   sends it less because its requests stay open longer. Outlier detection, which takes out servers whose answers are
-  slow, is not modeled.
+  failing, came later ([ADR 0018](0018-outlier-detection.md)).
 - **In the app, Slow it down makes a component ten times slower,** one fixed factor that is large enough to see.
 
 ## Consequences

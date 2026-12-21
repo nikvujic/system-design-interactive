@@ -50,6 +50,8 @@ describe("quickSetting", () => {
         algorithm: "round_robin",
         healthCheckIntervalMs: 0,
         unhealthyAfter: 2,
+        ejectAfterErrors: 0,
+        ejectForSeconds: 10,
         location: "none",
         dnsWeight: 1,
       }),

@@ -267,12 +267,15 @@ export const balanced = (rate: number, servers: object[], algorithm?: "round_rob
 export const crashPair = (
   algorithm: "round_robin" | "least_connections" = "round_robin",
   healthCheckIntervalMs = 0,
+  ejectAfterErrors = 0,
 ) => {
   const pair = balanced(1200, [server("api-1", 4), server("api-2", 4)], algorithm);
   return {
     ...pair,
     nodes: pair.nodes.map((node) =>
-      (node as { type: string }).type === "load_balancer" ? { ...node, healthCheckIntervalMs } : node,
+      (node as { type: string }).type === "load_balancer"
+        ? { ...node, healthCheckIntervalMs, ejectAfterErrors }
+        : node,
     ),
   };
 };
