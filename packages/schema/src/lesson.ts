@@ -53,7 +53,8 @@ export type Condition =
         | "retriesPerSecond"
         | "serversRunning"
         | "serversStarting"
-        | "completedPerSecond";
+        | "completedPerSecond"
+        | "instancesWarm";
       above?: number;
       below?: number;
     }
@@ -110,6 +111,7 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
         "serversRunning",
         "serversStarting",
         "completedPerSecond",
+        "instancesWarm",
       ]),
       ...Bounds,
     }),

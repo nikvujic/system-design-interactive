@@ -17,7 +17,7 @@ simulation** to see whether the design meets its targets: latency, error rate, a
 - **Failures:** crash servers, take databases and external services down, slow components down, and watch health
   checks, outlier detection, circuit breakers, retries, DNS failover and database copies that take over respond.
 - **Regions:** place users and regions on continents, and route users by failover, nearest region or weight.
-- **Lessons:** seventy-two interactive lessons, twenty-seven of them case studies, teach system design step by
+- **Lessons:** seventy-three interactive lessons, twenty-seven of them case studies, teach system design step by
   step, with tasks the app detects on the canvas.
 - **Problems:** thirty-two Foundations problems, three of them in three phases, each checked in the browser
   against hidden scenarios and several seeds, with a report on what held the design back.

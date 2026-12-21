@@ -920,3 +920,18 @@ export const zonedPair = (api2Zone: "a" | "b") => {
     }),
   };
 };
+
+/** Clients sending straight to a serverless function whose work takes about 20 ms, with these settings. */
+export const functionApi = (rate: number, settings: object = {}) =>
+  design(
+    [
+      { ...clients(rate), writeShare: 0 },
+      {
+        id: "api",
+        type: "function" as const,
+        serviceTime: { kind: "lognormal" as const, medianMs: 20, p99Ms: 80 },
+        ...settings,
+      },
+    ],
+    [edge("users", "api")],
+  );

@@ -226,7 +226,11 @@ export function MetricTiles({
         metric="cost"
         value={`$${number(cost)}`}
         unit="/mo"
-        note="machines only"
+        note={
+          design.nodes.some((node) => node.type === "function")
+            ? "machines and function use"
+            : "machines only"
+        }
         target={targetFor("monthlyCost", cost)}
       />
     </section>

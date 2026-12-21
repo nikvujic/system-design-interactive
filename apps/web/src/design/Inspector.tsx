@@ -62,10 +62,7 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
       ];
     case "function":
       return [
-        [
-          "Instances",
-          `${m.instancesBusy ?? 0} busy · ${m.instancesWarm ?? 0} idle and warm (of ${node.maxConcurrency} at most)`,
-        ],
+        ["Instances", `${m.instancesBusy ?? 0} busy · ${m.instancesWarm ?? 0} warm`],
         ["Served", perSecond(m.completedPerSecond)],
         ["Cold starts", perSecond(m.coldStartsPerSecond)],
         ["Throttled", perSecond(m.rejectedPerSecond)],

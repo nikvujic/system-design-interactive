@@ -23,6 +23,7 @@ export interface LessonMetrics {
     serversRunning?: number;
     serversStarting?: number;
     completedPerSecond?: number;
+    instancesWarm?: number;
     down?: boolean;
     slowerBy?: number;
   }[];

@@ -161,6 +161,26 @@ export const GLOSSARY = {
     definition:
       "A small request a load balancer sends to each server every few seconds. A server that fails several in a row gets no more traffic until it passes one again.",
   },
+  serverless: {
+    term: "Serverless function",
+    definition:
+      "Code a cloud provider runs for you, one instance per request, starting instances when needed and billing per request and per second of run time. There are no servers to size, but cold starts, a concurrency limit and a price that grows with traffic.",
+  },
+  coldStart: {
+    term: "Cold start",
+    definition:
+      "The wait while a new function instance starts, loading its code before it can run a request. Only requests that find no idle warm instance pay it.",
+  },
+  provisionedConcurrency: {
+    term: "Provisioned concurrency",
+    definition:
+      "Function instances kept warm all the time, so a sudden rise starts on them without cold starts. They are paid for whether they run anything or not.",
+  },
+  throttling: {
+    term: "Throttling",
+    definition:
+      "Refusing requests beyond a limit at once, rather than letting them wait, such as a function past its limit on instances.",
+  },
   availabilityZone: {
     term: "Availability zone",
     definition:

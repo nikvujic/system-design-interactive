@@ -299,7 +299,7 @@ function FunctionNode({ data, id }: Props) {
     <Card
       node={node}
       place={data.place}
-      detail={`up to ${node.maxConcurrency.toLocaleString("en-US")} · cold start ${node.coldStartMs} ms`}
+      detail={`${node.coldStartMs} ms cold start`}
       heat={throttled ? "saturated" : heat(busy / node.maxConcurrency)}
       trouble={throttled ? "Throttled" : undefined}
       inputs
@@ -312,7 +312,7 @@ function FunctionNode({ data, id }: Props) {
       />
       <Figures
         left={`${busy} busy · ${m?.instancesWarm ?? 0} warm`}
-        right={`${perSecond(m?.coldStartsPerSecond)} cold starts`}
+        right={`${perSecond(m?.coldStartsPerSecond)} cold`}
         rightBad={(m?.coldStartsPerSecond ?? 0) > 0}
       />
     </Card>
