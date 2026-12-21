@@ -327,6 +327,21 @@ export const twoRegions = (ttlSeconds: number) => {
   );
 };
 
+/** Users 40 ms away, a roomy server, and a database of 2 cores at about 90% busy. */
+export const busyDatabaseFarUsers = () =>
+  design(
+    [
+      { ...clients(1500), writeShare: 0, networkRoundTripMs: 40 },
+      server("api", 8),
+      {
+        ...database(2),
+        maxConnections: 200,
+        readTime: { kind: "lognormal", medianMs: 1, p99Ms: 4 },
+      },
+    ],
+    [edge("users", "api"), edge("api", "db")],
+  );
+
 export const cache = (capacityItems: number) => ({
   id: "cache",
   type: "cache" as const,

@@ -1,5 +1,6 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
 import {
+  busyDatabaseFarUsers,
   crashPair,
   design,
   gatewayInFront,
@@ -1200,6 +1201,44 @@ Each backend is slow only 1% of the time: its [[p99]]. Drag the slider in the di
               correct: false,
               explanation:
                 "One slow request among millions is noise. Alerts look at rates and percentiles over a window.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Follow one request",
+        body: `A trace follows one request through the system and shows where its time went. The app traces a few requests a second. Here, users are 40 ms away from a server that reads from a busy database.`,
+        design: busyDatabaseFarUsers(),
+        task: {
+          instruction:
+            "Press play. Open Charts at the bottom and choose Requests. Compare the typical request with the slowest one.",
+          done: { kind: "runFor", seconds: 10 },
+          feedback: `A typical request takes about 45 ms, 40 of them the users' network round trip, drawn as two halves at the ends. The slowest takes 55 to 75 ms: the same 40 ms of network, and then up to half as much again waiting for a core in the database, which is about 90% busy.`,
+        },
+      },
+      {
+        title: "Where to look",
+        body: `The tail is made of the requests that were unlucky somewhere. The trace shows where.`,
+        question: {
+          prompt: "What would make the slowest requests here faster?",
+          options: [
+            {
+              text: "More database cores, or a cache in front of it: the slow ones waited for a free database core.",
+              correct: true,
+              explanation:
+                "At about 90% busy, a free core is often a wait away, and the unlucky requests wait longest. Less load on the database shortens exactly that wait.",
+            },
+            {
+              text: "More servers: the requests are slow because of the server.",
+              correct: false,
+              explanation:
+                "The server's own work is a few milliseconds. The waiting happens in the database, which more servers would only call more.",
+            },
+            {
+              text: "Moving the servers closer to the users.",
+              correct: false,
+              explanation:
+                "That takes the same 40 ms off every request, fast and slow alike. It helps, but the gap between typical and slowest stays.",
             },
           ],
         },
