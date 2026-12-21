@@ -112,7 +112,7 @@ export function App() {
   // The simulation runs the design while it is valid, and restarts only when something it
   // simulates changes; moving a node or changing traffic does not restart it.
   const { runnable, problems, rates } = useCheckedDesign(design);
-  const simulation = useSimulation(runnable, rates);
+  const simulation = useSimulation(runnable, rates, loads);
   // While a lesson or problem is being chosen, the design behind the list is only a backdrop: its run
   // pauses and its controls are off, and going back to it carries on where it was. Opening something else
   // directly, as the links between lessons and problems do, pauses too: pressing play is often the first task.

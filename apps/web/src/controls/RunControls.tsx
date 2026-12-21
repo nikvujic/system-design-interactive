@@ -87,7 +87,8 @@ export function RunDock({
   onRateChange: (node: ClientsNode, requestsPerSecond: number) => void;
 }) {
   const { speed } = simulation;
-  const time = simulation.metrics?.timeSeconds ?? 0;
+  // After an edit that started a new run, the clock carries on as the charts do.
+  const time = (simulation.metrics?.timeSeconds ?? 0) + simulation.history.carriedSeconds;
 
   return (
     <div className="dock" role="toolbar" aria-label="Run">
@@ -147,7 +148,10 @@ export function RunDock({
         </span>
       )}
       <span className="divider-v" />
-      <div className="clock" title="Simulated time since the run started">
+      <div
+        className="clock"
+        title="Simulated time since the run started, carried on through changes to the components"
+      >
         <span>
           <b>{simClock(time)}</b> sim time
         </span>

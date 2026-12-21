@@ -95,6 +95,7 @@ export function TimeChart({
           })),
         ],
         cursor: { y: false, points: { size: 8 } },
+        hooks: { draw: [(u) => drawChanges(u, history.current().changes, axis.stroke)] },
       };
       chart = new uPlot(opts, data(history.current(), lines), target);
     };
@@ -150,4 +151,23 @@ function latest(values: ArrayLike<number | null | undefined> | undefined): numbe
 
 function data(columns: HistoryColumns, lines: ChartSeries[]): uPlot.AlignedData {
   return [columns.time, ...lines.map((line) => line.values)];
+}
+
+/** A dashed line at each time a change to the design started a new run. */
+function drawChanges(u: uPlot, changes: number[], color: string) {
+  if (changes.length === 0) return;
+  const { ctx } = u;
+  const { top, height } = u.bbox;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = devicePixelRatio;
+  ctx.setLineDash([4 * devicePixelRatio, 4 * devicePixelRatio]);
+  for (const change of changes) {
+    const x = Math.round(u.valToPos(change, "x", true));
+    ctx.beginPath();
+    ctx.moveTo(x, top);
+    ctx.lineTo(x, top + height);
+    ctx.stroke();
+  }
+  ctx.restore();
 }

@@ -44,7 +44,8 @@ export interface SimulationState {
  * applied to the running simulation, which keeps its time, queues and caches. A design with a
  * different structure (components or connections added or removed, or settings that decide how the
  * simulation is built, such as shards) starts a new run from time 0; if the previous run was playing,
- * the new one plays too, at the same speed. With no design (one that cannot run), there is no worker
+ * the new one plays too, at the same speed. After an edit, the charts carry on from the old run, with
+ * the change marked; a newly loaded design (`loads` counts them) starts them again. With no design (one that cannot run), there is no worker
  * and no metrics.
  *
  * `rates` are the clients' request rates by node id. They are applied to the running simulation
@@ -53,6 +54,7 @@ export interface SimulationState {
 export function useSimulation(
   design: Design | undefined,
   rates: Record<string, number>,
+  loads = 0,
   seed = 1,
 ): SimulationState {
   const worker = useRef<Worker | undefined>(undefined);
@@ -78,13 +80,19 @@ export function useSimulation(
   latestDesign.current = design;
   /** The design the worker is running, to tell a settings change from the one it already has. */
   const running = useRef<Design | undefined>(undefined);
+  // An edit that changes the structure carries the charts on; a design loaded in its place starts them again.
+  const latestLoads = useRef(loads);
+  latestLoads.current = loads;
+  const runLoads = useRef<number | undefined>(undefined);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a run is rebuilt when its structure changes; settings changes are sent to it below.
   useEffect(() => {
     const design = latestDesign.current;
     running.current = design;
     live.set(undefined, false);
-    history.clear();
+    if (design && runLoads.current === latestLoads.current) history.continueAfterChange();
+    else history.clear();
+    runLoads.current = design ? latestLoads.current : undefined;
     traces.clear();
     setMetrics(undefined);
     setPlaying(false);

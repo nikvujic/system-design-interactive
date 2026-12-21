@@ -117,6 +117,9 @@ Only needed for a hosted version with accounts, which is not planned. The app wo
   the slowest, a typical or a failed recent request in the charts drawer.
 - First case-study tracks (URL shortener, Rate limiter).
 - Live editing of components during runs (adding servers, resizing caches). Traffic changes arrive in Phase 1.
+  Settings, such as cores, a cache's size or a load balancer's health checks, change in the running simulation.
+  Adding or removing components starts a new run with empty queues, and the charts and clock carry on across
+  it with the change marked.
 
 ## Phase 5: Scale & community (later)
 

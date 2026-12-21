@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Icon } from "../ui/Icon";
 import type { MetricsHistory } from "./metrics-history";
 import { TimeChart } from "./TimeChart";
@@ -20,6 +20,7 @@ type ChartName = (typeof CHARTS)[number];
 export function ChartsDrawer({ history, traces }: { history: MetricsHistory; traces: RecentTraces }) {
   const [open, setOpen] = useState(false);
   const [chart, setChart] = useState<ChartName>("Latency");
+  const changed = useSyncExternalStore(history.subscribe, () => history.current().changes.length > 0);
 
   return (
     <section aria-label="Charts">
@@ -88,6 +89,12 @@ export function ChartsDrawer({ history, traces }: { history: MetricsHistory; tra
             />
           )}
           {chart === "Requests" && <RequestWaterfall traces={traces} />}
+          {chart !== "Requests" && changed && (
+            <p className="muted" style={{ margin: "var(--space-2) 0 0", fontSize: 12 }}>
+              Dashed line: a component or connection changed there, so the run started again from that point
+              with empty queues and caches. Settings changes apply without starting again.
+            </p>
+          )}
         </div>
       )}
     </section>

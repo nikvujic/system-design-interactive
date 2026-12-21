@@ -13,6 +13,8 @@ export interface HistoryColumns {
   rejectedPerSecond: Column;
   /** Share of busy cores per server, database or cache, from 0 to 1, in the order they first appeared. */
   utilization: { id: string; values: Column }[];
+  /** Times at which a change to the design started a new run that the history carries on with. */
+  changes: number[];
 }
 
 /** Samples kept per run. At one sample a second of real time this is ten minutes. */
@@ -29,21 +31,29 @@ export const HISTORY_SAMPLES = 600;
 export class MetricsHistory {
   private columns: HistoryColumns = emptyColumns();
   private readonly listeners = new Set<() => void>();
+  /** Added to the times of the current run, which carries on after earlier ones. */
+  private offset = 0;
 
   constructor(private readonly limit = HISTORY_SAMPLES) {}
 
   /**
    * Adds a sample. An update for the same simulated time as the last one (sent when pausing)
-   * replaces it; an earlier time means a new run, which starts the history again.
+   * replaces it; an earlier time means a new run, which starts the history again unless it was told
+   * to carry on (`continueAfterChange`).
    */
   add(metrics: LiveMetrics): void {
+    // A run carried on from has its last sample at the new run's time 0, when nothing is measured yet.
+    if (this.offset > 0 && metrics.timeSeconds === 0) return;
+    const timeSeconds = metrics.timeSeconds + this.offset;
     const { time } = this.columns;
     const last = time.at(-1);
-    if (last !== undefined && metrics.timeSeconds < last) this.columns = emptyColumns();
-    else if (last !== undefined && metrics.timeSeconds === last) this.drop(1);
+    if (last !== undefined && timeSeconds < last) {
+      this.columns = emptyColumns();
+      this.offset = 0;
+    } else if (last !== undefined && timeSeconds === last) this.drop(1);
 
     const c = this.columns;
-    c.time.push(metrics.timeSeconds);
+    c.time.push(timeSeconds);
     c.p50Ms.push(metrics.latency?.p50Ms ?? null);
     c.p99Ms.push(metrics.latency?.p99Ms ?? null);
     c.completedPerSecond.push(metrics.throughputPerSecond);
@@ -70,13 +80,34 @@ export class MetricsHistory {
       if (series.values.length < c.time.length) series.values.push(null);
     }
 
-    if (c.time.length > this.limit) this.drop(c.time.length - this.limit, "oldest");
+    if (c.time.length > this.limit) {
+      this.drop(c.time.length - this.limit, "oldest");
+      c.changes = c.changes.filter((change) => change >= c.time[0]!);
+    }
     this.notify();
   }
 
   clear(): void {
     this.columns = emptyColumns();
+    this.offset = 0;
     this.notify();
+  }
+
+  /**
+   * Keeps the samples so far when a change to the design starts a new run: the new run's samples come
+   * after them, and the moment of the change is kept in `changes`.
+   */
+  continueAfterChange(): void {
+    const last = this.columns.time.at(-1);
+    if (last === undefined) return;
+    this.offset = last;
+    this.columns.changes.push(last);
+    this.notify();
+  }
+
+  /** Seconds of earlier runs the current one carries on from, to add to its own time. */
+  get carriedSeconds(): number {
+    return this.offset;
   }
 
   /** The samples so far. The arrays are reused, so read them, do not keep them. */
@@ -118,5 +149,6 @@ function emptyColumns(): HistoryColumns {
     completedPerSecond: [],
     rejectedPerSecond: [],
     utilization: [],
+    changes: [],
   };
 }

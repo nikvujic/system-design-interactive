@@ -68,6 +68,46 @@ describe("useSimulation when the design is replaced", () => {
   });
 });
 
+describe("useSimulation's charts when the structure changes", () => {
+  const report = (timeSeconds: number) => ({
+    data: {
+      type: "metrics" as const,
+      metrics: {
+        timeSeconds,
+        windowSeconds: 5,
+        requests: { completed: 0, rejected: 0 },
+        throughputPerSecond: 0,
+        nodes: [],
+        edges: [],
+      } as unknown as Extract<FromWorker, { type: "metrics" }>["metrics"],
+      playing: true,
+      traces: [],
+    },
+  });
+  const start = () =>
+    renderHook(({ design, loads }) => useSimulation(design, NO_RATES, loads), {
+      initialProps: { design: twoServers, loads: 0 },
+    });
+
+  it("carry on from the old run after an edit, marking where the design changed", () => {
+    const { result, rerender } = start();
+    act(() => started().onmessage?.(report(4)));
+    rerender({ design: another, loads: 0 });
+    act(() => started().onmessage?.(report(1)));
+    expect(result.current.history.current().time).toEqual([4, 5]);
+    expect(result.current.history.current().changes).toEqual([4]);
+  });
+
+  it("start again for a design that was loaded", () => {
+    const { result, rerender } = start();
+    act(() => started().onmessage?.(report(4)));
+    rerender({ design: another, loads: 1 });
+    act(() => started().onmessage?.(report(1)));
+    expect(result.current.history.current().time).toEqual([1]);
+    expect(result.current.history.current().changes).toEqual([]);
+  });
+});
+
 describe("useSimulation with a service taken down", () => {
   const payments: Design = {
     ...twoServers,

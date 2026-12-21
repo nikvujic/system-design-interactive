@@ -117,8 +117,12 @@ red) with text labels. Delete buttons are red wherever they appear. Chart lines 
   simulation at the current simulated time: queues, cache contents and requests in flight stay, and the
   numbers move as a real system's would (`LiveRun.retune`). Adding or removing components or connections,
   or changing a setting that decides how the simulation is built (read replicas, shards, data items,
-  popularity, the load balancer's algorithm), starts a new run from time 0; if the previous run was
-  playing, the new one keeps playing at the same speed. Moving nodes changes nothing in the run.
+  popularity, the load balancer's algorithm), starts a new run with empty queues and caches; if the
+  previous run was playing, the new one keeps playing at the same speed. After such an edit the charts and
+  the clock carry on from the previous run, with a dashed line where the design changed, so the effect of
+  adding a server shows next to what came before; loading a design, a lesson step's or a problem's,
+  starts them again. Engine state is not carried over: a running simulation cannot gain or lose nodes,
+  because requests in flight and scheduled events refer to them. Moving nodes changes nothing in the run.
   Restart starts again paused, at normal speed, with the clients' current traffic.
 - **Traffic control during a run:** change a clients node's request rate while the simulation runs and
   watch queues, latency and errors respond. The traffic slider is the clients node's request rate: while

@@ -47,6 +47,57 @@ describe("MetricsHistory", () => {
     expect(history.current().time).toEqual([0]);
   });
 
+  it("carries on after a change to the design, with the new run's samples after the old ones", () => {
+    const history = new MetricsHistory();
+    history.add(sample(1));
+    history.add(sample(2));
+    history.continueAfterChange();
+    // The new run's first report, at its time 0, has nothing measured yet.
+    history.add({ ...sample(0), latency: undefined, throughputPerSecond: 0 });
+    history.add(sample(1, { "api-1": 0.2, "api-2": 0.2 }));
+    history.add(sample(2, { "api-1": 0.2, "api-2": 0.2 }));
+    const c = history.current();
+    expect(c.time).toEqual([1, 2, 3, 4]);
+    expect(c.changes).toEqual([2]);
+    expect(history.carriedSeconds).toBe(2);
+    expect(c.utilization).toEqual([
+      { id: "api-1", values: [0.5, 0.5, 0.2, 0.2] },
+      { id: "api-2", values: [null, null, 0.2, 0.2] },
+    ]);
+  });
+
+  it("starts again, forgetting the changes, when it is cleared", () => {
+    const history = new MetricsHistory();
+    history.add(sample(5));
+    history.continueAfterChange();
+    history.add(sample(1));
+    history.clear();
+    history.add(sample(1));
+    expect(history.current().time).toEqual([1]);
+    expect(history.current().changes).toEqual([]);
+  });
+
+  it("forgets a change once its samples are past the limit", () => {
+    const history = new MetricsHistory(3);
+    history.add(sample(1));
+    history.continueAfterChange();
+    history.add(sample(1));
+    expect(history.current().changes).toEqual([1]);
+    history.add(sample(2));
+    history.add(sample(3));
+    history.add(sample(4));
+    expect(history.current().time).toEqual([3, 4, 5]);
+    expect(history.current().changes).toEqual([]);
+  });
+
+  it("changes nothing when there is nothing to carry on from", () => {
+    const history = new MetricsHistory();
+    history.continueAfterChange();
+    history.add(sample(1));
+    expect(history.current().time).toEqual([1]);
+    expect(history.current().changes).toEqual([]);
+  });
+
   it("keeps every column the same length when servers come and go", () => {
     const history = new MetricsHistory();
     history.add(sample(1, { a: 0.1 }));
