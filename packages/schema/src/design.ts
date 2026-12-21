@@ -27,6 +27,8 @@ export type FieldMeta = {
   description?: string;
   unit?: string;
   initial?: Record<string, number>;
+  /** Labels for the choices of a field with a fixed set of values, where the stored value reads badly. */
+  choices?: Record<string, string>;
 };
 const field = (meta: FieldMeta) => meta;
 
@@ -102,6 +104,50 @@ export const ServiceTimeSchema = z
   );
 
 const NodeBase = { id: NodeId, position: Position.optional() };
+
+/** Parts of the world that users and regions can be in; `none` leaves the place unsaid. */
+export const LOCATIONS = ["none", "north_america", "europe", "asia"] as const;
+export type Location = (typeof LOCATIONS)[number];
+
+/** Names of the places, for labels. */
+export const LOCATION_LABELS: Record<Location, string> = {
+  none: "Not set",
+  north_america: "North America",
+  europe: "Europe",
+  asia: "Asia",
+};
+
+/**
+ * Round trips across the internet between two places, in milliseconds, by the two places in
+ * alphabetical order. Initial estimates of typical figures between large cities, not measurements.
+ */
+const ROUND_TRIPS: Record<string, number> = {
+  "asia|asia": 20,
+  "europe|europe": 20,
+  "north_america|north_america": 20,
+  "europe|north_america": 90,
+  "asia|north_america": 150,
+  "asia|europe": 170,
+};
+
+/** The round trip between two places in milliseconds, or `undefined` when either place is not set. */
+export function roundTripBetween(a: Location, b: Location): number | undefined {
+  if (a === "none" || b === "none") return undefined;
+  return ROUND_TRIPS[[a, b].sort().join("|")];
+}
+
+/** Where a region's entry runs, for the users' travel to it. */
+const RegionLocation = z
+  .enum(LOCATIONS)
+  .default("none")
+  .meta(
+    field({
+      title: "Location",
+      choices: LOCATION_LABELS,
+      description:
+        "Where this runs. Users with a location of their own travel to it for the round trip between the two places, in place of their network round trip, and a DNS that routes to the nearest region uses it to pick one.",
+    }),
+  );
 
 export const ClientsNodeSchema = z.object({
   ...NodeBase,
@@ -228,6 +274,18 @@ export const ClientsNodeSchema = z.object({
           "Fixed: every retry waits the retry delay. Exponential: each wait is twice the one before. Exponential with jitter: each wait is a random time from zero up to that doubled wait, so apps that failed together do not all retry together. Only matters with retries.",
       }),
     ),
+  /** Where the users are; with a located region, decides their travel time to it. */
+  location: z
+    .enum(LOCATIONS)
+    .default("none")
+    .meta(
+      field({
+        title: "Location",
+        choices: LOCATION_LABELS,
+        description:
+          "Where these users are. When what they connect to has a location too, their travel time is the round trip between the two places, in place of the network round trip: about 20 ms within one, 90 ms between North America and Europe, 150 ms between North America and Asia and 170 ms between Europe and Asia (initial estimates).",
+      }),
+    ),
 });
 
 export const LoadBalancerNodeSchema = z.object({
@@ -272,16 +330,28 @@ export const LoadBalancerNodeSchema = z.object({
           "How many health checks in a row a server must fail before the load balancer stops sending to it. One is quickest, but a single slow answer would then take a healthy server out. Only matters with health checks.",
       }),
     ),
+  location: RegionLocation,
 });
 
 /**
- * Sends users to the first region whose health checks pass, in the order of its connections: a primary
- * and backups. Users' devices keep its answer for the time to live, so after a switch some still go to
- * the old region for a while.
+ * Sends users to a region whose health checks pass: the first in the order of its connections (a primary
+ * and backups), or the one nearest the users. Users' devices keep its answer for the time to live, so
+ * after a switch some still go to the old region for a while.
  */
 export const DnsNodeSchema = z.object({
   ...NodeBase,
   type: z.literal("dns"),
+  routing: z
+    .enum(["failover", "nearest"])
+    .default("failover")
+    .meta(
+      field({
+        title: "Routing",
+        choices: { failover: "Failover", nearest: "Nearest region" },
+        description:
+          "Failover: everyone goes to the first region that passes its checks, in the order of its connections. Nearest region: users go to the passing region closest to them, by the Location of the users and of each region; regions without a location come after the located ones.",
+      }),
+    ),
   healthCheckIntervalMs: z
     .number()
     .int()
@@ -363,6 +433,7 @@ export const ServerNodeSchema = z.object({
       }),
     ),
   serviceTime: ServiceTimeSchema,
+  location: RegionLocation,
 });
 
 /**
@@ -429,6 +500,7 @@ export const ServerGroupNodeSchema = z
             "How long a new server takes from being started to taking requests: booting the machine and the app. It gets no traffic, and helps nobody, until then.",
         }),
       ),
+    location: RegionLocation,
   })
   .refine((group) => group.minServers <= group.maxServers, {
     message: "The fewest servers cannot be more than the most",
@@ -766,6 +838,7 @@ export const ApiGatewayNodeSchema = z.object({
           "Time the gateway spends on every request, such as checking the caller's key and picking a route. It adds to latency; gateways scale out, so it does not run out of room.",
       }),
     ),
+  location: RegionLocation,
 });
 
 /**

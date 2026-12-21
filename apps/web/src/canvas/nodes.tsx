@@ -1,4 +1,5 @@
 import type { LiveNodeMetrics } from "@sdi/engine";
+import { LOCATION_LABELS } from "@sdi/schema";
 import { Handle, type NodeProps, type NodeTypes, Position } from "@xyflow/react";
 import type { ReactNode } from "react";
 import { optionLabel } from "../design/form";
@@ -63,6 +64,10 @@ function Card(props: {
   const locked = nodeLock(useOpenProblem(), id) !== undefined;
   const load = props.heat === "busy" ? "Busy" : props.heat === "saturated" ? "Saturated" : undefined;
   const state = load && (props.trouble ?? load);
+  const place =
+    "location" in props.node && props.node.location !== "none"
+      ? ` · in ${LOCATION_LABELS[props.node.location]}`
+      : "";
   return (
     <div className={`node ${props.heat ?? ""}`} data-kind={type}>
       <QuickActions node={props.node} />
@@ -72,7 +77,8 @@ function Card(props: {
         <div>
           <div className="node-name">{id}</div>
           <div className="node-kind">
-            {NODE_KIND[type].label} · {props.detail}
+            {NODE_KIND[type].label}
+            {place} · {props.detail}
           </div>
         </div>
       </div>
@@ -266,7 +272,7 @@ function DnsNode({ data, id }: Props) {
   return (
     <Card
       node={node}
-      detail={`TTL ${node.ttlSeconds} s · checks ${interval(node.healthCheckIntervalMs)}`}
+      detail={`${node.routing === "nearest" ? "nearest · " : ""}TTL ${node.ttlSeconds} s · checks ${interval(node.healthCheckIntervalMs)}`}
       inputs
       outputs
     >

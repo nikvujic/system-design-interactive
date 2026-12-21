@@ -225,6 +225,44 @@ describe("found-29-survive-a-region-outage", () => {
   });
 });
 
+describe("found-30-users-on-two-continents", () => {
+  const problem = PROBLEMS.find((p) => p.id === "found-30-users-on-two-continents")!;
+  const solution = problem.referenceSolutions[0]!;
+  const passes = (change: { routing?: "failover"; location?: "none"; europeServers?: number }) => {
+    const europe = (id: string) => Number(id.slice(3)) <= (change.europeServers ?? 3);
+    const nodes = solution.nodes
+      .filter((node) => !node.id.startsWith("eu-") || europe(node.id))
+      .map((node) => {
+        if (node.type === "dns" && change.routing) return { ...node, routing: change.routing };
+        if (node.id === "lb-eu" && change.location) return { ...node, location: change.location };
+        return node;
+      });
+    const edges = solution.edges.filter((edge) => nodes.some((node) => node.id === edge.to));
+    if ((change.europeServers ?? 3) > 3) {
+      nodes.push({ ...nodes.find((node) => node.id === "eu-3")!, id: "eu-4" });
+      edges.push({ from: "lb-eu", to: "eu-4" });
+    }
+    return checkDesign(
+      { ...solution, nodes, edges },
+      {
+        scenarios: [problem.visibleScenario, ...problem.hiddenScenarios],
+        seeds: problem.seeds,
+        targets: problem.targets,
+      },
+    ).passed;
+  };
+
+  // Each part of the answer is needed: nearest routing, the new region's place, and room for its evening.
+  it.each([
+    ["failover routing", { routing: "failover" as const }],
+    ["a European region whose place is not set", { location: "none" as const }],
+    ["two servers in Europe", { europeServers: 2 }],
+    ["four servers in Europe", { europeServers: 4 }],
+  ])("is not passed with %s", (_, change) => {
+    expect(passes(change)).toBe(false);
+  });
+});
+
 describe("PROBLEMS", () => {
   it("only refers to glossary terms that exist", () => {
     for (const problem of PROBLEMS) {

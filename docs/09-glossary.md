@@ -81,6 +81,7 @@ Plain-language definitions of the concepts used in these docs. Many of these wil
 - **CDN (Content Delivery Network)**: servers at the "edge" near users caching static content (images, video, JS), which cuts latency and origin load.
 - **Egress cost**: cloud providers charge for data leaving their network. Often a big part of the bill for media-heavy apps.
 - **DNS**: translates domain names to IPs; can also route users to the nearest/healthy region.
+- **Latency-based routing**: DNS that answers each user with the closest region passing its health checks.
 
 ## Simulation terms (ours)
 

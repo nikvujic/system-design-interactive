@@ -8,6 +8,7 @@ import {
   hangingProvider,
   retrying,
   timeoutQueue,
+  twoContinents,
   twoRegions,
 } from "./designs";
 
@@ -1461,6 +1462,71 @@ Pick the asynchronous standby, then try both lags.`,
               correct: false,
               explanation:
                 "The checks run on their own schedule. The TTL only decides how long users keep an answer.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Users on two continents",
+        body: `Half of these users are in North America and half in Europe, and there is a region in each place. But the DNS fails over: it sends everyone to the first region, North America, while it passes its checks. A request from Europe crosses the Atlantic and back, about 90 ms, where the region next door would be about 20 ms away.`,
+        design: twoContinents("failover"),
+        task: {
+          instruction:
+            'Press play and look at the p99 latency. Then select the DNS and set "Routing" to Nearest region.',
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "dns", field: "routing", equals: "nearest" },
+              { kind: "runFor", seconds: 5 },
+              { kind: "metric", metric: "latencyP99Ms", below: 40 },
+            ],
+          },
+          feedback: `The p99 falls from over 90 ms to under 30: each group of users now reaches the region in its own part of the world. This is [[latencyRouting|latency-based routing]]: the DNS knows where users and regions are, and answers each user with the closest region that passes its checks.`,
+          example: twoContinents("nearest"),
+        },
+      },
+      {
+        title: "Nearest, and still a failover",
+        body: `Routing to the nearest region does not give up failover. Among the regions that pass their checks, the DNS picks the closest.`,
+        task: {
+          instruction:
+            "Crash eu-1 and eu-2: select each and press Crash it in the Inspect tab. Wait about 45 seconds.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "outage", node: "eu-1" },
+              { kind: "outage", node: "eu-2" },
+              { kind: "runFor", seconds: 45 },
+              { kind: "metric", metric: "errorRate", below: 0.01 },
+              { kind: "metric", metric: "latencyP99Ms", above: 80 },
+            ],
+          },
+          feedback: `After the switch and the 30-second TTL, the European users are served from North America again: slower, about 90 ms of travel, but working. North America now carries everyone, so each region needs room for the other's users too.`,
+        },
+      },
+      {
+        title: "Data in both places",
+        body: `With nearest routing, both regions serve users all the time: an [[activeActive|active-active]] setup.`,
+        question: {
+          prompt: "What does serving every user from their nearest region ask of the data?",
+          options: [
+            {
+              text: "Each region needs the data its users read and write: copied between the regions, or each user's records kept in a home region.",
+              correct: true,
+              explanation:
+                "Servers in Europe are no faster for Europeans if every query crosses the ocean to a database in North America. So the data is replicated both ways, with conflicts to resolve, or split so that each user's records live in the region they use.",
+            },
+            {
+              text: "Nothing: only the servers have to move.",
+              correct: false,
+              explanation:
+                "The servers would then query a database on another continent, and every request would pay that trip, often several times.",
+            },
+            {
+              text: "Every write must wait for both regions, or the routing does not work.",
+              correct: false,
+              explanation:
+                "That is one choice, synchronous replication, and it adds the ocean trip to every write. Many systems replicate asynchronously and accept a short lag.",
             },
           ],
         },

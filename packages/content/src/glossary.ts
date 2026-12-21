@@ -136,6 +136,11 @@ export const GLOSSARY = {
     definition:
       "How long resolvers may cache a DNS answer. After a switch to a new address, some users keep reaching the old one until their cached answer expires.",
   },
+  latencyRouting: {
+    term: "Latency-based routing",
+    definition:
+      "DNS that answers each user with the region closest to them, among those passing their health checks, so requests travel less. Also called geographic routing when it goes by where users are.",
+  },
   failover: {
     term: "Failover",
     definition:

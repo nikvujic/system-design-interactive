@@ -33,6 +33,7 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     retryBackoff: "fixed",
     networkRoundTripMs: 0,
     timeoutMs: 0,
+    location: "none",
   }),
   load_balancer: (id) => ({
     id,
@@ -40,6 +41,7 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     algorithm: "round_robin",
     healthCheckIntervalMs: 0,
     unhealthyAfter: 2,
+    location: "none",
   }),
   server: (id) => ({
     id,
@@ -48,8 +50,16 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     queueCapacity: 100,
     maxInProgress: 0,
     serviceTime: { kind: "lognormal", medianMs: 2, p99Ms: 8 },
+    location: "none",
   }),
-  dns: (id) => ({ id, type: "dns", healthCheckIntervalMs: 10_000, unhealthyAfter: 3, ttlSeconds: 300 }),
+  dns: (id) => ({
+    id,
+    type: "dns",
+    routing: "failover",
+    healthCheckIntervalMs: 10_000,
+    unhealthyAfter: 3,
+    ttlSeconds: 300,
+  }),
   server_group: (id) => ({
     id,
     type: "server_group",
@@ -60,6 +70,7 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     maxServers: 10,
     targetUtilization: 0.6,
     bootSeconds: 90,
+    location: "none",
   }),
   database: (id) => ({
     id,
@@ -95,7 +106,14 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     capacityItems: 10_000,
     ttlSeconds: 3600,
   }),
-  api_gateway: (id) => ({ id, type: "api_gateway", rateLimitPerSecond: 0, burst: 100, overheadMs: 1 }),
+  api_gateway: (id) => ({
+    id,
+    type: "api_gateway",
+    rateLimitPerSecond: 0,
+    burst: 100,
+    overheadMs: 1,
+    location: "none",
+  }),
   external_service: (id) => ({
     id,
     type: "external_service",

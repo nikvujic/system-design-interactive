@@ -50,6 +50,13 @@ from the users to the data center and back. It is added to every request's laten
 arrival, so it adds no load ([ADR 0004](adr/0004-cdn-object-storage-and-network-round-trips.md)). With a CDN in
 front, the edge's own shorter round trip replaces it for requests answered at the edge.
 
+Location: `location` (North America, Europe, Asia, or not set) says where the users are. When what they connect to,
+or the region a DNS sends them to, has a location too, their round trip is the one between the two places instead
+of `networkRoundTripMs`: 20 ms within one place, 90 ms between North America and Europe, 150 ms between North
+America and Asia and 170 ms between Europe and Asia, initial estimates
+([ADR 0013](adr/0013-locations-and-nearest-region-routing.md)). Load balancers, servers, server groups and API
+gateways have the same setting, for where they run.
+
 **Implemented so far:** Poisson traffic at a set rate, the number of different data items requested (default
 100,000), their popularity skew (default 1) and the share of requests that write (default 0.1). These defaults
 are initial estimates.
@@ -79,8 +86,12 @@ rotation; server groups always pass. With none passing it keeps the first. Each 
 last looked the name up, and those lookups are spread evenly over the time to live (`ttlSeconds`, default 300): after
 a switch, the share still sent to the old target falls from all to none over that time, and after a quick switch
 back, users who never moved go back at once. Lookups add no latency, and regions add no network
-distance between them. Live metrics: the current answer. Latency-based, geographic and weighted routing are not
-modeled.
+distance between them. Live metrics: the current answer.
+
+With `routing` set to nearest ([ADR 0013](adr/0013-locations-and-nearest-region-routing.md)), it sends each user to
+the passing target closest to them, by the location of the users and of each target (§3.2); targets without a
+location come after located ones. A region that fails its checks loses its users to the next closest, as their
+answers run out. Weighted routing is not modeled.
 
 ### CDN
 | Config | Default |

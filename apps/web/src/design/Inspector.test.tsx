@@ -118,3 +118,23 @@ describe("Inspector name", () => {
     expect(screen.getByRole("heading", { name: "db" })).toBeTruthy();
   });
 });
+
+describe("Inspector choice fields", () => {
+  it("names each choice in words and stores the chosen value", () => {
+    const onChange = vi.fn<(node: Node) => void>();
+    render(
+      <LiveStoreContext value={new LiveStore()}>
+        <Inspector
+          node={startingNode("dns", "dns")}
+          fetchesData={false}
+          onChange={onChange}
+          onDelete={() => {}}
+        />
+      </LiveStoreContext>,
+    );
+    const routing = screen.getByRole("combobox", { name: /routing/i });
+    expect(screen.getByRole("option", { name: "Nearest region" })).toBeTruthy();
+    fireEvent.change(routing, { target: { value: "nearest" } });
+    expect(onChange.mock.lastCall?.[0]).toMatchObject({ routing: "nearest" });
+  });
+});

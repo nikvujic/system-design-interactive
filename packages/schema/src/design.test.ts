@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { canSendTo, DESIGN_SCHEMA_VERSION, nodeJsonSchema, parseDesign, parseDraftDesign } from "./design";
+import {
+  canSendTo,
+  DESIGN_SCHEMA_VERSION,
+  nodeJsonSchema,
+  parseDesign,
+  parseDraftDesign,
+  roundTripBetween,
+} from "./design";
 import { migrateDesign } from "./migrations";
 
 const server = (id: string) => ({
@@ -95,6 +102,7 @@ describe("parseDesign", () => {
       algorithm: "round_robin",
       healthCheckIntervalMs: 0,
       unhealthyAfter: 2,
+      location: "none",
     });
     // Designs saved before requests asked for data items get the default items.
     const users = result.design.nodes.find((n) => n.id === "users");
@@ -676,5 +684,21 @@ describe("parseDesign with an API gateway", () => {
       edges: [{ from: "users", to: "gateway" }],
     };
     expect(errorsOf(design)).toEqual([expect.stringContaining('API gateway "gateway" must connect')]);
+  });
+});
+
+describe("roundTripBetween", () => {
+  it("gives the round trip between two places the same either way round", () => {
+    // The figures the field descriptions and docs quote.
+    expect(roundTripBetween("europe", "europe")).toBe(20);
+    expect(roundTripBetween("europe", "north_america")).toBe(90);
+    expect(roundTripBetween("north_america", "europe")).toBe(90);
+    expect(roundTripBetween("asia", "north_america")).toBe(150);
+    expect(roundTripBetween("europe", "asia")).toBe(170);
+  });
+
+  it("knows no round trip when either place is not set", () => {
+    expect(roundTripBetween("none", "europe")).toBeUndefined();
+    expect(roundTripBetween("asia", "none")).toBeUndefined();
   });
 });

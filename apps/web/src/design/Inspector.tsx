@@ -50,7 +50,9 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
       return figures;
     }
     case "dns":
-      return [["Sending users to", m.dnsAnswer ?? "–"]];
+      return [
+        [node.routing === "nearest" ? "Users go to the nearest of" : "Sending users to", m.dnsAnswer ?? "–"],
+      ];
     case "server_group":
       return [
         ["Busy", percent(m.utilization)],
@@ -294,7 +296,7 @@ export function Inspector({
           >
             {field.enum.map((option) => (
               <option key={option} value={option}>
-                {optionLabel(option)}
+                {field.choices?.[option] ?? optionLabel(option)}
               </option>
             ))}
           </select>

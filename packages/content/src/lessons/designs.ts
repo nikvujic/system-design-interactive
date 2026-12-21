@@ -327,6 +327,38 @@ export const twoRegions = (ttlSeconds: number) => {
   );
 };
 
+/**
+ * Users in North America and in Europe, 500 requests a second each, behind a DNS in front of a region in
+ * each place: a load balancer that checks its two servers every second. The DNS checks every 5 seconds,
+ * switches after two failed checks, and its answers live 30 seconds.
+ */
+export const twoContinents = (routing: "failover" | "nearest") => {
+  const region = (name: string, location: string) => [
+    { ...loadBalancer(), id: `lb-${name}`, healthCheckIntervalMs: 1000, location },
+    server(`${name}-1`, 4),
+    server(`${name}-2`, 4),
+  ];
+  return design(
+    [
+      { ...clients(500), id: "users-na", writeShare: 0, location: "north_america" },
+      { ...clients(500), id: "users-eu", writeShare: 0, location: "europe" },
+      { id: "dns", type: "dns", routing, healthCheckIntervalMs: 5000, unhealthyAfter: 2, ttlSeconds: 30 },
+      ...region("na", "north_america"),
+      ...region("eu", "europe"),
+    ],
+    [
+      edge("users-na", "dns"),
+      edge("users-eu", "dns"),
+      edge("dns", "lb-na"),
+      edge("dns", "lb-eu"),
+      edge("lb-na", "na-1"),
+      edge("lb-na", "na-2"),
+      edge("lb-eu", "eu-1"),
+      edge("lb-eu", "eu-2"),
+    ],
+  );
+};
+
 /** Users 40 ms away, a roomy server, and a database of 2 cores at about 90% busy. */
 export const busyDatabaseFarUsers = () =>
   design(

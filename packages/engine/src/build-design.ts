@@ -1,4 +1,11 @@
-import type { Design, Node, QueueNode, ServiceTimeSpec } from "@sdi/schema";
+import {
+  type Design,
+  type Location,
+  type Node,
+  type QueueNode,
+  roundTripBetween,
+  type ServiceTimeSpec,
+} from "@sdi/schema";
 import { ExternalService } from "./external-service";
 import { LruCache } from "./lru-cache";
 import { type Consumer, MessageQueue, type QueueSettings } from "./message-queue";
@@ -21,6 +28,12 @@ import { ms, seconds } from "./time";
 import { TokenBucket } from "./token-bucket";
 import type { TraceSampler } from "./traces";
 
+/** Where a DNS sends a request: the connection's index in `design.edges`, and the place it leads to. */
+export interface Route {
+  edge: number;
+  place: Location;
+}
+
 /** The running pieces of a design, by node id. */
 export interface BuiltDesign {
   /** Servers, databases and caches: everything that processes requests on cores. */
@@ -39,8 +52,11 @@ export interface BuiltDesign {
   externals: Map<string, ExternalService>;
   /** Server groups, which start and stop servers with their load. */
   groups: Map<string, ServerGroup>;
-  /** Each DNS's current answer: the target it sends users to now. */
-  dns: Map<string, { answer: () => string }>;
+  /**
+   * Each DNS's current answer, as the target or targets it sends users to now, and the route for a
+   * request from users in a given place.
+   */
+  dns: Map<string, { answer: () => string; route: (users: Location) => Route }>;
   /** Each load balancer's requests refused because no target was in rotation, and the targets out of it now. */
   balancers: Map<string, { refused: number; outOfRotation: () => string[] }>;
   /** Message queues, by node id. Their workers are in `servers`. */
@@ -188,7 +204,7 @@ export function buildDesign(
   const gateways = new Map<string, { passed: number; refused: number }>();
   const externals = new Map<string, ExternalService>();
   const groups = new Map<string, ServerGroup>();
-  const dns = new Map<string, { answer: () => string }>();
+  const dns = new Map<string, { answer: () => string; route: (users: Location) => Route }>();
   /**
    * Whether requests sent to a node can be answered, as a health check through it would find: some
    * server behind it is up and, behind a load balancer, in rotation. Server groups and CDNs always answer.
@@ -623,34 +639,56 @@ export function buildDesign(
       case "dns": {
         const outgoing = edgesFrom(node.id);
         const targets = outgoing.map((index) => design.edges[index]!.to);
+        const placeOf = targets.map((id) => {
+          const target = design.nodes.find((n) => n.id === id);
+          return target && "location" in target ? target.location : "none";
+        });
         let current = node;
-        // The targets as its checks see them, and the one it answers with: the first that passes.
+        // The targets as its checks see them now.
         const failedChecks = targets.map(() => 0);
-        const passing = targets.map(() => true);
-        let answer = 0;
+        let passing = targets.map(() => true);
+        /** The target it sends users from `users` to, given which targets pass. */
+        const choose = (passes: readonly boolean[], users: Location): number => {
+          if (current.routing === "nearest") {
+            let best = 0;
+            let bestRank = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
+            for (let i = 0; i < targets.length; i++) {
+              // Passing targets first, then the closest; targets at an unknown distance after known ones.
+              const rank = [
+                passes[i] ? 0 : 1,
+                roundTripBetween(users, placeOf[i]!) ?? Number.MAX_SAFE_INTEGER,
+              ];
+              if (rank[0]! < bestRank[0]! || (rank[0] === bestRank[0] && rank[1]! < bestRank[1]!)) {
+                best = i;
+                bestRank = rank;
+              }
+            }
+            return best;
+          }
+          // With none passing, it keeps answering with the first, as DNS has nowhere better to send users.
+          return Math.max(0, passes.indexOf(true));
+        };
+        /** What its answers depend on: a change in it is a new answer for some users. */
+        const answerKey = (passes: readonly boolean[]) =>
+          current.routing === "nearest" ? passes.join() : String(choose(passes, "none"));
         /**
-         * Its answers over time, oldest first: each user holds the answer given when they last looked
-         * the name up, and those lookups are spread evenly over the last time to live.
+         * Which targets passed over time, oldest first: each user holds the answer given when they last
+         * looked the name up, and those lookups are spread evenly over the last time to live.
          */
-        const history: { from: number; answer: number }[] = [{ from: Number.NEGATIVE_INFINITY, answer: 0 }];
+        const history: { from: number; passing: boolean[] }[] = [{ from: Number.NEGATIVE_INFINITY, passing }];
         // Drawn from only while an older answer may still be cached, so a design without a switch draws nothing.
         const caches = createStream(seed, `${node.id}#ttl`);
         const checkTargets = () => {
-          for (let i = 0; i < targets.length; i++) {
-            if (answersRequests(targets[i]!)) {
+          const next = targets.map((target, i) => {
+            if (answersRequests(target)) {
               failedChecks[i] = 0;
-              passing[i] = true;
-            } else {
-              failedChecks[i]!++;
-              if (failedChecks[i]! >= current.unhealthyAfter) passing[i] = false;
+              return true;
             }
-          }
-          // With none passing, it keeps answering with the first, as DNS has nowhere better to send users.
-          const chosen = Math.max(0, passing.indexOf(true));
-          if (chosen !== answer) {
-            answer = chosen;
-            history.push({ from: sim.now, answer });
-          }
+            failedChecks[i]!++;
+            return failedChecks[i]! >= current.unhealthyAfter ? false : passing[i]!;
+          });
+          if (answerKey(next) !== answerKey(passing)) history.push({ from: sim.now, passing: next });
+          passing = next;
         };
         let rounds = 0;
         const startChecks = () => {
@@ -670,9 +708,8 @@ export function buildDesign(
           current = n;
           if (restart) startChecks();
         });
-        dns.set(node.id, { answer: () => targets[answer]! });
-        receivers.set(node.id, (request) => {
-          let pick = answer;
+        const route = (users: Location): Route => {
+          let passes = passing;
           const ttl = seconds(current.ttlSeconds);
           // Answers older than the time to live are held by nobody; the last of them still counts until replaced.
           while (history.length > 1 && history[1]!.from <= sim.now - ttl) history.shift();
@@ -680,12 +717,26 @@ export function buildDesign(
             const lookedUp = sim.now - caches.next() * ttl;
             for (let i = history.length - 1; i >= 0; i--) {
               if (history[i]!.from <= lookedUp) {
-                pick = history[i]!.answer;
+                passes = history[i]!.passing;
                 break;
               }
             }
           }
-          deliver(outgoing[pick]!, request);
+          const target = choose(passes, users);
+          return { edge: outgoing[target]!, place: placeOf[target]! };
+        };
+        dns.set(node.id, {
+          answer: () =>
+            current.routing === "nearest"
+              ? targets.filter((_, i) => passing[i]).join(", ") || targets.join(", ")
+              : targets[choose(passing, "none")]!,
+          route,
+        });
+        receivers.set(node.id, (request) => {
+          // Users pick their route before sending, to know how far they travel; anything else asks now.
+          const edge = request.dnsEdge ?? route("none").edge;
+          request.dnsEdge = undefined;
+          deliver(edge, request);
         });
         break;
       }
@@ -785,8 +836,10 @@ export function buildDesign(
       }
       case "clients": {
         const edgeIndex = edgesFrom(node.id)[0]!;
+        const entry = design.nodes.find((n) => n.id === design.edges[edgeIndex]!.to)!;
         // A CDN in front adds its own, shorter trip, and the users' trip only for what it passes on.
-        const viaCdn = design.nodes.find((n) => n.id === design.edges[edgeIndex]!.to)?.type === "cdn";
+        const viaCdn = entry.type === "cdn";
+        const entryPlace: Location = "location" in entry ? entry.location : "none";
         // Items come from their own random stream ("#" cannot appear in a node id), so adding a
         // cache does not change when requests arrive.
         const pickItem = needsItems ? zipfPicker(node.dataItems, node.popularitySkew) : undefined;
@@ -835,7 +888,15 @@ export function buildDesign(
             };
           }
           const travelBefore = request.travel ?? 0;
-          const trip = ms(current.networkRoundTripMs);
+          // Behind a DNS the users learn where they are sent first, since how far they travel depends on it.
+          let place = entryPlace;
+          if (entry.type === "dns") {
+            const route = dns.get(entry.id)!.route(current.location);
+            request.dnsEdge = route.edge;
+            place = route.place;
+          }
+          const between = roundTripBetween(current.location, place);
+          const trip = ms(between ?? current.networkRoundTripMs);
           if (trip > 0) {
             request.originTrip = trip;
             if (!viaCdn) request.travel = (request.travel ?? 0) + trip;

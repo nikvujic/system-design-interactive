@@ -48,6 +48,7 @@ describe("quickSetting", () => {
         algorithm: "round_robin",
         healthCheckIntervalMs: 0,
         unhealthyAfter: 2,
+        location: "none",
       }),
     ).toBeUndefined();
   });

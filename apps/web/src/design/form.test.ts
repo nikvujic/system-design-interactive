@@ -9,6 +9,7 @@ const server: Node = {
   queueCapacity: 100,
   maxInProgress: 0,
   serviceTime: { kind: "lognormal", medianMs: 2, p99Ms: 8 },
+  location: "none",
   position: { x: 1, y: 2 },
 };
 
@@ -19,6 +20,7 @@ describe("form helpers", () => {
       "queueCapacity",
       "maxInProgress",
       "serviceTime",
+      "location",
     ]);
     expect(editableFields(nodeJsonSchema("clients")).map(([name]) => name)).toEqual([
       "requestsPerSecond",
@@ -30,6 +32,7 @@ describe("form helpers", () => {
       "retries",
       "retryDelayMs",
       "retryBackoff",
+      "location",
     ]);
   });
 

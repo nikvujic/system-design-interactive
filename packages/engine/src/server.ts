@@ -20,6 +20,8 @@ export interface SimRequest {
   travel?: Micros;
   /** The users' round trip to the servers, carried so a CDN can add it to a request it passes on. */
   originTrip?: Micros;
+  /** Behind a DNS: the connection it sends this request on, picked by the users before sending. */
+  dnsEdge?: number;
   /**
    * Work a node does for itself rather than for a client, such as applying a replicated change.
    * It is never refused, waits without taking a connection, and is not counted as served.

@@ -229,7 +229,11 @@ about half a second. In problem 29 every server of a shop's main region crashes 
 that checks every 30 seconds with a five-minute TTL, and a one-server backup region; it passes with checks every
 5 seconds, a short TTL and a backup as large as the main region, keeping lost service to about half a minute. A DNS in a
 starting design keeps the order of its targets, which is its order of preference, so a design cannot pass by making
-the backup region the first choice (`ruleViolations`). The simulation sends every read to a replica when a
+the backup region the first choice (`ruleViolations`). In problem 30, 40% of an app's users are in Europe and its
+only region is in North America, so their requests travel 90 ms each; it passes with a region in Europe, the DNS
+routing to the nearest region, and three European servers for a European evening of 650 requests a second. Failover
+routing, a new load balancer whose location is not set, two servers (p99 over 200 ms in the evening) and four (over
+the budget) each fail. The simulation sends every read to a replica when a
 database has them, so it cannot model read-your-writes routing; problem 12's guide covers that with a
 question.
 

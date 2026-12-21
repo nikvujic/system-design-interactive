@@ -251,6 +251,11 @@ the request is not delayed inside the simulation and no load moves in time. A CD
 to the origin. Links inside the data center take no time. See
 [ADR 0004](adr/0004-cdn-object-storage-and-network-round-trips.md).
 
+Users and the entry of a region can also have a location (North America, Europe or Asia). When both ends have one,
+the users' round trip comes from a fixed table between places instead (initial estimates, 20 to 170 ms), and a
+DNS routing to the nearest region picks each request's region before it is sent, so its travel is known from the
+start and counts towards a client timeout ([ADR 0013](adr/0013-locations-and-nearest-region-routing.md)).
+
 ---
 
 ## 2.7 Reliability mechanics (where the real lessons are)

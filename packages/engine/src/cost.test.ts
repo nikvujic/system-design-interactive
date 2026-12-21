@@ -6,6 +6,7 @@ const server = (id: string, cores: number): Node => ({
   id,
   type: "server",
   maxInProgress: 0,
+  location: "none",
   cores,
   queueCapacity: 100,
   serviceTime: { kind: "constant", ms: 2 },
@@ -87,6 +88,7 @@ describe("cost", () => {
           retryBackoff: "fixed",
           networkRoundTripMs: 0,
           timeoutMs: 0,
+          location: "none",
         },
         {
           id: "lb",
@@ -94,6 +96,7 @@ describe("cost", () => {
           algorithm: "round_robin",
           healthCheckIntervalMs: 0,
           unhealthyAfter: 2,
+          location: "none",
         },
         server("api-1", 4),
         server("api-2", 4),
