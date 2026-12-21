@@ -46,6 +46,9 @@ export class Replication {
   /** Changes waiting for the primary or their replica to be back, per replica. */
   private readonly held: ReplicatedWrite[][] = [];
   private paused = false;
+  /** Set once the replica has replaced the primary: changes from the old primary no longer reach it. */
+  private replaced = false;
+  private lostChanges = 0;
   private next = 0;
   private reads = 0;
   private staleReads = 0;
@@ -99,6 +102,10 @@ export class Replication {
   }
 
   private deliver(index: number, change: ReplicatedWrite): void {
+    if (this.replaced) {
+      this.drop(change);
+      return;
+    }
     const replica = this.replicas[index]!;
     if (this.paused || replica.isDown) this.held[index]!.push(change);
     else replica.receive(change);
@@ -108,6 +115,32 @@ export class Replication {
   setPaused(paused: boolean): void {
     this.paused = paused;
     if (!paused) this.deliverHeld();
+  }
+
+  /**
+   * The replica replaces the primary, as a copy that takes over does: changes that have not reached it
+   * are dropped, and its reads are no longer counted as out of date. Meant for a single replica.
+   */
+  replace(): void {
+    this.replaced = true;
+    this.held.forEach((held, index) => {
+      this.held[index] = [];
+      for (const change of held) this.drop(change);
+    });
+  }
+
+  /**
+   * Writes lost when the replica replaced the primary: changes that had not reached it, of writes already
+   * confirmed to the clients. Writes that waited for this replica had not been confirmed, so they do not count.
+   */
+  get lostWrites(): number {
+    return this.lostChanges;
+  }
+
+  private drop(change: ReplicatedWrite): void {
+    if (!change.onApplied) this.lostChanges++;
+    change.applied = true;
+    for (const pending of this.pending) while (pending.peek()?.applied) pending.shift();
   }
 
   /** Delivers the changes held for every replica that can take them now. */
@@ -141,7 +174,7 @@ export class Replication {
       while (pending.peek()?.applied) pending.shift();
       return true;
     }
-    if (outcome !== "ok") return false;
+    if (outcome !== "ok" || this.replaced) return false;
     this.reads++;
     if (this.applied[index]![request.item!]! < this.committed[request.item!]!) this.staleReads++;
     return false;

@@ -34,5 +34,6 @@ wait for that travel.
 ## Consequences
 
 - Designs without database-to-database connections are unchanged.
-- Promoting a copy when the source's region fails is not modeled, nor are writes accepted in several regions.
+- Writes accepted in several regions are not modeled. A copy taking over when its source fails was added later
+  ([ADR 0016](0016-database-outages-and-copies-that-take-over.md)).
 - The copy's place is its own location or comes from the servers that use it, never from the database it copies.

@@ -651,6 +651,7 @@ describe("migrateDesign", () => {
       writeTime: { kind: "constant", ms: 1 },
       location: "none",
       replication: "asynchronous",
+      takeOverAfterSeconds: 0,
     });
     // Drafts are upgraded too, for browser data and imported files.
     expect(parseDraftDesign(version1).ok).toBe(true);
@@ -826,6 +827,24 @@ describe("copies of a database", () => {
     ]);
     expect(errorsOf(withCopies([db("main", { shards: 2 }), db("copy")], [["main", "copy"]]))).toEqual([
       expect.stringContaining('"main" is sharded'),
+    ]);
+  });
+
+  it("refuses other copies of a database whose copy can take over", () => {
+    const copies = (takeOver: number) =>
+      parseDesign(
+        withCopies(
+          [db("main"), db("copy", { takeOverAfterSeconds: takeOver }), db("b")],
+          [
+            ["main", "copy"],
+            ["main", "b"],
+          ],
+        ),
+      );
+    expect(copies(0).ok).toBe(true);
+    const refused = copies(30);
+    expect(refused.ok ? [] : refused.errors).toEqual([
+      expect.stringContaining('"main" has a copy that can take over'),
     ]);
   });
 });

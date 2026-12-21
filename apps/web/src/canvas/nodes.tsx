@@ -355,7 +355,7 @@ function DatabaseNode({ data, id }: Props) {
     <Card
       node={node}
       place={data.place}
-      detail={`${data.copyOf ? `copy of ${data.copyOf}${node.replication === "synchronous" ? ", synchronous" : ""} · ` : ""}${cores(node.cores)}${sharded ? ` × ${node.shards} shards` : ""}${replicas > 0 ? ` · ${replicas} replica${replicas === 1 ? "" : "s"}` : ""}${down ? " · down" : slowedBy(m)}`}
+      detail={`${data.copyOf ? `${m?.tookOver ? "took over from" : "copy of"} ${data.copyOf}${node.replication === "synchronous" ? ", synchronous" : ""} · ` : ""}${cores(node.cores)}${sharded ? ` × ${node.shards} shards` : ""}${replicas > 0 ? ` · ${replicas} replica${replicas === 1 ? "" : "s"}` : ""}${down ? " · down" : slowedBy(m)}`}
       heat={
         down
           ? "saturated"
@@ -372,7 +372,14 @@ function DatabaseNode({ data, id }: Props) {
       ) : (
         <LoadRows metrics={m} />
       )}
-      {data.copyOf && (
+      {data.copyOf && m?.tookOver && (
+        <Figures
+          left="the database now"
+          right={`${m.lostWrites ?? 0} write${m.lostWrites === 1 ? "" : "s"} lost`}
+          rightBad={(m.lostWrites ?? 0) > 0}
+        />
+      )}
+      {data.copyOf && !m?.tookOver && (
         <Figures
           left={
             m?.replicationLagMs === undefined ? "– behind" : `${Math.round(m.replicationLagMs)} ms behind`

@@ -396,16 +396,17 @@ export const farData = (europeCache: "none" | "unconnected" | "connected") => {
 /**
  * The two continents with nearest routing, each user writing one request in ten. Each region's servers
  * query a database next to them: the one in North America, and a copy of it in Europe, copied
- * `replication`ly. Writes made in Europe are passed on to North America.
+ * `replication`ly, which takes over after `takeOverAfterSeconds` of North America's being down (0 never).
+ * Writes made in Europe are passed on to North America.
  */
-export const regionalCopy = (replication: "asynchronous" | "synchronous") => {
+export const regionalCopy = (replication: "asynchronous" | "synchronous", takeOverAfterSeconds = 0) => {
   const base = twoContinents("nearest");
   const db = (id: string, location: string) => ({ ...database(8), id, maxConnections: 400, location });
   return design(
     [
       ...base.nodes.map((node) => ("writeShare" in node ? { ...node, writeShare: 0.1 } : node)),
       db("db-na", "north_america"),
-      { ...db("db-eu", "europe"), replication },
+      { ...db("db-eu", "europe"), replication, takeOverAfterSeconds },
     ],
     [
       ...base.edges,

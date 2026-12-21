@@ -58,7 +58,7 @@ export type Condition =
       below?: number;
     }
   /**
-   * Some external service or server is down now, as its "Take it down" or "Crash it" button makes it; with
+   * Some external service, server or database is down now, as its "Take it down" or "Crash it" button makes it; with
    * `type`, one of that type, and with `node`, that node. With `slow`, the node is slowed rather than down,
    * as its "Slow it down" button makes it, and it may also be a database.
    */

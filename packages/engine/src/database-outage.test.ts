@@ -139,3 +139,105 @@ describe("a copy that goes down", () => {
     expect(copyMetrics(run).replicationLagMs).toBeLessThan(47);
   });
 });
+
+/**
+ * Users in North America on a server there that queries the database there, which has a copy in Europe
+ * that takes over after 1 s. Fixed times: 2 ms on the server, 1 ms per query.
+ */
+function americanDatabase(copy: Record<string, unknown> = {}): Design {
+  const result = parseDesign({
+    schemaVersion: 2,
+    nodes: [
+      { id: "users", type: "clients", requestsPerSecond: 200, writeShare: 0.5 },
+      {
+        id: "app",
+        type: "server",
+        cores: 8,
+        queueCapacity: 100,
+        serviceTime: { kind: "constant", ms: 2 },
+        location: "north_america",
+      },
+      database("db-na", { location: "north_america" }),
+      database("db-eu", { location: "europe", takeOverAfterSeconds: 1, ...copy }),
+    ],
+    edges: [
+      { from: "users", to: "app" },
+      { from: "app", to: "db-na" },
+      { from: "db-na", to: "db-eu" },
+    ],
+  });
+  if (!result.ok) throw new Error(result.errors.join("\n"));
+  return result.design;
+}
+
+describe("a copy that takes over", () => {
+  it("becomes the database once its source has been down for the set time", () => {
+    const result = runDesign(americanDatabase(), {
+      durationSeconds: 10,
+      seed: 1,
+      outages: [{ node: "db-na", atSeconds: 2, durationSeconds: 6 }],
+    });
+    // Every request fails for the 1 s before it takes over, a tenth of the run; after that they are served.
+    expect(result.errorRate).toBeGreaterThan(0.09);
+    expect(result.errorRate).toBeLessThan(0.11);
+    const copy = node(result, "db-eu");
+    expect(copy.tookOverAtSeconds).toBeCloseTo(3, 5);
+  });
+
+  it("is reached across the distance by the servers that used its source", () => {
+    const run = new LiveRun(americanDatabase(), { seed: 1 });
+    run.advance(seconds(2));
+    run.setOutage("db-na", true);
+    run.advance(seconds(2));
+    const metrics = run.metrics(0.5);
+    // 2 ms on the server, 90 ms to Europe and back, 1 ms for the query, for reads and writes alike.
+    expect(metrics.latency!.p50Ms).toBeCloseTo(93, 0);
+    expect(metrics.errorRate).toBe(0);
+    const copy = metrics.nodes.find((n) => n.id === "db-eu")!;
+    expect(copy.tookOver).toBe(true);
+    expect(copy.completedPerSecond).toBeGreaterThan(180);
+  });
+
+  it("keeps the writes it saves itself when its old source is back", () => {
+    const run = new LiveRun(americanDatabase(), { seed: 1 });
+    run.advance(seconds(2));
+    run.setOutage("db-na", true);
+    run.advance(seconds(2));
+    run.setOutage("db-na", false);
+    run.advance(seconds(2));
+    const metrics = run.metrics(1);
+    expect(metrics.latency!.p50Ms).toBeCloseTo(93, 0);
+    expect(metrics.nodes.find((n) => n.id === "db-na")!.completedPerSecond).toBe(0);
+  });
+
+  it("loses the confirmed writes that had not reached it", () => {
+    const run = new LiveRun(americanDatabase(), { seed: 1 });
+    run.advance(seconds(2));
+    run.setOutage("db-na", true);
+    run.advance(seconds(2));
+    // About 100 writes a second, each 45 ms on its way: some four or five were lost on the way.
+    const lost = run.metrics(1).nodes.find((n) => n.id === "db-eu")!.lostWrites!;
+    expect(lost).toBeGreaterThan(0);
+    expect(lost).toBeLessThan(15);
+  });
+
+  it("loses none with synchronous copying, whose writes were not yet confirmed", () => {
+    const run = new LiveRun(americanDatabase({ replication: "synchronous" }), { seed: 1 });
+    run.advance(seconds(2));
+    run.setOutage("db-na", true);
+    run.advance(seconds(2));
+    const copy = run.metrics(1).nodes.find((n) => n.id === "db-eu")!;
+    expect(copy.tookOver).toBe(true);
+    expect(copy.lostWrites).toBe(0);
+  });
+
+  it("does not take over when its source is back in time", () => {
+    const result = runDesign(americanDatabase(), {
+      durationSeconds: 10,
+      seed: 1,
+      outages: [{ node: "db-na", atSeconds: 2, durationSeconds: 0.5 }],
+    });
+    expect(node(result, "db-eu").tookOverAtSeconds).toBeUndefined();
+    expect(node(result, "db-na").completed).toBeGreaterThan(1500);
+  });
+});

@@ -1656,6 +1656,67 @@ Pick the asynchronous standby, then try both lags.`,
           ],
         },
       },
+      {
+        title: "The American database fails",
+        body: `So far North America lost its servers. Now its database goes: db-na is the one that saves every write, for both continents.`,
+        design: regionalCopy("asynchronous"),
+        task: {
+          instruction: "Press play. Select db-na and, in the Inspect tab, press Take it down.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "outage", node: "db-na" },
+              { kind: "metric", metric: "errorRate", above: 0.3 },
+            ],
+          },
+          feedback: `More than half the requests fail. Every American request needs db-na, so all of them fail, and so do the European writes it would have saved. European reads still work: db-eu answers them from its copy. The DNS cannot help, because the American servers are healthy; it is their data that is gone.`,
+        },
+      },
+      {
+        title: "Let the copy take over",
+        body: `db-eu has almost all the data. It can become the database: save writes itself, and answer the queries that were meant for db-na. Making a copy the new main database is called [[failover|failing over]] to it.`,
+        task: {
+          instruction:
+            'Bring db-na back. Select db-eu and set "Takes over after" to 10 s. Run for a few seconds, then take db-na down again and wait.',
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "database", field: "takeOverAfterSeconds", atLeast: 1 },
+              { kind: "outage", node: "db-na" },
+              { kind: "metric", metric: "errorRate", below: 0.01 },
+            ],
+          },
+          feedback: `For 10 seconds requests failed as before; then db-eu took over and nearly all of them succeed. Those seconds are the [[rto|RTO]]. The American servers still query db-na's address, but the queries now cross the ocean to Europe, so the p99 is about 118 ms instead of about 30. And db-eu's card counts a few writes lost, about five: changes that were on their way when db-na went down. Users were told those were saved. That is the [[rpo|RPO]] of asynchronous copying, the lag at the moment of the failure.`,
+          example: regionalCopy("asynchronous", 10),
+        },
+      },
+      {
+        title: "Why wait before taking over",
+        body: `db-eu waited 10 seconds before taking over. Real systems often wait longer, or ask a person to decide.`,
+        question: {
+          prompt: "Why not take over the moment db-na stops answering?",
+          options: [
+            {
+              text: "db-na may only look down: a short network problem between the regions would hand the data to Europe while db-na still takes writes, and the two databases would disagree.",
+              correct: true,
+              explanation:
+                "Two databases that both believe they are the main one is called [[splitBrain|split brain]], and their writes conflict. Waiting, and checking from more than one place, makes a false alarm less likely. The cost is a longer RTO, and with asynchronous copying every takeover also loses the writes still on their way.",
+            },
+            {
+              text: "The copy needs time to copy the data first.",
+              correct: false,
+              explanation:
+                "It already has everything except the last changes on their way, which never arrive. Waiting does not bring them back.",
+            },
+            {
+              text: "Taking over makes reads in Europe slower.",
+              correct: false,
+              explanation:
+                "European reads were answered by db-eu all along. It is the American queries that get slower, and only because db-na is gone.",
+            },
+          ],
+        },
+      },
     ],
   },
 ].map((lesson) => LessonSchema.parse(lesson));

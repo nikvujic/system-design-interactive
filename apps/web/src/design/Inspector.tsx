@@ -83,6 +83,7 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
           ["Replication lag", lag(m.replicationLagMs ?? 0)],
           ["Stale reads", m.staleReadShare === undefined ? "–" : `${(m.staleReadShare * 100).toFixed(1)}%`],
         );
+      else if (m.tookOver) figures.push(["Took over", "yes"], ["Writes lost", String(m.lostWrites ?? 0)]);
       else if (m.replicationLagMs !== undefined)
         // A copy of another database: how far behind it is, and what that does to its reads.
         figures.push(

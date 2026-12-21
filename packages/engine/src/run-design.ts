@@ -4,7 +4,7 @@ import type { ExternalService } from "./external-service";
 import { Histogram } from "./histogram";
 import { latencyOf, type SimRequest } from "./server";
 import { Simulation } from "./simulation";
-import { MICROS_PER_MS, seconds } from "./time";
+import { MICROS_PER_MS, MICROS_PER_SECOND, seconds } from "./time";
 import { trafficSchedule } from "./traffic";
 
 export interface RunOptions {
@@ -65,6 +65,12 @@ export interface NodeResult {
    */
   replicas?: { count: number; completed: number; rejected: number; utilization: number };
   staleReadShare?: number;
+  /**
+   * Copies that took over from the database they copy: when, in seconds of simulated time, and the writes
+   * confirmed to clients whose changes had not reached the copy, which are lost.
+   */
+  tookOverAtSeconds?: number;
+  lostWrites?: number;
   /**
    * Databases with more than one shard only: each shard's queries answered and refused, and its
    * share of busy cores. `completed` and `rejected` above add up all shards, and `utilization` is
@@ -177,6 +183,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     replications,
     copies,
     databaseOutages,
+    takeovers,
     shardings,
     queues,
     sources,
@@ -331,6 +338,10 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
             staleReadShare: share(replicas.staleReads, replicas.reads),
           }),
         ...(copied && { staleReadShare: share(copied.staleReads, copied.reads) }),
+        ...(takeovers.has(node.id) && {
+          tookOverAtSeconds: takeovers.get(node.id)! / MICROS_PER_SECOND,
+          lostWrites: copies.get(node.id)!.lostWrites,
+        }),
       };
     }),
     longestJobWaitMs: Math.max(0, ...[...queues.values()].map((q) => q.longestWait / MICROS_PER_MS)),

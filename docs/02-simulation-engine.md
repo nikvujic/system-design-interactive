@@ -408,7 +408,9 @@ sent to it while it is down fail at once. It comes back empty, and answers that 
 ignored ([ADR 0009](adr/0009-server-crashes-and-health-checks.md)). A database goes down the same way, with its read
 replicas, and fails the writes still waiting for a synchronous copy's confirmation. Changes it has not yet delivered to
 a copy wait until it is back, as if still in its log; a copy that is down gets the changes it missed once it is back,
-so in both cases the copy falls further behind instead of losing data. An outage with `slowerBy` slows its node instead:
+so in both cases the copy falls further behind instead of losing data. A copy with `takeOverAfterSeconds` replaces
+a source that has been down that long, and the changes that had not reached it are lost
+([ADR 0016](adr/0016-database-outages-and-copies-that-take-over.md)). An outage with `slowerBy` slows its node instead:
 a server or an unsharded database takes that many times its service time for each request started meanwhile, and an
 external service that many times its response time for each call ([ADR 0012](adr/0012-slow-downs.md)). Outages must end at least 5 seconds before the scenario,
 since requests still open at the end of a run are not counted (a service slower than that needs more), and those of one

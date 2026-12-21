@@ -83,6 +83,7 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     writeTime: { kind: "lognormal", medianMs: 2, p99Ms: 6 },
     location: "none",
     replication: "asynchronous",
+    takeOverAfterSeconds: 0,
   }),
   queue: (id) => ({ id, type: "queue", maxDepth: 100_000, retries: 0, retryDelayMs: 1000 }),
   worker: (id) => ({

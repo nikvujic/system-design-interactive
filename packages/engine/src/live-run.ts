@@ -44,6 +44,12 @@ export interface LiveNodeMetrics {
   breakerOpen?: boolean;
   /** External services, servers and databases without shards: whether it is down now, answering no calls or crashed. */
   down?: boolean;
+  /**
+   * Copies of a database that have taken over from it, and the writes lost doing so: confirmed to clients,
+   * but their changes had not reached the copy.
+   */
+  tookOver?: boolean;
+  lostWrites?: number;
   /** DNS only, right now: the target it sends users to, though some may still use an older answer. */
   dnsAnswer?: string;
   /** Server groups only, right now: servers taking requests, and servers started but not taking any yet. */
@@ -211,6 +217,7 @@ export class LiveRun {
   private readonly replications: Map<string, Replication>;
   private readonly copies: Map<string, Replication>;
   private readonly databaseOutages: BuiltDesign["databaseOutages"];
+  private readonly takeovers: BuiltDesign["takeovers"];
   private readonly shardings: Map<string, Sharding>;
   private readonly queues: Map<string, MessageQueue>;
   private readonly sources: Map<string, PoissonSource>;
@@ -262,6 +269,7 @@ export class LiveRun {
     this.replications = built.replications;
     this.copies = built.copies;
     this.databaseOutages = built.databaseOutages;
+    this.takeovers = built.takeovers;
     this.shardings = built.shardings;
     this.queues = built.queues;
     this.sources = built.sources;
@@ -591,10 +599,13 @@ export class LiveRun {
               staleReadShare: share(staleReads, replicaReads),
               replicationLagMs: replication.lag / MICROS_PER_MS,
             }),
-          ...(copying && {
-            staleReadShare: share(copiedStale, copiedReads),
-            replicationLagMs: copying.lag / MICROS_PER_MS,
-          }),
+          ...(copying &&
+            (this.takeovers.has(node.id)
+              ? { tookOver: true, lostWrites: copying.lostWrites }
+              : {
+                  staleReadShare: share(copiedStale, copiedReads),
+                  replicationLagMs: copying.lag / MICROS_PER_MS,
+                })),
           ...(cache && {
             hitRate: hitRate(cache.hits - start.hits, cache.misses - start.misses),
             storedItems: cache.size,

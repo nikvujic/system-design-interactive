@@ -638,6 +638,21 @@ export const DatabaseNodeSchema = z
             "Only for a database that copies another, connected from it. Asynchronous: the other database answers a write as soon as it has saved it, and the change reaches this copy after travelling here, so reads here can be out of date for a while. Synchronous: it waits until this copy has the change too, adding the round trip between them to every write, so no confirmed write is missing here if the other database is lost. Writes sent to a copy are passed on to the database it copies.",
         }),
       ),
+    /** For a copy of another database: how long that database must be down before this copy replaces it; 0 never. */
+    takeOverAfterSeconds: z
+      .number()
+      .int()
+      .min(0)
+      .max(600)
+      .default(0)
+      .meta(
+        field({
+          title: "Takes over after",
+          unit: "s",
+          description:
+            "Only for a database that copies another. When the database it copies has been down this long, this copy becomes the database for the rest of the run: it saves writes itself, and queries sent to the other database come here instead, across the distance from wherever they start. Changes that had not reached it yet are lost. 0: it never takes over, so writes fail until the other database is back.",
+        }),
+      ),
   })
   .refine((database) => database.maxConnections >= database.cores, {
     message: "Max connections must be at least the number of cores",
@@ -1342,6 +1357,17 @@ export const DesignSchema = z
           ctx.addIssue({
             code: "custom",
             message: `Database "${node.id}" is a copy of another, so it cannot have read replicas, shards or copies of its own yet`,
+            path,
+          });
+        }
+        const takers = design.edges.filter((edge) => {
+          const copy = edge.from === node.id ? byId.get(edge.to) : undefined;
+          return copy?.type === "database" && copy.takeOverAfterSeconds > 0;
+        }).length;
+        if (takers > 0 && copies > 1) {
+          ctx.addIssue({
+            code: "custom",
+            message: `Database "${node.id}" has a copy that can take over, so it cannot have other copies yet`,
             path,
           });
         }

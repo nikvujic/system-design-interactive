@@ -283,6 +283,12 @@ read replicas go down with it, queries inside it are lost and queries sent to it
 their way to a copy wait for it, and a copy that was down gets the changes it missed when it is back, so a copy
 only falls behind. Live and run metrics count queries lost to the outage.
 
+A copy can take over (`takeOverAfterSeconds`, 0 for never): once the database it copies has been down that long,
+the copy becomes the database for the rest of the run. It saves writes itself, and calls to the old database go to
+it instead, with the round trip from the caller's place. Changes that had not reached it are dropped, and those of
+writes already confirmed are reported as lost writes; a synchronous copy loses none. A database whose copy can take
+over has no other copies ([ADR 0016](adr/0016-database-outages-and-copies-that-take-over.md)).
+
 ### NoSQL / Key-Value Store (DynamoDB/Cassandra-like)
 Partitioned by key, horizontally scalable, per-partition throughput limits (hot partitions!),
 tunable consistency (read your quorum: latency vs staleness).

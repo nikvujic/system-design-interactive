@@ -25,7 +25,7 @@ import {
 import { Sharding } from "./sharding";
 import type { Simulation } from "./simulation";
 import { type PoissonSource, startPoissonSource } from "./source";
-import { ms, seconds } from "./time";
+import { type Micros, ms, seconds } from "./time";
 import { TokenBucket } from "./token-bucket";
 import type { TraceSampler } from "./traces";
 
@@ -53,6 +53,8 @@ export interface BuiltDesign {
   copies: Map<string, Replication>;
   /** Each database without shards: taking it down takes its replicas with it, and holds its copies' changes. */
   databaseOutages: Map<string, Outageable>;
+  /** Each copy that has taken over from the database it copies, and when, in simulated time. */
+  takeovers: Map<string, Micros>;
   /** The read replicas of each database that has them. */
   replications: Map<string, Replication>;
   /** The shards of each database that has more than one. Such a database is not in `servers`. */
@@ -161,24 +163,30 @@ export function buildDesign(
   // Receivers are looked up when a request is delivered, so nodes can be built in any order.
   const receivers = new Map<string, Receiver>();
   const typeOf = new Map(design.nodes.map((node) => [node.id, node.type]));
-  /** Hands a request to the node at the other end of a connection, at once. */
-  const arrive = (edgeIndex: number, request: SimRequest) => {
+  /**
+   * Hands a request to the node at the other end of a connection, at once, or to `to` when another node has
+   * replaced that one; it is still drawn and counted on the connection.
+   */
+  const arrive = (edgeIndex: number, request: SimRequest, to = design.edges[edgeIndex]!.to) => {
     const edge = design.edges[edgeIndex]!;
     particles?.hop(request, edge.from, edge.to, sim.now);
-    request.trace?.arrive(edge.to, typeOf.get(edge.to)!, sim.now);
+    request.trace?.arrive(to, typeOf.get(to)!, sim.now);
     onHop?.(request, edgeIndex);
-    receivers.get(edge.to)!(request);
+    receivers.get(to)!(request);
   };
   const places = nodePlaces(design);
   /**
    * How long travel along each connection takes there and back, in microseconds: the round trip between
    * two places, and nothing within one place or when either is not set.
    */
-  const tripsBetween = design.edges.map((edge) => {
-    const from = places.get(edge.from) ?? "none";
-    const to = places.get(edge.to) ?? "none";
+  const tripBetweenNodes = (a: string, b: string) => {
+    const from = places.get(a) ?? "none";
+    const to = places.get(b) ?? "none";
     return from === to ? 0 : ms(roundTripBetween(from, to) ?? 0);
-  });
+  };
+  const tripsBetween = design.edges.map((edge) => tripBetweenNodes(edge.from, edge.to));
+  /** Each database that a copy has taken over from, and that copy. Calls to the database go to the copy. */
+  const takenOver = new Map<string, string>();
   /**
    * Passes a request on along a connection, as a load balancer or gateway does. Between two places it
    * travels there and its answer back, which adds to its latency; calls, which wait, go through `ask`.
@@ -292,16 +300,18 @@ export function buildDesign(
           reply(outcome);
         }
       : reply;
-    const trip = tripsBetween[edgeIndex]!;
+    const edge = design.edges[edgeIndex]!;
+    const to = takenOver.size > 0 ? (takenOver.get(edge.to) ?? edge.to) : edge.to;
+    const trip = to === edge.to ? tripsBetween[edgeIndex]! : tripBetweenNodes(edge.from, to);
     request.callTrip = trip;
     if (trip === 0) {
       request.reply = answer;
-      arrive(edgeIndex, request);
+      arrive(edgeIndex, request, to);
       return;
     }
     const there = Math.floor(trip / 2);
     request.reply = (outcome) => sim.schedule(trip - there, () => answer(outcome));
-    sim.schedule(there, () => arrive(edgeIndex, request));
+    sim.schedule(there, () => arrive(edgeIndex, request, to));
   };
   /**
    * What a server does after processing a request. With a database, it sends one query. With a
@@ -408,8 +418,22 @@ export function buildDesign(
     }
     return counts;
   };
-  /** Each database's copies: how a change reaches each, and whether its writes wait for it. */
-  const copiesOf = new Map<string, { replication: Replication; synchronous: boolean; back: number }[]>();
+  /**
+   * Each database's copies: how a change reaches each, whether its writes wait for it, and, for a copy that
+   * can take over, how long the database must be down first and what taking over does.
+   */
+  const copiesOf = new Map<
+    string,
+    {
+      replication: Replication;
+      synchronous: boolean;
+      back: number;
+      takeOverAfter: Micros;
+      takeOver: () => void;
+    }[]
+  >();
+  /** When each copy that took over did so. */
+  const takeovers = new Map<string, Micros>();
   /** Each copy database's replication from the database it copies. */
   const copiesByNode = new Map<string, Replication>();
   /** Each database without shards: how it goes down and comes back. */
@@ -534,6 +558,13 @@ export function buildDesign(
             replication: copying,
             synchronous: node.replication === "synchronous",
             back: trip - there,
+            takeOverAfter: seconds(node.takeOverAfterSeconds),
+            takeOver: () => {
+              if (copy.isDown) return;
+              copying.replace();
+              takenOver.set(primaryId, node.id);
+              takeovers.set(node.id, sim.now);
+            },
           });
           copiesOf.set(primaryId, copies);
           copiesByNode.set(node.id, copying);
@@ -549,7 +580,7 @@ export function buildDesign(
             },
           });
           receivers.set(node.id, (request) => {
-            if (!request.write) {
+            if (!request.write || takenOver.get(primaryId) === node.id) {
               copy.receive(request);
               return;
             }
@@ -613,6 +644,8 @@ export function buildDesign(
           }
           replications.set(node.id, replication);
         }
+        /** Counts this database's outages, so a takeover planned during one is not made after it. */
+        let outages = 0;
         databaseOutages.set(node.id, {
           get isDown() {
             return database.isDown;
@@ -627,7 +660,16 @@ export function buildDesign(
               for (const request of failed) request.reply!("rejected");
             }
             replication?.deliverHeld();
-            for (const c of copiesOf.get(node.id) ?? []) c.replication.setPaused(down);
+            const copies = copiesOf.get(node.id) ?? [];
+            for (const c of copies) c.replication.setPaused(down);
+            if (!down || takenOver.has(node.id)) return;
+            const outage = ++outages;
+            for (const c of copies) {
+              if (c.takeOverAfter === 0) continue;
+              sim.schedule(c.takeOverAfter, () => {
+                if (outage === outages && database.isDown && !takenOver.has(node.id)) c.takeOver();
+              });
+            }
           },
         });
         // With replicas, the primary takes the writes and the replicas share the reads.
@@ -1111,6 +1153,7 @@ export function buildDesign(
     replications,
     copies: copiesByNode,
     databaseOutages,
+    takeovers,
     shardings,
     queues,
     sources,
