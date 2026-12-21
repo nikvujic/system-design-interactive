@@ -2,12 +2,14 @@ import { type Lesson, LessonSchema } from "@sdi/schema";
 import {
   chatAnswers,
   codeJudge,
+  commentServers,
   crawler,
   design,
   fileSync,
   lostCache,
   mapTiles,
   notifications,
+  rollingDeploy,
   suggestions,
   transcoding,
   urlShortener,
@@ -3691,6 +3693,42 @@ The diagram counts what that takes. Try both options, one at a time and together
           ],
         },
       },
+      {
+        title: "Kickoff",
+        body: `A match starts and viewers pour in: comments and page loads jump from 600 to 2,400 requests a second. The comment servers run in a server group that adds servers when they are busy, but a new server takes a minute to start.`,
+        design: commentServers(600, 2),
+        task: {
+          instruction:
+            "Press play, then drag the traffic slider to 2,400 requests a second, as at kickoff. Watch the group.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "nodeMetric", type: "server_group", metric: "serversStarting", above: 0 },
+              { kind: "metric", metric: "errorRate", above: 0.3 },
+            ],
+          },
+          feedback: `For over a minute, most requests fail: two servers finish about 680 a second, and the servers the group starts need a minute before they help. It takes more than two minutes to catch up, which is most of the excitement of a kickoff.`,
+          example: commentServers(2400, 2),
+        },
+      },
+      {
+        title: "Start before kickoff",
+        body: `Kickoff is in the schedule. The group can be told to run more servers before it, by raising its fewest servers: scheduled scaling.`,
+        task: {
+          instruction:
+            'Select comments and set "Fewest servers" to 10, as a schedule would just before kickoff.',
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "server_group", field: "minServers", atLeast: 9 },
+              { kind: "runFor", seconds: 20 },
+              { kind: "metric", metric: "errorRate", below: 0.01 },
+            ],
+          },
+          feedback: `Ten servers are running when the rush arrives, so nothing fails, and the group adds a couple more on top. After the match, the schedule lowers the fewest again and the group stops what it no longer needs. Autoscaling handles the surprises; a schedule handles what is known.`,
+          example: commentServers(2400, 10),
+        },
+      },
     ],
   },
   {
@@ -4174,6 +4212,38 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
               explanation: "With thousands of machines something always fails, so it might never finish.",
             },
           ],
+        },
+      },
+      {
+        title: "Restart one server",
+        body: `Deploying a new version restarts each server, and a server is down while it restarts. Here three servers share 2,000 requests a second, and the load balancer checks them every second.`,
+        design: rollingDeploy(),
+        task: {
+          instruction: "Press play. Select web-1 and press Crash it, as its restart would take it down.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "outage", node: "web-1" },
+              { kind: "metric", metric: "errorRate", below: 0.01 },
+            ],
+          },
+          feedback: `About a second of errors, until the load balancer's checks take web-1 out; then nothing fails, and the other two servers are about 60% busy. Restarting one server at a time, a rolling deploy, works because the others have room for its share.`,
+        },
+      },
+      {
+        title: "Two at a time",
+        body: `Restarting two servers at once would finish the deploy sooner.`,
+        task: {
+          instruction: "With web-1 still down, crash web-2 as well.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "outage", node: "web-1" },
+              { kind: "outage", node: "web-2" },
+              { kind: "metric", metric: "errorRate", above: 0.05 },
+            ],
+          },
+          feedback: `Now web-3 is 100% busy and about one request in six fails. A deploy may only take out what the rest can cover, so large fleets restart a small share at a time, or start extra servers with the new version first and stop old ones after.`,
         },
       },
     ],

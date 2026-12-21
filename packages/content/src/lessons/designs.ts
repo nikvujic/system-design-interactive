@@ -342,6 +342,39 @@ export const busyDatabaseFarUsers = () =>
     [edge("users", "api"), edge("api", "db")],
   );
 
+/** Viewers posting and loading comments through a server group whose servers take a minute to start. */
+export const commentServers = (requestsPerSecond: number, minServers: number) =>
+  design(
+    [
+      { ...clients(requestsPerSecond), id: "viewers", writeShare: 0 },
+      {
+        id: "comments",
+        type: "server_group",
+        cores: 4,
+        queueCapacity: 100,
+        serviceTime: { kind: "lognormal", medianMs: 10, p99Ms: 40 },
+        minServers,
+        maxServers: 15,
+        targetUtilization: 0.6,
+        bootSeconds: 60,
+      },
+    ],
+    [edge("viewers", "comments")],
+  );
+
+/** 2,000 requests a second to three web servers behind a load balancer that checks them every second. */
+export const rollingDeploy = () =>
+  design(
+    [
+      { ...clients(2000), writeShare: 0 },
+      { ...loadBalancer(), healthCheckIntervalMs: 1000 },
+      server("web-1", 4),
+      server("web-2", 4),
+      server("web-3", 4),
+    ],
+    [edge("users", "lb"), edge("lb", "web-1"), edge("lb", "web-2"), edge("lb", "web-3")],
+  );
+
 export const cache = (capacityItems: number) => ({
   id: "cache",
   type: "cache" as const,
