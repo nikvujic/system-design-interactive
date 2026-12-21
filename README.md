@@ -6,13 +6,14 @@ simulation** to see whether the design meets its targets: latency, error rate, a
 
 > Status: a working prototype that runs entirely in the browser, with no accounts and no backend. The
 > simulation engine (Phase 0), the Sandbox (Phase 1), problem mode with lessons (Phase 2) and the depth work of
-> Phase 4 are built; the optional backend of Phase 3 is not planned. See the [Roadmap](docs/07-roadmap.md).
+> Phase 4 are built, and Phase 5 has added serverless functions and event streams; the optional backend of Phase 3
+> is not planned. It is a learning tool, not a commercial product. See the [Roadmap](docs/07-roadmap.md).
 
 ## What it does
 
 - **Sandbox:** build a design from clients, DNS, load balancers, API gateways, CDNs, servers, server groups that
-  scale, databases (with read replicas, shards and copies in other regions), caches, object storage, queues,
-  workers and external services. Press play to watch traffic flow, queues fill and latency climb, and change
+  scale, serverless functions, databases (with read replicas, shards and copies in other regions), caches, object
+  storage, queues, event streams, workers and external services. Press play to watch traffic flow, queues fill and latency climb, and change
   settings or traffic while it runs.
 - **Failures:** crash servers, take databases and external services down, slow components down, and watch health
   checks, outlier detection, circuit breakers, retries, DNS failover and database copies that take over respond.
