@@ -94,6 +94,10 @@ Only needed for a hosted version with accounts, which is not planned. The app wo
 
 ## Phase 4: Depth (ongoing)
 
+**Progress:** every item below has a first version built, except availability zones, which are not modeled apart
+from regions. Further depth (more failure kinds, more case-study steps) can continue here; the larger items of
+Phase 5 are not started.
+
 - Wave 3 components: Regions/AZs, DNS, Autoscaling. Autoscaling is built as a server group
   ([ADR 0010](adr/0010-server-groups-that-scale.md)), with a lesson and problem 28. DNS failover between regions is
   built ([ADR 0011](adr/0011-dns-failover.md)); a region is drawn as its own load balancer and servers, and a region
