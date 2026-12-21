@@ -1,7 +1,7 @@
 # 8. Design Questions
 
-This document tracks project-level questions that affect implementation. Record resolved decisions in
-architecture decision records under `docs/adr/` when the repository is ready for them.
+This document tracks project-level questions that affect implementation. Significant decisions are recorded as
+architecture decision records in `docs/adr/`.
 
 ## Current project direction
 
