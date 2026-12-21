@@ -3713,15 +3713,16 @@ The diagram counts what that takes. Try both options, one at a time and together
       },
       {
         title: "Start before kickoff",
-        body: `Kickoff is in the schedule. The group can be told to run more servers before it, by raising its fewest servers: scheduled scaling.`,
+        body: `Kickoff is in the schedule. The group can be told to run more servers before it, by raising its fewest servers: scheduled scaling. This is the quiet time before the match again.`,
+        design: commentServers(600, 2),
         task: {
           instruction:
-            'Select comments and set "Fewest servers" to 10, as a schedule would just before kickoff.',
+            'Select comments and set "Fewest servers" to 10, as a schedule would just before kickoff. Press play, and once the servers have started, drag the traffic slider to 2,400.',
           done: {
             kind: "all",
             conditions: [
               { kind: "setting", type: "server_group", field: "minServers", atLeast: 9 },
-              { kind: "runFor", seconds: 20 },
+              { kind: "metric", metric: "throughput", above: 2000 },
               { kind: "metric", metric: "errorRate", below: 0.01 },
             ],
           },
