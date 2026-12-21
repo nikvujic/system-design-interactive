@@ -225,7 +225,9 @@ with a 90% target and at most 10 servers falls behind a morning climb; it passes
 15 servers, while lower targets or more servers cost more than the limit. Its cost target counts the servers the
 group ran on average in each run (`runCost`), so a group cannot look cheaper than it was. The problem runs at a
 tenth of the traffic of the lesson, with requests ten times as long, so that its fifteen-minute scenarios check in
-about half a second. The simulation sends every read to a replica when a
+about half a second. In problem 29 every server of a shop's main region crashes for four minutes behind a DNS
+that checks every 30 seconds with a five-minute TTL, and a one-server backup region; it passes with checks every
+5 seconds, a short TTL and a backup as large as the main region, keeping lost service to about half a minute. The simulation sends every read to a replica when a
 database has them, so it cannot model read-your-writes routing; problem 12's guide covers that with a
 question.
 

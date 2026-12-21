@@ -196,6 +196,35 @@ describe("found-28-traffic-grows-every-morning", () => {
   });
 });
 
+describe("found-29-survive-a-region-outage", () => {
+  const problem = PROBLEMS.find((p) => p.id === "found-29-survive-a-region-outage")!;
+  const solution = problem.referenceSolutions[0]!;
+  const passes = (dns: object, westServers = 4) => {
+    const west = (id: string) => Number(id.slice(5)) <= westServers;
+    const nodes = solution.nodes
+      .filter((node) => !node.id.startsWith("west-") || west(node.id))
+      .map((node) => (node.type === "dns" ? { ...node, ...dns } : node));
+    const edges = solution.edges.filter((edge) => nodes.some((node) => node.id === edge.to));
+    return checkDesign(
+      { ...solution, nodes, edges },
+      {
+        scenarios: [problem.visibleScenario, ...problem.hiddenScenarios],
+        seeds: problem.seeds,
+        targets: problem.targets,
+      },
+    ).passed;
+  };
+
+  // Noticing late, keeping users on the old answer, or a backup without room each fail on their own.
+  it.each([
+    ["checks every 10 s", { healthCheckIntervalMs: 10_000 }, 4],
+    ["a 60 s time to live", { ttlSeconds: 60 }, 4],
+    ["three servers in west", {}, 3],
+  ])("is not passed with %s", (_, dns, westServers) => {
+    expect(passes(dns as object, westServers as number)).toBe(false);
+  });
+});
+
 describe("PROBLEMS", () => {
   it("only refers to glossary terms that exist", () => {
     for (const problem of PROBLEMS) {
