@@ -5,6 +5,8 @@ import {
   parseScenario,
   problemPhase,
   ruleViolations,
+  type Scenario,
+  type Target,
   unreachedNodes,
   withTraffic,
 } from "@sdi/schema";
@@ -345,5 +347,37 @@ describe("found-32-regions-of-different-sizes", () => {
     ["a second server in west with equal weights", { eastWeight: 1, westServers: 2 }],
   ])("is not passed with %s", (_, change) => {
     expect(passes(change)).toBe(false);
+  });
+});
+
+describe("found-33-paying-for-what-runs", () => {
+  const problem = PROBLEMS.find((p) => p.id === "found-33-paying-for-what-runs")!;
+  const phase = problem.phases[0]!;
+  const work = { kind: "lognormal" as const, medianMs: 20, p99Ms: 80 };
+  const checked = (nodes: object[], spec: { scenarios: Scenario[]; targets: Target[] }): boolean => {
+    const result = parseDesign({
+      schemaVersion: 2,
+      nodes: [{ id: "users", type: "clients", requestsPerSecond: 20, writeShare: 0 }, ...nodes],
+      edges: [{ from: "users", to: "tool" }],
+    });
+    if (!result.ok) throw new Error(result.errors.join("\n"));
+    return checkDesign(result.design, { ...spec, seeds: problem.seeds }).passed;
+  };
+  const first = {
+    scenarios: [problem.visibleScenario, ...problem.hiddenScenarios],
+    targets: problem.targets,
+  };
+  const second = { scenarios: [phase.visibleScenario, ...phase.hiddenScenarios], targets: phase.targets };
+  const oneServer = { id: "tool", type: "server", cores: 4, queueCapacity: 100, serviceTime: work };
+  const fn = { id: "tool", type: "function", serviceTime: work };
+  const group = { id: "tool", type: "server_group", cores: 4, queueCapacity: 100, serviceTime: work };
+
+  it("is not passed by a single server, which costs more than the budget", () => {
+    expect(checked([oneServer], first)).toBe(false);
+  });
+
+  it("in its second phase, is not passed by the function, nor by a group that starts too small", () => {
+    expect(checked([fn], second)).toBe(false);
+    expect(checked([group], second)).toBe(false);
   });
 });

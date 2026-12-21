@@ -240,7 +240,10 @@ to take over: a wait of up to about 14 seconds keeps errors under 5%, no takeove
 and a synchronous copy, which loses no writes, pushes a normal day's p99 over 200 ms. Its targets include fewer
 than 10 lost writes (`lostWrites`): an asynchronous copy loses about five in the failure. In problem 32 a DNS
 fails over to a region of three servers while a one-server region idles; it passes with weighted routing at about
-3 to 1, while equal weights, 2 to 1 or a second server in the small region (over the budget) fail. The
+3 to 1, while equal weights, 2 to 1 or a second server in the small region (over the budget) fail. Problem 33
+has two phases: an internal tool on two idle servers must cost under $100 a month, which a serverless function does
+(about $35) and a single server does not ($120); at 2,000 requests a second the function costs over $3,300, and a
+server group of 8-core servers, starting large enough, passes under $2,500. The
 simulation sends every read to a replica when a
 database has them, so it cannot model read-your-writes routing; problem 12's guide covers that with a
 question.
