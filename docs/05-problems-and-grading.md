@@ -243,7 +243,10 @@ fails over to a region of three servers while a one-server region idles; it pass
 3 to 1, while equal weights, 2 to 1 or a second server in the small region (over the budget) fail. Problem 33
 has two phases: an internal tool on two idle servers must cost under $100 a month, which a serverless function does
 (about $35) and a single server does not ($120); at 2,000 requests a second the function costs over $3,300, and a
-server group of 8-core servers, starting large enough, passes under $2,500. The
+server group of 8-core servers, starting large enough, passes under $2,500. In problem 34, payment events keyed by
+customer go through a stream of 2 partitions read by two 2-core workers; it passes with about 8 partitions and 8
+reader cores under $500, while more partitions without reader cores, more readers without partitions, or more of
+both than the budget allows fail. The
 simulation sends every read to a replica when a
 database has them, so it cannot model read-your-writes routing; problem 12's guide covers that with a
 question.

@@ -58,7 +58,7 @@ what is happening without additional explanation.
 
 **Progress:** the problem format, the content package with its validation tests, problem mode in the editor
 (brief, locks, targets on the tiles, hints), Check solution against the visible and hidden scenarios with
-three seeds, bottleneck detection v1 with a result report, and problems 1 to 33 are built (problem 6 is built
+three seeds, bottleneck detection v1 with a result report, and problems 1 to 34 are built (problem 6 is built
 from scratch). The local check goes
 further than planned: it also runs the hidden scenarios, in the browser. In place of learn cards, the concepts
 are taught by interactive lessons: step-by-step explanations with tasks on the canvas that the app detects,
@@ -130,7 +130,8 @@ steps) can continue here; the larger items of Phase 5 are not started.
 ## Phase 5: Scale & community (later)
 
 **Progress:** serverless functions are built ([ADR 0020](adr/0020-serverless-functions.md)), with a lesson and
-problem 33, and so are event streams with partitions ([ADR 0021](adr/0021-event-streams.md)). Sharding and copies of
+problem 33, and so are event streams with partitions ([ADR 0021](adr/0021-event-streams.md)), with steps in the message log
+case study and problem 34. Sharding and copies of
 a database in other regions came earlier, in Phases 2 and 4.
 
 - Wave 4-5 components (sharding, streams, serverless, multi-region data).

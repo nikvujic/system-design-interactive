@@ -381,3 +381,39 @@ describe("found-33-paying-for-what-runs", () => {
     expect(checked([group], second)).toBe(false);
   });
 });
+
+describe("found-34-payments-in-order", () => {
+  const problem = PROBLEMS.find((p) => p.id === "found-34-payments-in-order")!;
+  const solution = problem.referenceSolutions[0]!;
+  const passes = (partitions: number, readers: number) => {
+    const reader = solution.nodes.find((node) => node.id === "reader-1")!;
+    const ids = Array.from({ length: readers }, (_, i) => `reader-${i + 1}`);
+    const nodes = [
+      ...solution.nodes
+        .filter((node) => node.type !== "worker")
+        .map((node) => (node.type === "stream" ? { ...node, partitions } : node)),
+      ...ids.map((id) => ({ ...reader, id })),
+    ];
+    const edges = [
+      ...solution.edges.filter((edge) => !edge.to.startsWith("reader-")),
+      ...ids.map((id) => ({ from: "payments", to: id })),
+    ];
+    return checkDesign(
+      { ...solution, nodes, edges },
+      {
+        scenarios: [problem.visibleScenario, ...problem.hiddenScenarios],
+        seeds: problem.seeds,
+        targets: problem.targets,
+      },
+    ).passed;
+  };
+
+  // Both are needed: partitions for the readers to share, and reader cores for the partitions.
+  it.each([
+    ["more partitions without more readers", 8, 2],
+    ["more readers without more partitions", 2, 6],
+    ["more of both than the budget allows", 12, 6],
+  ])("is not passed with %s", (_, partitions, readers) => {
+    expect(passes(partitions as number, readers as number)).toBe(false);
+  });
+});
