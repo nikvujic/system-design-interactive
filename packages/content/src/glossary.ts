@@ -141,6 +141,16 @@ export const GLOSSARY = {
     definition:
       "DNS that answers each user with the region closest to them, among those passing their health checks, so requests travel less. Also called geographic routing when it goes by where users are.",
   },
+  weightedRouting: {
+    term: "Weighted routing",
+    definition:
+      "DNS that shares users out among regions in proportion to a weight set on each, among those passing their health checks. Used to match traffic to each region's size and to move users gradually.",
+  },
+  canaryRelease: {
+    term: "Canary release",
+    definition:
+      "Sending a small share of users to something new, such as a new version or region, and watching it before sending everyone, so a problem reaches few users and is easy to undo.",
+  },
   failover: {
     term: "Failover",
     definition:

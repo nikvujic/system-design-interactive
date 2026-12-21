@@ -191,6 +191,21 @@ const RegionLocation = z
     }),
   );
 
+/** A region entry's share of the users a DNS with weighted routing sends, relative to the other regions'. */
+const DnsWeight = z
+  .number()
+  .int()
+  .min(0)
+  .max(100)
+  .default(1)
+  .meta(
+    field({
+      title: "DNS weight",
+      description:
+        "Only used when a DNS with weighted routing sends users here: this region's share, relative to the weights of the DNS's other regions. 3 here and 1 on the other region send three quarters of the users here. 0 makes it a standby, used only when no region with a weight passes the checks.",
+    }),
+  );
+
 /** Where a component that servers and workers call runs, for the time their calls travel. */
 const CalledLocation = z
   .enum(LOCATIONS)
@@ -386,6 +401,7 @@ export const LoadBalancerNodeSchema = z.object({
       }),
     ),
   location: RegionLocation,
+  dnsWeight: DnsWeight,
 });
 
 /**
@@ -397,14 +413,14 @@ export const DnsNodeSchema = z.object({
   ...NodeBase,
   type: z.literal("dns"),
   routing: z
-    .enum(["failover", "nearest"])
+    .enum(["failover", "nearest", "weighted"])
     .default("failover")
     .meta(
       field({
         title: "Routing",
-        choices: { failover: "Failover", nearest: "Nearest region" },
+        choices: { failover: "Failover", nearest: "Nearest region", weighted: "Weighted" },
         description:
-          "Failover: everyone goes to the first region that passes its checks, in the order of its connections. Nearest region: users go to the passing region closest to them, by the Location of the users and of each region; regions without a location come after the located ones.",
+          "Failover: everyone goes to the first region that passes its checks, in the order of its connections. Nearest region: users go to the passing region closest to them, by the Location of the users and of each region; regions without a location come after the located ones. Weighted: users are shared out among the passing regions by each region's DNS weight.",
       }),
     ),
   healthCheckIntervalMs: z
@@ -489,6 +505,7 @@ export const ServerNodeSchema = z.object({
     ),
   serviceTime: ServiceTimeSchema,
   location: RegionLocation,
+  dnsWeight: DnsWeight,
 });
 
 /**
@@ -556,6 +573,7 @@ export const ServerGroupNodeSchema = z
         }),
       ),
     location: RegionLocation,
+    dnsWeight: DnsWeight,
   })
   .refine((group) => group.minServers <= group.maxServers, {
     message: "The fewest servers cannot be more than the most",
@@ -922,6 +940,7 @@ export const ApiGatewayNodeSchema = z.object({
       }),
     ),
   location: RegionLocation,
+  dnsWeight: DnsWeight,
 });
 
 /**

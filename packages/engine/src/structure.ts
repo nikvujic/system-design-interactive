@@ -11,9 +11,9 @@ const TUNABLE: Record<Node["type"], readonly string[]> = {
     "networkRoundTripMs",
     "timeoutMs",
   ],
-  load_balancer: ["healthCheckIntervalMs", "unhealthyAfter"],
+  load_balancer: ["healthCheckIntervalMs", "unhealthyAfter", "dnsWeight"],
   dns: ["healthCheckIntervalMs", "unhealthyAfter", "ttlSeconds"],
-  server: ["cores", "queueCapacity", "maxInProgress", "serviceTime"],
+  server: ["cores", "queueCapacity", "maxInProgress", "serviceTime", "dnsWeight"],
   server_group: [
     "cores",
     "queueCapacity",
@@ -22,6 +22,7 @@ const TUNABLE: Record<Node["type"], readonly string[]> = {
     "maxServers",
     "targetUtilization",
     "bootSeconds",
+    "dnsWeight",
   ],
   database: ["cores", "maxConnections", "readTime", "writeTime"],
   cache: ["capacityItems", "maxConnections", "lookupTime", "ttlSeconds", "onMiss"],
@@ -29,7 +30,7 @@ const TUNABLE: Record<Node["type"], readonly string[]> = {
   worker: ["cores", "serviceTime"],
   cdn: ["edgeRoundTripMs", "cacheableShare", "capacityItems", "ttlSeconds"],
   object_storage: ["responseTime"],
-  api_gateway: ["rateLimitPerSecond", "burst", "overheadMs"],
+  api_gateway: ["rateLimitPerSecond", "burst", "overheadMs", "dnsWeight"],
   external_service: [
     "responseTime",
     "rateLimitPerSecond",

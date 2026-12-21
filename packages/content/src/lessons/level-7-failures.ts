@@ -12,6 +12,7 @@ import {
   timeoutQueue,
   twoContinents,
   twoRegions,
+  unevenRegions,
 } from "./designs";
 
 /** Level 7: When things fail. */
@@ -1713,6 +1714,70 @@ Pick the asynchronous standby, then try both lags.`,
               correct: false,
               explanation:
                 "European reads were answered by db-eu all along. It is the American queries that get slower, and only because db-na is gone.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Two regions of different sizes",
+        body: `Regions are not always the same size. Here east has two servers and west one, and the users have no location, so nearest routing has nothing to go on. With failover, everyone goes to east, which runs almost full while west waits. A third routing shares users out by weight ([[weightedRouting|weighted routing]]): each region's DNS weight says how much of the traffic it gets, compared with the others.`,
+        design: unevenRegions("failover"),
+        task: {
+          instruction:
+            "Select the DNS and set Routing to Weighted. Press play and run for about 10 seconds. Both regions have the default weight, 1.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "dns", field: "routing", equals: "weighted" },
+              { kind: "runFor", seconds: 10 },
+              { kind: "nodeMetric", type: "server", metric: "utilization", above: 0.9 },
+            ],
+          },
+          feedback: `Equal weights send half the users to each region, about 1,600 requests a second each. East's two servers are half busy, but west-1 alone gets as much as both of them and runs about 96% busy, so its queue grows and the p99 rises to roughly 35 to 45 ms.`,
+          example: unevenRegions("weighted"),
+        },
+      },
+      {
+        title: "Weights that match the sizes",
+        body: `A region's weight should match what it can serve. East has twice west's servers.`,
+        task: {
+          instruction: 'Select lb-east and set its "DNS weight" to 2. Run for about 10 seconds.',
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "dns", field: "routing", equals: "weighted" },
+              { kind: "setting", type: "load_balancer", field: "dnsWeight", atLeast: 2 },
+              { kind: "runFor", seconds: 10 },
+              { kind: "metric", metric: "latencyP99Ms", below: 15 },
+            ],
+          },
+          feedback: `East now gets two thirds of the users and west one third, and every server is about 64% busy. The p99 falls to about 9 ms. The change did not reach everyone at once: each user kept their cached answer until it ran out, so the shares moved over the 30 seconds of the TTL. If a region fails its checks, its share goes to the others, as with failover.`,
+          example: unevenRegions("weighted", 2),
+        },
+      },
+      {
+        title: "Moving users carefully",
+        body: `Weights also move users on purpose. A team has built a new region and wants it to take half the users eventually.`,
+        question: {
+          prompt: "How should they start sending users to it?",
+          options: [
+            {
+              text: "Give it a small weight first, such as 1 against 99, watch its errors and latency, and raise the weight in steps.",
+              correct: true,
+              explanation:
+                "A problem in the new region then reaches about 1% of users, and setting its weight back to 0 undoes it within one TTL. Sending a small share to something new before everyone is a [[canaryRelease|canary release]].",
+            },
+            {
+              text: "Give it half the weight at once; the health checks will catch any problem.",
+              correct: false,
+              explanation:
+                "Health checks only see whether servers answer. A region that answers slowly or with wrong results passes them, and half the users would see it.",
+            },
+            {
+              text: "Give it a weight of 0 until it is ready, then switch the old region to 0.",
+              correct: false,
+              explanation:
+                "A weight of 0 keeps it as a standby, which is useful, but switching everyone at once moves every user onto a region no real traffic has tested.",
             },
           ],
         },

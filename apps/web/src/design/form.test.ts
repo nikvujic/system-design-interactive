@@ -10,6 +10,7 @@ const server: Node = {
   maxInProgress: 0,
   serviceTime: { kind: "lognormal", medianMs: 2, p99Ms: 8 },
   location: "none",
+  dnsWeight: 1,
   position: { x: 1, y: 2 },
 };
 
@@ -21,6 +22,7 @@ describe("form helpers", () => {
       "maxInProgress",
       "serviceTime",
       "location",
+      "dnsWeight",
     ]);
     expect(editableFields(nodeJsonSchema("clients")).map(([name]) => name)).toEqual([
       "requestsPerSecond",

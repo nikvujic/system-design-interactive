@@ -82,6 +82,8 @@ Plain-language definitions of the concepts used in these docs. Many of these wil
 - **Egress cost**: cloud providers charge for data leaving their network. Often a big part of the bill for media-heavy apps.
 - **DNS**: translates domain names to IPs; can also route users to the nearest/healthy region.
 - **Latency-based routing**: DNS that answers each user with the closest region passing its health checks.
+- **Weighted routing**: DNS that shares users out among healthy regions in proportion to a weight set on each.
+- **Canary release**: sending a small share of users to something new first, and watching it before sending everyone.
 
 ## Simulation terms (ours)
 

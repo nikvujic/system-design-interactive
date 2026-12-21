@@ -51,7 +51,14 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
     }
     case "dns":
       return [
-        [node.routing === "nearest" ? "Users go to the nearest of" : "Sending users to", m.dnsAnswer ?? "–"],
+        [
+          node.routing === "nearest"
+            ? "Users go to the nearest of"
+            : node.routing === "weighted"
+              ? "Users shared out"
+              : "Sending users to",
+          m.dnsAnswer ?? "–",
+        ],
       ];
     case "server_group":
       return [

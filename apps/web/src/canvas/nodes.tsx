@@ -275,7 +275,7 @@ function DnsNode({ data, id }: Props) {
     <Card
       node={node}
       place={data.place}
-      detail={`${node.routing === "nearest" ? "nearest · " : ""}TTL ${node.ttlSeconds} s · checks ${interval(node.healthCheckIntervalMs)}`}
+      detail={`${node.routing === "failover" ? "" : `${node.routing} · `}TTL ${node.ttlSeconds} s · checks ${interval(node.healthCheckIntervalMs)}`}
       inputs
       outputs
     >

@@ -328,6 +328,31 @@ export const twoRegions = (ttlSeconds: number) => {
 };
 
 /**
+ * 3,200 requests a second behind a DNS in front of two regions of different sizes: east has two servers of 4
+ * cores, west one. `eastWeight` is east's DNS weight; west's is 1.
+ */
+export const unevenRegions = (routing: "failover" | "weighted", eastWeight = 1) =>
+  design(
+    [
+      { ...clients(3200), writeShare: 0 },
+      { id: "dns", type: "dns", routing, healthCheckIntervalMs: 5000, unhealthyAfter: 2, ttlSeconds: 30 },
+      { ...loadBalancer(), id: "lb-east", healthCheckIntervalMs: 1000, dnsWeight: eastWeight },
+      server("east-1", 4),
+      server("east-2", 4),
+      { ...loadBalancer(), id: "lb-west", healthCheckIntervalMs: 1000 },
+      server("west-1", 4),
+    ],
+    [
+      edge("users", "dns"),
+      edge("dns", "lb-east"),
+      edge("dns", "lb-west"),
+      edge("lb-east", "east-1"),
+      edge("lb-east", "east-2"),
+      edge("lb-west", "west-1"),
+    ],
+  );
+
+/**
  * Users in North America and in Europe, 500 requests a second each, behind a DNS in front of a region in
  * each place: a load balancer that checks its two servers every second. The DNS checks every 5 seconds,
  * switches after two failed checks, and its answers live 30 seconds.

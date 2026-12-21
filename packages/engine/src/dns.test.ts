@@ -124,3 +124,74 @@ describe("DNS failover", () => {
     expect(live.metrics(2).errorRate).toBe(0);
   });
 });
+
+/** The two regions with weighted routing and these DNS weights on their load balancers. */
+function weighted(east: number, west: number): Design {
+  const design = twoRegions({ routing: "weighted", ttlSeconds: 5 });
+  return {
+    ...design,
+    nodes: design.nodes.map((node) =>
+      node.id === "lb-east"
+        ? { ...node, dnsWeight: east }
+        : node.id === "lb-west"
+          ? { ...node, dnsWeight: west }
+          : node,
+    ),
+  } as Design;
+}
+const regionShare = (run: LiveRun, region: "east" | "west", windowSeconds = 10) => {
+  const nodes = run.metrics(windowSeconds).nodes;
+  const servedBy = (prefix: string) =>
+    nodes.filter((n) => n.id.startsWith(prefix)).reduce((sum, n) => sum + (n.completedPerSecond ?? 0), 0);
+  return servedBy(`${region}-`) / (servedBy("east-") + servedBy("west-"));
+};
+
+describe("DNS weighted routing", () => {
+  it("sends each region its share of the users, by weight", () => {
+    const result = runDesign(weighted(3, 1), { durationSeconds: 20, seed: 1 });
+    const east = served(result, "east-1") + served(result, "east-2");
+    const west = served(result, "west-1") + served(result, "west-2");
+    expect(east / (east + west)).toBeCloseTo(0.75, 1);
+    expect(result.errorRate).toBe(0);
+  });
+
+  it("answers with each passing region's share", () => {
+    const run = new LiveRun(weighted(3, 1), { seed: 1 });
+    run.advance(seconds(1));
+    expect(run.metrics(1).nodes.find((n) => n.id === "dns")!.dnsAnswer).toBe("lb-east 75%, lb-west 25%");
+  });
+
+  it("shares out the users of a region that fails its checks among the others", () => {
+    const run = new LiveRun(weighted(3, 1), { seed: 1 });
+    run.advance(seconds(30.5));
+    run.setOutage("east-1", true);
+    run.setOutage("east-2", true);
+    // Checks at 35 s and 40 s fail; cached answers run out within 5 s after that.
+    run.advance(seconds(30));
+    expect(regionShare(run, "west")).toBe(1);
+    expect(run.metrics(10).errorRate).toBe(0);
+  });
+
+  it("keeps a region with weight 0 as a standby, used only when no weighted region passes", () => {
+    const run = new LiveRun(weighted(1, 0), { seed: 1 });
+    run.advance(seconds(30.5));
+    expect(regionShare(run, "west")).toBe(0);
+    run.setOutage("east-1", true);
+    run.setOutage("east-2", true);
+    run.advance(seconds(30));
+    expect(regionShare(run, "west")).toBe(1);
+  });
+
+  it("takes new weights during a run, reaching users as their cached answers run out", () => {
+    const run = new LiveRun(weighted(1, 1), { seed: 1 });
+    run.advance(seconds(10));
+    expect(regionShare(run, "east")).toBeCloseTo(0.5, 1);
+    expect(run.retune(weighted(1, 4))).toBe(true);
+    // Answers live 5 s, so in the first second after the change most users still hold the old one:
+    // east's share falls from a half towards a fifth, about 0.47 on average over that second.
+    run.advance(seconds(1));
+    expect(regionShare(run, "east", 1)).toBeGreaterThan(0.42);
+    run.advance(seconds(9));
+    expect(regionShare(run, "east", 4)).toBeCloseTo(0.2, 1);
+  });
+});

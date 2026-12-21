@@ -51,6 +51,7 @@ describe("quickSetting", () => {
         healthCheckIntervalMs: 0,
         unhealthyAfter: 2,
         location: "none",
+        dnsWeight: 1,
       }),
     ).toBeUndefined();
   });

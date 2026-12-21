@@ -104,6 +104,7 @@ describe("parseDesign", () => {
       healthCheckIntervalMs: 0,
       unhealthyAfter: 2,
       location: "none",
+      dnsWeight: 1,
     });
     // Designs saved before requests asked for data items get the default items.
     const users = result.design.nodes.find((n) => n.id === "users");

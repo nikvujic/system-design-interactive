@@ -97,7 +97,13 @@ distance between them. Live metrics: the current answer.
 With `routing` set to nearest ([ADR 0013](adr/0013-locations-and-nearest-region-routing.md)), it sends each user to
 the passing target closest to them, by the location of the users and of each target (§3.2); targets without a
 location come after located ones. A region that fails its checks loses its users to the next closest, as their
-answers run out. Weighted routing is not modeled.
+answers run out.
+
+With `routing` set to weighted ([ADR 0017](adr/0017-weighted-dns-routing.md)), it shares users out among the passing
+targets in proportion to each target's `dnsWeight` (a setting of load balancers, servers, server groups and API
+gateways; default 1). A failing target's share goes to the others, and targets with weight 0 are standbys, used only
+when no target with a weight passes. Weights can change during a run and reach users as their answers run out. Live
+metrics: each passing target's share.
 
 ### CDN
 | Config | Default |

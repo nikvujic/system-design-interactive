@@ -104,7 +104,8 @@ Only needed for a hosted version with accounts, which is not planned. The app wo
   their data far away. A database can have a copy in another region, copied asynchronously or synchronously
   ([ADR 0015](adr/0015-copies-of-a-database-in-other-regions.md)), also shown in the regions lesson. A database
   can go down, and its copy can take over, losing the writes still on their way
-  ([ADR 0016](adr/0016-database-outages-and-copies-that-take-over.md)). (Queue and Worker, then CDN, Object storage and API Gateway,
+  ([ADR 0016](adr/0016-database-outages-and-copies-that-take-over.md)). The DNS can also share users out by weight
+  ([ADR 0017](adr/0017-weighted-dns-routing.md)), shown at the end of the regions lesson. (Queue and Worker, then CDN, Object storage and API Gateway,
   were brought forward into Phase 2; see [ADR 0003](adr/0003-background-work-through-queues.md) and
   [ADR 0004](adr/0004-cdn-object-storage-and-network-round-trips.md).)
 - Chaos events and failure scenarios. Built so far: crashes of servers, outages of external services and of

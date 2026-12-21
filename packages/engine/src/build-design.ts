@@ -271,6 +271,8 @@ export function buildDesign(
   };
   const balancers = new Map<string, { refused: number; outOfRotation: () => string[] }>();
   const retune = new Map<string, (node: Node) => void>();
+  /** What else hears a node's new settings, added to its own retuning once every node is built. */
+  const alsoRetune: [id: string, hear: (node: Node) => void][] = [];
   for (const node of design.nodes) {
     if (node.type === "cache") {
       const ttl = node.ttlSeconds > 0 ? seconds(node.ttlSeconds) : undefined;
@@ -844,11 +846,50 @@ export function buildDesign(
         const targets = outgoing.map((index) => design.edges[index]!.to);
         const placeOf = targets.map((id) => places.get(id) ?? "none");
         let current = node;
-        // The targets as its checks see them now.
+        /**
+         * What the DNS answers from: which targets pass its checks, and each target's DNS weight. A change in
+         * either is a new answer, which users get as their cached answers run out.
+         */
+        interface Answer {
+          passing: readonly boolean[];
+          weights: readonly number[];
+        }
+        let latest: Answer = {
+          passing: targets.map(() => true),
+          weights: targets.map((id) => {
+            const target = design.nodes.find((n) => n.id === id);
+            return target && "dnsWeight" in target ? target.dnsWeight : 1;
+          }),
+        };
+        /**
+         * The targets weighted routing shares users among, with their weights: the passing ones with a weight,
+         * else the passing standbys equally, else the first target, as DNS has nowhere better to send users.
+         */
+        const shares = ({ passing, weights }: Answer): number[] => {
+          const weighted = weights.map((weight, i) => (passing[i] ? weight : 0));
+          if (weighted.some((weight) => weight > 0)) return weighted;
+          if (passing.some((pass) => pass)) return passing.map((pass) => (pass ? 1 : 0));
+          return targets.map((_, i) => (i === 0 ? 1 : 0));
+        };
+        // Drawn from only with weighted routing, so other designs draw nothing.
+        const lookups = createStream(seed, `${node.id}#weights`);
+        // Failed checks in a row of each target.
         const failedChecks = targets.map(() => 0);
-        let passing = targets.map(() => true);
-        /** The target it sends users from `users` to, given which targets pass. */
-        const choose = (passes: readonly boolean[], users: Location): number => {
+        /** The target it sends users from `users` to, given an answer. */
+        const choose = (answer: Answer, users: Location): number => {
+          const passes = answer.passing;
+          if (current.routing === "weighted") {
+            const share = shares(answer);
+            let left = lookups.next() * share.reduce((sum, weight) => sum + weight, 0);
+            for (let i = 0; i < share.length; i++) {
+              left -= share[i]!;
+              if (left < 0) return i;
+            }
+            // Reached only by rounding at the very top of the range: the last target with a share.
+            let last = 0;
+            for (let i = 0; i < share.length; i++) if (share[i]! > 0) last = i;
+            return last;
+          }
           if (current.routing === "nearest") {
             let best = 0;
             let bestRank = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
@@ -869,26 +910,47 @@ export function buildDesign(
           return Math.max(0, passes.indexOf(true));
         };
         /** What its answers depend on: a change in it is a new answer for some users. */
-        const answerKey = (passes: readonly boolean[]) =>
-          current.routing === "nearest" ? passes.join() : String(choose(passes, "none"));
+        const answerKey = (answer: Answer) =>
+          current.routing === "failover"
+            ? String(choose(answer, "none"))
+            : current.routing === "nearest"
+              ? answer.passing.join()
+              : `${answer.passing.join()}|${answer.weights.join()}`;
         /**
-         * Which targets passed over time, oldest first: each user holds the answer given when they last
-         * looked the name up, and those lookups are spread evenly over the last time to live.
+         * Its answers over time, oldest first: each user holds the answer given when they last looked the
+         * name up, and those lookups are spread evenly over the last time to live.
          */
-        const history: { from: number; passing: boolean[] }[] = [{ from: Number.NEGATIVE_INFINITY, passing }];
+        const history: { from: number; answer: Answer }[] = [
+          { from: Number.NEGATIVE_INFINITY, answer: latest },
+        ];
         // Drawn from only while an older answer may still be cached, so a design without a switch draws nothing.
         const caches = createStream(seed, `${node.id}#ttl`);
+        const answerNow = (next: Answer) => {
+          if (answerKey(next) !== answerKey(latest)) history.push({ from: sim.now, answer: next });
+          latest = next;
+        };
+        targets.forEach((id, i) => {
+          alsoRetune.push([
+            id,
+            (n) => {
+              if (!("dnsWeight" in n) || n.dnsWeight === latest.weights[i]) return;
+              answerNow({
+                ...latest,
+                weights: latest.weights.map((weight, j) => (j === i ? n.dnsWeight : weight)),
+              });
+            },
+          ]);
+        });
         const checkTargets = () => {
-          const next = targets.map((target, i) => {
+          const passing = targets.map((target, i) => {
             if (answersRequests(target)) {
               failedChecks[i] = 0;
               return true;
             }
             failedChecks[i]!++;
-            return failedChecks[i]! >= current.unhealthyAfter ? false : passing[i]!;
+            return failedChecks[i]! >= current.unhealthyAfter ? false : latest.passing[i]!;
           });
-          if (answerKey(next) !== answerKey(passing)) history.push({ from: sim.now, passing: next });
-          passing = next;
+          answerNow({ ...latest, passing });
         };
         let rounds = 0;
         const startChecks = () => {
@@ -909,7 +971,7 @@ export function buildDesign(
           if (restart) startChecks();
         });
         const route = (users: Location): Route => {
-          let passes = passing;
+          let answer = latest;
           const ttl = seconds(current.ttlSeconds);
           // Answers older than the time to live are held by nobody; the last of them still counts until replaced.
           while (history.length > 1 && history[1]!.from <= sim.now - ttl) history.shift();
@@ -917,19 +979,29 @@ export function buildDesign(
             const lookedUp = sim.now - caches.next() * ttl;
             for (let i = history.length - 1; i >= 0; i--) {
               if (history[i]!.from <= lookedUp) {
-                passes = history[i]!.passing;
+                answer = history[i]!.answer;
                 break;
               }
             }
           }
-          const target = choose(passes, users);
+          const target = choose(answer, users);
           return { edge: outgoing[target]!, place: placeOf[target]! };
         };
         dns.set(node.id, {
-          answer: () =>
-            current.routing === "nearest"
-              ? targets.filter((_, i) => passing[i]).join(", ") || targets.join(", ")
-              : targets[choose(passing, "none")]!,
+          answer: () => {
+            if (current.routing === "nearest")
+              return targets.filter((_, i) => latest.passing[i]).join(", ") || targets.join(", ");
+            if (current.routing === "weighted") {
+              const share = shares(latest);
+              const total = share.reduce((sum, weight) => sum + weight, 0);
+              return targets
+                .flatMap((target, i) =>
+                  share[i]! > 0 ? [`${target} ${Math.round((share[i]! / total) * 100)}%`] : [],
+                )
+                .join(", ");
+            }
+            return targets[choose(latest, "none")]!;
+          },
           route,
         });
         receivers.set(node.id, (request) => {
@@ -1140,6 +1212,13 @@ export function buildDesign(
         break;
       }
     }
+  }
+  for (const [id, hear] of alsoRetune) {
+    const own = retune.get(id);
+    retune.set(id, (n) => {
+      own?.(n);
+      hear(n);
+    });
   }
   return {
     servers,

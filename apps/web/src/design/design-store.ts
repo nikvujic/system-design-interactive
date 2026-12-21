@@ -42,6 +42,7 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     healthCheckIntervalMs: 0,
     unhealthyAfter: 2,
     location: "none",
+    dnsWeight: 1,
   }),
   server: (id) => ({
     id,
@@ -51,6 +52,7 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     maxInProgress: 0,
     serviceTime: { kind: "lognormal", medianMs: 2, p99Ms: 8 },
     location: "none",
+    dnsWeight: 1,
   }),
   dns: (id) => ({
     id,
@@ -71,6 +73,7 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     targetUtilization: 0.6,
     bootSeconds: 90,
     location: "none",
+    dnsWeight: 1,
   }),
   database: (id) => ({
     id,
@@ -117,6 +120,7 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     burst: 100,
     overheadMs: 1,
     location: "none",
+    dnsWeight: 1,
   }),
   external_service: (id) => ({
     id,
