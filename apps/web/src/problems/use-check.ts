@@ -49,11 +49,7 @@ export function useCheck(): {
       };
       instance.onmessageerror = () =>
         finish({ kind: "failed", message: "The check's result could not be read." });
-      instance.postMessage({
-        problemId: problem.id,
-        phase: problem.phaseIndex,
-        design,
-      } satisfies CheckRequest);
+      instance.postMessage({ problem, design } satisfies CheckRequest);
       worker.current = instance;
       setState({ status: "running", problem });
     },
