@@ -5,8 +5,8 @@ architecture decision records in `docs/adr/`.
 
 ## Current project direction
 
-- The project is an exploratory prototype for interactive system design simulations. Productization may be
-  considered as the project develops; current plans do not assume a commercial launch.
+- The project is a tool for learning system design through interactive simulations. It is not a commercial
+  product, and there are no plans for monetization.
 - The project is named System Design Interactive. Internal packages use the `@sdi/` scope.
 - The initial build does not require account creation. Designs can be stored locally and exported.
 - The product should teach through realistic, observable outcomes while clearly communicating the limits

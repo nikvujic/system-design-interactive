@@ -132,7 +132,6 @@ steps) can continue here; the larger items of Phase 5 are not started.
 - Wave 4-5 components (sharding, streams, serverless, multi-region data).
 - Hybrid fluid engine for very high RPS, if profiling demands it.
 - Problem authoring UI, community problems with moderation.
-- Monetization, if the project moves toward productization.
 - Replays, embeds (great for blogs: "here's a live simulation of a retry storm").
 
 ---
