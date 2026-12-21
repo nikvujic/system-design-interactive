@@ -85,6 +85,8 @@ export {
   workSettings,
 } from "./problem";
 export {
+  canGoDown,
+  canSlowDown,
   type Outage,
   OutageSchema,
   parseScenario,

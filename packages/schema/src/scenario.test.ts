@@ -134,12 +134,44 @@ describe("outages", () => {
     return result.ok ? [] : result.errors;
   };
 
-  it("name an external service or a server of the design", () => {
+  it("name an external service, a server or an unsharded database of the design", () => {
     expect(errors([{ node: "payments", atSeconds: 20, durationSeconds: 20 }])).toEqual([]);
     expect(errors([{ node: "api", atSeconds: 20, durationSeconds: 20 }])).toEqual([]);
     expect(errors([{ node: "users", atSeconds: 20, durationSeconds: 20 }])).toEqual([
-      'outages[0].node: "users" is not an external service or server of the design',
+      'outages[0].node: "users" is not an external service, server or unsharded database of the design',
     ]);
+  });
+
+  it("can take a database down, but not one split into shards", () => {
+    const withDatabase = (shards: number) => {
+      const result = parseDesign({
+        ...design,
+        nodes: [
+          ...design.nodes,
+          {
+            id: "db",
+            type: "database",
+            cores: 4,
+            maxConnections: 100,
+            shards,
+            readTime: { kind: "constant", ms: 1 },
+            writeTime: { kind: "constant", ms: 2 },
+          },
+        ],
+        edges: [...design.edges, { from: "api", to: "db" }],
+      });
+      if (!result.ok) throw new Error(result.errors.join("\n"));
+      return parseScenario(
+        {
+          name: "Database down",
+          durationSeconds: 60,
+          outages: [{ node: "db", atSeconds: 20, durationSeconds: 20 }],
+        },
+        result.design,
+      ).ok;
+    };
+    expect(withDatabase(1)).toBe(true);
+    expect(withDatabase(2)).toBe(false);
   });
 
   it("can slow a server or an external service instead of taking it down, but not the clients", () => {

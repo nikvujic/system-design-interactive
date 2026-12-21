@@ -295,7 +295,8 @@ export class Server {
   }
 
   private lose(request: SimRequest): void {
-    this.lost++;
+    // Background work, such as a change being copied here, is not a request anyone waits for.
+    if (!request.background) this.lost++;
     this.onDone(request, "rejected");
   }
 

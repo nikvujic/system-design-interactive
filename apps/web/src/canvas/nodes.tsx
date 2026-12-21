@@ -350,21 +350,28 @@ function DatabaseNode({ data, id }: Props) {
   // The state shows the busiest part: the primary or the replicas.
   const busiest =
     m?.utilization === undefined ? undefined : Math.max(m.utilization, m.replicaUtilization ?? 0);
+  const down = m?.down === true;
   return (
     <Card
       node={node}
       place={data.place}
-      detail={`${data.copyOf ? `copy of ${data.copyOf}${node.replication === "synchronous" ? ", synchronous" : ""} · ` : ""}${cores(node.cores)}${sharded ? ` × ${node.shards} shards` : ""}${replicas > 0 ? ` · ${replicas} replica${replicas === 1 ? "" : "s"}` : ""}${slowedBy(m)}`}
+      detail={`${data.copyOf ? `copy of ${data.copyOf}${node.replication === "synchronous" ? ", synchronous" : ""} · ` : ""}${cores(node.cores)}${sharded ? ` × ${node.shards} shards` : ""}${replicas > 0 ? ` · ${replicas} replica${replicas === 1 ? "" : "s"}` : ""}${down ? " · down" : slowedBy(m)}`}
       heat={
-        m?.slowerBy
-          ? atLeastBusy(heat(busiest, connections >= node.maxConnections))
-          : heat(busiest, connections >= node.maxConnections)
+        down
+          ? "saturated"
+          : m?.slowerBy
+            ? atLeastBusy(heat(busiest, connections >= node.maxConnections))
+            : heat(busiest, connections >= node.maxConnections)
       }
-      trouble={m?.slowerBy ? "Slowed" : undefined}
+      trouble={down ? "Down" : m?.slowerBy ? "Slowed" : undefined}
       inputs
       outputs
     >
-      <LoadRows metrics={m} />
+      {down ? (
+        <Figures left="0 served" right={`${perSecond(m?.lostPerSecond)} lost`} rightBad />
+      ) : (
+        <LoadRows metrics={m} />
+      )}
       {data.copyOf && (
         <Figures
           left={

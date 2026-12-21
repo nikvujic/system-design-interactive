@@ -42,7 +42,7 @@ export interface LiveNodeMetrics {
   /** External services only: calls per second not made because the breaker was open, and whether it is now. */
   skippedPerSecond?: number;
   breakerOpen?: boolean;
-  /** External services and servers: whether it is down now, answering no calls or crashed. */
+  /** External services, servers and databases without shards: whether it is down now, answering no calls or crashed. */
   down?: boolean;
   /** DNS only, right now: the target it sends users to, though some may still use an older answer. */
   dnsAnswer?: string;
@@ -51,7 +51,10 @@ export interface LiveNodeMetrics {
   serversStarting?: number;
   /** Servers, databases and external services that are slowed now: how many times as long each request takes. */
   slowerBy?: number;
-  /** Servers only, over the window: requests per second lost to a crash, inside it or sent to it while down. */
+  /**
+   * Servers and databases without shards, over the window: requests or queries per second lost to an
+   * outage, inside it or sent to it while down.
+   */
   lostPerSecond?: number;
   /**
    * Load balancers only. Right now: the targets its health checks have taken out of rotation. Over the
@@ -207,6 +210,7 @@ export class LiveRun {
   private readonly dns: BuiltDesign["dns"];
   private readonly replications: Map<string, Replication>;
   private readonly copies: Map<string, Replication>;
+  private readonly databaseOutages: BuiltDesign["databaseOutages"];
   private readonly shardings: Map<string, Sharding>;
   private readonly queues: Map<string, MessageQueue>;
   private readonly sources: Map<string, PoissonSource>;
@@ -257,6 +261,7 @@ export class LiveRun {
     this.dns = built.dns;
     this.replications = built.replications;
     this.copies = built.copies;
+    this.databaseOutages = built.databaseOutages;
     this.shardings = built.shardings;
     this.queues = built.queues;
     this.sources = built.sources;
@@ -303,12 +308,16 @@ export class LiveRun {
   }
 
   /**
-   * Takes an external service down, so it answers no calls, or crashes a server, or brings either back,
-   * from the current simulated time on.
+   * Takes an external service down, so it answers no calls, or crashes a server, or takes down a database
+   * without shards with its replicas, or brings any of them back, from the current simulated time on.
    */
   setOutage(nodeId: string, down: boolean): void {
-    const node = this.externals.get(nodeId) ?? (this.isServer(nodeId) ? this.servers.get(nodeId) : undefined);
-    if (!node) throw new Error(`"${nodeId}" is not an external service or server in this design`);
+    const node =
+      this.externals.get(nodeId) ??
+      this.databaseOutages.get(nodeId) ??
+      (this.isServer(nodeId) ? this.servers.get(nodeId) : undefined);
+    if (!node)
+      throw new Error(`"${nodeId}" is not an external service, server or unsharded database in this design`);
     node.setDown(down);
   }
 
@@ -566,6 +575,12 @@ export class LiveRun {
             waitingOnCalls: server.waitingOnCalls,
             down: server.isDown,
             lostPerSecond: perSecond(stats.lost - start.lost!),
+          }),
+          ...(node.type === "database" && {
+            down: server.isDown,
+            lostPerSecond: perSecond(
+              stats.lost - start.lost! + (replicas ? replicas.lost - replicasAtStart!.lost : 0),
+            ),
           }),
           ...((node.type === "server" || node.type === "worker") && {
             failedPerSecond: perSecond(stats.failed - start.failed),

@@ -400,17 +400,20 @@ changes (`trafficSchedule`): a ramp moves the rate in a straight line, in 0.1-se
 in effect when it starts, and a later event for the same node replaces what an earlier one had planned
 from its moment on; a ramp listed after a change at the same moment starts from that change's rate. A ramp
 must finish by the end of the scenario. A changed rate draws the next arrival gap at the new rate, which is exact for Poisson
-traffic. A scenario's `outages` take an external service or a server down, each with `node`, `atSeconds` and
+traffic. A scenario's `outages` take an external service, a server or a database without shards down, each with `node`, `atSeconds` and
 `durationSeconds`. A service answers no calls until it is back, so calls made meanwhile wait, or fail once their
 callers give up; calls it had already accepted are still answered. A server crashes: every request inside it (on a
 core, in its queue or waiting for a node it called) fails at that moment, as a dropped connection does, and requests
 sent to it while it is down fail at once. It comes back empty, and answers that arrive later for requests it lost are
-ignored ([ADR 0009](adr/0009-server-crashes-and-health-checks.md)). An outage with `slowerBy` slows its node instead:
+ignored ([ADR 0009](adr/0009-server-crashes-and-health-checks.md)). A database goes down the same way, with its read
+replicas, and fails the writes still waiting for a synchronous copy's confirmation. Changes it has not yet delivered to
+a copy wait until it is back, as if still in its log; a copy that is down gets the changes it missed once it is back,
+so in both cases the copy falls further behind instead of losing data. An outage with `slowerBy` slows its node instead:
 a server or an unsharded database takes that many times its service time for each request started meanwhile, and an
 external service that many times its response time for each call ([ADR 0012](adr/0012-slow-downs.md)). Outages must end at least 5 seconds before the scenario,
 since requests still open at the end of a run are not counted (a service slower than that needs more), and those of one
-node must not overlap. In a live run the same is done by hand (`LiveRun.setOutage`). Databases, caches and the other
-components do not fail yet. `pnpm sim run <design>
+node must not overlap. In a live run the same is done by hand (`LiveRun.setOutage`). Sharded databases, caches and the
+other components do not fail yet. `pnpm sim run <design>
 --scenario <file>` runs a scenario; `examples/scenarios/` holds an example.
 
 ---

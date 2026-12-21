@@ -1,6 +1,6 @@
 import type { MetricId } from "@sdi/content";
 import { formatMonthly, type LiveNodeMetrics, nodeCost } from "@sdi/engine";
-import { type JsonSchema, type Node, nodeJsonSchema } from "@sdi/schema";
+import { canGoDown, canSlowDown, type JsonSchema, type Node, nodeJsonSchema } from "@sdi/schema";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useNodeMetrics } from "../canvas/live-store";
 import { lag } from "../canvas/nodes";
@@ -365,13 +365,8 @@ export function Inspector({
         </span>
       </div>
       <LiveFigures node={node} fetchesData={fetchesData} />
-      {(node.type === "external_service" || node.type === "server") && onOutage && (
-        <OutageControl node={node} onOutage={onOutage} />
-      )}
-      {(node.type === "external_service" ||
-        node.type === "server" ||
-        (node.type === "database" && node.shards === 1)) &&
-        onSlow && <SlowControl nodeId={node.id} onSlow={onSlow} />}
+      {canGoDown(node) && onOutage && <OutageControl node={node} onOutage={onOutage} />}
+      {canSlowDown(node) && onSlow && <SlowControl nodeId={node.id} onSlow={onSlow} />}
       <div className="section">
         <span className="caption">Settings</span>
         {editableFields(schema)
@@ -404,16 +399,23 @@ const OUTAGE_TEXT = {
     down: "The server is down: the requests inside it were lost, and requests sent to it fail until you bring it back.",
     action: "Crash it",
   },
+  database: {
+    caption: "Outage",
+    up: "Databases go down too: a failed disk, a lost machine, a whole region gone. Take this one down to see how the design copes.",
+    down: "The database is down, with its read replicas: queries inside it were lost, and queries sent to it fail until you bring it back. Changes it has not copied to another place yet wait for it.",
+    action: "Take it down",
+  },
 };
 
 /**
- * Takes an external service down or crashes a server while the simulation runs, to see how the design
- * copes, and brings it back.
+ * Takes an external service or a database down, or crashes a server, while the simulation runs, to see how
+ * the design copes, and brings it back.
  */
 function OutageControl({ node, onOutage }: { node: Node; onOutage: (down: boolean) => void }) {
   const metrics = useNodeMetrics(node.id);
   const down = metrics?.down === true;
-  const text = OUTAGE_TEXT[node.type === "server" ? "server" : "external_service"];
+  const text =
+    OUTAGE_TEXT[node.type === "server" || node.type === "database" ? node.type : "external_service"];
   return (
     <div className="section">
       <span className="caption">{text.caption}</span>

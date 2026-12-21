@@ -52,7 +52,10 @@ export interface NodeResult {
   optional?: boolean;
   /** Caches only: share of lookups that found their item, from 0 to 1. */
   hitRate?: number;
-  /** Servers only: requests lost to crashes, inside when it went down or sent to it while down. */
+  /**
+   * Servers and databases only: requests or queries lost to an outage, inside when it went down or sent to
+   * it while down (a database's replicas included).
+   */
   lost?: number;
   /** Server groups only: servers paid for on average over the run (starting ones included), and the most at once. */
   servers?: { average: number; most: number };
@@ -173,6 +176,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     balancers,
     replications,
     copies,
+    databaseOutages,
     shardings,
     queues,
     sources,
@@ -199,9 +203,9 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
   const outages = options.outages ?? [];
   // A slowed node keeps answering, more slowly; the others go down.
   const affect = (node: string, slowerBy: number | undefined, on: boolean) => {
-    const target = externals.get(node) ?? servers.get(node);
-    if (slowerBy === undefined) target?.setDown(on);
-    else target?.setSlowerBy(on ? slowerBy : 1);
+    if (slowerBy === undefined)
+      (externals.get(node) ?? databaseOutages.get(node) ?? servers.get(node))?.setDown(on);
+    else (externals.get(node) ?? servers.get(node))?.setSlowerBy(on ? slowerBy : 1);
   };
   for (const { node, atSeconds, durationSeconds, slowerBy } of outages)
     sim.schedule(seconds(atSeconds + durationSeconds), () => affect(node, slowerBy, false));
@@ -314,6 +318,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
         utilization: stats.utilization,
         averageInFlight: stats.averageInFlight,
         ...(node.type === "server" && { lost: stats.lost }),
+        ...(node.type === "database" && { lost: stats.lost + (replicas?.lost ?? 0) }),
         ...(cache && { hitRate: hitRate(cache.hits, cache.misses) }),
         ...(replication &&
           replicas && {

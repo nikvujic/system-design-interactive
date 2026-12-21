@@ -278,6 +278,11 @@ synchronous on the copy, a write is answered only after the copy has applied it 
 trip to every write. A copy has one source and no replicas, shards or copies of its own; a sharded database has no
 copies.
 
+A database without shards can go down, in a scenario's outage or with the Take it down button in the inspector. Its
+read replicas go down with it, queries inside it are lost and queries sent to it fail until it is back. Changes on
+their way to a copy wait for it, and a copy that was down gets the changes it missed when it is back, so a copy
+only falls behind. Live and run metrics count queries lost to the outage.
+
 ### NoSQL / Key-Value Store (DynamoDB/Cassandra-like)
 Partitioned by key, horizontally scalable, per-partition throughput limits (hot partitions!),
 tunable consistency (read your quorum: latency vs staleness).

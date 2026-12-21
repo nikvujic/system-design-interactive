@@ -1,5 +1,5 @@
 import { type LiveMetrics, structureKey } from "@sdi/engine";
-import type { Design } from "@sdi/schema";
+import { canGoDown, canSlowDown, type Design } from "@sdi/schema";
 import { useEffect, useRef, useState } from "react";
 import { LiveStore } from "../canvas/live-store";
 import { MetricsHistory } from "../charts/metrics-history";
@@ -111,24 +111,12 @@ export function useSimulation(
     // Loading resets the worker to normal speed; the speed shown in the dock carries over.
     instance.postMessage({ type: "setSpeed", speed: continueRun.current.speed } satisfies ToWorker);
     for (const nodeId of outages.current) {
-      if (
-        design.nodes.some(
-          (node) => node.id === nodeId && (node.type === "external_service" || node.type === "server"),
-        )
-      )
+      if (design.nodes.some((node) => node.id === nodeId && canGoDown(node)))
         instance.postMessage({ type: "setOutage", nodeId, down: true } satisfies ToWorker);
       else outages.current.delete(nodeId);
     }
     for (const [nodeId, factor] of slowed.current) {
-      if (
-        design.nodes.some(
-          (node) =>
-            node.id === nodeId &&
-            (node.type === "external_service" ||
-              node.type === "server" ||
-              (node.type === "database" && node.shards === 1)),
-        )
-      )
+      if (design.nodes.some((node) => node.id === nodeId && canSlowDown(node)))
         instance.postMessage({ type: "setSlowerBy", nodeId, factor } satisfies ToWorker);
       else slowed.current.delete(nodeId);
     }

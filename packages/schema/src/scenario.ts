@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Design, formatPath } from "./design";
+import { type Design, formatPath, type Node } from "./design";
 
 /**
  * A change in the traffic one clients node (or every clients node) sends, at a moment of the
@@ -15,9 +15,10 @@ export const TrafficEventSchema = z.object({
 });
 
 /**
- * A time during which an external service answers no calls, or a server is crashed. Calls made to a
- * service meanwhile wait until it is back, or until their callers give up. A crashed server loses the
- * requests inside it and refuses new ones until it is back.
+ * A time during which an external service answers no calls, or a server or database is down. Calls made
+ * to a service meanwhile wait until it is back, or until their callers give up. A crashed server loses the
+ * requests inside it and refuses new ones until it is back. A database without shards goes down with its
+ * read replicas, the same way; changes it has not yet copied to another place wait until it is back.
  */
 export const OutageSchema = z.object({
   node: z.string().min(1),
@@ -30,6 +31,15 @@ export const OutageSchema = z.object({
    */
   slowerBy: z.number().min(2).max(100).optional(),
 });
+
+/** Whether a scenario, or the user during a run, can take this node down: an external service, a server, or a database without shards. */
+export const canGoDown = (node: Node) =>
+  node.type === "external_service" ||
+  node.type === "server" ||
+  (node.type === "database" && node.shards === 1);
+
+/** Whether this node can be slowed instead: the same kinds as those that can go down. */
+export const canSlowDown = canGoDown;
 
 /**
  * What a scenario leaves after an outage. Requests still open when a run ends are not counted, so those
@@ -119,7 +129,7 @@ export type ScenarioParseResult = { ok: true; scenario: Scenario } | { ok: false
 
 /**
  * Validates untrusted input as a scenario for `design`: the scenario's own rules, and that every
- * event that names a clients node, and every outage, of an external service or a server, names one of the design's.
+ * event that names a clients node, and every outage, names a node of the design that can go down or slow down.
  */
 export function parseScenario(input: unknown, design: Design): ScenarioParseResult {
   const result = ScenarioSchema.safeParse(input);
@@ -135,29 +145,18 @@ export function parseScenario(input: unknown, design: Design): ScenarioParseResu
       ? [`events[${i}].clients: "${event.clients}" is not a clients node of the design`]
       : [],
   );
-  const canGoDown = new Set(
-    design.nodes
-      .filter((node) => node.type === "external_service" || node.type === "server")
-      .map((node) => node.id),
-  );
-  const canSlow = new Set(
-    design.nodes
-      .filter(
-        (node) =>
-          node.type === "external_service" ||
-          node.type === "server" ||
-          (node.type === "database" && node.shards === 1),
-      )
-      .map((node) => node.id),
-  );
+  const downable = new Set(design.nodes.filter(canGoDown).map((node) => node.id));
+  const slowable = new Set(design.nodes.filter(canSlowDown).map((node) => node.id));
   result.data.outages.forEach((outage, i) => {
     if (outage.slowerBy !== undefined) {
-      if (!canSlow.has(outage.node))
+      if (!slowable.has(outage.node))
         errors.push(
           `outages[${i}].node: "${outage.node}" is not a server, unsharded database or external service of the design`,
         );
-    } else if (!canGoDown.has(outage.node))
-      errors.push(`outages[${i}].node: "${outage.node}" is not an external service or server of the design`);
+    } else if (!downable.has(outage.node))
+      errors.push(
+        `outages[${i}].node: "${outage.node}" is not an external service, server or unsharded database of the design`,
+      );
   });
   return errors.length > 0 ? { ok: false, errors } : { ok: true, scenario: result.data };
 }

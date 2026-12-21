@@ -35,6 +35,12 @@ export interface Route {
   place: Location;
 }
 
+/** A component that can go down and come back: a server, an external service or a database. */
+export interface Outageable {
+  readonly isDown: boolean;
+  setDown(down: boolean): void;
+}
+
 /** The running pieces of a design, by node id. */
 export interface BuiltDesign {
   /** Servers, databases and caches: everything that processes requests on cores. */
@@ -45,6 +51,8 @@ export interface BuiltDesign {
   cdns: Map<string, CdnEdge>;
   /** Each database that is a copy of another: its replication from that database. */
   copies: Map<string, Replication>;
+  /** Each database without shards: taking it down takes its replicas with it, and holds its copies' changes. */
+  databaseOutages: Map<string, Outageable>;
   /** The read replicas of each database that has them. */
   replications: Map<string, Replication>;
   /** The shards of each database that has more than one. Such a database is not in `servers`. */
@@ -404,6 +412,8 @@ export function buildDesign(
   const copiesOf = new Map<string, { replication: Replication; synchronous: boolean; back: number }[]>();
   /** Each copy database's replication from the database it copies. */
   const copiesByNode = new Map<string, Replication>();
+  /** Each database without shards: how it goes down and comes back. */
+  const databaseOutages = new Map<string, Outageable>();
   // Requests need a data item when a cache looks it up, replicas or copies track which items are out of
   // date or shards decide where an item lives.
   const needsItems =
@@ -515,7 +525,7 @@ export function buildDesign(
           const there = Math.floor(trip / 2);
           const copying = new Replication(sim, versionsOf(primaryId), there);
           const copy = new Server(sim, config, createStream(seed, node.id), (request, outcome) => {
-            if (outcome === "ok" && copying.finished(0, request)) return;
+            if (copying.finished(0, request, outcome)) return;
             request.reply!(outcome);
           });
           copying.addReplica(copy);
@@ -529,6 +539,15 @@ export function buildDesign(
           copiesByNode.set(node.id, copying);
           servers.set(node.id, copy);
           machines.push(copy);
+          databaseOutages.set(node.id, {
+            get isDown() {
+              return copy.isDown;
+            },
+            setDown(down) {
+              copy.setDown(down);
+              if (!down) copying.deliverHeld();
+            },
+          });
           receivers.set(node.id, (request) => {
             if (!request.write) {
               copy.receive(request);
@@ -542,6 +561,8 @@ export function buildDesign(
         }
         const versions = versionsOf(node.id);
         const replication = node.readReplicas > 0 ? new Replication(sim, versions) : undefined;
+        /** Saved writes waiting for synchronous copies: how many confirmations each still needs. */
+        const unconfirmed = new Map<SimRequest, number>();
         const database = new Server(sim, config, createStream(seed, node.id), (request, outcome) => {
           // The answer goes back to the server that asked, which then answers the client.
           if (outcome !== "ok" || !request.write || request.item === undefined) {
@@ -552,20 +573,26 @@ export function buildDesign(
           replication?.copy(request.item, version);
           const copies = copiesOf.get(node.id) ?? [];
           // A synchronous copy's confirmation travels back before the write is answered.
-          let waiting = copies.filter((c) => c.synchronous).length;
+          const synchronous = copies.filter((c) => c.synchronous).length;
+          if (synchronous > 0) unconfirmed.set(request, synchronous);
+          const confirm = () => {
+            const left = unconfirmed.get(request);
+            // Gone when the database went down meanwhile: that write has already failed.
+            if (left === undefined) return;
+            if (left > 1) unconfirmed.set(request, left - 1);
+            else {
+              unconfirmed.delete(request);
+              request.reply!(outcome);
+            }
+          };
           for (const c of copies) {
             c.replication.copy(
               request.item,
               version,
-              c.synchronous
-                ? () =>
-                    sim.schedule(c.back, () => {
-                      if (--waiting === 0) request.reply!(outcome);
-                    })
-                : undefined,
+              c.synchronous ? () => sim.schedule(c.back, confirm) : undefined,
             );
           }
-          if (waiting === 0) request.reply!(outcome);
+          if (synchronous === 0) request.reply!(outcome);
         });
         servers.set(node.id, database);
         machines.push(database);
@@ -577,7 +604,7 @@ export function buildDesign(
               config,
               createStream(seed, `${node.id}#replica-${i + 1}`),
               (request, outcome) => {
-                if (outcome === "ok" && replication.finished(i, request)) return;
+                if (replication.finished(i, request, outcome)) return;
                 request.reply!(outcome);
               },
             );
@@ -586,6 +613,23 @@ export function buildDesign(
           }
           replications.set(node.id, replication);
         }
+        databaseOutages.set(node.id, {
+          get isDown() {
+            return database.isDown;
+          },
+          // The whole database goes down: the primary, its replicas, and the writes it has not answered.
+          setDown(down) {
+            if (down === database.isDown) return;
+            for (const machine of machines) machine.setDown(down);
+            if (down) {
+              const failed = [...unconfirmed.keys()];
+              unconfirmed.clear();
+              for (const request of failed) request.reply!("rejected");
+            }
+            replication?.deliverHeld();
+            for (const c of copiesOf.get(node.id) ?? []) c.replication.setPaused(down);
+          },
+        });
         // With replicas, the primary takes the writes and the replicas share the reads.
         receivers.set(node.id, (request) =>
           replication && !request.write ? replication.read(request) : database.receive(request),
@@ -1066,6 +1110,7 @@ export function buildDesign(
     balancers,
     replications,
     copies: copiesByNode,
+    databaseOutages,
     shardings,
     queues,
     sources,

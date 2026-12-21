@@ -15,7 +15,7 @@ export type ToWorker =
   /** Simulated seconds per wall-clock second: 1 is real time, 10 is ten times faster. */
   | { type: "setSpeed"; speed: number }
   | { type: "setRequestsPerSecond"; nodeId: string; requestsPerSecond: number }
-  /** Take an external service down, so it answers no calls, or crash a server, or bring either back. */
+  /** Take an external service or a database down, or crash a server, or bring any of them back. */
   | { type: "setOutage"; nodeId: string; down: boolean }
   /** Make a server, a database or an external service take `factor` times as long; 1 is normal speed. */
   | { type: "setSlowerBy"; nodeId: string; factor: number }

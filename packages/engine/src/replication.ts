@@ -1,4 +1,4 @@
-import { Fifo, type Server, type SimRequest } from "./server";
+import { Fifo, type Outcome, type Server, type SimRequest } from "./server";
 import type { Simulation } from "./simulation";
 import type { Micros } from "./time";
 
@@ -20,6 +20,8 @@ export interface ReplicaTotals {
   /** Reads answered by replicas, and how many of them returned data older than the primary's. */
   reads: number;
   staleReads: number;
+  /** Reads lost because a replica went down with them inside or was sent them while down. */
+  lost: number;
 }
 
 /**
@@ -32,11 +34,18 @@ export interface ReplicaTotals {
  * Staleness is tracked per data item with version numbers: the primary counts the writes to each item
  * in `committed`, shared with every replication of it, and each replica remembers the latest version it
  * has applied.
+ *
+ * Changes are not lost to an outage. While the primary is down (`setPaused`), changes still on their way
+ * wait for it, as if they were still in its log; a replica that is down, or loses changes inside it,
+ * gets them again once it is back (`deliverHeld`). Either way the replica falls further behind.
  */
 export class Replication {
   private readonly replicas: Server[] = [];
   private readonly applied: Int32Array[] = [];
   private readonly pending: Fifo<ReplicatedWrite>[] = [];
+  /** Changes waiting for the primary or their replica to be back, per replica. */
+  private readonly held: ReplicatedWrite[][] = [];
+  private paused = false;
   private next = 0;
   private reads = 0;
   private staleReads = 0;
@@ -56,6 +65,7 @@ export class Replication {
     this.replicas.push(replica);
     this.applied.push(new Int32Array(this.committed.length));
     this.pending.push(new Fifo());
+    this.held.push([]);
   }
 
   /** Sends a read to the next replica in turn. */
@@ -70,7 +80,7 @@ export class Replication {
    * for each replica that applies it.
    */
   copy(item: number, version: number, onApplied?: () => void): void {
-    this.replicas.forEach((replica, index) => {
+    for (let index = 0; index < this.replicas.length; index++) {
       const change: ReplicatedWrite = {
         id: -1,
         createdAt: this.sim.now,
@@ -83,18 +93,45 @@ export class Replication {
       if (onApplied) change.onApplied = onApplied;
       // Pending from now, so the lag counts the travel too.
       this.pending[index]!.push(change);
-      if (this.travel > 0) this.sim.schedule(this.travel, () => replica.receive(change));
-      else replica.receive(change);
+      if (this.travel > 0) this.sim.schedule(this.travel, () => this.deliver(index, change));
+      else this.deliver(index, change);
+    }
+  }
+
+  private deliver(index: number, change: ReplicatedWrite): void {
+    const replica = this.replicas[index]!;
+    if (this.paused || replica.isDown) this.held[index]!.push(change);
+    else replica.receive(change);
+  }
+
+  /** While the primary is down, changes on their way wait; once it is back, they go on. */
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+    if (!paused) this.deliverHeld();
+  }
+
+  /** Delivers the changes held for every replica that can take them now. */
+  deliverHeld(): void {
+    if (this.paused) return;
+    this.held.forEach((held, index) => {
+      if (held.length === 0 || this.replicas[index]!.isDown) return;
+      this.held[index] = [];
+      for (const change of held) this.replicas[index]!.receive(change);
     });
   }
 
   /**
    * Called when replica `index` finishes a request. Returns true if it was a replicated change,
-   * which goes no further; a read is checked for staleness and returns false.
+   * which goes no further; a change lost to the replica going down is held for when it is back. A read
+   * is checked for staleness and returns false.
    */
-  finished(index: number, request: SimRequest): boolean {
+  finished(index: number, request: SimRequest, outcome: Outcome): boolean {
     if (request.background) {
       const change = request as ReplicatedWrite;
+      if (outcome !== "ok") {
+        this.deliver(index, change);
+        return true;
+      }
       const versions = this.applied[index]!;
       // Changes start in order but may finish out of order on several cores.
       versions[change.item!] = Math.max(versions[change.item!]!, change.version);
@@ -104,6 +141,7 @@ export class Replication {
       while (pending.peek()?.applied) pending.shift();
       return true;
     }
+    if (outcome !== "ok") return false;
     this.reads++;
     if (this.applied[index]![request.item!]! < this.committed[request.item!]!) this.staleReads++;
     return false;
@@ -124,8 +162,10 @@ export class Replication {
     let rejected = 0;
     let busyCoreMicros = 0;
     let capacityMicros = 0;
+    let lost = 0;
     for (const replica of this.replicas) {
       const stats = replica.stats;
+      lost += stats.lost;
       completed += stats.completed;
       rejected += stats.rejected;
       busyCoreMicros += stats.busyCoreMicros;
@@ -138,6 +178,7 @@ export class Replication {
       capacityMicros,
       reads: this.reads,
       staleReads: this.staleReads,
+      lost,
     };
   }
 }

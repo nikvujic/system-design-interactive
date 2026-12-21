@@ -138,3 +138,28 @@ describe("Inspector choice fields", () => {
     expect(onChange.mock.lastCall?.[0]).toMatchObject({ routing: "nearest" });
   });
 });
+
+describe("Inspector outage control", () => {
+  const withOutage = (node: Node) =>
+    render(
+      <LiveStoreContext value={new LiveStore()}>
+        <Inspector
+          node={node}
+          fetchesData={false}
+          onChange={() => {}}
+          onDelete={() => {}}
+          onOutage={() => {}}
+        />
+      </LiveStoreContext>,
+    );
+
+  it("can take a database down", () => {
+    withOutage(database);
+    expect(screen.getByRole("button", { name: "Take it down" })).toBeDefined();
+  });
+
+  it("is not offered for a database split into shards", () => {
+    withOutage({ ...database, shards: 2 } as Node);
+    expect(screen.queryByRole("button", { name: "Take it down" })).toBeNull();
+  });
+});
