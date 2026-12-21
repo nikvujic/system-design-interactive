@@ -22,6 +22,7 @@ export interface LessonMetrics {
     retriesPerSecond?: number;
     serversRunning?: number;
     serversStarting?: number;
+    completedPerSecond?: number;
     down?: boolean;
   }[];
 }

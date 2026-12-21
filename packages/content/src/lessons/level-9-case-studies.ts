@@ -762,6 +762,79 @@ The first question is how a message reaches the recipient's app the moment it is
         title: "Checking against the outside world",
         body: `Even with all of this, the shop's records and the processor's can drift apart: a bug, a manual refund made in the processor's dashboard, a charge that was never confirmed. So payment systems run **reconciliation**: regularly comparing their ledger with the processor's settlement reports and flagging every difference for a fix. In an interview, mentioning reconciliation shows you expect failures that no single mechanism prevents.`,
       },
+      {
+        title: "Giving up, and trying again",
+        body: `Shoppers' apps wait one second for a checkout, then give up and send it again, up to twice. The checkout server calls a payment provider, which usually answers in about 400 ms but sometimes takes seconds.`,
+        design: {
+          schemaVersion: 2,
+          nodes: [
+            {
+              id: "shoppers",
+              type: "clients",
+              requestsPerSecond: 100,
+              writeShare: 0,
+              timeoutMs: 1000,
+              retries: 2,
+              retryDelayMs: 200,
+            },
+            {
+              id: "checkout",
+              type: "server",
+              cores: 8,
+              queueCapacity: 100,
+              serviceTime: { kind: "lognormal", medianMs: 2, p99Ms: 8 },
+            },
+            {
+              id: "payments",
+              type: "external_service",
+              responseTime: { kind: "lognormal", medianMs: 400, p99Ms: 3000 },
+            },
+          ],
+          edges: [
+            { from: "shoppers", to: "checkout" },
+            { from: "checkout", to: "payments" },
+          ],
+        },
+        task: {
+          instruction:
+            "Press play and select payments. Compare the calls it answers per second with the 100 checkouts shoppers send.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "runFor", seconds: 15 },
+              { kind: "nodeMetric", type: "external_service", metric: "completedPerSecond", above: 105 },
+            ],
+          },
+          feedback: `About 14 checkouts a second take longer than the app waits, so it sends them again. But the first try is not stopped: the server still waits for payments and gets its answer. Payments answers about 112 calls a second for 100 checkouts, and each extra one is a customer who may have been charged twice.`,
+        },
+      },
+      {
+        title: "Charging once",
+        body: `Retries are needed, since the first try may really have failed. They must not charge twice.`,
+        question: {
+          prompt: "How does an idempotency key stop the second charge?",
+          options: [
+            {
+              text: "The app sends the same key with every try of one checkout; the provider remembers the keys it has seen and returns the first result instead of charging again.",
+              correct: true,
+              explanation:
+                "The key is made once per checkout, before the first try, and travels with every retry. Payment providers accept such a key on charge requests for exactly this reason.",
+            },
+            {
+              text: "The server stops working on a request once the app gives up.",
+              correct: false,
+              explanation:
+                "It does not know the app gave up, and even if it did, the provider may already be charging. The charge itself has to be safe to repeat.",
+            },
+            {
+              text: "A longer timeout makes double charges impossible.",
+              correct: false,
+              explanation:
+                "It makes them rarer, since fewer checkouts time out, but any timeout still leaves some.",
+            },
+          ],
+        },
+      },
     ],
   },
   {

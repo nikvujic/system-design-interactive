@@ -52,7 +52,8 @@ export type Condition =
         | "oldestJobAgeMs"
         | "retriesPerSecond"
         | "serversRunning"
-        | "serversStarting";
+        | "serversStarting"
+        | "completedPerSecond";
       above?: number;
       below?: number;
     }
@@ -107,6 +108,7 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
         "retriesPerSecond",
         "serversRunning",
         "serversStarting",
+        "completedPerSecond",
       ]),
       ...Bounds,
     }),
