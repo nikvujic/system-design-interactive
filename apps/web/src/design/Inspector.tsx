@@ -165,6 +165,16 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
         ["Jobs done", perSecond(m.completedPerSecond)],
       ];
       if (fetchesData) figures.push(["Failed calls", perSecond(m.failedPerSecond)]);
+      if (node.windowSeconds > 0)
+        figures.push(
+          ["Result delay", m.resultDelayMs === undefined ? "–" : lag(m.resultDelayMs)],
+          [
+            "Late dropped",
+            m.lateDroppedShare === undefined
+              ? "–"
+              : formatTargetValue("lateDroppedShare", m.lateDroppedShare),
+          ],
+        );
       return figures;
     }
     case "cdn":
@@ -215,6 +225,8 @@ const EXPLAINED: Partial<Record<string, MetricId>> = {
   "Hit rate": "hitRate",
   "Replication lag": "replicationLag",
   "Stale reads": "staleReads",
+  "Result delay": "resultDelay",
+  "Late dropped": "lateDropped",
 };
 
 function LiveFigures({ node, fetchesData }: { node: Node; fetchesData: boolean }) {

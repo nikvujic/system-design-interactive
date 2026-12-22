@@ -6,6 +6,7 @@ import databaseBottleneck from "../../../examples/database-bottleneck.json";
 import databaseWithCache from "../../../examples/database-with-cache.json";
 import eventStream from "../../../examples/event-stream.json";
 import externalPayments from "../../../examples/external-payments.json";
+import lateEvents from "../../../examples/late-events.json";
 import nosqlDatabase from "../../../examples/nosql-database.json";
 import oneServerOverloaded from "../../../examples/one-server-overloaded.json";
 import photoSharingPlan from "../../../examples/photo-sharing-plan.json";
@@ -48,6 +49,7 @@ export const EXAMPLES: readonly Example[] = [
   { file: "two-regions.json", title: "Two regions behind DNS", json: twoRegions },
   { file: "serverless-api.json", title: "A serverless function and a database", json: serverlessApi },
   { file: "event-stream.json", title: "Orders through an event stream", json: eventStream },
+  { file: "late-events.json", title: "Clicks counted in windows of time", json: lateEvents },
   { file: "photo-sharing-plan.json", title: "A planned photo-sharing system", json: photoSharingPlan },
 ].map(({ file, title, json }) => ({ file, title, design: load(file, json) }));
 

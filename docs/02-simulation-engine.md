@@ -77,6 +77,8 @@ Each request is an entity that moves through the design. It carries:
 - the moment its first try was sent, from which latency is measured, and how many tries it has made;
 - whether it reads, writes or searches, and which data item it asks for, when the design has something that
   depends on them (a cache, a database, a CDN, a stream);
+- when what it tells of happened, for an event sent late to a stream whose workers count in windows of time
+  ([ADR 0027](adr/0027-windows-and-late-events.md));
 - the travel time it has gathered (§2.6);
 - a trace recorder, for the few requests that are followed (§2.11).
 
@@ -339,6 +341,8 @@ Plus:
 - **Conservation**: every request ends exactly once, as a success or a failure. Clients draw from their own random
   stream, so the same clients with the same seed send the same requests to any system; after traffic stops and the system
   drains, very different systems must have finished exactly as many.
+- **Late events**: with exponential delays, the share of events that miss their window's count matches the analytical
+  one within 5%.
 - **The content as a regression test**: every problem's starting design must fail and its solutions pass, and chart
   figures in lessons are measured again, so an engine change that shifts results noticeably fails the build.
 

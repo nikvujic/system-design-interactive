@@ -108,6 +108,13 @@ export interface LiveNodeMetrics {
   changesBehind?: number;
   searchLagMs?: number;
   changesPerSecond?: number;
+  /**
+   * Workers that count a stream's events in windows only. Over the reporting period: the share of the events
+   * they read that were dropped, their window's count being out. Right now: how long after its window ended
+   * the last count came out, or how long ago the next window ended once its count is overdue.
+   */
+  lateDroppedShare?: number;
+  resultDelayMs?: number;
   /** Caches only, over the window: share of lookups that found their item, or `undefined` without lookups. */
   hitRate?: number;
   /** Caches only, right now: items stored. */
@@ -169,6 +176,12 @@ export interface LiveMetrics {
   lostWrites: number;
   /** How long the oldest saved change that searches can still miss has waited, in milliseconds; 0 with none. */
   searchLagMs: number;
+  /**
+   * With workers that count a stream's events in windows: the share of events dropped over the reporting
+   * period, and the slowest worker's result delay now (see `LiveNodeMetrics`). Absent before there are any.
+   */
+  lateDroppedShare?: number;
+  resultDelayMs?: number;
   nodes: LiveNodeMetrics[];
   /** One entry per connection, in the order of `design.edges`. */
   edges: LiveEdgeMetrics[];
@@ -205,6 +218,8 @@ interface ServerReading {
   lost?: number;
   /** Serverless functions only: cold starts so far. */
   coldStarts?: number;
+  /** Workers that count events in windows only: events read and dropped so far. */
+  windows?: { read: number; dropped: number };
 }
 
 /** Client-side results of one slice of simulated time. */
@@ -259,6 +274,7 @@ export class LiveRun {
   private readonly searchIndexes: BuiltDesign["searchIndexes"];
   private readonly queues: Map<string, MessageQueue>;
   private readonly streams: BuiltDesign["streams"];
+  private readonly windows: BuiltDesign["windows"];
   private readonly sources: Map<string, PoissonSource>;
   private readonly tuners: Map<string, (node: Node) => void>;
   private readonly buckets: Bucket[] = [];
@@ -315,6 +331,7 @@ export class LiveRun {
     this.searchIndexes = built.searchIndexes;
     this.queues = built.queues;
     this.streams = built.streams;
+    this.windows = built.windows;
     this.sources = built.sources;
     this.tuners = built.retune;
     this.startBucket();
@@ -455,6 +472,7 @@ export class LiveRun {
 
     const reads = { all: 0, stale: 0 };
     const optionalCalls = { all: 0, without: 0 };
+    const windowed: { read: number; dropped: number; delay?: Micros } = { read: 0, dropped: 0 };
     const result: LiveMetrics = {
       timeSeconds: now / MICROS_PER_SECOND,
       windowSeconds: covered,
@@ -667,6 +685,13 @@ export class LiveRun {
         const copiedStale = copied ? copied.staleReads - start.copied!.staleReads : 0;
         reads.all += replicaReads + copiedReads;
         reads.stale += staleReads + copiedStale;
+        const counts = this.windows.get(node.id);
+        const readEvents = counts ? counts.totals.read - start.windows!.read : 0;
+        const droppedLate = counts ? counts.totals.dropped - start.windows!.dropped : 0;
+        const resultDelay = counts?.delay;
+        windowed.read += readEvents;
+        windowed.dropped += droppedLate;
+        if (resultDelay !== undefined) windowed.delay = Math.max(windowed.delay ?? 0, resultDelay);
         // Requests served by the node: the primary's, plus the replicas' reads.
         const completed =
           stats.completed -
@@ -696,6 +721,10 @@ export class LiveRun {
           }),
           ...((node.type === "server" || node.type === "worker" || node.type === "function") && {
             failedPerSecond: perSecond(stats.failed - start.failed),
+          }),
+          ...(counts && {
+            lateDroppedShare: share(droppedLate, readEvents),
+            ...(resultDelay !== undefined && { resultDelayMs: resultDelay / MICROS_PER_MS }),
           }),
           ...(node.type === "function" && {
             instancesBusy: server.inService,
@@ -737,6 +766,9 @@ export class LiveRun {
     for (const index of this.searchIndexes.values())
       result.searchLagMs = Math.max(result.searchLagMs, index.lag / MICROS_PER_MS);
     for (const copying of this.copies.values()) result.lostWrites += copying.lostWrites;
+    const droppedShare = share(windowed.dropped, windowed.read);
+    if (droppedShare !== undefined) result.lateDroppedShare = droppedShare;
+    if (windowed.delay !== undefined) result.resultDelayMs = windowed.delay / MICROS_PER_MS;
     result.staleReadShare = share(reads.stale, reads.all) ?? 0;
     result.wentWithoutShare = share(optionalCalls.without, optionalCalls.all) ?? 0;
     const jobs = { workers: 0, done: 0, failed: 0 };
@@ -781,7 +813,9 @@ export class LiveRun {
       const replicas = this.replications.get(id)?.totals;
       const copied = this.copies.get(id)?.totals;
       const instances = this.functions.get(id);
+      const counts = this.windows.get(id);
       servers.set(id, {
+        ...(counts && { windows: counts.totals }),
         ...(copied && { copied }),
         ...(instances && { coldStarts: instances.coldStarts }),
         completed,

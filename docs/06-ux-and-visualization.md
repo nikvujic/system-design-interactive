@@ -63,7 +63,8 @@ tile for the share of jobs whose work failed in the latest window, such as write
   icons only, the run controls wrap onto a second row and the metric tiles reflow; the editor targets
   laptop and tablet widths, not phones.
 - **Canvas:** node cards with an icon, name, kind, a load bar with its percentage, and served and rejected rates (a
-  queue shows jobs waiting and how long the oldest has waited; a worker, how busy it is and jobs done per second; a
+  queue shows jobs waiting and how long the oldest has waited; a worker, how busy it is, jobs done per second and, when it counts in windows of time, how late its
+  counts come out and what they miss; a
   sharded database adds one small column per shard, filled and colored by that shard's load, so a hot shard stands
   out, and a NoSQL database one per machine, marked when that machine is down, with how many copies reads (R) and
   writes (W) need, and a search index one per shard with how far its results are behind; a stream does the same per

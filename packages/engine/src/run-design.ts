@@ -7,6 +7,7 @@ import {
   zoneOutageServers,
 } from "@sdi/schema";
 import { buildDesign, edgeHitRate } from "./build-design";
+import type { EventWindows } from "./event-windows";
 import type { ExternalService } from "./external-service";
 import { Histogram } from "./histogram";
 import { latencyOf, type ServerStats, type SimRequest } from "./server";
@@ -110,6 +111,13 @@ export interface NodeResult {
    */
   changesBehind?: number;
   searchLagMs?: number;
+  /**
+   * Workers that count a stream's events in windows only, after the warm-up: the share of the events they
+   * read that came after their window's count was out and were dropped, and the longest from a window's end
+   * to its count, in milliseconds, counting one overdue at the end of the run.
+   */
+  lateDroppedShare?: number;
+  resultDelayMs?: number;
 }
 
 export interface RunResult {
@@ -163,6 +171,13 @@ export interface RunResult {
    * warm-up, in milliseconds, counting changes still not in the index at the end. 0 without one.
    */
   searchLagMs: number;
+  /**
+   * With workers that count a stream's events in windows, after the warm-up: the share of events dropped for
+   * coming after their window's count was out, from 0 to 1, and the longest from a window's end until its
+   * count was out on every worker, in milliseconds. `undefined` without any, or when nothing was measured.
+   */
+  lateDroppedShare: number | undefined;
+  resultDelayMs: number | undefined;
   /** Simulation work done; useful for performance reporting. */
   eventsProcessed: number;
 }
@@ -238,6 +253,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     searchIndexes,
     queues,
     streams,
+    windows,
     sources,
     waitingToRetry,
   } = buildDesign(sim, design, options.seed, record, {
@@ -260,6 +276,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     for (const queue of queues.values()) queue.resetLongestWait();
     for (const stream of streams.values()) stream.resetLongestWait();
     for (const index of searchIndexes.values()) index.resetLongestLag();
+    for (const counts of windows.values()) counts.startMeasuring();
     for (const replication of readers) {
       readsAtWarmup.reads += replication.totals.reads;
       readsAtWarmup.staleReads += replication.totals.staleReads;
@@ -459,6 +476,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
         ...(node.type === "server" && { lost: stats.lost }),
         ...(node.type === "database" && { lost: stats.lost + (replicas?.lost ?? 0) }),
         ...(node.type === "function" && functionBilling(node.id, stats)),
+        ...(windows.has(node.id) && windowResults([windows.get(node.id)!])),
         ...(cache && { hitRate: hitRate(cache.hits, cache.misses) }),
         ...(replication &&
           replicas && {
@@ -488,7 +506,21 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
       share(optional.without - optionalAtWarmup.without, optional.calls - optionalAtWarmup.calls) ?? 0,
     lostWrites: [...copies.values()].reduce((sum, copying) => sum + copying.lostWrites, 0),
     searchLagMs: Math.max(0, ...[...searchIndexes.values()].map((index) => index.longestLag / MICROS_PER_MS)),
+    ...windowResults([...windows.values()]),
     eventsProcessed: sim.eventsProcessed,
+  };
+}
+
+/** The share of late events these workers dropped, and the longest a window's count took, together. */
+function windowResults(all: readonly EventWindows[]) {
+  const totals = all.map((counts) => counts.totals);
+  const delays = all.flatMap((counts) => counts.longestDelay ?? []);
+  return {
+    lateDroppedShare: share(
+      totals.reduce((sum, { dropped }) => sum + dropped, 0),
+      totals.reduce((sum, { read }) => sum + read, 0),
+    ),
+    resultDelayMs: delays.length === 0 ? undefined : Math.max(...delays) / MICROS_PER_MS,
   };
 }
 

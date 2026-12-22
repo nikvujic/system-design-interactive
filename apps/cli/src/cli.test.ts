@@ -63,6 +63,16 @@ describe("sim run", () => {
     expect(result.stdout).toMatch(/0\.00% of reads returned out-of-date data/);
   });
 
+  it("says how late window counts came out and what they missed", () => {
+    const { stdout } = cli(["run", "late-events.json", "--duration", "60"], {
+      "/work/late-events.json": example("late-events.json"),
+    });
+    // The counter waits 8 seconds for late events before each count.
+    expect(stdout).toMatch(
+      /Windows\s+counter: counts came out up to 8\.\d+ s after their window ended, without the 0\.\d\d% of events/,
+    );
+  });
+
   it("prices a serverless function at what the run used, as a check does", () => {
     const { stdout } = cli(["run", "examples/serverless-api.json"], {
       "/work/examples/serverless-api.json": example("serverless-api.json"),

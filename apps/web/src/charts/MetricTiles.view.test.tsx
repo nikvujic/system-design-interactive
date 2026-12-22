@@ -60,4 +60,18 @@ describe("MetricTiles with a job wait target", () => {
     expect(tile?.textContent).toContain("25.00");
     expect(tile?.className).toContain("missed");
   });
+
+  it("shows late events dropped and the result delay when a problem has those targets", () => {
+    const targets: Target[] = [
+      { metric: "lateDroppedShare", max: 0.01 },
+      { metric: "resultDelayMs", max: 8000 },
+    ];
+    tiles({ ...withQueue(400), lateDroppedShare: 0.037, resultDelayMs: 6100 }, targets);
+    const dropped = screen.getByText("Late events dropped").closest(".tile");
+    expect(dropped?.textContent).toContain("3.70");
+    expect(dropped?.className).toContain("missed");
+    const delay = screen.getByText("Result delay").closest(".tile");
+    expect(delay?.textContent).toContain("6.1 s");
+    expect(delay?.className).toContain("met");
+  });
 });

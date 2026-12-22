@@ -34,6 +34,7 @@ The Sandbox offers every component. A problem or lesson offers only the ones it 
 | Timeout | none |
 | Retries | none |
 | Location | not set |
+| Late events / late by | 0 / 10 s |
 
 Timeout: `timeoutMs` (0 to 60,000 ms, default 0, meaning wait for ever) is how long a user's app waits for each
 try. A try that takes longer counts as failed at that moment and is retried if the clients retry; the servers do
@@ -45,6 +46,10 @@ Network round trip: `networkRoundTripMs` (0 to 1,000 ms, default 0) is the time 
 from the users to the data center and back. It is added to every request's latency without delaying its
 arrival, so it adds no load ([ADR 0004](adr/0004-cdn-object-storage-and-network-round-trips.md)). With a CDN in
 front, the edge's own shorter round trip replaces it for requests answered at the edge.
+
+Late events: `lateShare` of the requests (0 to 1, default 0) tell of something that happened some time before they were
+sent, `lateBySeconds` on average (up to 3,600), as from a phone that was offline. It only matters to workers that
+count a stream's events in windows of time ([ADR 0027](adr/0027-windows-and-late-events.md)).
 
 Location: `location` (North America, Europe, Asia, or not set) says where the users are. When what they connect to, or
 the region a DNS sends them to, has a location too, their round trip is the one between the two places instead of
@@ -220,6 +225,12 @@ A worker takes jobs from exactly one queue or stream, one per core at a time, an
 write to one database. A job keeps its core until it is completely done, including the database write, as a worker
 thread blocked on a query does (servers, by contrast, free the core while waiting). See
 [ADR 0003](adr/0003-background-work-through-queues.md).
+
+Reading a stream, it can count events in windows of `windowSeconds` (0 to 3,600, default 0, meaning none), by when each
+event happened. A window's count is published once everything that reached the stream up to the window's end plus
+`waitForLateSeconds` (default 0) has been read, and events of that window read later are dropped. Live metrics: the
+share of events dropped, and how long after its window the last count came out; both can be targets
+([ADR 0027](adr/0027-windows-and-late-events.md)).
 
 ---
 

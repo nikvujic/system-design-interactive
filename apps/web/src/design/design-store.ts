@@ -36,6 +36,8 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     networkRoundTripMs: 0,
     timeoutMs: 0,
     location: "none",
+    lateShare: 0,
+    lateBySeconds: 10,
   }),
   load_balancer: (id) => ({
     id,
@@ -135,6 +137,8 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     type: "worker",
     cores: 2,
     serviceTime: { kind: "lognormal", medianMs: 20, p99Ms: 80 },
+    windowSeconds: 0,
+    waitForLateSeconds: 0,
   }),
   cache: (id) => ({
     id,

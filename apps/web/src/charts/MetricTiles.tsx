@@ -237,6 +237,28 @@ export function MetricTiles({
           target={targetFor("searchLagMs", metrics?.searchLagMs)}
         />
       )}
+      {targets.some((target) => target.metric === "lateDroppedShare") && (
+        <Tile
+          metric="lateDropped"
+          value={metrics?.lateDroppedShare === undefined ? "–" : number(metrics.lateDroppedShare * 100, 2)}
+          unit="%"
+          note=""
+          target={targetFor("lateDroppedShare", metrics?.lateDroppedShare)}
+        />
+      )}
+      {targets.some((target) => target.metric === "resultDelayMs") && (
+        <Tile
+          metric="resultDelay"
+          value={
+            metrics?.resultDelayMs === undefined
+              ? "–"
+              : formatTargetValue("resultDelayMs", metrics.resultDelayMs)
+          }
+          unit=""
+          note="from a window's end to its count"
+          target={targetFor("resultDelayMs", metrics?.resultDelayMs)}
+        />
+      )}
       <Tile
         metric="cost"
         value={`$${number(cost)}`}

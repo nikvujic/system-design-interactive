@@ -9,7 +9,9 @@ import { z } from "zod";
  * without is the share of calls to external services their requests can go without that brought no answer.
  * Lost writes count the writes users were told were saved that a database copy never got before it took
  * over from its source, over the whole run. Search lag is the longest a saved change took to show up in
- * searches, in milliseconds.
+ * searches, in milliseconds. Late dropped is the share of a stream's events left out of the counts of their
+ * windows for coming too late, from 0 to 1, and the result delay the longest from a window's end until its
+ * count was out, in milliseconds; both need workers that count in windows.
  */
 export const TargetSchema = z.object({
   metric: z.enum([
@@ -22,6 +24,8 @@ export const TargetSchema = z.object({
     "wentWithoutShare",
     "lostWrites",
     "searchLagMs",
+    "lateDroppedShare",
+    "resultDelayMs",
   ]),
   max: z.number().positive(),
 });

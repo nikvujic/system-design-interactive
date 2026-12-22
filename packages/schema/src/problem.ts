@@ -232,8 +232,8 @@ function settings(node: Node): Record<string, unknown> {
 }
 
 /**
- * Settings that say how long work or a trip takes, and how many requests a server can have open. They
- * describe the problem's situation rather than the design, so every problem fixes them: otherwise
+ * Settings that say how long work or a trip takes, how many requests a server can have open, and how long
+ * the windows are that results are asked for. They describe the problem's situation rather than the design, so every problem fixes them: otherwise
  * typing a faster server would solve any problem.
  */
 const WORK_SETTINGS: ReadonlySet<string> = new Set([
@@ -248,15 +248,19 @@ const WORK_SETTINGS: ReadonlySet<string> = new Set([
   "edgeRoundTripMs",
   "overheadMs",
   "networkRoundTripMs",
+  "windowSeconds",
 ]);
 
 /**
  * Whether a setting of a component of this kind describes how work goes rather than a design choice (see
  * `WORK_SETTINGS`); every problem fixes these. Where the users are is one too, since it decides how far
- * they travel, while where a region runs is the design's choice.
+ * they travel, while where a region runs is the design's choice; so is how late their events come.
  */
 export function isWorkSetting(field: string, type: Node["type"]): boolean {
-  return WORK_SETTINGS.has(field) || (type === "clients" && field === "location");
+  return (
+    WORK_SETTINGS.has(field) ||
+    (type === "clients" && ["location", "lateShare", "lateBySeconds"].includes(field))
+  );
 }
 
 /**

@@ -38,6 +38,8 @@ describe("form helpers", () => {
       "retryDelayMs",
       "retryBackoff",
       "location",
+      "lateShare",
+      "lateBySeconds",
     ]);
   });
 

@@ -8,6 +8,11 @@ export interface SimRequest {
   id: number;
   /** When the client sent it. Latency is measured from here. */
   createdAt: Micros;
+  /**
+   * When what it tells of happened, if not when it was sent: an event from a phone that was offline comes
+   * late. An event published to a stream has it from the request that published it.
+   */
+  happenedAt?: Micros;
   /** The data item it asks for, from 0 (the most popular). Set only in designs with a cache. */
   item?: number;
   /** Whether it changes data rather than reading it. */

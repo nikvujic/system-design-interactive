@@ -11,6 +11,8 @@ export const TARGET_LABEL: Record<TargetMetric, string> = {
   wentWithoutShare: "Went without",
   lostWrites: "Writes lost",
   searchLagMs: "Longest search lag",
+  lateDroppedShare: "Late events dropped",
+  resultDelayMs: "Longest result delay",
 };
 
 /** A value of a target's metric with its unit: `18.4 ms`, `0.05%`, `$260/mo`, `2.5 s`. */
@@ -22,11 +24,13 @@ export function formatTargetValue(metric: TargetMetric, value: number): string {
     case "jobErrorRate":
     case "staleReadShare":
     case "wentWithoutShare":
+    case "lateDroppedShare":
       return `${(value * 100).toFixed(value < 0.01 ? 2 : 1)}%`;
     case "monthlyCost":
       return `$${Math.round(value).toLocaleString("en-US")}/mo`;
     case "jobWaitMs":
     case "searchLagMs":
+    case "resultDelayMs":
       return value < 1000 ? `${Math.round(value)} ms` : `${Number((value / 1000).toFixed(1))} s`;
     case "lostWrites":
       return Math.round(value).toLocaleString("en-US");

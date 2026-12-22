@@ -8,6 +8,7 @@ import {
   type ServiceTimeSpec,
 } from "@sdi/schema";
 import { EventStream } from "./event-stream";
+import { EventWindows } from "./event-windows";
 import { ExternalService } from "./external-service";
 import { FunctionInstances } from "./function-instances";
 import { LruCache } from "./lru-cache";
@@ -86,6 +87,8 @@ export interface BuiltDesign {
   queues: Map<string, MessageQueue>;
   /** Event streams, by node id. Their workers are in `servers`. */
   streams: Map<string, EventStream>;
+  /** The counts in windows of each stream worker that keeps them, by the worker's node id. */
+  windows: Map<string, EventWindows>;
   sources: Map<string, PoissonSource>;
   /** Client requests that failed a try and are waiting to be sent again. */
   waitingToRetry: ReadonlySet<SimRequest>;
@@ -260,6 +263,7 @@ export function buildDesign(
   // Queues too, so workers can be attached to them whatever order the nodes come in.
   const queues = new Map<string, MessageQueue>();
   const streams = new Map<string, EventStream>();
+  const windows = new Map<string, EventWindows>();
   /** Each cache's current settings, read on every lookup so they can change while running. */
   const cacheSettings = new Map<string, { onMiss: string }>();
   const cdns = new Map<string, CdnEdge>();
@@ -346,6 +350,7 @@ export function buildDesign(
     const publish = (request: SimRequest, reply: (outcome: Outcome) => void) => {
       const job: SimRequest = { id: --lastJobId, createdAt: sim.now, write: true };
       if (request.item !== undefined) job.item = request.item;
+      if (streams.size > 0) job.happenedAt = request.happenedAt ?? request.createdAt;
       ask(queueEdge, job, (outcome) => {
         // The job's own route holds the connection to the queue; a refused job fails the request
         // there, so live runs count it on that connection too.
@@ -859,18 +864,29 @@ export function buildDesign(
               },
               createStream(seed, node.id),
               (event, outcome) => {
+                const counts = windows.get(node.id);
+                counts?.read(event);
                 stream.finished(event);
+                counts?.closeDue();
                 onJobResult?.(event, outcome);
               },
             ),
             send: (event) => deliver(sourceEdge, event),
           };
           stream.addConsumer(consumer);
+          if (node.windowSeconds > 0) {
+            const wait = seconds(node.waitForLateSeconds);
+            windows.set(
+              node.id,
+              new EventWindows(sim, seconds(node.windowSeconds), wait, () => stream.readUpTo(consumer)),
+            );
+          }
           servers.set(node.id, consumer.worker);
           receivers.set(node.id, (event) => consumer.worker.receive(event));
           retune.set(node.id, (n) => {
             if (n.type === "worker") {
               consumer.worker.reconfigure({ cores: n.cores, serviceTime: toServiceTime(n.serviceTime) });
+              windows.get(node.id)?.retune(seconds(n.waitForLateSeconds));
             }
           });
           break;
@@ -1356,6 +1372,7 @@ export function buildDesign(
         let retryWaits: RandomStream | undefined;
         let writes: RandomStream | undefined;
         let searches: RandomStream | undefined;
+        let delays: RandomStream | undefined;
         /** The wait before retry number `retry` (1 for the first), in microseconds. */
         const waitBefore = (retry: number): number => {
           const base = ms(current.retryDelayMs);
@@ -1382,6 +1399,7 @@ export function buildDesign(
                 // A fresh try of the same request: same item, same send time for measuring latency.
                 const again: SimRequest = { id: request.id, createdAt: request.createdAt };
                 if (request.item !== undefined) again.item = request.item;
+                if (request.happenedAt !== undefined) again.happenedAt = request.happenedAt;
                 if (request.write) again.write = true;
                 if (request.search) again.search = true;
                 // Earlier tries travelled too, and the user waited for them.
@@ -1436,6 +1454,14 @@ export function buildDesign(
             if (current.searchShare > 0 && searchable && !request.write) {
               searches ??= createStream(seed, `${node.id}#searches`);
               if (searches.next() < current.searchShare) request.search = true;
+            }
+            // When an event happened only matters to the workers that count a stream's events in windows.
+            if (current.lateShare > 0 && windows.size > 0) {
+              delays ??= createStream(seed, `${node.id}#late`);
+              if (delays.next() < current.lateShare) {
+                const delay = Math.round(delays.exponential(seconds(current.lateBySeconds)));
+                request.happenedAt = request.createdAt - delay;
+              }
             }
             particles?.sample(request, source.ratePerSecond);
             traces?.sample(request, node.id, source.ratePerSecond);
@@ -1496,6 +1522,7 @@ export function buildDesign(
     searchIndexes,
     queues,
     streams,
+    windows,
     sources,
     waitingToRetry,
     retune,

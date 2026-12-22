@@ -50,6 +50,8 @@ export type Condition =
         | "hitRate"
         | "staleReadShare"
         | "searchLagMs"
+        | "lateDroppedShare"
+        | "resultDelayMs"
         | "queueLength"
         | "oldestJobAgeMs"
         | "retriesPerSecond"
@@ -114,6 +116,8 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
         "hitRate",
         "staleReadShare",
         "searchLagMs",
+        "lateDroppedShare",
+        "resultDelayMs",
         "queueLength",
         "oldestJobAgeMs",
         "retriesPerSecond",

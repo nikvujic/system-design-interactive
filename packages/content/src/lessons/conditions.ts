@@ -18,6 +18,8 @@ export interface LessonMetrics {
     hitRate?: number;
     staleReadShare?: number;
     searchLagMs?: number;
+    lateDroppedShare?: number;
+    resultDelayMs?: number;
     queueLength?: number;
     oldestJobAgeMs?: number;
     retriesPerSecond?: number;

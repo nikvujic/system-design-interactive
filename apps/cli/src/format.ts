@@ -114,6 +114,14 @@ export function formatResult({ file, design, scenario, run, seed, wallMs }: Repo
         (node.changesBehind ? ` (${integer(node.changesBehind)} still waiting at the end)` : ""),
     );
   }
+  for (const node of run.nodes) {
+    if (node.resultDelayMs === undefined) continue;
+    lines.push("");
+    lines.push(
+      `Windows     ${node.id}: counts came out up to ${decimal(node.resultDelayMs / 1000, 1)} s after their window ended, ` +
+        `without the ${decimal((node.lateDroppedShare ?? 0) * 100, 2)}% of events that came too late`,
+    );
+  }
   const stale = run.nodes.filter((node) => node.staleReadShare !== undefined);
   if (stale.length > 0) {
     lines.push("");

@@ -11,6 +11,8 @@ const TUNABLE: Record<Node["type"], readonly string[]> = {
     "retryBackoff",
     "networkRoundTripMs",
     "timeoutMs",
+    "lateShare",
+    "lateBySeconds",
   ],
   load_balancer: [
     "healthCheckIntervalMs",
@@ -38,7 +40,7 @@ const TUNABLE: Record<Node["type"], readonly string[]> = {
   cache: ["capacityItems", "maxConnections", "lookupTime", "ttlSeconds", "onMiss"],
   queue: ["maxDepth", "retries", "retryDelayMs"],
   stream: [],
-  worker: ["cores", "serviceTime"],
+  worker: ["cores", "serviceTime", "waitForLateSeconds"],
   cdn: ["edgeRoundTripMs", "cacheableShare", "capacityItems", "ttlSeconds"],
   object_storage: ["responseTime"],
   api_gateway: ["rateLimitPerSecond", "burst", "overheadMs", "dnsWeight"],

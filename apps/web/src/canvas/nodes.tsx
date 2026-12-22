@@ -680,7 +680,11 @@ function WorkerNode({ data, id }: Props) {
     <Card
       node={node}
       place={data.place}
-      detail={cores(node.cores)}
+      detail={
+        node.windowSeconds > 0
+          ? `${cores(node.cores)} · ${duration(node.windowSeconds)} windows`
+          : cores(node.cores)
+      }
       heat={heat(m?.utilization)}
       inputs
       outputs
@@ -693,6 +697,19 @@ function WorkerNode({ data, id }: Props) {
         right={(m?.failedPerSecond ?? 0) > 0 ? `${perSecond(m?.failedPerSecond)} failed` : undefined}
         rightBad
       />
+      {node.windowSeconds > 0 && (
+        <Figures
+          left={
+            m?.resultDelayMs === undefined ? "no count out yet" : `count ${lag(m.resultDelayMs)} after window`
+          }
+          right={
+            m?.lateDroppedShare
+              ? `${formatTargetValue("lateDroppedShare", m.lateDroppedShare)} dropped`
+              : undefined
+          }
+          rightBad
+        />
+      )}
     </Card>
   );
 }

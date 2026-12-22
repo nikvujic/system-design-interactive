@@ -32,7 +32,14 @@ const database = (readReplicas: number): Node => ({
 describe("cost", () => {
   it("prices a worker like a server, per core, and a queue at a flat rate", () => {
     expect(
-      nodeCost({ id: "w", type: "worker", cores: 3, serviceTime: { kind: "constant", ms: 20 } }).monthly,
+      nodeCost({
+        id: "w",
+        type: "worker",
+        cores: 3,
+        serviceTime: { kind: "constant", ms: 20 },
+        windowSeconds: 0,
+        waitForLateSeconds: 0,
+      }).monthly,
     ).toBe(3 * PRICES.serverPerCore);
     expect(
       nodeCost({ id: "q", type: "queue", maxDepth: 1000, retries: 0, retryDelayMs: 1000 }),
@@ -97,6 +104,8 @@ describe("cost", () => {
           networkRoundTripMs: 0,
           timeoutMs: 0,
           location: "none",
+          lateShare: 0,
+          lateBySeconds: 10,
         },
         {
           id: "lb",

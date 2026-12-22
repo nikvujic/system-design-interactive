@@ -594,6 +594,11 @@ export const GLOSSARY = {
     definition:
       "In stream processing, the point in event time up to which a counter assumes it has seen every event. Once it passes the end of a window, that window's result is published, and events for it that arrive later are late.",
   },
+  eventTime: {
+    term: "Event time",
+    definition:
+      "When an event happened, as opposed to when it reached the system that handles it (processing time). The two differ when events are sent late, as from a phone that was offline.",
+  },
   sortedSet: {
     term: "Sorted set",
     definition:

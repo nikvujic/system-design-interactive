@@ -87,6 +87,9 @@ definitions wherever a lesson or problem uses them.
   (processing twice has the same effect as once).
 - **Dead-letter queue (DLQ)**: where messages go after failing repeatedly.
 - **Stream / log (Kafka)**: an ordered, durable, replayable sequence of events split into **partitions**.
+- **Event time**: when an event happened, as opposed to when it reached the system that handles it.
+- **Window**: a stretch of time, such as a minute, whose events are counted together. An event that arrives after its
+  window's count was published is **late**.
 
 ## Serverless
 

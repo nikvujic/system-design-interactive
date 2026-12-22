@@ -12,8 +12,8 @@ import type { Micros } from "./time";
  */
 export class EventStream {
   private readonly logs: Fifo<{ event: SimRequest; since: Micros }>[];
-  /** Whether each partition has an event with its worker now. */
-  private readonly reading: boolean[];
+  /** When the event each partition's worker has now was published, or `undefined` when it has none. */
+  private readonly reading: (Micros | undefined)[];
   private readonly consumers: Consumer[] = [];
   /** Events each worker is working on now, so it never gets more than it has cores. */
   private readonly inHand: number[] = [];
@@ -26,7 +26,7 @@ export class EventStream {
     partitions: number,
   ) {
     this.logs = Array.from({ length: partitions }, () => new Fifo());
-    this.reading = new Array<boolean>(partitions).fill(false);
+    this.reading = new Array<Micros | undefined>(partitions).fill(undefined);
   }
 
   addConsumer(consumer: Consumer): void {
@@ -64,6 +64,16 @@ export class EventStream {
     return Math.max(this.longestWaitSoFar, this.oldestAge);
   }
 
+  /** Up to when this worker has read, and finished, everything published to its partitions. */
+  readUpTo(consumer: Consumer): Micros {
+    let upTo = this.sim.now;
+    const workers = this.consumers.length;
+    for (let p = this.consumers.indexOf(consumer); p < this.logs.length; p += workers) {
+      upTo = Math.min(upTo, this.reading[p] ?? this.logs[p]!.peek()?.since ?? upTo);
+    }
+    return upTo;
+  }
+
   /** Forgets the longest wait so far, as at the end of a warm-up. */
   resetLongestWait(): void {
     this.longestWaitSoFar = 0;
@@ -86,7 +96,7 @@ export class EventStream {
     const partition = this.partitionOf.get(event);
     if (partition === undefined) return;
     this.partitionOf.delete(event);
-    this.reading[partition] = false;
+    this.reading[partition] = undefined;
     const workers = this.consumers.length;
     this.inHand[partition % workers]!--;
     this.readFrom(partition % workers, partition + workers);
@@ -108,7 +118,7 @@ export class EventStream {
 
   /** Hands the partition's next event to its worker, if it is not reading one and the worker has room. */
   private read(partition: number): void {
-    if (this.reading[partition] || this.consumers.length === 0) return;
+    if (this.reading[partition] !== undefined || this.consumers.length === 0) return;
     const log = this.logs[partition]!;
     const next = log.peek();
     if (!next) return;
@@ -116,7 +126,7 @@ export class EventStream {
     const consumer = this.consumers[index]!;
     if (this.inHand[index]! >= consumer.worker.cores) return;
     log.shift();
-    this.reading[partition] = true;
+    this.reading[partition] = next.since;
     this.inHand[index]!++;
     this.partitionOf.set(next.event, partition);
     this.longestWaitSoFar = Math.max(this.longestWaitSoFar, this.sim.now - next.since);

@@ -370,6 +370,33 @@ export const ClientsNodeSchema = z.object({
           "Where these users are. When what they connect to has a location too, their travel time is the round trip between the two places, in place of the network round trip: about 20 ms within one, 90 ms between North America and Europe, 150 ms between North America and Asia and 170 ms between Europe and Asia (initial estimates).",
       }),
     ),
+  /** Share of the events that reach the servers some time after they happened. */
+  lateShare: z
+    .number()
+    .min(0)
+    .max(1)
+    .default(0)
+    .meta(
+      field({
+        title: "Late events",
+        description:
+          "Share of the events that are sent some time after they happened, from 0 to 1, as from phones that were offline. Only matters with workers that count a stream's events in windows.",
+      }),
+    ),
+  /** How long after they happened those events are sent, on average. */
+  lateBySeconds: z
+    .number()
+    .positive()
+    .max(3600)
+    .default(10)
+    .meta(
+      field({
+        title: "Late by",
+        unit: "s",
+        description:
+          "How long after they happened the late events are sent, on average. Most are sent sooner and a few much later. Only matters with late events.",
+      }),
+    ),
 });
 
 export const LoadBalancerNodeSchema = z.object({
@@ -1107,6 +1134,35 @@ export const WorkerNodeSchema = z.object({
         "How long one job takes to process, not counting waiting in the queue or for the database.",
     }),
   ),
+  /** The length of the windows of time it counts a stream's events in; 0 counts in none. */
+  windowSeconds: z
+    .number()
+    .int()
+    .min(0)
+    .max(3600)
+    .default(0)
+    .meta(
+      field({
+        title: "Window",
+        unit: "s",
+        description:
+          "Counts a stream's events per window of this length, by when each event happened: 60 gives a count for every minute. 0: no windows. Only matters when reading a stream.",
+      }),
+    ),
+  /** How long after a window's end it waits for late events before its count is published. */
+  waitForLateSeconds: z
+    .number()
+    .min(0)
+    .max(3600)
+    .default(0)
+    .meta(
+      field({
+        title: "Wait for late events",
+        unit: "s",
+        description:
+          "How long after a window ends its count stays open for events that come late. Then the count is published, and events of that window that come later are dropped. Waiting longer loses fewer events and makes every result later. Only matters with a window.",
+      }),
+    ),
 });
 
 /**

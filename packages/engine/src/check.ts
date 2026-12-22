@@ -29,7 +29,7 @@ export interface CheckResult {
   scenarios: ScenarioCheck[];
 }
 
-/** A run's value for a target, or `undefined` when no request finished to measure latency. */
+/** A run's value for a target, or `undefined` when there was nothing to measure, such as no request that finished. */
 function measure(metric: TargetMetric, run: RunResult, design: Design): number | undefined {
   switch (metric) {
     case "latencyP99Ms":
@@ -50,6 +50,10 @@ function measure(metric: TargetMetric, run: RunResult, design: Design): number |
       return run.lostWrites;
     case "searchLagMs":
       return run.searchLagMs;
+    case "lateDroppedShare":
+      return run.lateDroppedShare;
+    case "resultDelayMs":
+      return run.resultDelayMs;
   }
 }
 

@@ -107,6 +107,20 @@ export const METRICS = {
     consequence:
       "Those users saved something that is now gone. A copy that waits longer before taking over loses none when its source comes back in time; a synchronous copy loses none at all, but every write waits for it.",
   },
+  lateDropped: {
+    term: "Late events dropped",
+    definition:
+      "The share of a stream's events left out of the count of their window, because they came after it was published.",
+    consequence:
+      "Each dropped event makes a published count too low. Waiting longer after a window ends drops fewer, and makes every result later by as much.",
+  },
+  resultDelay: {
+    term: "Result delay",
+    definition:
+      "How long after a window of time ended its count was published: the wait for late events, plus the time the workers still needed to read what came before. A check counts the longest.",
+    consequence:
+      "A shorter wait gives fresher results and drops more late events. When the delay grows well beyond the wait, the workers are behind, and only more reading helps.",
+  },
 } as const satisfies Record<string, MetricExplanation>;
 
 export type MetricId = keyof typeof METRICS;
