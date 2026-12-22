@@ -85,10 +85,13 @@ export class EventStream {
 
   /** Up to when this worker has read, and finished, everything published to its partitions. */
   readUpTo(consumer: Consumer): Micros {
+    const own = this.consumers.indexOf(consumer);
+    // A worker without partitions misses nothing, whenever it runs.
+    if (own >= this.logs.length) return this.sim.now;
     // A worker on a schedule has not looked at anything that came after its latest run began.
     let upTo = consumer.schedule?.lookedUpTo ?? this.sim.now;
     const workers = this.consumers.length;
-    for (let p = this.consumers.indexOf(consumer); p < this.logs.length; p += workers) {
+    for (let p = own; p < this.logs.length; p += workers) {
       upTo = Math.min(upTo, this.reading[p] ?? this.logs[p]!.peek()?.since ?? upTo);
     }
     return upTo;

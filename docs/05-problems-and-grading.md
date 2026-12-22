@@ -108,8 +108,10 @@ at 70% or more ("busy"), and then a queue or stream where a job waited a second 
 count as part of the database. When only targets on window counts are missed, a check names a worker whose wait for late
 events is too short ("closes_early") or longer than its results may take ("closes_late") instead, since load does not
 explain those. In the same way, a worker whose schedule alone makes jobs wait longer than they may is named for that
-("starts_rarely"), and the wait a schedule plans for does not count as being behind. A failed scenario in a check reports the bottleneck of its worst run (most errors, then
-slowest). The node totals include the warm-up, while the targets do not, so a node that only struggled while the
+("starts_rarely"), and the wait a schedule plans for does not count as being behind. A component that only scheduled
+workers call is named when it was full while they ran, even if it was idle in between. A failed scenario in a check
+reports the bottleneck of its worst run (most errors, then slowest). The node totals include the warm-up, while the
+targets do not, so a node that only struggled while the
 system filled up can still be named. The report does not say when a node filled up.
 
 ### Keeping solutions honest

@@ -114,7 +114,8 @@ function wrongWait(design: Design, run: RunResult, targets: readonly TargetResul
     );
     if (waits) return cause(waits.id, "closes_late");
     const rare = design.nodes.find(
-      (node) => node.type === "worker" && node.windowSeconds > 0 && scheduledWaitMs(node) >= late.max,
+      (node) =>
+        node.type === "worker" && node.windowSeconds > 0 && scheduledDelaySeconds(node) * 1000 >= late.max,
     );
     return rare && cause(rare.id, "starts_rarely");
   }
@@ -127,32 +128,82 @@ function wrongWait(design: Design, run: RunResult, targets: readonly TargetResul
 /**
  * Why work waited longer than it may, when only targets on that wait (and cost) are missed and the workers that
  * should have taken it run on a schedule. A schedule that alone makes work wait that long is the cause; if it
- * would do, its runs take too long, and the queue or stream is behind.
+ * would do, its runs take too long. Then the cause is what slows them, such as a full database, or else the queue
+ * or stream is behind.
  */
 function lateRuns(design: Design, run: RunResult, targets: readonly TargetResult[]): Bottleneck | undefined {
   const missed = targets.filter((target) => !target.met);
   const late = missed.find((target) => target.metric === "jobWaitMs");
-  if (!late || missed.some(({ metric }) => !["jobWaitMs", "monthlyCost"].includes(metric))) return undefined;
+  if (late?.value === undefined) return undefined;
+  if (missed.some(({ metric }) => !["jobWaitMs", "monthlyCost"].includes(metric))) return undefined;
   const waited = (node: RunResult["nodes"][number]) => node.longestJobWaitMs ?? 0;
   const source = run.nodes.reduce((a, b) => (waited(b) > waited(a) ? b : a));
-  const workers = design.nodes.filter(
+  const sourceNode = design.nodes.find((node) => node.id === source.id);
+  const connected = design.nodes.filter(
     (node): node is WorkerNode =>
       node.type === "worker" && design.edges.some((edge) => edge.from === source.id && edge.to === node.id),
   );
-  const alwaysOn = workers.some((worker) => worker.runEverySeconds === 0);
-  // An always-on worker takes any job of a queue, but in a stream only the events of its own partitions.
-  if (workers.length === 0 || (alwaysOn && source.type === "queue")) return undefined;
-  const rare = workers.find((worker) => scheduledWaitMs(worker) >= late.max);
+  // Workers of a stream beyond its partitions read nothing.
+  const workers = sourceNode?.type === "stream" ? connected.slice(0, sourceNode.partitions) : connected;
+  if (workers.length === 0) return undefined;
+  const tooRare = (worker: WorkerNode) => periodSeconds(worker) * 1000 >= late.max;
+  // Any worker can take a queue's job, so the most frequent one decides; a stream's event has only its own.
+  const rare =
+    sourceNode?.type === "stream"
+      ? workers.find(tooRare)
+      : workers.every(tooRare)
+        ? workers.reduce((a, b) => (periodSeconds(b) < periodSeconds(a) ? b : a))
+        : undefined;
   if (rare) return { nodeId: rare.id, kind: "starts_rarely", utilization: 0, rejected: 0 };
-  return alwaysOn ? undefined : { nodeId: source.id, kind: "behind", utilization: 0, rejected: 0 };
+  if (workers.some((worker) => worker.runEverySeconds === 0)) return undefined;
+  const held = findBottleneck({ nodes: run.nodes.filter((node) => node.id !== source.id) });
+  if (held && held.kind !== "busy") return held;
+  const full = fullDuringRuns(design, run, workers);
+  if (full) return full;
+  return { nodeId: source.id, kind: "behind", utilization: 0, rejected: 0 };
 }
 
 /**
- * How long work that just misses a run waits at least, however fast the worker: until the next run is due, and
- * never less than a run takes to start. 0 for a worker that is always on.
+ * The component that was full while these workers ran, such as the database they write to. Between runs nothing
+ * calls on it, so over the whole run it looks half idle: it was full if it was busy for as long as the workers
+ * were, who keep a core while they wait for it. Only told for a component that nothing else calls.
  */
-function scheduledWaitMs(worker: WorkerNode): number {
-  return worker.runEverySeconds === 0 ? 0 : Math.max(worker.runEverySeconds, worker.startupSeconds) * 1000;
+function fullDuringRuns(design: Design, run: RunResult, workers: WorkerNode[]): Bottleneck | undefined {
+  const ids = new Set(workers.map((worker) => worker.id));
+  const busy = (id: string) => run.nodes.find((node) => node.id === id)?.utilization ?? 0;
+  const running = Math.max(...workers.map((worker) => busy(worker.id)));
+  const full = design.nodes.find((node) => {
+    const callers = design.edges.filter((edge) => edge.to === node.id);
+    const onlyTheirs = callers.length > 0 && callers.every((edge) => ids.has(edge.from));
+    return onlyTheirs && running > 0 && busy(node.id) >= 0.9 * running;
+  });
+  return full && { nodeId: full.id, kind: "saturated", utilization: 1, rejected: 0 };
+}
+
+/**
+ * How far apart a worker's runs begin at least, which is how long work that just misses one waits: a run due
+ * during another one's startup is left out. 0 for a worker that is always on.
+ */
+function periodSeconds({ runEverySeconds: every, startupSeconds }: WorkerNode): number {
+  return every === 0 ? 0 : every * Math.max(1, Math.ceil(startupSeconds / every));
+}
+
+/**
+ * How long after its window ended a count comes out because of the schedule, however fast the worker reads. A count
+ * is due once the wait for late events is over, and comes out when the next run begins its work. Windows end at
+ * every multiple of their length, so against the period they fall at multiples of the greatest common divisor
+ * of the two, and the one that just misses a run waits longest. 0 for a worker that is always on.
+ */
+function scheduledDelaySeconds(worker: WorkerNode): number {
+  const period = periodSeconds(worker);
+  if (period === 0) return 0;
+  const step = greatestCommonDivisor(worker.windowSeconds, period);
+  const ahead = (worker.startupSeconds - worker.waitForLateSeconds) % step;
+  return worker.waitForLateSeconds + period - step + (ahead < 0 ? ahead + step : ahead);
+}
+
+function greatestCommonDivisor(a: number, b: number): number {
+  return b === 0 ? a : greatestCommonDivisor(b, a % b);
 }
 
 /** Whether run `a` went worse than run `b`: more errors, or as many and a slower p99. */

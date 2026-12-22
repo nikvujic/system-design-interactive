@@ -150,6 +150,16 @@ describe("why a check fails with a worker on a schedule", () => {
   };
   const rarely = { nodeId: "loader", kind: "starts_rarely" };
 
+  /** The design with a second worker on the same queue or stream. */
+  const withHelper = (design: Design, changes: object): Design => {
+    const loader = design.nodes.find((node) => node.type === "worker")!;
+    return {
+      ...design,
+      nodes: [...design.nodes, { ...loader, id: "helper", ...changes } as typeof loader],
+      edges: [...design.edges, { from: "events", to: "helper" } as (typeof design.edges)[number]],
+    };
+  };
+
   it("is the schedule when the time between runs is longer than work may wait", () => {
     expect(cause(loading(60), 30)).toEqual(rarely);
   });
@@ -167,26 +177,67 @@ describe("why a check fails with a worker on a schedule", () => {
   it("is not the schedule of a helper when an always-on worker takes jobs from the same queue", () => {
     const helped = loading(0);
     const busy = worker(helped, { cores: 1, serviceTime: { kind: "constant", ms: 21 } });
-    const loader = busy.nodes.find((node) => node.type === "worker")!;
-    const design: Design = {
-      ...busy,
-      nodes: [...busy.nodes, { ...loader, id: "helper", runEverySeconds: 600 } as typeof loader],
-      edges: [...busy.edges, { from: "events", to: "helper" } as (typeof busy.edges)[number]],
-    };
-    expect(cause(design, 2)).toEqual({ nodeId: "loader", kind: "saturated" });
+    expect(cause(withHelper(busy, { runEverySeconds: 600 }), 2)).toEqual({
+      nodeId: "loader",
+      kind: "saturated",
+    });
   });
 
-  it("is the schedule when window counts come out late because of it", () => {
-    const counting = worker(loading(120, { type: "stream", partitions: 4 }), {
-      windowSeconds: 10,
-      waitForLateSeconds: 5,
+  it("is not the schedule of a helper when another worker of the queue runs often enough", () => {
+    const slow = worker(loading(60), { cores: 1, serviceTime: { kind: "constant", ms: 21 } });
+    const design = withHelper(slow, { runEverySeconds: 600 });
+    expect(cause(design, 65)).toEqual({ nodeId: "events", kind: "behind" });
+  });
+
+  it("is a full database that makes the runs slow, rather than the queue", () => {
+    // The database saves 40 changes a second of the 50 that come.
+    const base = loading(60);
+    const design = parseDesign({
+      ...base,
+      nodes: [
+        ...base.nodes,
+        {
+          id: "db",
+          type: "database",
+          cores: 1,
+          maxConnections: 100,
+          readReplicas: 0,
+          readTime: { kind: "constant", ms: 1 },
+          writeTime: { kind: "constant", ms: 25 },
+        },
+      ],
+      edges: [...base.edges, { from: "loader", to: "db" }],
     });
+    if (!design.ok) throw new Error(design.errors.join("\n"));
+    expect(cause(worker(design.design, { cores: 16 }), 65)).toEqual({ nodeId: "db", kind: "saturated" });
+  });
+
+  it("is nothing about waiting when no work was handed over", () => {
+    const { nodes, edges, ...rest } = loading(60);
+    const queueFirst = [...nodes].sort((a, b) => Number(b.type === "queue") - Number(a.type === "queue"));
+    const cutOff = { ...rest, nodes: queueFirst, edges: edges.filter((edge) => edge.to !== "events") };
+    expect(cause(cutOff, 30)).toBeUndefined();
+  });
+
+  /** What a check names when window counts may take this long, with a worker counting events in windows. */
+  const countCause = (every: number, settings: object, delaySeconds: number) => {
+    const counting = worker(loading(every, { type: "stream", partitions: 4 }), settings);
     const { bottleneck } = checkDesign(counting, {
       scenarios: [minutes(420)],
       seeds: [1],
-      targets: [{ metric: "resultDelayMs", max: 9000 }],
+      targets: [{ metric: "resultDelayMs", max: delaySeconds * 1000 }],
     }).scenarios[0]!;
-    expect(bottleneck).toMatchObject(rarely);
+    return bottleneck && { nodeId: bottleneck.nodeId, kind: bottleneck.kind };
+  };
+
+  it("is the schedule when window counts come out late because of it", () => {
+    expect(countCause(120, { windowSeconds: 10, waitForLateSeconds: 5 }, 9)).toEqual(rarely);
+  });
+
+  it("is not the schedule when each window ends just as a run is due, and reading takes too long", () => {
+    // The schedule alone delays a count by the 10 seconds of a start; reading a minute of events adds 15.
+    expect(countCause(60, { windowSeconds: 60 }, 20)).not.toEqual(rarely);
+    expect(countCause(60, { windowSeconds: 60 }, 9)).toEqual(rarely);
   });
 
   it("has no cost to compare, and does not pass, without a whole period to measure it over", () => {
@@ -212,6 +263,23 @@ describe("a stream with a worker on a schedule", () => {
     };
     // One of its four cores is busy, so the stream is what shows the trouble.
     expect(findBottleneck(run(design))).toMatchObject({ nodeId: "events", kind: "behind" });
+  });
+
+  it("does not delay results for a worker that has no partition to read", () => {
+    const counting = loading(0, { type: "stream", partitions: 1 });
+    const loader = counting.nodes.find((node) => node.type === "worker")!;
+    const counter = {
+      ...loader,
+      windowSeconds: 10,
+      serviceTime: { kind: "constant", ms: 5 },
+    } as typeof loader;
+    const idle = { ...counter, id: "idle", runEverySeconds: 300 } as typeof loader;
+    const result = run({
+      ...counting,
+      nodes: [...counting.nodes.filter((node) => node !== loader), counter, idle],
+      edges: [...counting.edges, { from: "events", to: "idle" } as (typeof counting.edges)[number]],
+    });
+    expect(result.resultDelayMs).toBeLessThan(1000);
   });
 
   it("publishes window counts only while the worker runs", () => {
