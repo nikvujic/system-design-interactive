@@ -20,6 +20,11 @@ export interface NodeLoad {
    */
   oldestJobAgeMs?: number;
   longestJobWaitMs?: number;
+  /**
+   * How far a search index is behind the database that feeds it, in milliseconds: now, or for a finished run
+   * the longest it was.
+   */
+  searchLagMs?: number;
 }
 
 export interface Bottleneck {
@@ -28,7 +33,8 @@ export interface Bottleneck {
    * `rejecting`: it turns requests away, so they fail. `crashed`: it crashed, and the requests inside it
    * and sent to it while down failed. `saturated`: 90% busy or more, so requests queue and latency
    * climbs. `failing`: calls to it fail or time out, without it being full. `behind`: a queue or stream where
-   * a job or event waited five seconds or more, or one second with nothing busy, so work piled up there.
+   * a job or event waited five seconds or more, or one second with nothing busy, or a search index a second
+   * or more behind, so work piled up there.
    * `busy`: 70% busy or more, the first place latency rises.
    */
   kind: "rejecting" | "crashed" | "saturated" | "failing" | "behind" | "busy";
@@ -50,7 +56,8 @@ const LONG_BEHIND_MS = 5000;
 /**
  * Finds the component holding the design back. The one where the most requests failed comes first,
  * turned away or lost to a crash; without such failures, the busiest component at 90% or more, then an
- * external service whose calls fail, then a queue or stream where a job waited five seconds or more, then the
+ * external service whose calls fail, then a queue or stream where a job waited five seconds or more or a search
+ * index a second behind, then the
  * busiest at 70% or more, and then a queue or stream where a job waited a second or more. A design with room everywhere has no bottleneck.
  *
  * This looks at totals for the whole run or window. It does not yet say when a component saturated,
@@ -91,14 +98,17 @@ export function findBottleneck(run: { nodes: readonly NodeLoad[] }): Bottleneck 
   if (failing) return { nodeId: failing.id, kind: "failing", utilization: 0, rejected: 0 };
   // A long wait is a backlog that only grows, ahead of a component that is merely busy; a short one may be
   // a queue doing its job, holding work while busy consumers catch up, so it comes after them.
-  const waited = (node: NodeLoad) => Math.max(node.oldestJobAgeMs ?? 0, node.longestJobWaitMs ?? 0);
+  const waited = (node: NodeLoad) =>
+    Math.max(node.oldestJobAgeMs ?? 0, node.longestJobWaitMs ?? 0, node.searchLagMs ?? 0);
   const behind = needed.reduce<NodeLoad | undefined>(
     (worst, node) => (waited(node) > (worst ? waited(worst) : 0) ? node : worst),
     undefined,
   );
   const behindBy = behind ? waited(behind) : 0;
   const fellBehind = { nodeId: behind?.id ?? "", kind: "behind" as const, utilization: 0, rejected: 0 };
-  if (behindBy >= LONG_BEHIND_MS) return fellBehind;
+  // An index holds nothing back on purpose, as a queue does: with room it is only milliseconds behind.
+  const indexBehind = (behind?.searchLagMs ?? 0) >= BEHIND_MS;
+  if (behindBy >= LONG_BEHIND_MS || indexBehind) return fellBehind;
   if (busiest && busiest.utilization >= BUSY) {
     const { nodeId, utilization, rejected } = busiest;
     return { nodeId, utilization, rejected, kind: "busy" };

@@ -195,6 +195,45 @@ describe("changes", () => {
   });
 });
 
+describe("changes on their way", () => {
+  it("count as missing from searches from the moment they are saved", () => {
+    // 100 changes a second, each travelling 45 ms of the 90 ms there and back: about 5 are always on their way.
+    const live = new LiveRun(
+      searchDesign({
+        rate: 100,
+        writeShare: 1,
+        database: { location: "north_america" },
+        index: { location: "europe" },
+      }),
+      { seed: 1 },
+    );
+    let behind = 0;
+    for (let i = 0; i < 200; i++) {
+      live.advance(seconds(0.1));
+      behind += live.metrics(5).nodes.find((node) => node.id === "search")!.changesBehind!;
+    }
+    expect(Math.abs(behind / 200 - 5)).toBeLessThan(0.6);
+  });
+});
+
+describe("a search answered by read replicas", () => {
+  it("is not a read of one item, so it is neither fresh nor stale", () => {
+    const { node, staleReadShare } = run({
+      rate: 1000,
+      writeShare: 0.5,
+      index: null,
+      database: {
+        readReplicas: 1,
+        writeTime: { kind: "constant", ms: 10 },
+        searchTime: { kind: "constant", ms: 5 },
+      },
+    });
+    expect(node("db").replicas!.completed).toBeGreaterThan(10_000);
+    expect(staleReadShare).toBe(0);
+    expect(node("db").staleReadShare).toBeUndefined();
+  });
+});
+
 describe("a search index", () => {
   it("costs its machines", () => {
     const node = searchDesign({ index: { shards: 3, copies: 2, cores: 2 } }).nodes.find(

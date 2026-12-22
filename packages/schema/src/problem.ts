@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Design, DesignSchema, DraftDesignSchema, type Node, NodeSchema } from "./design";
+import { type Design, DesignSchema, DraftDesignSchema, type Node, NodeSchema, reachedFrom } from "./design";
 import { StepSchema } from "./lesson";
 import { ScenarioSchema } from "./scenario";
 import { TargetSchema } from "./targets";
@@ -297,21 +297,6 @@ export function ruleViolations(problem: Problem, design: Design): string[] {
     }
   }
   return violations;
-}
-
-/** The ids reached from these nodes along the design's connections, themselves included. */
-function reachedFrom(design: Pick<Design, "edges">, start: readonly string[]): Set<string> {
-  const reached = new Set(start);
-  const pending = [...start];
-  for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
-    for (const edge of design.edges) {
-      if (edge.from === id && !reached.has(edge.to)) {
-        reached.add(edge.to);
-        pending.push(edge.to);
-      }
-    }
-  }
-  return reached;
 }
 
 /**

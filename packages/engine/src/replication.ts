@@ -174,7 +174,8 @@ export class Replication {
       while (pending.peek()?.applied) pending.shift();
       return true;
     }
-    if (outcome !== "ok" || this.replaced) return false;
+    // A search looks through many items, so it is neither a fresh nor a stale read of one.
+    if (outcome !== "ok" || this.replaced || request.search) return false;
     this.reads++;
     if (this.applied[index]![request.item!]! < this.committed[request.item!]!) this.staleReads++;
     return false;

@@ -1682,7 +1682,11 @@ export const DesignSchema = z
       design.edges.filter((edge) => edge.from === id && byId.get(edge.to)?.type === type).length;
     /** Databases of either kind a component calls: it keeps its data in one of them. */
     const databasesOf = (id: string) => callsTo(id, "database") + callsTo(id, "nosql_database");
-    const searching = design.nodes.some((node) => node.type === "clients" && node.searchShare > 0);
+    /** Every node that a search can arrive at or pass through. */
+    const searched = reachedFrom(
+      design,
+      design.nodes.flatMap((node) => (node.type === "clients" && node.searchShare > 0 ? [node.id] : [])),
+    );
     const seenEdges = new Set<string>();
     design.edges.forEach((edge, index) => {
       const path = ["edges", index];
@@ -1899,7 +1903,7 @@ export const DesignSchema = z
           .filter((edge) => edge.from === node.id)
           .map((edge) => byId.get(edge.to))
           .find((to) => to?.type === "nosql_database" || (to?.type === "database" && to.shards > 1));
-        if (searching && store && callsTo(node.id, "search_index") === 0) {
+        if (searched.has(node.id) && store && callsTo(node.id, "search_index") === 0) {
           ctx.addIssue({
             code: "custom",
             message: `"${store.id}" finds items only by their key, so "${node.id}" needs a search index to answer its users' searches`,
@@ -1925,6 +1929,24 @@ export const DesignSchema = z
       });
     }
   });
+
+/** The ids reached from these nodes along the design's connections, themselves included. */
+export function reachedFrom(
+  design: { edges: readonly { from: string; to: string }[] },
+  start: readonly string[],
+): Set<string> {
+  const reached = new Set(start);
+  const pending = [...start];
+  for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
+    for (const edge of design.edges) {
+      if (edge.from === id && !reached.has(edge.to)) {
+        reached.add(edge.to);
+        pending.push(edge.to);
+      }
+    }
+  }
+  return reached;
+}
 
 /** Returns the node ids of one loop in the graph, or `undefined` if there is none. */
 function findCycle(

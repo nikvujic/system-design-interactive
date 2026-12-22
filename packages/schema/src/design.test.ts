@@ -278,6 +278,27 @@ describe("parseDesign", () => {
         expect(parseDesign(withNodes([nosql("db")], edges, 0)).ok).toBe(true);
       });
 
+      it("lets a server whose own users never search use such a database", () => {
+        const design = withNodes(
+          [
+            database("db"),
+            index("search"),
+            { ...server("carts-api"), id: "carts-api" },
+            nosql("carts"),
+            { id: "others", type: "clients", requestsPerSecond: 10, writeShare: 0 },
+          ],
+          [
+            ["api-1", "db"],
+            ["api-1", "search"],
+            ["db", "search"],
+            ["others", "carts-api"],
+            ["carts-api", "carts"],
+          ],
+        );
+        const result = parseDesign(design);
+        expect(result.ok ? [] : result.errors).toEqual([]);
+      });
+
       it("rejects one fed by a database that a copy can take over from", () => {
         const design = withNodes(
           [database("db"), { ...database("copy"), takeOverAfterSeconds: 5 }, index("search")],

@@ -1463,10 +1463,8 @@ export function buildDesign(
           reply(outcome);
           if (outcome !== "ok") return;
           const item = request.item!;
-          const savedAt = sim.now;
-          onHop?.({ id: -1, createdAt: savedAt, item, write: true }, edgeIndex);
-          if (there > 0) sim.schedule(there, () => index.change(item, savedAt));
-          else index.change(item, savedAt);
+          onHop?.({ id: -1, createdAt: sim.now, item, write: true }, edgeIndex);
+          index.change(item, there);
         };
       }
       receive(request);

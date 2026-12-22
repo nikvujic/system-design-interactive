@@ -212,6 +212,13 @@ describe("findBottleneck", () => {
     const busy = { id: "api", utilization: 0.85, rejected: 0 };
     expect(findBottleneck({ nodes: [busy, nodes[1]!] })).toMatchObject({ nodeId: "jobs", kind: "behind" });
     // A wait of 2 s may only be the queue holding work, so the busy server comes first.
+    // A search index a second or more behind is always short of room, even next to something busier.
+    const busier = { id: "db", utilization: 0.8 };
+    const index = { id: "search", utilization: 0.6, searchLagMs: 3000 };
+    expect(findBottleneck({ nodes: [busier, index] })).toMatchObject({ nodeId: "search", kind: "behind" });
+    expect(findBottleneck({ nodes: [busier, { ...index, searchLagMs: 200 }] })).toMatchObject({
+      nodeId: "db",
+    });
     const short = { id: "jobs", oldestJobAgeMs: 0, longestJobWaitMs: 2000 };
     expect(findBottleneck({ nodes: [busy, short] })).toMatchObject({ nodeId: "api", kind: "busy" });
     expect(findBottleneck({ nodes: [nodes[0]!, short] })).toMatchObject({ nodeId: "jobs", kind: "behind" });

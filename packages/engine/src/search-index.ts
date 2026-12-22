@@ -87,10 +87,16 @@ export class SearchIndex {
     });
   }
 
-  /** Works in a change to `item` that the database saved at `savedAt`. */
-  change(item: number, savedAt: Micros): void {
+  /** Works in a change to `item` that the database saves now, once it has travelled here. */
+  change(item: number, travel: Micros): void {
     const id = this.nextChange++;
+    const savedAt = this.sim.now;
     this.unindexed.set(id, savedAt);
+    if (travel > 0) this.sim.schedule(travel, () => this.workIn(id, item, savedAt));
+    else this.workIn(id, item, savedAt);
+  }
+
+  private workIn(id: number, item: number, savedAt: Micros): void {
     const copies = this.shardMachines[homeOf(item, this.shardMachines.length)]!;
     let waitingFor = copies.length;
     for (const machine of copies) {

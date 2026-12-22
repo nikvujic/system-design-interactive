@@ -1021,6 +1021,7 @@ const catalogImport = (name: string, shoppers: number, imported: number) => ({
   warmupSeconds: 10,
   events: [
     { atSeconds: 0, clients: "shoppers", requestsPerSecond: shoppers },
+    { atSeconds: 0, clients: "sellers", requestsPerSecond: 50 },
     { atSeconds: 20, clients: "sellers", requestsPerSecond: imported },
     { atSeconds: 40, clients: "sellers", requestsPerSecond: 50 },
   ],
@@ -4691,11 +4692,26 @@ Sellers also import whole catalogs. For 20 seconds the changes jump from 50 a se
 
 Keep errors under 1% and the p99 under 60 ms, with every change searchable within 1 second, for less than $1,250 a month. The check plays a minute with such an import, and the same with 10% more traffic.
 
-The users and the server stay as they are. You can resize the database and add a search index.`,
+The users and the server stay as they are, though you can raise the sellers' traffic to try the import. You can resize the database and add a search index.`,
     startingDesign: marketplace(),
     locks: [
       { node: "shoppers" },
-      { node: "sellers" },
+      // Their rate may be raised to try the import; the check sets it itself.
+      {
+        node: "sellers",
+        fields: [
+          "writeShare",
+          "searchShare",
+          "dataItems",
+          "popularitySkew",
+          "networkRoundTripMs",
+          "timeoutMs",
+          "retries",
+          "retryDelayMs",
+          "retryBackoff",
+          "location",
+        ],
+      },
       { node: "api" },
       { node: "products", fields: ["readTime", "writeTime", "searchTime", "location"] },
     ],
@@ -4710,7 +4726,7 @@ The users and the server stay as they are. You can resize the database and add a
     hints: [
       "Press play. What share of the requests are searches, and what share of the database's work?",
       "A search index takes the searches off the database. It needs two connections: one for the searches, one for the changes.",
-      "Raise the sellers' traffic to 800 to see the import. Which gets each machine fewer changes: more shards, or more copies of each?",
+      "Select the sellers and set their requests per second to 800 to see the import. Which gets each machine fewer changes: more shards, or more copies of each?",
     ],
     referenceSolutions: [
       marketplace({ shards: 5 }),
