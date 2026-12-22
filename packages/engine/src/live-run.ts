@@ -8,6 +8,7 @@ import { type Particle, ParticleSampler } from "./particles";
 import { createStream } from "./random";
 import type { ReplicaTotals, Replication } from "./replication";
 import { hitRate, type LatencySummary, share, summarizeLatency } from "./run-design";
+import type { RunState } from "./run-schedule";
 import { latencyOf, type Server, type SimRequest } from "./server";
 import type { Sharding } from "./sharding";
 import { Simulation } from "./simulation";
@@ -115,6 +116,13 @@ export interface LiveNodeMetrics {
    */
   lateDroppedShare?: number;
   resultDelayMs?: number;
+  /**
+   * Workers on a schedule only: whether one is running right now, how long until its next run is due, and
+   * the cores paid for on average over the latest whole period between two due runs.
+   */
+  running?: RunState;
+  nextStartMs?: number;
+  paidCores?: number;
   /** Caches only, over the window: share of lookups that found their item, or `undefined` without lookups. */
   hitRate?: number;
   /** Caches only, right now: items stored. */
@@ -130,6 +138,8 @@ export interface LiveNodeMetrics {
    * `oldestJobAgeMs` is the oldest unread event's age; `completedPerSecond` counts events published.
    */
   partitionLag?: number[];
+  /** Queues and streams only: the wait their workers' schedules plan for, 0 with workers that are always on. */
+  plannedWaitMs?: number;
   /** Queues only, right now: how long the job next in line has waited for a worker, in milliseconds. */
   backlogAgeMs?: number;
   /** Queues only, right now: failed jobs waiting out the delay before their next try. */
@@ -275,6 +285,7 @@ export class LiveRun {
   private readonly queues: Map<string, MessageQueue>;
   private readonly streams: BuiltDesign["streams"];
   private readonly windows: BuiltDesign["windows"];
+  private readonly schedules: BuiltDesign["schedules"];
   private readonly sources: Map<string, PoissonSource>;
   private readonly tuners: Map<string, (node: Node) => void>;
   private readonly buckets: Bucket[] = [];
@@ -332,6 +343,7 @@ export class LiveRun {
     this.queues = built.queues;
     this.streams = built.streams;
     this.windows = built.windows;
+    this.schedules = built.schedules;
     this.sources = built.sources;
     this.tuners = built.retune;
     this.startBucket();
@@ -559,6 +571,7 @@ export class LiveRun {
             oldestJobAgeMs: queue.oldestAge / MICROS_PER_MS,
             backlogAgeMs: queue.backlogAge / MICROS_PER_MS,
             jobsToRetry: queue.waitingToRetry.size,
+            plannedWaitMs: queue.plannedWait / MICROS_PER_MS,
           };
         }
         const stream = this.streams.get(node.id);
@@ -572,6 +585,7 @@ export class LiveRun {
             queueLength: stream.depth,
             partitionLag: stream.partitionLags,
             oldestJobAgeMs: stream.oldestAge / MICROS_PER_MS,
+            plannedWaitMs: stream.plannedWait / MICROS_PER_MS,
           };
         }
         const sharding = this.shardings.get(node.id);
@@ -689,6 +703,7 @@ export class LiveRun {
         const readEvents = counts ? counts.totals.read - start.windows!.read : 0;
         const droppedLate = counts ? counts.totals.dropped - start.windows!.dropped : 0;
         const resultDelay = counts?.delay;
+        const schedule = this.schedules.get(node.id);
         windowed.read += readEvents;
         windowed.dropped += droppedLate;
         if (resultDelay !== undefined) windowed.delay = Math.max(windowed.delay ?? 0, resultDelay);
@@ -725,6 +740,11 @@ export class LiveRun {
           ...(counts && {
             lateDroppedShare: share(droppedLate, readEvents),
             ...(resultDelay !== undefined && { resultDelayMs: resultDelay / MICROS_PER_MS }),
+          }),
+          ...(schedule && {
+            running: schedule.state,
+            nextStartMs: schedule.untilNext / MICROS_PER_MS,
+            paidCores: schedule.latestPaidCores,
           }),
           ...(node.type === "function" && {
             instancesBusy: server.inService,

@@ -1134,6 +1134,35 @@ export const WorkerNodeSchema = z.object({
         "How long one job takes to process, not counting waiting in the queue or for the database.",
     }),
   ),
+  /** How often it runs; 0 keeps it always on. */
+  runEverySeconds: z
+    .number()
+    .int()
+    .min(0)
+    .max(3600)
+    .default(0)
+    .meta(
+      field({
+        title: "Run every",
+        unit: "s",
+        description:
+          "Runs as a batch job this often: each run works through what had come by then and stops, and only the time it runs is paid for. 0: always on, taking work as it comes. A run that is due while the last one is still going is left out.",
+      }),
+    ),
+  /** How long its machine takes to start before each run; paid for too. */
+  startupSeconds: z
+    .number()
+    .min(0)
+    .max(600)
+    .default(30)
+    .meta(
+      field({
+        title: "Startup",
+        unit: "s",
+        description:
+          "How long each run takes to start before it does any work: getting a machine and loading the program. It is paid for like the rest of the run. Only matters when running on a schedule.",
+      }),
+    ),
   /** The length of the windows of time it counts a stream's events in; 0 counts in none. */
   windowSeconds: z
     .number()

@@ -104,6 +104,13 @@ export interface NodeResult {
   jobsWaitingAtEnd?: number;
   oldestJobAgeMs?: number;
   longestJobWaitMs?: number;
+  /** Queues and streams only: the wait their workers' schedules plan for, 0 with workers that are always on. */
+  plannedWaitMs?: number;
+  /**
+   * Workers on a schedule only: the cores paid for on average after the warm-up, over whole periods from one
+   * due run to a later one.
+   */
+  paidCores?: number;
   /**
    * Search indexes only: changes the database saved that searches could still miss at the end of the run, and
    * the longest one took to show up in searches after the warm-up, counting those, in milliseconds.
@@ -254,6 +261,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     queues,
     streams,
     windows,
+    schedules,
     sources,
     waitingToRetry,
   } = buildDesign(sim, design, options.seed, record, {
@@ -277,6 +285,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     for (const stream of streams.values()) stream.resetLongestWait();
     for (const index of searchIndexes.values()) index.resetLongestLag();
     for (const counts of windows.values()) counts.startMeasuring();
+    for (const schedule of schedules.values()) schedule.startMeasuring();
     for (const replication of readers) {
       readsAtWarmup.reads += replication.totals.reads;
       readsAtWarmup.staleReads += replication.totals.staleReads;
@@ -348,6 +357,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
           jobsWaitingAtEnd: queue.depth,
           oldestJobAgeMs: queue.oldestAge / MICROS_PER_MS,
           longestJobWaitMs: queue.longestWait / MICROS_PER_MS,
+          plannedWaitMs: queue.plannedWait / MICROS_PER_MS,
         };
       }
       const stream = streams.get(node.id);
@@ -360,6 +370,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
           jobsWaitingAtEnd: stream.depth,
           oldestJobAgeMs: stream.oldestAge / MICROS_PER_MS,
           longestJobWaitMs: stream.longestWait / MICROS_PER_MS,
+          plannedWaitMs: stream.plannedWait / MICROS_PER_MS,
         };
       }
       const sharding = shardings.get(node.id);
@@ -477,6 +488,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
         ...(node.type === "database" && { lost: stats.lost + (replicas?.lost ?? 0) }),
         ...(node.type === "function" && functionBilling(node.id, stats)),
         ...(windows.has(node.id) && windowResults([windows.get(node.id)!])),
+        ...(schedules.has(node.id) && { paidCores: schedules.get(node.id)!.averagePaidCores }),
         ...(cache && { hitRate: hitRate(cache.hits, cache.misses) }),
         ...(replication &&
           replicas && {

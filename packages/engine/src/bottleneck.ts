@@ -20,6 +20,10 @@ export interface NodeLoad {
    */
   oldestJobAgeMs?: number;
   longestJobWaitMs?: number;
+  /** The part of that wait a schedule plans for, which is not being behind. */
+  plannedWaitMs?: number;
+  /** Set for a worker that runs on a schedule. It is meant to be fully busy while it runs. */
+  paidCores?: number;
   /**
    * How far a search index is behind the database that feeds it, in milliseconds: now, or for a finished run
    * the longest it was.
@@ -38,7 +42,8 @@ export interface Bottleneck {
    * `busy`: 70% busy or more, the first place latency rises.
    *
    * Only for a check, which knows the targets: `closes_early` and `closes_late` name a worker whose wait for
-   * late events is too short or too long, which no load explains.
+   * late events is too short or too long, and `starts_rarely` one whose schedule leaves work waiting longer
+   * than allowed. No load explains these.
    */
   kind:
     | "rejecting"
@@ -48,7 +53,8 @@ export interface Bottleneck {
     | "behind"
     | "busy"
     | "closes_early"
-    | "closes_late";
+    | "closes_late"
+    | "starts_rarely";
   /** The busiest part's share of busy cores, from 0 to 1. */
   utilization: number;
   rejected: number;
@@ -78,7 +84,9 @@ export function findBottleneck(run: { nodes: readonly NodeLoad[] }): Bottleneck 
   const needed = run.nodes.filter((node) => !node.optional);
   const loads = needed
     // A node with no cores to be busy, such as an API gateway, still counts when it refuses requests.
-    .filter((node) => node.utilization !== undefined || (node.rejected ?? 0) > 0)
+    .filter(
+      (node) => (node.utilization !== undefined && node.paidCores === undefined) || (node.rejected ?? 0) > 0,
+    )
     .map((node) => ({
       nodeId: node.id,
       utilization: Math.max(node.utilization ?? 0, node.replicas?.utilization ?? 0),
@@ -110,7 +118,10 @@ export function findBottleneck(run: { nodes: readonly NodeLoad[] }): Bottleneck 
   // A long wait is a backlog that only grows, ahead of a component that is merely busy; a short one may be
   // a queue doing its job, holding work while busy consumers catch up, so it comes after them.
   const waited = (node: NodeLoad) =>
-    Math.max(node.oldestJobAgeMs ?? 0, node.longestJobWaitMs ?? 0, node.searchLagMs ?? 0);
+    Math.max(
+      Math.max(node.oldestJobAgeMs ?? 0, node.longestJobWaitMs ?? 0) - (node.plannedWaitMs ?? 0),
+      node.searchLagMs ?? 0,
+    );
   const behind = needed.reduce<NodeLoad | undefined>(
     (worst, node) => (waited(node) > (worst ? waited(worst) : 0) ? node : worst),
     undefined,

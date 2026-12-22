@@ -39,6 +39,8 @@ describe("cost", () => {
         serviceTime: { kind: "constant", ms: 20 },
         windowSeconds: 0,
         waitForLateSeconds: 0,
+        runEverySeconds: 0,
+        startupSeconds: 30,
       }).monthly,
     ).toBe(3 * PRICES.serverPerCore);
     expect(

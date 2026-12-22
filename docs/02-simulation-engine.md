@@ -341,6 +341,8 @@ Plus:
 - **Conservation**: every request ends exactly once, as a success or a failure. Clients draw from their own random
   stream, so the same clients with the same seed send the same requests to any system; after traffic stops and the system
   drains, very different systems must have finished exactly as many.
+- **Scheduled workers**: the cores paid for match the startup and work of each run worked out by hand, and the longest
+  wait matches the period.
 - **Late events**: with exponential delays, the share of events that miss their window's count matches the analytical
   one within 5%.
 - **The content as a regression test**: every problem's starting design must fail and its solutions pass, and chart

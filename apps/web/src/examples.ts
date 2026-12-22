@@ -12,6 +12,7 @@ import oneServerOverloaded from "../../../examples/one-server-overloaded.json";
 import photoSharingPlan from "../../../examples/photo-sharing-plan.json";
 import productSearch from "../../../examples/product-search.json";
 import readReplicas from "../../../examples/read-replicas.json";
+import scheduledBatch from "../../../examples/scheduled-batch.json";
 import serverlessApi from "../../../examples/serverless-api.json";
 import shardedDatabase from "../../../examples/sharded-database.json";
 import twoRegions from "../../../examples/two-regions.json";
@@ -50,6 +51,7 @@ export const EXAMPLES: readonly Example[] = [
   { file: "serverless-api.json", title: "A serverless function and a database", json: serverlessApi },
   { file: "event-stream.json", title: "Orders through an event stream", json: eventStream },
   { file: "late-events.json", title: "Clicks counted in windows of time", json: lateEvents },
+  { file: "scheduled-batch.json", title: "A batch job that runs every minute", json: scheduledBatch },
   { file: "photo-sharing-plan.json", title: "A planned photo-sharing system", json: photoSharingPlan },
 ].map(({ file, title, json }) => ({ file, title, design: load(file, json) }));
 

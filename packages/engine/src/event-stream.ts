@@ -64,6 +64,11 @@ export class EventStream {
     return Math.max(this.longestWaitSoFar, this.oldestAge);
   }
 
+  /** The longest an event waits by design: the longest schedule of its workers, 0 when all are always on. */
+  get plannedWait(): Micros {
+    return Math.max(0, ...this.consumers.map(({ schedule }) => schedule?.plannedWait ?? 0));
+  }
+
   /** Up to when this worker has read, and finished, everything published to its partitions. */
   readUpTo(consumer: Consumer): Micros {
     let upTo = this.sim.now;
@@ -125,6 +130,7 @@ export class EventStream {
     const index = partition % this.consumers.length;
     const consumer = this.consumers[index]!;
     if (this.inHand[index]! >= consumer.worker.cores) return;
+    if (consumer.schedule?.takes(next.since) === false) return;
     log.shift();
     this.reading[partition] = next.since;
     this.inHand[index]!++;

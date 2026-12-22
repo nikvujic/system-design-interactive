@@ -52,6 +52,8 @@ export function describeBottleneck(bottleneck: Bottleneck): string {
       return `${bottleneck.nodeId} published its counts before many late events had come, so it dropped them. It was not short of room.`;
     case "closes_late":
       return `${bottleneck.nodeId} waits for late events longer than its results may take.`;
+    case "starts_rarely":
+      return `${bottleneck.nodeId} runs too rarely: work that comes just after a run began waits for the next one, which is longer than allowed.`;
   }
 }
 

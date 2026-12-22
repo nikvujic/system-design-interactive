@@ -1,3 +1,4 @@
+import type { RunSchedule } from "./run-schedule";
 import { Fifo, type Outcome, type Server, type SimRequest } from "./server";
 import type { Simulation } from "./simulation";
 import type { Micros } from "./time";
@@ -6,6 +7,8 @@ import type { Micros } from "./time";
 export interface Consumer {
   worker: Server;
   send: (job: SimRequest) => void;
+  /** Set for a worker that runs on a schedule: it takes work only during a run, and only what came before it. */
+  schedule?: RunSchedule;
 }
 
 /** Counters a queue keeps about everything it has done so far. */
@@ -139,11 +142,18 @@ export class MessageQueue {
     else this.waiting.push({ job, since: this.sim.now });
   }
 
-  /** A consumer's worker has a free core: give it the oldest waiting job, if any. */
+  /** A consumer's worker has a free core: give it the oldest waiting job, if there is one it takes. */
   pull(consumer: Consumer): void {
-    const oldest = this.waiting.shift();
-    if (!oldest) return;
+    const oldest = this.waiting.peek();
+    if (!oldest || consumer.schedule?.takes(oldest.since) === false) return;
+    this.waiting.shift();
     this.start(consumer, oldest.job);
+  }
+
+  /** The longest a job waits by design: 0 with a worker that is always on, else the shortest of the schedules. */
+  get plannedWait(): Micros {
+    if (this.consumers.length === 0) return 0;
+    return Math.min(...this.consumers.map(({ schedule }) => schedule?.plannedWait ?? 0));
   }
 
   private start(consumer: Consumer, job: SimRequest): void {
@@ -153,18 +163,23 @@ export class MessageQueue {
   }
 
   private hasFreeConsumer(): boolean {
-    return this.consumers.some(({ worker }) => worker.inService < worker.cores);
+    return this.consumers.some(isFree);
   }
 
   private freeConsumer(): Consumer | undefined {
     for (let k = 0; k < this.consumers.length; k++) {
       const i = (this.next + k) % this.consumers.length;
       const consumer = this.consumers[i]!;
-      if (consumer.worker.inService < consumer.worker.cores) {
+      if (isFree(consumer)) {
         this.next = (i + 1) % this.consumers.length;
         return consumer;
       }
     }
     return undefined;
   }
+}
+
+/** Whether a new job can go straight to this worker. One on a schedule leaves new jobs for its next run. */
+function isFree({ worker, schedule }: Consumer): boolean {
+  return schedule === undefined && worker.inService < worker.cores;
 }

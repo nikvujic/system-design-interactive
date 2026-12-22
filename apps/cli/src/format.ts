@@ -122,6 +122,11 @@ export function formatResult({ file, design, scenario, run, seed, wallMs }: Repo
         `without the ${decimal((node.lateDroppedShare ?? 0) * 100, 2)}% of events that came too late`,
     );
   }
+  for (const node of run.nodes) {
+    if (node.paidCores === undefined) continue;
+    lines.push("");
+    lines.push(`Schedule    ${node.id}: paid for ${decimal(node.paidCores, 2)} cores on average`);
+  }
   const stale = run.nodes.filter((node) => node.staleReadShare !== undefined);
   if (stale.length > 0) {
     lines.push("");

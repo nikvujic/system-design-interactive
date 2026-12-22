@@ -6,6 +6,7 @@ import {
   type QueueNode,
   roundTripBetween,
   type ServiceTimeSpec,
+  type WorkerNode,
 } from "@sdi/schema";
 import { EventStream } from "./event-stream";
 import { EventWindows } from "./event-windows";
@@ -18,6 +19,7 @@ import { zipfPicker } from "./popularity";
 import { createStream, type RandomStream } from "./random";
 import { ReplicatedStore } from "./replicated-store";
 import { Replication } from "./replication";
+import { RunSchedule } from "./run-schedule";
 import { partOfSearch, SearchIndex } from "./search-index";
 import { type Outcome, Server, type ServerConfig, type SimRequest } from "./server";
 import { ServerGroup } from "./server-group";
@@ -89,6 +91,8 @@ export interface BuiltDesign {
   streams: Map<string, EventStream>;
   /** The counts in windows of each stream worker that keeps them, by the worker's node id. */
   windows: Map<string, EventWindows>;
+  /** The schedule of each worker that is not always on, by its node id. */
+  schedules: Map<string, RunSchedule>;
   sources: Map<string, PoissonSource>;
   /** Client requests that failed a try and are waiting to be sent again. */
   waitingToRetry: ReadonlySet<SimRequest>;
@@ -264,6 +268,14 @@ export function buildDesign(
   const queues = new Map<string, MessageQueue>();
   const streams = new Map<string, EventStream>();
   const windows = new Map<string, EventWindows>();
+  const schedules = new Map<string, RunSchedule>();
+  /** Gives a worker that is not always on its schedule; `takeWork` fills its cores when a run begins. */
+  const runOnSchedule = (node: WorkerNode, consumer: Consumer, takeWork: () => void) => {
+    if (node.runEverySeconds === 0) return;
+    const [every, startup] = [seconds(node.runEverySeconds), seconds(node.startupSeconds)];
+    consumer.schedule = new RunSchedule(sim, every, startup, consumer.worker, takeWork);
+    schedules.set(node.id, consumer.schedule);
+  };
   /** Each cache's current settings, read on every lookup so they can change while running. */
   const cacheSettings = new Map<string, { onMiss: string }>();
   const cdns = new Map<string, CdnEdge>();
@@ -860,7 +872,10 @@ export function buildDesign(
                 serviceTime: toServiceTime(node.serviceTime),
                 call: workCallFrom(node.id),
                 holdCoreWhileCalling: true,
-                onCoreFree: () => stream.pull(consumer),
+                onCoreFree: () => {
+                  stream.pull(consumer);
+                  consumer.schedule?.stopIfDone();
+                },
               },
               createStream(seed, node.id),
               (event, outcome) => {
@@ -874,6 +889,7 @@ export function buildDesign(
             send: (event) => deliver(sourceEdge, event),
           };
           stream.addConsumer(consumer);
+          runOnSchedule(node, consumer, () => stream.pull(consumer));
           if (node.windowSeconds > 0) {
             const wait = seconds(node.waitForLateSeconds);
             windows.set(
@@ -885,6 +901,7 @@ export function buildDesign(
           receivers.set(node.id, (event) => consumer.worker.receive(event));
           retune.set(node.id, (n) => {
             if (n.type === "worker") {
+              consumer.schedule?.settle();
               consumer.worker.reconfigure({ cores: n.cores, serviceTime: toServiceTime(n.serviceTime) });
               windows.get(node.id)?.retune(seconds(n.waitForLateSeconds));
             }
@@ -903,7 +920,10 @@ export function buildDesign(
               serviceTime: toServiceTime(node.serviceTime),
               call: workCallFrom(node.id),
               holdCoreWhileCalling: true,
-              onCoreFree: () => queue.pull(consumer),
+              onCoreFree: () => {
+                queue.pull(consumer);
+                consumer.schedule?.stopIfDone();
+              },
             },
             createStream(seed, node.id),
             (job, outcome) => {
@@ -914,10 +934,14 @@ export function buildDesign(
           send: (job) => deliver(queueEdge, job),
         };
         queue.addConsumer(consumer);
+        runOnSchedule(node, consumer, () => {
+          for (let core = 0; core < consumer.worker.cores; core++) queue.pull(consumer);
+        });
         servers.set(node.id, consumer.worker);
         receivers.set(node.id, (job) => consumer.worker.receive(job));
         retune.set(node.id, (n) => {
           if (n.type === "worker") {
+            consumer.schedule?.settle();
             consumer.worker.reconfigure({ cores: n.cores, serviceTime: toServiceTime(n.serviceTime) });
           }
         });
@@ -1523,6 +1547,7 @@ export function buildDesign(
     queues,
     streams,
     windows,
+    schedules,
     sources,
     waitingToRetry,
     retune,

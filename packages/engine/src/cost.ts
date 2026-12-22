@@ -107,8 +107,20 @@ export function nodeCost(node: Node): NodeCost {
         monthly: node.minServers * node.cores * PRICES.serverPerCore,
         explanation: `at least ${node.minServers} × ${node.cores} cores × ${dollars(PRICES.serverPerCore)}`,
       };
-    case "server":
     case "worker":
+      if (node.runEverySeconds > 0) {
+        return {
+          id,
+          monthly: 0,
+          explanation: `${node.cores} cores × ${dollars(PRICES.serverPerCore)}, only for the time it runs`,
+        };
+      }
+      return {
+        id,
+        monthly: node.cores * PRICES.serverPerCore,
+        explanation: `${node.cores} cores × ${dollars(PRICES.serverPerCore)}`,
+      };
+    case "server":
       return {
         id,
         monthly: node.cores * PRICES.serverPerCore,
@@ -177,8 +189,9 @@ export function formatMonthly(monthly: number): string {
 
 /**
  * What a design costs per month at what one run used: like `designCost`, except that a server group is
- * priced at the servers it paid for on average during the run rather than at its fewest, and a serverless
- * function at the requests it ran and the instances busy on average, kept up for a month.
+ * priced at the servers it paid for on average during the run rather than at its fewest, a serverless
+ * function at the requests it ran and the instances busy on average, and a worker on a schedule at the cores
+ * it paid for on average, all kept up for a month.
  */
 export function runCost(
   design: Design,
@@ -188,6 +201,7 @@ export function runCost(
       servers?: { average: number };
       invocationsPerSecond?: number;
       busyInstances?: number;
+      paidCores?: number;
     }[];
   },
 ): number {
@@ -197,6 +211,8 @@ export function runCost(
     if (node.type === "server_group") {
       const average = result?.servers?.average ?? node.minServers;
       monthly += (average - node.minServers) * node.cores * PRICES.serverPerCore;
+    } else if (node.type === "worker") {
+      if (node.runEverySeconds > 0) monthly += (result?.paidCores ?? 0) * PRICES.serverPerCore;
     } else if (node.type === "function") {
       const requests = (result?.invocationsPerSecond ?? 0) * SECONDS_PER_MONTH;
       const busy = result?.busyInstances ?? 0;

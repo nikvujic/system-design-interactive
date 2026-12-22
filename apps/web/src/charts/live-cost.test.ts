@@ -32,6 +32,37 @@ describe("liveCost", () => {
     expect(liveCost(design, metrics)).toBe(600);
   });
 
+  it("prices a worker on a schedule at the cores it paid for, and one that is always on at all of them", () => {
+    const withWorker = (runEverySeconds: number) => {
+      const result = parseDesign({
+        schemaVersion: 2,
+        nodes: [
+          { id: "users", type: "clients", requestsPerSecond: 10, writeShare: 0 },
+          {
+            id: "api",
+            type: "server",
+            cores: 1,
+            queueCapacity: 10,
+            serviceTime: { kind: "constant", ms: 1 },
+          },
+          { id: "jobs", type: "queue", maxDepth: 1000 },
+          { id: "w", type: "worker", cores: 4, serviceTime: { kind: "constant", ms: 10 }, runEverySeconds },
+        ],
+        edges: [
+          { from: "users", to: "api" },
+          { from: "api", to: "jobs" },
+          { from: "jobs", to: "w" },
+        ],
+      });
+      if (!result.ok) throw new Error(result.errors.join("\n"));
+      return result.design;
+    };
+    const metrics = { nodes: [{ id: "w", type: "worker", paidCores: 0.5 }] } as unknown as LiveMetrics;
+    // $30 for the server and $10 for the queue, and $30 per core of the worker.
+    expect(liveCost(withWorker(60), metrics)).toBe(55);
+    expect(liveCost(withWorker(0), undefined)).toBe(160);
+  });
+
   it("prices a function at the requests and busy instances of the moment", () => {
     const withFunction = parseDesign({
       schemaVersion: 2,

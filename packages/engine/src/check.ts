@@ -77,7 +77,8 @@ export function checkDesign(design: Design, spec: CheckSpec): CheckResult {
     const passed = targets.every((t) => t.met);
     if (passed) return { name: scenario.name, passed, targets };
     const worst = runs.reduce((a, b) => (worse(b, a) ? b : a));
-    const bottleneck = wrongWait(design, worst, targets) ?? findBottleneck(worst);
+    const bottleneck =
+      rareStart(design, targets) ?? wrongWait(design, worst, targets) ?? findBottleneck(worst);
     return { name: scenario.name, passed, targets, ...(bottleneck && { bottleneck }) };
   });
   return { passed: scenarios.every((s) => s.passed), scenarios };
@@ -107,6 +108,18 @@ function wrongWait(design: Design, run: RunResult, targets: readonly TargetResul
   const dropped = (node: RunResult["nodes"][number]) => node.lateDroppedShare ?? 0;
   const worst = run.nodes.reduce((a, b) => (dropped(b) > dropped(a) ? b : a));
   return dropped(worst) > 0 ? cause(worst.id, "closes_early") : undefined;
+}
+
+/**
+ * The worker whose schedule alone makes jobs wait longer than they may, when only targets on that wait (and
+ * cost) are missed: a job that comes just after a run began waits for the next one, however fast the worker is.
+ */
+function rareStart(design: Design, targets: readonly TargetResult[]): Bottleneck | undefined {
+  const missed = targets.filter((target) => !target.met);
+  const late = missed.find((target) => target.metric === "jobWaitMs");
+  if (!late || missed.some(({ metric }) => !["jobWaitMs", "monthlyCost"].includes(metric))) return undefined;
+  const rare = design.nodes.find((node) => node.type === "worker" && node.runEverySeconds * 1000 >= late.max);
+  return rare && { nodeId: rare.id, kind: "starts_rarely", utilization: 0, rejected: 0 };
 }
 
 /** Whether run `a` went worse than run `b`: more errors, or as many and a slower p99. */

@@ -3,7 +3,7 @@ import { formatMonthly, type LiveNodeMetrics, nodeCost } from "@sdi/engine";
 import { canGoDown, canSlowDown, type JsonSchema, type Node, nodeJsonSchema } from "@sdi/schema";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useAllDown, useNodeMetrics } from "../canvas/live-store";
-import { lag } from "../canvas/nodes";
+import { lag, runLabel } from "../canvas/nodes";
 import { isSettingLocked, nodeLock } from "../problems/locks";
 import { formatTargetValue } from "../problems/targets";
 import { useOpenProblem } from "../problems/workspace-store";
@@ -165,6 +165,8 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
         ["Jobs done", perSecond(m.completedPerSecond)],
       ];
       if (fetchesData) figures.push(["Failed calls", perSecond(m.failedPerSecond)]);
+      if (node.runEverySeconds > 0)
+        figures.push(["Run", runLabel(m)], ["Cores paid for", (m.paidCores ?? 0).toFixed(1)]);
       if (node.windowSeconds > 0)
         figures.push(
           ["Result delay", m.resultDelayMs === undefined ? "–" : lag(m.resultDelayMs)],

@@ -232,9 +232,9 @@ function settings(node: Node): Record<string, unknown> {
 }
 
 /**
- * Settings that say how long work or a trip takes, how many requests a server can have open, and how long
- * the windows are that results are asked for. They describe the problem's situation rather than the design, so every problem fixes them: otherwise
- * typing a faster server would solve any problem.
+ * Settings that say how long work, a trip or a machine's start takes, how many requests a server can have
+ * open, and how long the windows are that results are asked for. They describe the problem's situation rather
+ * than the design, so every problem fixes them: otherwise typing a faster server would solve any problem.
  */
 const WORK_SETTINGS: ReadonlySet<string> = new Set([
   "serviceTime",
@@ -249,6 +249,7 @@ const WORK_SETTINGS: ReadonlySet<string> = new Set([
   "overheadMs",
   "networkRoundTripMs",
   "windowSeconds",
+  "startupSeconds",
 ]);
 
 /**

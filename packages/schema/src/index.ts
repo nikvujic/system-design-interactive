@@ -55,6 +55,7 @@ export {
   type ServiceTimeSpec,
   SKETCH_COMPONENTS,
   type SketchComponent,
+  type WorkerNode,
 } from "./design";
 export {
   type Condition,

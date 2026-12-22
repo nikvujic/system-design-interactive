@@ -73,6 +73,15 @@ describe("sim run", () => {
     );
   });
 
+  it("prices a worker on a schedule at the time it ran", () => {
+    const { stdout } = cli(["run", "scheduled-batch.json", "--duration", "360", "--warmup", "120"], {
+      "/work/scheduled-batch.json": example("scheduled-batch.json"),
+    });
+    // Always on it would be 8 cores. Each minute pays for 10 seconds of starting and about 7 of work.
+    expect(stdout).toMatch(/Schedule\s+loader: paid for 2\.[23]\d cores on average/);
+    expect(stdout).toMatch(/Cost\s+\$1\d\d\/month/);
+  });
+
   it("prices a serverless function at what the run used, as a check does", () => {
     const { stdout } = cli(["run", "examples/serverless-api.json"], {
       "/work/examples/serverless-api.json": example("serverless-api.json"),

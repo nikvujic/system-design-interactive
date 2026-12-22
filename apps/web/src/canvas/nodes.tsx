@@ -557,12 +557,12 @@ function CacheNode({ data, id }: Props) {
 
 /**
  * How a queue is doing: full is saturated, and a job that has waited over a second means the
- * workers are falling behind. Users do not wait for queued jobs, so this is where trouble shows first.
+ * workers are falling behind, unless their schedule plans for the wait. Users do not wait for queued jobs, so this is where trouble shows first.
  */
 function queueHeat(m: LiveNodeMetrics | undefined, maxDepth: number): Heat {
   if (m?.queueLength === undefined) return "idle";
   if (m.queueLength >= maxDepth) return "saturated";
-  return (m.backlogAgeMs ?? 0) > 1000 ? "busy" : "ok";
+  return (m.backlogAgeMs ?? 0) - (m.plannedWaitMs ?? 0) > 1000 ? "busy" : "ok";
 }
 
 /** A compact count, such as 950, 1.2k or 34k. */
@@ -577,7 +577,16 @@ const compact = (count: number) =>
  * One small column per partition, filled to its unread events against the most behind, and colored from
  * 500 unread up, so a partition that falls behind stands out. Drawn before a run too, empty.
  */
-function PartitionStrip({ partitions, lags }: { partitions: number; lags: number[] | undefined }) {
+function PartitionStrip({
+  partitions,
+  lags,
+  planned = false,
+}: {
+  partitions: number;
+  lags: number[] | undefined;
+  /** Whether the events wait for the next run of readers on a schedule, which is no sign of trouble. */
+  planned?: boolean;
+}) {
   const most = Math.max(1, ...(lags ?? []));
   return (
     <ol className="node-shards" aria-label="Partitions">
@@ -587,7 +596,7 @@ function PartitionStrip({ partitions, lags }: { partitions: number; lags: number
         return (
           <li
             key={name}
-            className={`node-shard ${lag === undefined ? "" : heat(Math.min(1, lag / 500))}`}
+            className={`node-shard ${lag === undefined ? "" : planned ? "ok" : heat(Math.min(1, lag / 500))}`}
             title={lag === undefined ? name : `${name}: ${lag.toLocaleString("en-US")} unread`}
           >
             <span className="node-shard-bar">
@@ -610,22 +619,28 @@ function StreamNode({ data, id }: Props) {
   const { node } = data;
   if (node.type !== "stream") return null;
   const unread = m?.queueLength ?? 0;
+  // The wait for the next run of readers on a schedule is planned, so only more than that is falling behind.
+  const behindMs = Math.max(0, (m?.oldestJobAgeMs ?? 0) - (m?.plannedWaitMs ?? 0));
   return (
     <Card
       node={node}
       place={data.place}
       detail={`${node.partitions} partitions`}
-      heat={m ? heat(Math.min(1, (m.oldestJobAgeMs ?? 0) / 5000)) : undefined}
+      heat={m ? heat(Math.min(1, behindMs / 5000)) : undefined}
       inputs
       outputs
     >
-      <PartitionStrip partitions={node.partitions} lags={m?.partitionLag} />
+      <PartitionStrip
+        partitions={node.partitions}
+        lags={m?.partitionLag}
+        planned={(m?.plannedWaitMs ?? 0) > 0 && behindMs === 0}
+      />
       <Figures
         left={`${perSecond(m?.completedPerSecond)} in`}
         right={
           unread === 0 ? "caught up" : `${compact(unread)} unread · ${lag(m?.oldestJobAgeMs ?? 0)} behind`
         }
-        rightBad={unread > 0 && (m?.oldestJobAgeMs ?? 0) > 1000}
+        rightBad={unread > 0 && behindMs > 1000}
       />
     </Card>
   );
@@ -672,6 +687,13 @@ function QueueNode({ data, id }: Props) {
   );
 }
 
+/** What a worker on a schedule is doing now, such as "next in 12 s". */
+export function runLabel(m: LiveNodeMetrics | undefined): string {
+  if (m?.running === undefined) return "not started";
+  if (m.running === "off") return `next in ${Math.ceil((m.nextStartMs ?? 0) / 1000)} s`;
+  return m.running === "starting" ? "starting up" : "running";
+}
+
 function WorkerNode({ data, id }: Props) {
   const m = useNodeMetrics(id);
   const { node } = data;
@@ -680,12 +702,11 @@ function WorkerNode({ data, id }: Props) {
     <Card
       node={node}
       place={data.place}
-      detail={
-        node.windowSeconds > 0
-          ? `${cores(node.cores)} · per ${duration(node.windowSeconds)}`
-          : cores(node.cores)
-      }
-      heat={heat(m?.utilization)}
+      detail={[cores(node.cores), node.windowSeconds > 0 && `per ${duration(node.windowSeconds)}`]
+        .filter(Boolean)
+        .join(" · ")}
+      // A run is meant to use all the cores it pays for, so a busy one is no sign of trouble.
+      heat={node.runEverySeconds > 0 ? m && (m.running === "on" ? "ok" : "idle") : heat(m?.utilization)}
       inputs
       outputs
     >
@@ -697,6 +718,9 @@ function WorkerNode({ data, id }: Props) {
         right={(m?.failedPerSecond ?? 0) > 0 ? `${perSecond(m?.failedPerSecond)} failed` : undefined}
         rightBad
       />
+      {node.runEverySeconds > 0 && (
+        <Figures left={runLabel(m)} right={`every ${duration(node.runEverySeconds)}`} />
+      )}
       {node.windowSeconds > 0 && (
         <Figures
           left={m?.resultDelayMs === undefined ? "no count yet" : `out after ${lag(m.resultDelayMs)}`}

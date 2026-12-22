@@ -92,6 +92,26 @@ describe("component cards", () => {
     expect(screen.getByText("2.1% late")).toBeDefined();
   });
 
+  it("shows when a worker on a schedule runs next, and does not mark it as overloaded while it runs", () => {
+    const worker = { ...startingNode("worker", "loader"), runEverySeconds: 300 } as Node;
+    card(worker, { running: "off", nextStartMs: 12_000, paidCores: 0.4, utilization: 0 });
+    expect(screen.getByText("every 5 min")).toBeDefined();
+    expect(screen.getByText("next in 12 s")).toBeDefined();
+    cleanup();
+    card(worker, { running: "on", nextStartMs: 200_000, paidCores: 0.4, utilization: 1 });
+    expect(screen.getByText("running")).toBeDefined();
+    expect(screen.queryByText("Saturated")).toBeNull();
+  });
+
+  it("does not mark a queue as behind while its jobs wait for the next run", () => {
+    const queue = startingNode("queue", "jobs");
+    card(queue, { queueLength: 900, backlogAgeMs: 50_000, plannedWaitMs: 130_000 });
+    expect(screen.queryByText("Busy")).toBeNull();
+    cleanup();
+    card(queue, { queueLength: 900, backlogAgeMs: 50_000, plannedWaitMs: 0 });
+    expect(screen.getByText("Busy")).toBeDefined();
+  });
+
   it("shows a stream's unread events per partition and how far it is behind", () => {
     card(
       { id: "events", type: "stream", partitions: 3 },

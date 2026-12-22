@@ -232,6 +232,11 @@ event happened. A window's count is published once everything that reached the s
 share of events dropped, and how long after its window the last count came out; both can be targets
 ([ADR 0027](adr/0027-windows-and-late-events.md)).
 
+It can also run as a batch job, every `runEverySeconds` (0 to 3,600, default 0, meaning always on). Each run takes
+`startupSeconds` (default 30) to start, works through what had come by then, and stops; a run due while another is going
+is left out. It is paid for only from the start of each run to its end. Live metrics: whether it is running, when it
+starts next, and the cores paid for on average ([ADR 0028](adr/0028-workers-on-a-schedule.md)).
+
 ---
 
 ## 3.5 Data stores
@@ -417,7 +422,7 @@ initial estimates in the range of public cloud on-demand prices, not one provide
 
 | Component | Price per month |
 |---|---|
-| Server, worker | $30 per core |
+| Server, worker | $30 per core; a worker on a schedule only for the share of the time it runs |
 | Server group | $30 per core of each server, at its fewest servers; a finished run counts the servers it paid for on average |
 | Serverless function | $0.20 per million requests and $0.0000167 per second an instance runs, from what a run used; $11 per always-warm instance |
 | Database | $60 per core, for the primary and for each read replica or shard |
@@ -435,7 +440,7 @@ The Sandbox shows the design's total in a metric tile under the canvas, the cost
 overview, and each component's price, with how it is made up, when it is selected. The palette lists each component's
 price at its starting settings. The command-line runner prints the total. Problems set a limit on the cost.
 
-Apart from functions and server groups, cost does not depend on traffic: data transfer, stored data and per-request
+Apart from functions, server groups and workers on a schedule, cost does not depend on traffic: data transfer, stored data and per-request
 charges are not modeled. A real bill for the same design is typically several times higher, because data sent to users,
 traffic-based load balancer fees, storage, backups, monitoring and redundant copies in other locations all add to it.
 Data transfer alone can exceed the cost of the servers at high traffic. The number is meant for comparing designs ("a

@@ -15,7 +15,8 @@ const SPARK_SAMPLES = 30;
  */
 /**
  * What the design costs per month right now: server groups count the servers they pay for at this
- * moment, starting ones included, and before a run their fewest. Check solution counts them on average.
+ * moment, starting ones included, and before a run their fewest; workers on a schedule count the cores they
+ * paid for over their latest whole period. Check solution counts them on average.
  */
 export function liveCost(design: Design, metrics: LiveMetrics | undefined): number {
   const nodes = (metrics?.nodes ?? []).map((node) => ({
@@ -23,6 +24,7 @@ export function liveCost(design: Design, metrics: LiveMetrics | undefined): numb
     ...(node.serversRunning !== undefined && {
       servers: { average: node.serversRunning + (node.serversStarting ?? 0) },
     }),
+    ...(node.paidCores !== undefined && { paidCores: node.paidCores }),
     // A serverless function is billed for what it ran over the window.
     ...(node.instancesBusy !== undefined && {
       invocationsPerSecond: (node.completedPerSecond ?? 0) + (node.failedPerSecond ?? 0),

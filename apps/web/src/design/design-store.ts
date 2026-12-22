@@ -139,6 +139,8 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     serviceTime: { kind: "lognormal", medianMs: 20, p99Ms: 80 },
     windowSeconds: 0,
     waitForLateSeconds: 0,
+    runEverySeconds: 0,
+    startupSeconds: 30,
   }),
   cache: (id) => ({
     id,
