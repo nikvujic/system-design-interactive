@@ -106,7 +106,8 @@ more during the run ("behind", such as a stream with too few partitions while it
 at 70% or more ("busy"), and then a queue or stream where a job waited a second or more. A database's read replicas
 count as part of the database. When only targets on window counts are missed, a check names a worker whose wait for late
 events is too short ("closes_early") or longer than its results may take ("closes_late") instead, since load does not
-explain those. A failed scenario in a check reports the bottleneck of its worst run (most errors, then
+explain those. In the same way, a worker whose schedule alone makes jobs wait longer than they may is named for that
+("starts_rarely"), and the wait a schedule plans for does not count as being behind. A failed scenario in a check reports the bottleneck of its worst run (most errors, then
 slowest). The node totals include the warm-up, while the targets do not, so a node that only struggled while the
 system filled up can still be named. The report does not say when a node filled up.
 
@@ -179,6 +180,7 @@ The case-study lesson puts them back together in the order an interview would.
 | 40 | Ten years of orders | 5 | backfills, background work, load leveling, data engineering |
 | 41 | Month-end reports | 5 | OLAP, replication, isolation, data engineering |
 | 42 | Votes on air | 5 | event log, windows, late events, partitions |
+| 43 | Fresh or cheap (2 phases) | 4 | batch and stream processing, cost, background work |
 
 Most problems start from a working design with a flaw to fix. Problems 6 and 25 are built from scratch: problem 6 starts
 with only the users and a database, so it cannot run until the learner builds the rest. Components a problem sets (its
