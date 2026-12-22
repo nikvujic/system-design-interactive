@@ -336,4 +336,180 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
       },
     ],
   },
+  {
+    id: "lesson-78-how-services-talk",
+    title: "How clients and services talk",
+    level: 8,
+    summary:
+      "What a new connection costs, when to use REST, gRPC or GraphQL, how a server can send news to a page, and why connections that stay open need care when you scale.",
+    concepts: ["http", "grpc", "websockets", "polling", "load-balancing", "authentication"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Before the first byte",
+        body: `Most requests travel over HTTP on top of TCP. TCP first agrees on a connection, which takes one round trip. [[tls|TLS]], which encrypts it, takes another in its current version. Only then does the request itself go out, for a third.`,
+        question: {
+          prompt:
+            "A phone is 100 ms away from the server, there and back. The server answers in 5 ms. How long do a first and a second request on the same connection take?",
+          options: [
+            {
+              text: "About 305 ms and 105 ms.",
+              correct: true,
+              explanation:
+                "The first pays three round trips, the second only its own. This is why apps and servers keep connections open and reuse them, and why a CDN helps even with answers it cannot keep: the setup happens with an edge nearby.",
+            },
+            {
+              text: "About 105 ms each.",
+              correct: false,
+              explanation:
+                "That leaves out setting up the connection and the encryption, which cost two more round trips the first time.",
+            },
+            {
+              text: "About 305 ms each.",
+              correct: false,
+              explanation:
+                "Only if the connection is closed after each request, which is what keeping it open avoids.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Three styles of API",
+        body: `**REST** has an address for each thing, such as /orders/42, and uses HTTP as it is: any client can call it and any cache can keep the answers. **[[grpc|gRPC]]** calls functions of another service with a shared definition of each message, in a compact binary form. With **[[graphql|GraphQL]]** the client writes which fields it wants, from several kinds of data, in one request.`,
+        question: {
+          prompt:
+            "Your own services call each other thousands of times a second, and a public API is used by hundreds of companies. What is the usual choice?",
+          options: [
+            {
+              text: "gRPC between your own services, REST for the public.",
+              correct: true,
+              explanation:
+                "Inside, both ends can share the definitions and gain from small, fast messages. Outside, what counts is that anyone can call it with any tool and read the answers. GraphQL earns its place when many different screens each need another mix of data.",
+            },
+            {
+              text: "GraphQL for both, since it can do everything.",
+              correct: false,
+              explanation:
+                "Between two services that know what they need, choosing fields adds work and no value. For the public, one request can ask for a huge amount, which makes limits harder.",
+            },
+            {
+              text: "gRPC for both, since it is the fastest.",
+              correct: false,
+              explanation:
+                "Browsers cannot call it directly, and every outside company would need your definitions and tools.",
+            },
+          ],
+        },
+      },
+      {
+        title: "When the server has news",
+        body: `HTTP waits for the client to ask. For news, the client can ask again and again (polling), ask once and let the server hold the request until there is something ([[longPolling|long polling]]), keep one answer open that the server adds to ([[serverSentEvents|server-sent events]]), or open a [[webSocket|WebSocket]], where both sides send at any time.`,
+        question: {
+          prompt: "A page shows live football scores to readers, who send nothing back. Which fits best?",
+          options: [
+            {
+              text: "Server-sent events.",
+              correct: true,
+              explanation:
+                "News flows one way, over ordinary HTTP, and the browser reconnects by itself. A WebSocket would work too, but its second direction goes unused, and you would write the reconnecting yourself.",
+            },
+            {
+              text: "A WebSocket, since the page is live.",
+              correct: false,
+              explanation:
+                "It is the right choice when both sides talk often, as in a chat, a game or a shared document. Here one side only listens.",
+            },
+            {
+              text: "Polling every 100 ms.",
+              correct: false,
+              explanation:
+                "Nearly every answer would say that nothing changed, at ten requests a second for each reader.",
+            },
+          ],
+        },
+      },
+      {
+        title: "What asking costs",
+        body: `Polling is still the simplest: no open connections and nothing to reconnect. Whether it is good enough is a matter of arithmetic.`,
+        question: {
+          prompt:
+            "100,000 people keep a page open that asks for news every 5 seconds. News comes about once a minute. How much traffic is that, and how much of it is useful?",
+          options: [
+            {
+              text: "20,000 requests a second, and about 1 in 12 brings news.",
+              correct: true,
+              explanation:
+                "100,000 / 5 = 20,000. In a minute each page asks 12 times for one piece of news. Asking every 30 seconds cuts it to 3,300 a second, if news may be half a minute late. If not, open connections cost memory instead of requests.",
+            },
+            {
+              text: "100,000 requests a second, all of them useful.",
+              correct: false,
+              explanation:
+                "Each page asks once every 5 seconds, not every second, and most answers are empty.",
+            },
+            {
+              text: "About 1,700 requests a second, one per page and minute.",
+              correct: false,
+              explanation: "That is how often there is news. The pages ask 12 times as often.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Connections that stay",
+        body: `A load balancer can work at two levels. At [[layer4Balancing|layer 4]] it shares out connections and does not look inside. At layer 7 it reads each request, so it can choose a server for every one of them, by address or by how busy the servers are.`,
+        question: {
+          prompt:
+            "Two services talk gRPC over a few connections that stay open for days, through a layer 4 load balancer. You add three servers because the old ones are full. What happens?",
+          options: [
+            {
+              text: "Nearly nothing: the open connections stay on the old servers, and the new ones get no requests.",
+              correct: true,
+              explanation:
+                "A connection is assigned once. Balance the requests instead of the connections, with a layer 7 load balancer or in the client, or close connections now and then so that they are shared out again. Servers with many WebSockets have the same problem after a scale-up.",
+            },
+            {
+              text: "The load spreads evenly within seconds.",
+              correct: false,
+              explanation:
+                "It would if every request were assigned anew. At layer 4 only new connections are, and here there are none.",
+            },
+            {
+              text: "The connections break.",
+              correct: false,
+              explanation:
+                "Adding servers does not touch existing connections, which is exactly the problem.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Who is asking?",
+        body: `Each request must prove who sent it. With a **session**, the client holds a random id and the server looks it up in a shared store. With a **[[signedToken|signed token]]**, such as a JWT, the user's id and an expiry time are in the token itself, and any server can check the signature without asking anyone.`,
+        question: {
+          prompt: "A stolen phone must be logged out at once. Which is easier, and why?",
+          options: [
+            {
+              text: "The session: delete it from the store, and the next request fails.",
+              correct: true,
+              explanation:
+                "A signed token stays valid until it expires, wherever it is. That is why such tokens are given minutes to live, together with a longer-lived one that is looked up each time it is used to get the next: most requests need no lookup, and a logout takes effect within minutes.",
+            },
+            {
+              text: "The signed token: change its expiry time.",
+              correct: false,
+              explanation:
+                "The token is on the phone, and changing it would break its signature. The server has no copy to edit.",
+            },
+            {
+              text: "Neither can be ended before it expires.",
+              correct: false,
+              explanation: "A session can: it lives in a store the servers read on every request.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));

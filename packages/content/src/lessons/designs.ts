@@ -960,6 +960,17 @@ export const messageLog = (partitions: number, skew = 0) => {
   );
 };
 
+/** The message log at another rate of events. */
+export const messageLogAt = (rate: number, partitions: number) => {
+  const log = messageLog(partitions);
+  return {
+    ...log,
+    nodes: log.nodes.map((node) =>
+      "requestsPerSecond" in node ? { ...node, requestsPerSecond: rate } : node,
+    ),
+  };
+};
+
 /**
  * 3,000 cart requests a second, 40% of them writes, in a NoSQL database with three copies of each cart. On
  * three machines each does every write and is overloaded; on six each is about 77% busy.
@@ -1029,3 +1040,30 @@ export const productSearch = (
       ...(index ? [edge("api", "search"), edge("products", "search")] : []),
     ],
   );
+
+/**
+ * A shop at 900 requests a second, half of what its database can do, while a job loads old orders into the same
+ * database: an exporter puts `exported` rows a second in a queue, and loaders with these cores write them.
+ */
+export const historyLoad = (loaders: number, cores: number, exported = 1000) => {
+  const ids = Array.from({ length: loaders }, (_, i) => `loader-${i + 1}`);
+  const lognormal = (medianMs: number, p99Ms: number) => ({ kind: "lognormal" as const, medianMs, p99Ms });
+  return design(
+    [
+      { ...clients(900), id: "customers" },
+      { ...clients(exported), id: "history", writeShare: 1 },
+      { ...server("shop", 4), queueCapacity: 200, serviceTime: lognormal(1, 4) },
+      { ...server("exporter", 2), queueCapacity: 200, serviceTime: lognormal(0.5, 2) },
+      { ...database(4), readTime: lognormal(1.5, 6), writeTime: lognormal(5, 20) },
+      { id: "rows", type: "queue" as const, maxDepth: 100_000 },
+      ...ids.map((id) => ({ id, type: "worker" as const, cores, serviceTime: lognormal(2, 8) })),
+    ],
+    [
+      edge("customers", "shop"),
+      edge("shop", "db"),
+      edge("history", "exporter"),
+      edge("exporter", "rows"),
+      ...ids.flatMap((id) => [edge("rows", id), edge(id, "db")]),
+    ],
+  );
+};

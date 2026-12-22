@@ -58,11 +58,11 @@ what is happening without additional explanation.
 
 **Progress:** the problem format, the content package with its validation tests, problem mode in the editor
 (brief, locks, targets on the tiles, hints), Check solution against the visible and hidden scenarios with
-three seeds, bottleneck detection v1 with a result report, and problems 1 to 39 are built (problem 6 is built
+three seeds, bottleneck detection v1 with a result report, and problems 1 to 40 are built (problem 6 is built
 from scratch). The local check goes
 further than planned: it also runs the hidden scenarios, in the browser. In place of learn cards, the concepts
 are taught by interactive lessons: step-by-step explanations with tasks on the canvas that the app detects,
-seventy-six of them so far, and a glossary whose definitions appear wherever a term is used. The exit
+seventy-nine of them so far, and a glossary whose definitions appear wherever a term is used. The exit
 criterion is met: every lesson, and every phase of every problem through its guide, has been completed in the browser.
 
 Some items from later phases were brought forward because problems and lessons needed them: database sharding

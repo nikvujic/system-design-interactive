@@ -818,6 +818,71 @@ export const GLOSSARY = {
     definition:
       "A number that fixes the simulation's random choices. The same design and seed always give the same result; another seed gives another plausible run.",
   },
+  elt: {
+    term: "ELT",
+    definition:
+      "Extract, load, transform: copying raw data into the data warehouse first and reshaping it there. The raw copy stays, so a mistake in the reshaping can be fixed by running it again.",
+  },
+  batchJob: {
+    term: "Batch job",
+    definition:
+      "Work done on a whole set of data at once, such as all of yesterday's orders, usually on a schedule. It is simpler to run and repeat than handling each event as it arrives, but its results are as old as the last run.",
+  },
+  dataPipeline: {
+    term: "Data pipeline",
+    definition:
+      "The steps that move data from where it is made to where it is used, such as from an app's database to the reports of a data warehouse, reshaping it on the way.",
+  },
+  grain: {
+    term: "Grain",
+    definition:
+      "What one row of a table stands for, such as one order or one item of an order. Adding up a value stored at another grain counts it more than once.",
+  },
+  datePartition: {
+    term: "Partition by date",
+    definition:
+      "Storing a large table as separate pieces, one for each day or hour. A query for one week reads seven pieces instead of everything, and a day can be replaced without touching the rest.",
+  },
+  orchestration: {
+    term: "Orchestration",
+    definition:
+      "Running the jobs of a data pipeline in the right order: each starts when the ones it depends on have succeeded, is retried when it fails, and can be run again for a past day.",
+  },
+  freshness: {
+    term: "Freshness",
+    definition:
+      "How old the newest data in a report or table is. A target for it, such as under an hour, decides whether data must be streamed or can be loaded in batches.",
+  },
+  tls: {
+    term: "TLS",
+    definition:
+      "The protocol that encrypts a connection and proves which server is at the other end; HTTPS is HTTP over TLS. Setting it up costs a round trip before the first request, on top of the one for the connection itself.",
+  },
+  grpc: {
+    term: "gRPC",
+    definition:
+      "A way for services to call each other's functions, with a shared definition of every message and a compact binary format, over HTTP/2. It suits calls between a company's own services.",
+  },
+  graphql: {
+    term: "GraphQL",
+    definition:
+      "An API style where the client writes exactly which fields it wants, across several kinds of data, in one request. It saves round trips and unused data, and makes the cost of a request harder for the server to predict.",
+  },
+  serverSentEvents: {
+    term: "Server-sent events (SSE)",
+    definition:
+      "An HTTP response that stays open while the server sends messages down it one by one. It goes one way, from server to client, and browsers reconnect by themselves.",
+  },
+  layer4Balancing: {
+    term: "Layer 4 load balancing",
+    definition:
+      "Sharing out connections without looking inside them: every request on a connection goes to the same server. A layer 7 load balancer reads the requests and can send each one to a different server.",
+  },
+  signedToken: {
+    term: "Signed token",
+    definition:
+      "A piece of text that says who a user is and until when, signed by the service that logged them in, such as a JWT. Any server with the key can check it without a lookup, but it stays valid until it expires.",
+  },
 } as const satisfies Record<string, GlossaryEntry>;
 
 export type GlossaryId = keyof typeof GLOSSARY;

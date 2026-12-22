@@ -1,6 +1,7 @@
 import { checkDesign } from "@sdi/engine";
 import { parseDesign, ruleViolations, type Scenario, type Target } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
+import { historyLoad } from "../lessons/designs";
 import { PROBLEMS } from "./index";
 
 /** Answers that look right but leave out part of what each problem asks for must not pass. */
@@ -222,5 +223,27 @@ describe("found-39-search-during-the-import", () => {
       ).passed;
     expect(passes({ cores: 16 })).toBe(false);
     expect(passes({ readReplicas: 3 })).toBe(false);
+  });
+});
+
+describe("found-40-ten-years-of-orders", () => {
+  const problem = PROBLEMS.find((p) => p.id === "found-40-ten-years-of-orders")!;
+  const passes = (loaders: number, cores: number): boolean => {
+    const result = parseDesign(historyLoad(loaders, cores));
+    if (!result.ok) throw new Error(result.errors.join("\n"));
+    return checkDesign(result.design, {
+      scenarios: [problem.visibleScenario, ...problem.hiddenScenarios],
+      seeds: problem.seeds,
+      targets: problem.targets,
+    }).passed;
+  };
+
+  it.each([
+    ["one core, which is gentle but too slow", 1, 1],
+    ["two cores, still too slow", 1, 2],
+    ["eight cores, which customers notice", 2, 4],
+    ["one big loader instead of four", 1, 32],
+  ])("is not passed with %s", (_, loaders, cores) => {
+    expect(passes(loaders, cores)).toBe(false);
   });
 });
