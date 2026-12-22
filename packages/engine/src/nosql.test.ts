@@ -124,6 +124,20 @@ describe("a NoSQL database's machines", () => {
     expect(run({ ...options, writeTime: slow, machines: 12 }).errorRate).toBeLessThan(0.01);
   });
 
+  it("refuse what they cannot take in, and a read left with too few copies to ask fails once", () => {
+    // Three machines with one core and room for two finish 1,000 a second each, so 3,000 in all; quorum
+    // reads need two answers each, which leaves at most 1,500 reads a second of the 3,000 sent.
+    const { errorRate, requests, store } = run({
+      rate: 3000,
+      writeShare: 0,
+      cores: 1,
+      maxConnections: 2,
+    });
+    expect(errorRate).toBeGreaterThan(0.5);
+    expect(store.completed! + store.rejected!).toBeCloseTo(3000 * 40, -4);
+    expect(requests.completed + requests.rejected).toBeCloseTo(3000 * 40, -4);
+  });
+
   it("do not help one very popular item, which stays on its copies", () => {
     // Every request is for the same item: its three copies answer 300 reads a second however many machines.
     const hot = {

@@ -124,7 +124,12 @@ export class ReplicatedStore {
       if (newest < mustSee) this.counts.staleReads++;
     });
     const askNext = (traced: boolean) => {
-      const machine = order[next++]!;
+      const machine = order[next++];
+      // A machine can refuse at once, so the copies may run out while the first ones are still being asked.
+      if (machine === undefined) {
+        answer("rejected", refused);
+        return;
+      }
       this.send(machine, request, traced, {
         done: (outcome) => {
           if (outcome === "ok") {
@@ -133,8 +138,7 @@ export class ReplicatedStore {
             return;
           }
           if (!this.machines[machine]!.isDown) refused = true;
-          if (next < order.length) askNext(traced);
-          else answer("rejected", refused);
+          askNext(traced);
         },
       });
     };
