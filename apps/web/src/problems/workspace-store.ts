@@ -14,6 +14,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { useDesignStore } from "../design/design-store";
 import { twoServers } from "../examples";
+import { useOwnProblems } from "./own-problems";
 
 /** The free-form editor's slot in `drafts`. Problem and lesson ids never contain a colon. */
 export const SANDBOX = "sandbox:";
@@ -68,6 +69,10 @@ export interface WorkspaceState {
   /** Saves the open design and opens a problem: its draft, or its starting design the first time. */
   openProblem(id: string): void;
   markSolved(id: string): void;
+  /** Adds a problem of the learner's own, or replaces it with a new version, which starts afresh, and opens it. */
+  openOwnProblem(problem: Problem): void;
+  /** Removes a problem of the learner's own, with its design and progress. */
+  removeOwnProblem(id: string): void;
   /** Shows the lesson list. */
   chooseLesson(): void;
   /** Saves the open design and opens a lesson where it was left, or at its start the first time. */
@@ -96,9 +101,9 @@ export function isFirstVisit(state: WorkspaceState): boolean {
 
 export const WORKSPACE_STORAGE_KEY = "sdi.workspace";
 
-/** The problem with this id, if there is one. */
+/** The problem with this id, one of the app's or the learner's own, if there is one. */
 export function findProblem(id: string): Problem | undefined {
-  return PROBLEMS.find((problem) => problem.id === id);
+  return [...PROBLEMS, ...useOwnProblems.getState().problems].find((problem) => problem.id === id);
 }
 
 /** The lesson open in this slot, if it is a lesson's. */
@@ -202,6 +207,19 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         const further = next.reached > current.reached || next.done.length > current.done.length;
         if (further && findLesson(lessonSlot(id))) set({ lastLesson: id });
       };
+      /** Forgets everything about a problem: its design, phases, guide and whether it was solved. */
+      const forgetProblem = (id: string) => {
+        const without = <T>({ [id]: _dropped, ...rest }: Record<string, T>) => rest;
+        const { drafts, phases, phaseStarts, progress, solved } = get();
+        forgetPhases(id);
+        set({
+          drafts: without(drafts),
+          phases: without(phases),
+          phaseStarts: without(phaseStarts),
+          progress: without(progress),
+          solved: solved.filter((other) => other !== id),
+        });
+      };
       return {
         open: SANDBOX,
         choosing: undefined,
@@ -266,6 +284,22 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         },
         markSolved: (id) => {
           if (!get().solved.includes(id)) set({ solved: [...get().solved, id] });
+        },
+        openOwnProblem: (problem) => {
+          // Leaving an earlier version first saves its design, which is then forgotten with the rest.
+          if (get().open === problem.id) switchTo(SANDBOX, twoServers);
+          forgetProblem(problem.id);
+          useOwnProblems.getState().add(problem);
+          get().openProblem(problem.id);
+        },
+        removeOwnProblem: (id) => {
+          const { choosing } = get();
+          if (get().open === id) {
+            switchTo(SANDBOX, twoServers);
+            set({ choosing });
+          }
+          forgetProblem(id);
+          useOwnProblems.getState().remove(id);
         },
         chooseLesson: () => set({ choosing: "lesson" }),
         openLesson: (id) => {

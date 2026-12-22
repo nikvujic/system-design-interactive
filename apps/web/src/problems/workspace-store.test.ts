@@ -2,6 +2,7 @@ import { LESSONS, PROBLEMS } from "@sdi/content";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDesignStore } from "../design/design-store";
 import { twoServers } from "../examples";
+import { useOwnProblems } from "./own-problems";
 import {
   designForSlot,
   findPhasedProblem,
@@ -29,7 +30,36 @@ beforeEach(() => {
     phases: {},
     phaseStarts: {},
   });
+  useOwnProblems.setState({ problems: [] });
   designs().replaceDesign(twoServers);
+});
+
+describe("problems of one's own", () => {
+  const own = { ...first, id: "mine-1", title: "Mine" };
+
+  it("open like the app's problems, and a new version starts afresh", () => {
+    workspace().openOwnProblem(own);
+    expect(workspace().open).toBe("mine-1");
+    designs().addNode("cache");
+    workspace().markSolved("mine-1");
+
+    workspace().openOwnProblem({ ...own, title: "Better", startingDesign: second.startingDesign });
+    expect(workspace().open).toBe("mine-1");
+    expect(findPhasedProblem("mine-1", 0)?.title).toBe("Better");
+    expect(designs().design).toEqual(second.startingDesign);
+    expect(workspace().solved).toEqual([]);
+    expect(useOwnProblems.getState().problems).toHaveLength(1);
+  });
+
+  it("leave nothing behind when removed, and removing the open one goes back to the sandbox", () => {
+    workspace().openOwnProblem(own);
+    workspace().chooseProblem();
+    workspace().removeOwnProblem("mine-1");
+    expect(workspace()).toMatchObject({ open: SANDBOX, choosing: "problem" });
+    expect(workspace().drafts["mine-1"]).toBeUndefined();
+    expect(findPhasedProblem("mine-1", 0)).toBeUndefined();
+    expect(designs().design).toEqual(twoServers);
+  });
 });
 
 describe("workspace", () => {

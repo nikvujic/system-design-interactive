@@ -10,18 +10,30 @@ export function designFileText(design: Design): string {
  * anything that is not a design is refused with the reasons.
  */
 export function readDesignFile(text: string): ParseResult {
-  let json: unknown;
+  const json = parseJson(text);
+  if (!json.ok) return json;
+  if (typeof json.value === "object" && json.value !== null && "startingDesign" in json.value)
+    return { ok: false, errors: ["This file is a problem. Open it from the Problems list."] };
+  return parseDraftDesign(json.value);
+}
+
+/** A file's text as JSON, or why it is not. */
+export function parseJson(text: string): { ok: true; value: unknown } | { ok: false; errors: string[] } {
   try {
-    json = JSON.parse(text);
+    return { ok: true, value: JSON.parse(text) };
   } catch (error) {
     return { ok: false, errors: [`Not valid JSON: ${(error as Error).message}`] };
   }
-  return parseDraftDesign(json);
 }
 
 /** Offers the design as a file download in the browser. */
 export function downloadDesign(design: Design, filename = "design.json"): void {
-  const url = URL.createObjectURL(new Blob([designFileText(design)], { type: "application/json" }));
+  downloadText(designFileText(design), filename);
+}
+
+/** Offers some JSON text as a file download in the browser. */
+export function downloadText(text: string, filename: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;

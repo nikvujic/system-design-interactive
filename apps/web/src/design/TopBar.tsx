@@ -73,7 +73,8 @@ export function TopBar({
           </>
         ) : problem ? (
           <>
-            Foundations <span className="faint">›</span> <b>{problem.title}</b>
+            {problem.track === "own" ? "Your problems" : "Foundations"} <span className="faint">›</span>{" "}
+            <b>{problem.title}</b>
           </>
         ) : lesson ? (
           <>

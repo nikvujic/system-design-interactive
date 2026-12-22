@@ -21,9 +21,11 @@ export function ListGroup({
     <details id={id} className="list-group" open={startsOpen}>
       <summary>
         <h3 className="caption">{title}</h3>
-        <span className="caption faint">
-          {done} of {of}
-        </span>
+        {of > 0 && (
+          <span className="caption faint">
+            {done} of {of}
+          </span>
+        )}
       </summary>
       <ol className="problem-list">{children}</ol>
     </details>

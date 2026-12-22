@@ -1,6 +1,16 @@
 import { z } from "zod";
-import { type Design, DesignSchema, DraftDesignSchema, type Node, NodeSchema, reachedFrom } from "./design";
+import {
+  DESIGN_SCHEMA_VERSION,
+  type Design,
+  DesignSchema,
+  DraftDesignSchema,
+  formatPath,
+  type Node,
+  NodeSchema,
+  reachedFrom,
+} from "./design";
 import { StepSchema } from "./lesson";
+import { migrateDesign } from "./migrations";
 import { ScenarioSchema } from "./scenario";
 import { TargetSchema } from "./targets";
 
@@ -118,6 +128,38 @@ export const ProblemSchema = z
 export type Lock = z.infer<typeof LockSchema>;
 export type Problem = z.infer<typeof ProblemSchema>;
 export type Phase = z.infer<typeof PhaseSchema>;
+
+export type ProblemParseResult = { ok: true; problem: Problem } | { ok: false; errors: string[] };
+
+/**
+ * Validates untrusted input, such as a problem file, as a problem. The designs inside are upgraded from
+ * older formats first, as a design file is. Errors are one-liners with the location.
+ */
+export function parseProblem(input: unknown): ProblemParseResult {
+  const result = ProblemSchema.safeParse(upgradeDesigns(input));
+  if (result.success) return { ok: true, problem: result.data };
+  return {
+    ok: false,
+    errors: result.error.issues.map((issue) => `${formatPath(issue.path, "(problem)")}: ${issue.message}`),
+  };
+}
+
+/** Where a problem holds designs: these fields hold one each, and `referenceSolutions` a list. */
+const DESIGN_FIELDS: ReadonlySet<string> = new Set(["startingDesign", "design", "example"]);
+
+/** The input with every design in it upgraded, wherever it is: phases and guide steps hold them too. */
+function upgradeDesigns(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(upgradeDesigns);
+  if (typeof value !== "object" || value === null) return value;
+  const upgrade = (design: unknown) => migrateDesign(design, DESIGN_SCHEMA_VERSION);
+  return Object.fromEntries(
+    Object.entries(value).map(([field, part]) => {
+      if (DESIGN_FIELDS.has(field)) return [field, upgrade(part)];
+      if (field === "referenceSolutions" && Array.isArray(part)) return [field, part.map(upgrade)];
+      return [field, upgradeDesigns(part)];
+    }),
+  );
+}
 
 /** A problem as it stands in one of its phases, with where that phase sits among them. */
 export type PhasedProblem = Problem & {

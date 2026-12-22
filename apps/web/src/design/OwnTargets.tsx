@@ -11,8 +11,7 @@ const FIELDS: { metric: TargetMetric; title: string; unit: string; toTarget: num
 
 /**
  * The targets of a Sandbox design, and a check against them, as Check solution does for a problem: a
- * minute of the design's own traffic, three times. An empty field sets no target. Values apply when a
- * field loses focus, as one undo step.
+ * minute of the design's own traffic, three times.
  */
 export function OwnTargets({
   targets,
@@ -28,31 +27,6 @@ export function OwnTargets({
   /** Whether the design can run; one that cannot is not checked. */
   canRun: boolean;
 }) {
-  const [text, setText] = useState(() => fieldText(targets));
-  // Targets changed from outside, by undo or another design, show in the fields. The ones this editor just
-  // wrote are already there, and replacing the fields then would lose what is being typed next.
-  const current = JSON.stringify(targets);
-  const written = useRef(current);
-  useEffect(() => {
-    if (current !== written.current) setText(fieldText(JSON.parse(current) as Target[]));
-    written.current = current;
-  }, [current]);
-  const apply = () => {
-    // Targets the editor does not show, such as a job wait in an imported file, are kept as they are.
-    const next: Target[] = targets.filter((t) => !FIELDS.some((f) => f.metric === t.metric));
-    const rejected: Record<string, string> = {};
-    for (const field of FIELDS) {
-      const value = Number(text[field.metric]);
-      if (!text[field.metric]?.trim()) continue;
-      if (Number.isFinite(value) && value > 0)
-        next.push({ metric: field.metric, max: value * field.toTarget });
-      else rejected[field.metric] = "";
-    }
-    // A value that sets no target, such as 0, leaves the field empty, so a field never shows a target that is not set.
-    if (Object.keys(rejected).length > 0) setText({ ...text, ...rejected });
-    written.current = JSON.stringify(next);
-    onChange(next);
-  };
   return (
     <div className="section">
       <span className="caption">Targets</span>
@@ -60,23 +34,7 @@ export function OwnTargets({
         Set what this design must achieve, then check it the way a problem is checked: a minute of its own
         traffic, three times with different random draws.
       </p>
-      {FIELDS.map((field) => (
-        <label key={field.metric} className="field">
-          <span className="field-label">
-            {field.title} <small>({field.unit})</small>
-          </span>
-          <input
-            className="input"
-            type="number"
-            min={0}
-            step={field.step}
-            value={text[field.metric] ?? ""}
-            placeholder="none"
-            onChange={(event) => setText({ ...text, [field.metric]: event.target.value })}
-            onBlur={apply}
-          />
-        </label>
-      ))}
+      <TargetFields targets={targets} onChange={onChange} />
       <button
         type="button"
         className="btn"
@@ -94,6 +52,71 @@ export function OwnTargets({
         <Icon name="check" small /> {checking ? "Checking…" : "Check against targets"}
       </button>
     </div>
+  );
+}
+
+/**
+ * A field for each target. An empty field sets no target. Values apply when a field loses focus, as one
+ * change to undo, or with `asTyped` on every key, where nothing is undone and a button waits for them.
+ */
+export function TargetFields({
+  targets,
+  onChange,
+  asTyped = false,
+}: {
+  targets: readonly Target[];
+  onChange: (targets: Target[]) => void;
+  asTyped?: boolean;
+}) {
+  const [text, setText] = useState(() => fieldText(targets));
+  // Targets changed from outside, by undo or another design, show in the fields. The ones this editor just
+  // wrote are already there, and replacing the fields then would lose what is being typed next.
+  const current = JSON.stringify(targets);
+  const written = useRef(current);
+  useEffect(() => {
+    if (current !== written.current) setText(fieldText(JSON.parse(current) as Target[]));
+    written.current = current;
+  }, [current]);
+  const apply = (text: Record<string, string>, leaving: boolean) => {
+    // Targets the editor does not show, such as a job wait in an imported file, are kept as they are.
+    const next: Target[] = targets.filter((t) => !FIELDS.some((f) => f.metric === t.metric));
+    const rejected: Record<string, string> = {};
+    for (const field of FIELDS) {
+      const value = Number(text[field.metric]);
+      if (!text[field.metric]?.trim()) continue;
+      if (Number.isFinite(value) && value > 0)
+        next.push({ metric: field.metric, max: value * field.toTarget });
+      else rejected[field.metric] = "";
+    }
+    // A value that sets no target, such as 0, leaves the field empty, so a field never shows a target that is not set.
+    if (leaving && Object.keys(rejected).length > 0) setText({ ...text, ...rejected });
+    written.current = JSON.stringify(next);
+    onChange(next);
+  };
+  return (
+    <>
+      {FIELDS.map((field) => (
+        <label key={field.metric} className="field">
+          <span className="field-label">
+            {field.title} <small>({field.unit})</small>
+          </span>
+          <input
+            className="input"
+            type="number"
+            min={0}
+            step={field.step}
+            value={text[field.metric] ?? ""}
+            placeholder="none"
+            onChange={(event) => {
+              const typed = { ...text, [field.metric]: event.target.value };
+              setText(typed);
+              if (asTyped) apply(typed, false);
+            }}
+            onBlur={() => apply(text, true)}
+          />
+        </label>
+      ))}
+    </>
   );
 }
 

@@ -1,6 +1,6 @@
 import { PROBLEMS } from "@sdi/content";
 import { type ClientsNode, type Design, type Node, workSettings } from "@sdi/schema";
-import { type CSSProperties, useEffect, useRef } from "react";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { DesignCanvas, type DesignEditing } from "./canvas/DesignCanvas";
 import { LiveStoreContext } from "./canvas/live-store";
 import { ChartsDrawer } from "./charts/Charts";
@@ -24,6 +24,7 @@ import { useCurrentStep } from "./lessons/use-lesson-step";
 import { useGreeting, Welcome } from "./lessons/Welcome";
 import { keepsLocks, keepsName, nodeLock } from "./problems/locks";
 import { OWN_TARGETS_ID, ownTargetsProblem } from "./problems/own-targets";
+import { ProblemMaker } from "./problems/ProblemMaker";
 import { ProblemList, ProblemPanel } from "./problems/ProblemPanel";
 import { ResultSheet } from "./problems/ResultSheet";
 import { useCheck } from "./problems/use-check";
@@ -109,7 +110,10 @@ export function App() {
   const solvingId = solving?.id;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the check closes when the open problem, lesson or list changes.
   useEffect(() => closeCheck(), [solvingId, openLesson?.id, choosing]);
-  const nextProblem = solving ? PROBLEMS[PROBLEMS.findIndex((p) => p.id === solving.id) + 1] : undefined;
+  const position = PROBLEMS.findIndex((p) => p.id === solvingId);
+  const nextProblem = position >= 0 ? PROBLEMS[position + 1] : undefined;
+  const [makingProblem, setMakingProblem] = useState(false);
+  const closeMaker = useCallback(() => setMakingProblem(false), []);
   const { leftWidth, rightWidth, rightCollapsed, sideTab, setSideTab } = useLayoutStore();
   // The simulation runs the design while it is valid, and restarts only when something it
   // simulates changes; moving a node or changing traffic does not restart it.
@@ -198,6 +202,16 @@ export function App() {
         )}
         {done && done.problem.id === OWN_TARGETS_ID && !problem && !openLesson && !choosing && (
           <ResultSheet problem={done.problem} outcome={done.outcome} onClose={check.close} />
+        )}
+        {makingProblem && !problem && !openLesson && !choosing && (
+          <ProblemMaker
+            design={design}
+            onLoad={(next) => {
+              closeMaker();
+              loadDesign(next);
+            }}
+            onClose={closeMaker}
+          />
         )}
         <div className={rightCollapsed ? "app-body panel-collapsed" : "app-body"}>
           <PanelResizer side="left" />
@@ -332,6 +346,7 @@ export function App() {
                     },
                     checking: check.state.status === "running",
                     canRun: runnable !== undefined,
+                    onMakeProblem: () => setMakingProblem(true),
                   }
                 : undefined
             }

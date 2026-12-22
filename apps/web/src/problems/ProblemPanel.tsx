@@ -1,5 +1,5 @@
 import { LESSONS, PROBLEMS } from "@sdi/content";
-import { type PhasedProblem, type Problem, phaseTitle } from "@sdi/schema";
+import { type PhasedProblem, phaseTitle } from "@sdi/schema";
 import { useState } from "react";
 import type { NodeKind } from "../design/design-store";
 import { ComponentList, PriceNote } from "../design/Palette";
@@ -11,6 +11,9 @@ import { Icon } from "../ui/Icon";
 import { useLayoutStore } from "../ui/layout-store";
 import { RichText } from "../ui/RichText";
 import { HelpfulLessons } from "./HelpfulLessons";
+import { OwnProblems } from "./OwnProblems";
+import { useOwnProblems } from "./own-problems";
+import { ProblemRow } from "./ProblemRow";
 import { checkDescription, formatLimit, TARGET_LABEL } from "./targets";
 import { useWorkspaceStore } from "./workspace-store";
 
@@ -31,7 +34,8 @@ export function ProblemList() {
   const finished = useWorkspaceStore((state) => state.finished);
   const [query, setQuery] = useState("");
   const searching = query.trim() !== "";
-  const shown = searchProblems(PROBLEMS, query);
+  const own = useOwnProblems((state) => state.problems);
+  const shown = searchProblems([...PROBLEMS, ...own], query);
   const next = nextProblem(PROBLEMS, solved, finished);
   const [currentDifficulty] = useState(next?.problem.difficulty ?? 1);
   return (
@@ -40,7 +44,7 @@ export function ProblemList() {
         <h2 className="heading">Foundations</h2>
         <span className="spacer" />
         <span className="caption">
-          {solved.length} of {PROBLEMS.length} solved
+          {PROBLEMS.filter((problem) => solved.includes(problem.id)).length} of {PROBLEMS.length} solved
         </span>
       </div>
       <div className="lesson-search">
@@ -74,7 +78,9 @@ export function ProblemList() {
           <>
             <ol className="problem-list">
               {shown.map(({ item }) => (
-                <ProblemRow key={item.id} problem={item} />
+                <li key={item.id}>
+                  <ProblemRow problem={item} />
+                </li>
               ))}
             </ol>
             <OtherMatches
@@ -85,55 +91,31 @@ export function ProblemList() {
             />
           </>
         ) : (
-          GROUPS.map(({ id, title, from, to }) => {
-            const problems = PROBLEMS.filter(({ difficulty }) => difficulty >= from && difficulty <= to);
-            return (
-              <ListGroup
-                key={id}
-                id={id}
-                title={title}
-                done={problems.filter((problem) => solved.includes(problem.id)).length}
-                of={problems.length}
-                startsOpen={currentDifficulty >= from && currentDifficulty <= to}
-              >
-                {problems.map((problem) => (
-                  <ProblemRow key={problem.id} problem={problem} />
-                ))}
-              </ListGroup>
-            );
-          })
+          <>
+            {GROUPS.map(({ id, title, from, to }) => {
+              const problems = PROBLEMS.filter(({ difficulty }) => difficulty >= from && difficulty <= to);
+              return (
+                <ListGroup
+                  key={id}
+                  id={id}
+                  title={title}
+                  done={problems.filter((problem) => solved.includes(problem.id)).length}
+                  of={problems.length}
+                  startsOpen={currentDifficulty >= from && currentDifficulty <= to}
+                >
+                  {problems.map((problem) => (
+                    <li key={problem.id}>
+                      <ProblemRow problem={problem} />
+                    </li>
+                  ))}
+                </ListGroup>
+              );
+            })}
+            <OwnProblems />
+          </>
         )}
       </div>
     </aside>
-  );
-}
-
-function ProblemRow({ problem }: { problem: Problem }) {
-  const done = useWorkspaceStore((state) => state.solved.includes(problem.id));
-  const phase = useWorkspaceStore((state) => state.phases[problem.id] ?? 0);
-  return (
-    <li>
-      <button
-        type="button"
-        className="problem-item"
-        onClick={() => useWorkspaceStore.getState().openProblem(problem.id)}
-      >
-        <span className={done ? "problem-number done" : "problem-number"}>
-          {done ? <Icon name="check" small /> : PROBLEMS.indexOf(problem) + 1}
-        </span>
-        <span>
-          <span className="pal-name" style={{ display: "block" }}>
-            {problem.title}
-          </span>
-          <span className="pal-desc">
-            Difficulty {problem.difficulty} of 10 ·{" "}
-            {problem.phases.length > 0 &&
-              `${problem.phases.length + 1} phases${phase > 0 ? `, on phase ${phase + 1}` : ""} · `}
-            {problem.concepts.map((c) => c.replaceAll("-", " ")).join(" · ")}
-          </span>
-        </span>
-      </button>
-    </li>
   );
 }
 
@@ -218,7 +200,7 @@ function Brief({
     <>
       <div className="section">
         <button type="button" className="link-button caption" onClick={onAllProblems}>
-          Foundations · {number} of {PROBLEMS.length} · all problems
+          {number > 0 ? `Foundations · ${number} of ${PROBLEMS.length}` : "Your problems"} · all problems
         </button>
         <h2 className="brief-title">{problem.title}</h2>
         {problem.phaseCount > 1 && (

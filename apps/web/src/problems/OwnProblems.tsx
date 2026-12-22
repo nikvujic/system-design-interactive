@@ -1,0 +1,91 @@
+import { useRef, useState } from "react";
+import { ListGroup } from "../learn/ListGroup";
+import { Icon } from "../ui/Icon";
+import { useOwnProblems } from "./own-problems";
+import { ProblemRow } from "./ProblemRow";
+import { downloadProblem, readProblemFile } from "./problem-files";
+import { useWorkspaceStore } from "./workspace-store";
+
+/** The part of the problem list for problems made in the Sandbox or opened from a file. */
+export function OwnProblems() {
+  const problems = useOwnProblems((state) => state.problems);
+  const solved = useWorkspaceStore((state) => state.solved);
+  const input = useRef<HTMLInputElement>(null);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [startsOpen] = useState(problems.length > 0);
+  /** The problem whose removal was asked for once; it cannot be undone, so it takes a second click. */
+  const [removing, setRemoving] = useState<string>();
+  const open = async (file: File) => {
+    const result = readProblemFile(await file.text());
+    if (result.ok) useWorkspaceStore.getState().openOwnProblem(result.problem);
+    else setErrors([`${file.name} could not be opened:`, ...result.errors]);
+  };
+  return (
+    <ListGroup
+      id="problems-own"
+      title="Your problems"
+      done={problems.filter(({ id }) => solved.includes(id)).length}
+      of={problems.length}
+      startsOpen={startsOpen}
+    >
+      {problems.map((problem) => (
+        <li key={problem.id} className="own-problem">
+          <ProblemRow problem={problem} />
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={`Save ${problem.title} as a file`}
+            title="Save as a file"
+            onClick={() => downloadProblem(problem)}
+          >
+            <Icon name="download" small />
+          </button>
+          <button
+            type="button"
+            className={removing === problem.id ? "btn btn-danger" : "icon-btn"}
+            aria-label={
+              removing === problem.id ? `Remove ${problem.title} for good` : `Remove ${problem.title}`
+            }
+            title="Remove the problem and your design for it"
+            onBlur={() => setRemoving(undefined)}
+            onClick={() => {
+              if (removing === problem.id) useWorkspaceStore.getState().removeOwnProblem(problem.id);
+              else setRemoving(problem.id);
+            }}
+          >
+            {removing === problem.id ? "Remove?" : <Icon name="trash" small />}
+          </button>
+        </li>
+      ))}
+      <li className="own-problems-open">
+        <p className="hint">
+          Make a problem from a design with "Make a problem" in the Sandbox, or open one from a file.
+        </p>
+        <button type="button" className="btn" onClick={() => input.current?.click()}>
+          <Icon name="upload" small /> Open a problem file
+        </button>
+        <input
+          ref={input}
+          type="file"
+          aria-label="Problem file to open"
+          accept="application/json,.json"
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            setErrors([]);
+            if (file) void open(file);
+            // Allow opening the same file again.
+            event.target.value = "";
+          }}
+        />
+        {errors.length > 0 && (
+          <ul role="alert" className="field-error">
+            {errors.slice(0, 6).map((error) => (
+              <li key={error}>{error}</li>
+            ))}
+          </ul>
+        )}
+      </li>
+    </ListGroup>
+  );
+}

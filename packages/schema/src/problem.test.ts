@@ -3,6 +3,7 @@ import type { Design } from "./design";
 import {
   type Problem,
   ProblemSchema,
+  parseProblem,
   phaseTitle,
   problemPhase,
   ruleViolations,
@@ -48,6 +49,41 @@ const problem: Problem = ProblemSchema.parse({
 
 // Each change builds new objects, so the starting design itself stays as it was.
 const edit = (change: (design: Design) => Design) => change(problem.startingDesign);
+
+describe("parseProblem", () => {
+  it("reads back a problem written as JSON", () => {
+    expect(parseProblem(JSON.parse(JSON.stringify(problem)))).toEqual({ ok: true, problem });
+  });
+
+  it("upgrades designs saved in an older format, wherever the problem holds them", () => {
+    const old = {
+      schemaVersion: 1,
+      nodes: [
+        { id: "users", type: "clients", requestsPerSecond: 100 },
+        { id: "db", type: "database", cores: 2, maxConnections: 100, queryTime: { kind: "constant", ms: 3 } },
+      ],
+      edges: [{ from: "users", to: "db" }],
+    };
+    const result = parseProblem({
+      ...problem,
+      locks: [],
+      startingDesign: old,
+      guide: [{ title: "Look", body: "At it.", design: old }],
+    });
+    if (!result.ok) throw new Error(result.errors.join("\n"));
+    for (const design of [result.problem.startingDesign, result.problem.guide[0]!.design!]) {
+      expect(design.nodes[1]).toMatchObject({ writeTime: { kind: "constant", ms: 3 } });
+    }
+  });
+
+  it("says where a file is wrong", () => {
+    expect(parseProblem({ ...problem, title: "" })).toMatchObject({
+      ok: false,
+      errors: [expect.stringMatching(/^title: /)],
+    });
+    expect(parseProblem("text").ok).toBe(false);
+  });
+});
 
 describe("ProblemSchema", () => {
   it("fills in the default seeds and an empty hint list", () => {

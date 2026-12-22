@@ -129,7 +129,8 @@ red) with text labels. Delete buttons are red wherever they appear. Chart lines 
 - **Targets of one's own:** in the Sandbox, the design overview (the Inspect tab with nothing selected) sets
   targets for the design (p99 latency, error rate, monthly cost), which the metric tiles then show, and **Check
   against targets** runs a minute of the design's own traffic three times and opens the same result sheet as Check
-  solution ([ADR 0022](adr/0022-targets-of-ones-own.md)).
+  solution ([ADR 0022](adr/0022-targets-of-ones-own.md)). **Make a problem** below it opens a form that turns Sandbox
+  designs into a problem ([ADR 0025](adr/0025-problems-made-in-the-app.md)).
 - **Traffic control during a run:** change a clients node's request rate while the simulation runs and
   watch queues, latency and errors respond. The traffic slider is the clients node's request rate: while
   it is dragged the running simulation follows it, and on release the rate is saved in the design as one
@@ -218,7 +219,8 @@ closed, the design is changed, or a lesson or problem is opened. The first lesso
   top opens the lesson in progress, or else the first unfinished one.
 - **Problem list:** problems are grouped by difficulty (1 to 3, 4 and 5, 6 and up) in the same folding groups. Once a
   lesson is finished or a problem solved, "Try next" offers the easiest unsolved problem whose lessons are all
-  finished, or else the easiest unsolved one.
+  finished, or else the easiest unsolved one. A last group, "Your problems", holds problems made in the Sandbox or
+  opened from a file, each with buttons to save it as a file and to remove it.
 - **Search in both lists:** results come as one list, title matches first, then topics, then mentions in the text; a
   lesson found only by its text names the step. Below them are up to five matches from the other list, so searching
   lessons for "sharding" also finds the problems that practise it.

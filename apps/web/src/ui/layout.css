@@ -1714,6 +1714,14 @@ button.problem-number:hover {
   background: var(--bg-hover);
 }
 
+.maker-part > h3 {
+  margin: 0;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-weight: 600;
+}
+
 .list-group > summary > h3 {
   flex: 1;
   margin: 0;
@@ -2545,4 +2553,92 @@ button.problem-number:hover {
   width: 14px;
   height: 10px;
   border-radius: 2px;
+}
+
+/* Making a problem: a long form in a sheet, in parts. */
+.maker {
+  gap: var(--space-4);
+}
+
+.maker-part {
+  display: grid;
+  gap: 6px;
+}
+
+.maker-design {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.maker-design > span {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.maker-design > .btn {
+  flex: none;
+}
+
+.maker-text {
+  display: grid;
+  gap: 4px;
+}
+
+.maker-text .input {
+  width: 100%;
+}
+
+.maker-text textarea.input {
+  height: auto;
+  padding: 6px 8px;
+  font: 400 13px / 19px var(--font-sans);
+  resize: vertical;
+}
+
+.maker-tick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.maker-missing {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.maker-verdict {
+  display: grid;
+  gap: 6px;
+}
+
+.own-problem {
+  display: flex;
+  align-items: center;
+}
+
+.own-problem > .problem-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.own-problem > .icon-btn,
+.own-problem > .btn {
+  flex: none;
+}
+
+.own-problems-open {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding: var(--space-1) 6px var(--space-2);
+}
+
+.own-problems-open > ul {
+  margin: 0;
+  padding-left: 16px;
+  overflow-wrap: anywhere;
 }

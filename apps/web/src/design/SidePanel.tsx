@@ -59,6 +59,7 @@ export function SidePanel({
     onCheck: () => void;
     checking: boolean;
     canRun: boolean;
+    onMakeProblem?: () => void;
   };
 }) {
   const shown: SideTab = guide ? tab : "inspect";
@@ -168,6 +169,7 @@ function Overview({
     onCheck: () => void;
     checking: boolean;
     canRun: boolean;
+    onMakeProblem?: () => void;
   };
 }) {
   const cost = designCost(design);
@@ -203,6 +205,15 @@ function Overview({
         </p>
       </div>
       {ownTargets && <OwnTargets targets={design.targets ?? []} {...ownTargets} />}
+      {ownTargets?.onMakeProblem && (
+        <div className="section">
+          <span className="caption">Make a problem</span>
+          <p className="hint">Turn this design into a problem for someone else to solve.</p>
+          <button type="button" className="btn" style={{ marginTop: 8 }} onClick={ownTargets.onMakeProblem}>
+            <Icon name="plus" small /> Make a problem
+          </button>
+        </div>
+      )}
       <div className="section" style={{ borderBottom: 0 }}>
         <span className="caption">Working with the canvas</span>
         <ul className="hint" style={{ paddingLeft: 16, display: "grid", gap: 4 }}>

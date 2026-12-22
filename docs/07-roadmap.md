@@ -135,8 +135,9 @@ problem 33, and so are event streams with partitions ([ADR 0021](adr/0021-event-
 message log case study, a lesson and problem 34. A NoSQL database keeps copies of each item on several machines and
 lets reads and writes choose how many must answer ([ADR 0023](adr/0023-nosql-database-with-copies-and-consistency.md)), with a lesson and problems 37 and 38. A search index answers searches by words, fed by a database whose changes it
 works in afterwards ([ADR 0024](adr/0024-search-indexes-fed-by-a-database.md)). Sharding and copies of a database in other regions came earlier,
-in Phases 2 and 4. A first step toward problem authoring: a Sandbox design can carry its own targets and be checked
-against them as a problem is ([ADR 0022](adr/0022-targets-of-ones-own.md)).
+in Phases 2 and 4. A Sandbox design can carry its own targets and be checked
+against them as a problem is ([ADR 0022](adr/0022-targets-of-ones-own.md)), and be made into a full problem, tested and
+shared as a file ([ADR 0025](adr/0025-problems-made-in-the-app.md)). Community problems need a backend and are not planned.
 
 - Wave 4-5 components (sharding, streams, serverless, multi-region data).
 - Hybrid fluid engine for very high RPS, if profiling demands it.

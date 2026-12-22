@@ -289,8 +289,13 @@ engine change that breaks a problem fails the build (check 6).
 5. Grading runtime within budget (e.g. < 5 s per scenario).
 6. Re-run on every engine version change, so engine tweaks can't silently break problems.
 
-Authoring tool (internal, later): problem authoring happens *in the app itself*. Build the design in
-Sandbox, export as starting design / reference solution.
+**Making a problem in the app** ([ADR 0025](adr/0025-problems-made-in-the-app.md)): the Sandbox's design overview
+offers "Make a problem". The author takes the canvas as the starting design and again as the solution, writes the
+title, story, hints and closing notes, sets targets, ticks which components learners cannot change, and chooses what
+the check plays (a peak, a second run with more traffic, a component that goes down or slows). **Test the problem** runs
+Check solution on both designs, the same proof as rules 2 and 3 above; only then can it be added to the
+Problems list under "Your problems" or saved as a file. The file is a problem in the format of §5.2, which
+"Open a problem file" in the Problems list reads. Guides, phases and several solutions are still written in code.
 
 ## 5.7 Difficulty calibration
 
