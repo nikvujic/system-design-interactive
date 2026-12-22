@@ -58,7 +58,7 @@ what is happening without additional explanation.
 
 **Progress:** the problem format, the content package with its validation tests, problem mode in the editor
 (brief, locks, targets on the tiles, hints), Check solution against the visible and hidden scenarios with
-three seeds, bottleneck detection v1 with a result report, and problems 1 to 35 are built (problem 6 is built
+three seeds, bottleneck detection v1 with a result report, and problems 1 to 36 are built (problem 6 is built
 from scratch). The local check goes
 further than planned: it also runs the hidden scenarios, in the browser. In place of learn cards, the concepts
 are taught by interactive lessons: step-by-step explanations with tasks on the canvas that the app detects,
@@ -98,7 +98,7 @@ Only needed for a hosted version with accounts, which is not planned. The app wo
 steps) can continue here; the larger items of Phase 5 are not started.
 
 - Wave 3 components: Regions/AZs, DNS, Autoscaling. Availability zones are a label on servers with a zone outage
-  that crashes every server in a zone ([ADR 0019](adr/0019-availability-zones.md)). Autoscaling is built as a server group
+  that crashes every server in a zone ([ADR 0019](adr/0019-availability-zones.md)), practised in problem 36. Autoscaling is built as a server group
   ([ADR 0010](adr/0010-server-groups-that-scale.md)), with a lesson and problem 28. DNS failover between regions is
   built ([ADR 0011](adr/0011-dns-failover.md)); a region is drawn as its own load balancer and servers, and a region
   outage is the crash of all its servers. The regions lesson has hands-on steps with it, and problem 29 asks for a

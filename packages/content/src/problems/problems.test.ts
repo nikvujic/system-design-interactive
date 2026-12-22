@@ -445,3 +445,31 @@ describe("found-35-one-slow-server", () => {
     expect(passes(balancer)).toBe(false);
   });
 });
+
+describe("found-36-a-data-center-fails", () => {
+  const problem = PROBLEMS.find((p) => p.id === "found-36-a-data-center-fails")!;
+  const solution = problem.referenceSolutions[0]!;
+  const passes = (zones: ("none" | "a" | "b" | "c")[]) =>
+    checkDesign(
+      {
+        ...solution,
+        nodes: solution.nodes.map((node) =>
+          node.type === "server" ? { ...node, zone: zones[Number(node.id.slice(4)) - 1]! } : node,
+        ),
+      },
+      {
+        scenarios: [problem.visibleScenario, ...problem.hiddenScenarios],
+        seeds: problem.seeds,
+        targets: problem.targets,
+      },
+    ).passed;
+
+  // One server per zone survives either zone failing; leaving zones unchosen puts them all in zone a.
+  it.each([
+    ["two servers in zone a", ["a", "a", "b"] as const],
+    ["two servers in zone b", ["a", "b", "b"] as const],
+    ["zones left unchosen", ["none", "none", "none"] as const],
+  ])("is not passed with %s", (_, zones) => {
+    expect(passes([...zones])).toBe(false);
+  });
+});

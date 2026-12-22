@@ -251,7 +251,9 @@ customer go through a stream of 2 partitions read by two 2-core workers; it pass
 reader cores under $500, while more partitions without reader cores, more readers without partitions, or more of
 both than the budget allows fail. In problem 35, one of two servers becomes ten times slower for 40 seconds and
 keeps passing its health checks; outlier detection (out after 1 to 5 errors in a row) passes with a p99 near 12 ms,
-while faster health checks, least connections (p99 near 50 ms) or a count of 20 fail. The
+while faster health checks, least connections (p99 near 50 ms) or a count of 20 fail. In problem 36, three servers
+in one availability zone must survive any one zone failing (a scenario's `zoneOutages`); one server per zone
+passes, while two in one zone, or zones left unchosen (which run in zone a), fail. The
 simulation sends every read to a replica when a
 database has them, so it cannot model read-your-writes routing; problem 12's guide covers that with a
 question.
