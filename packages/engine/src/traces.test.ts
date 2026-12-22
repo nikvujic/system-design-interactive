@@ -129,6 +129,49 @@ describe("Traces", () => {
     expect(trace.spans.find((span) => span.node === "api")!.processedAt).toBeUndefined();
   });
 
+  it("show nothing of a try the client gave up on, though a NoSQL database is still working on it", () => {
+    const design = parse(
+      [
+        {
+          id: "users",
+          type: "clients",
+          requestsPerSecond: 1,
+          writeShare: 0,
+          timeoutMs: 100,
+          retries: 1,
+          retryDelayMs: 20,
+        },
+        {
+          id: "api",
+          type: "server",
+          cores: 4,
+          queueCapacity: 10,
+          serviceTime: { kind: "constant", ms: 2 },
+        },
+        {
+          id: "store",
+          type: "nosql_database",
+          machines: 1,
+          copies: 1,
+          cores: 4,
+          maxConnections: 10,
+          readTime: { kind: "constant", ms: 150 },
+          writeTime: { kind: "constant", ms: 150 },
+        },
+      ],
+      [
+        ["users", "api"],
+        ["api", "store"],
+      ],
+    );
+    const trace = traced(design)[0]!;
+    expect(trace).toMatchObject({ outcome: "timedOut", tries: 2 });
+    // The first try's read ends 152 ms in, during the second try's, which itself never ends in time.
+    const reads = trace.spans.filter((span) => span.node === "store");
+    expect(reads).toHaveLength(2);
+    expect(reads[1]!.processedAt).toBeUndefined();
+  });
+
   it("change nothing about the results", () => {
     const plain = new LiveRun(shop(), { seed: 1 });
     const withTraces = new LiveRun(shop(), { seed: 1 });

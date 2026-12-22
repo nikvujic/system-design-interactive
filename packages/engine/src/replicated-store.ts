@@ -101,13 +101,19 @@ export class ReplicatedStore {
           if (outcome === "ok") {
             savedBy++;
             this.save(machine, item, version);
-          } else if (this.machines[machine]!.isDown) this.missed[machine]!.set(item, version);
+          } else if (this.machines[machine]!.isDown) this.miss(machine, item, version);
           else refused = true;
           if (savedBy === needed) answer("ok");
           else if (savedBy + waitingFor < needed) answer("rejected", refused);
         },
       });
     });
+  }
+
+  /** Keeps a write for a machine that is down. A crash drops its work in any order, so the newest is kept. */
+  private miss(machine: number, item: number, version: number): void {
+    const missed = this.missed[machine]!;
+    missed.set(item, Math.max(missed.get(item) ?? 0, version));
   }
 
   private read(request: SimRequest, up: readonly number[], needed: number): void {
@@ -157,7 +163,8 @@ export class ReplicatedStore {
     const copy: CopyRequest = { id: request.id, createdAt: this.sim.now, ...part };
     if (request.write) copy.write = true;
     if (traced && request.trace) {
-      copy.trace = request.trace;
+      // Looked up each time: the trace moves on to the next try when the client gives up on this one.
+      Object.defineProperty(copy, "trace", { configurable: true, get: () => request.trace });
       this.traced.set(request, copy);
     }
     this.machines[machine]!.receive(copy);
