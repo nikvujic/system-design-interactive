@@ -1113,3 +1113,51 @@ export const shopWithReports = ({
     ],
   );
 };
+
+/**
+ * Events from phones, 10% of them sent late by 4 seconds on average, go through a stream to a worker that
+ * counts them in windows of 10 seconds. One takes about 10 ms to count, so a partition is read at about 100 a
+ * second. `users` and `stream` name the nodes for the story they are part of.
+ */
+export const countedInWindows = ({
+  rate = 600,
+  wait = 0,
+  partitions = 8,
+  cores = 8,
+  workers = 1,
+  users = "users",
+  stream = "clicks",
+}: {
+  rate?: number;
+  wait?: number;
+  partitions?: number;
+  cores?: number;
+  workers?: number;
+  users?: string;
+  stream?: string;
+} = {}) => {
+  const ids = Array.from({ length: workers }, (_, i) => (workers === 1 ? "counter" : `counter-${i + 1}`));
+  return design(
+    [
+      {
+        ...clients(rate),
+        id: users,
+        writeShare: 0,
+        popularitySkew: 0,
+        lateShare: 0.1,
+        lateBySeconds: 4,
+      },
+      { ...server("api", 4), serviceTime: { kind: "lognormal" as const, medianMs: 1, p99Ms: 4 } },
+      { id: stream, type: "stream" as const, partitions },
+      ...ids.map((id) => ({
+        id,
+        type: "worker" as const,
+        cores,
+        serviceTime: { kind: "lognormal" as const, medianMs: 8, p99Ms: 30 },
+        windowSeconds: 10,
+        waitForLateSeconds: wait,
+      })),
+    ],
+    [edge(users, "api"), edge("api", stream), ...ids.map((id) => edge(stream, id))],
+  );
+};

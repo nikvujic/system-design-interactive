@@ -78,11 +78,12 @@ The check lives in the engine (`checkDesign`). Targets are JSON (`TargetSchema` 
 for a worker, `jobErrorRate`, the share of jobs whose work failed after leaving the queue, `staleReadShare`, the share
 of database reads after the warm-up that a read replica answered with out-of-date data, `wentWithoutShare`, the share
 of calls that requests can go without which brought no answer, `lostWrites`, the confirmed writes a database copy
-never got because it took over first, over the whole run, or `searchLagMs`, the longest a saved change took to show up
-in searches) and a `max` the value must stay below. The check runs the design through each scenario with each seed,
+never got because it took over first, over the whole run, `searchLagMs`, the longest a saved change took to show up
+in searches, `lateDroppedShare`, the share of a stream's events left out of the count of their window for coming too
+late, or `resultDelayMs`, the longest from a window's end to its count) and a `max` the value must stay below. The check runs the design through each scenario with each seed,
 measures at the clients after the warm-up, and keeps each target's worst value over the seeds. A scenario passes when
-every target holds; the design passes when every scenario does. A latency target with no finished requests counts as
-missed. A problem's rules (locks and unlocked components) are checked separately with `ruleViolations` (§5.2).
+every target holds; the design passes when every scenario does. A target with nothing to
+measure, such as latency without a finished request, counts as missed. A problem's rules (locks and unlocked components) are checked separately with `ruleViolations` (§5.2).
 
 ### Why multiple seeds and hidden scenarios
 
@@ -175,6 +176,7 @@ The case-study lesson puts them back together in the order an interview would.
 | 39 | Search during the import | 5 | search, indexing lag, sharding |
 | 40 | Ten years of orders | 5 | backfills, background work, load leveling, data engineering |
 | 41 | Month-end reports | 5 | OLAP, replication, isolation, data engineering |
+| 42 | Votes on air | 5 | event log, windows, late events, partitions |
 
 Most problems start from a working design with a flaw to fix. Problems 6 and 25 are built from scratch: problem 6 starts
 with only the users and a database, so it cannot run until the learner builds the rest. Components a problem sets (its
@@ -190,8 +192,9 @@ How the checks are set up:
   in the practice run. This cannot change the check, because the scenarios set every rate themselves.
 - **What clients cannot see has its own target.** Users never wait for a queued job, so the longest job wait
   (`jobWaitMs`) and the share of failed jobs (`jobErrorRate`) are targets. So are stale reads (`staleReadShare`), pages
-  that went without an optional answer (`wentWithoutShare`), writes lost in a takeover (`lostWrites`) and the delay
-  before a change is searchable (`searchLagMs`).
+  that went without an optional answer (`wentWithoutShare`), writes lost in a takeover (`lostWrites`), the delay
+  before a change is searchable (`searchLagMs`), events that miss the count of their window (`lateDroppedShare`) and
+  how late those counts are (`resultDelayMs`).
 - **Servers that scale are priced at what the run used** (`runCost`), so a group cannot look cheaper than it was.
 - **Order of preference is fixed.** A DNS in a starting design keeps the order of its targets, so a design cannot pass
   by making the backup region the first choice.

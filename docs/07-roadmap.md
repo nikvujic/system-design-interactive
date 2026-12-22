@@ -49,7 +49,7 @@ in under 2 seconds of wall time.
 
 - The problem format, Check solution with visible and hidden scenarios over three seeds, and a report that names the
   bottleneck.
-- Forty-one Foundations problems, each with hints and a step-by-step guide.
+- Forty-two Foundations problems, each with hints and a step-by-step guide.
 - Seventy-nine lessons with tasks the app detects on the canvas, twenty-eight of them case studies.
 - A glossary whose definitions appear wherever a term is used.
 - Components the content needed: queues, workers, CDNs, object storage, API gateways, external services, sharding, client
@@ -105,6 +105,7 @@ this phase.
 | Search indexes fed by a database | [0024](adr/0024-search-indexes-fed-by-a-database.md) | Problem 39 |
 | Problems made in the app and shared as files | [0025](adr/0025-problems-made-in-the-app.md) | The Sandbox |
 | Designs and runs shared as links, or embedded in a page | [0026](adr/0026-shared-runs-in-links.md) | The Sandbox |
+| Counts in windows of time, with late events | [0027](adr/0027-windows-and-late-events.md) | Problem 42 |
 
 ---
 

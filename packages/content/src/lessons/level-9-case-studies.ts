@@ -3,6 +3,7 @@ import {
   chatAnswers,
   codeJudge,
   commentServers,
+  countedInWindows,
   crawler,
   design,
   driverLocations,
@@ -2050,6 +2051,50 @@ The diagram counts twelve clicks; the letters are the clicks, in the minute they
               explanation: "They cannot see the clicks; the network is the only one that can count them.",
             },
           ],
+        },
+      },
+      {
+        title: "How long to wait",
+        body: `Here is a small version of the counter: 600 clicks a second, counted in windows of 10 seconds so that results come quickly. One click in ten is sent late, 4 seconds after it happened on average. The counter publishes each window as soon as it ends, and drops what comes later.`,
+        design: countedInWindows(),
+        task: {
+          instruction:
+            "Press play and watch what the counter drops. Then set its **Wait for late events** to 8 and watch for twenty seconds.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "clients", field: "requestsPerSecond", atLeast: 600 },
+              { kind: "setting", type: "worker", field: "waitForLateSeconds", atLeast: 7, atMost: 12 },
+              { kind: "runFor", seconds: 20 },
+              { kind: "nodeMetric", type: "worker", metric: "lateDroppedShare", below: 0.012 },
+              { kind: "nodeMetric", type: "worker", metric: "resultDelayMs", below: 13_000 },
+            ],
+          },
+          feedback: `Without a wait, almost 4% of all clicks were missing from the counts. With 8 seconds it is about 0.5%, and every count comes out 8 seconds later. Another 4 seconds would leave about a third of that, so a wait never catches every click. That is one reason why the totals are recounted later.`,
+          example: countedInWindows({ wait: 8 }),
+        },
+      },
+      {
+        title: "Late, or just behind?",
+        body: `In the evening the clicks double to 1,200 a second. The counter reads 8 partitions, each at about 100 clicks a second.`,
+        design: countedInWindows({ rate: 1200, wait: 8 }),
+        task: {
+          instruction:
+            "Press play and watch how long after its window each count comes out. Then give the stream more **Partitions** and the counter as many **Cores**, until counts come out about 8 seconds after their window again.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "clients", field: "requestsPerSecond", atLeast: 1200 },
+              { kind: "setting", type: "worker", field: "waitForLateSeconds", atLeast: 7 },
+              { kind: "setting", type: "stream", field: "partitions", atLeast: 13 },
+              { kind: "runFor", seconds: 30 },
+              { kind: "nodeMetric", type: "stream", metric: "completedPerSecond", above: 1000 },
+              { kind: "nodeMetric", type: "stream", metric: "oldestJobAgeMs", below: 1000 },
+              { kind: "nodeMetric", type: "worker", metric: "resultDelayMs", below: 10_000 },
+            ],
+          },
+          feedback: `A counter that is behind does not drop more clicks: they were in the stream in time, so their window stays open until they are read. Every count just comes out later and later. Waiting longer would only add to that. Late events call for a wait, and a backlog calls for more reading.`,
+          example: countedInWindows({ rate: 1200, wait: 8, partitions: 16, cores: 16 }),
         },
       },
     ],
