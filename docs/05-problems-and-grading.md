@@ -174,6 +174,7 @@ The case-study lesson puts them back together in the order an interview would.
 | 38 | Everyone wants one product | 5 | NoSQL, hot keys, caching, quorums |
 | 39 | Search during the import | 5 | search, indexing lag, sharding |
 | 40 | Ten years of orders | 5 | backfills, background work, load leveling, data engineering |
+| 41 | Month-end reports | 5 | OLAP, replication, isolation, data engineering |
 
 Most problems start from a working design with a flaw to fix. Problems 6 and 25 are built from scratch: problem 6 starts
 with only the users and a database, so it cannot run until the learner builds the rest. Components a problem sets (its

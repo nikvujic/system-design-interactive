@@ -2,7 +2,7 @@ import { checkDesign } from "@sdi/engine";
 import { parseDesign, ruleViolations, type Scenario, type Target } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
 import { conditionMet } from "../lessons/conditions";
-import { historyLoad } from "../lessons/designs";
+import { historyLoad, shopWithReports } from "../lessons/designs";
 import { PROBLEMS } from "./index";
 
 /** Answers that look right but leave out part of what each problem asks for must not pass. */
@@ -264,5 +264,30 @@ describe("found-40-ten-years-of-orders", () => {
       [1, 8],
     ] as const)
       expect(accepted(loaders, cores), `${loaders} × ${cores}`).toBe(false);
+  });
+});
+
+describe("found-41-month-end-reports", () => {
+  const problem = PROBLEMS.find((p) => p.id === "found-41-month-end-reports")!;
+  const passes = (options: Parameters<typeof shopWithReports>[0]): boolean => {
+    const result = parseDesign(shopWithReports(options));
+    if (!result.ok) throw new Error(result.errors.join("\n"));
+    return checkDesign(result.design, {
+      scenarios: [problem.visibleScenario, ...problem.hiddenScenarios],
+      seeds: problem.seeds,
+      targets: problem.targets,
+    }).passed;
+  };
+
+  it.each([
+    ["a bigger database for both", { cores: 8 }],
+    ["read replicas, which take the reports too", { replicas: 2 }],
+    ["a copy too small for the end of the month", { copy: 4 }],
+    ["a small copy that lets reports pile up", { copy: 4, copySettings: { maxConnections: 10_000 } }],
+    ["a copy that orders wait for", { copy: 6, copySettings: { replication: "synchronous" } }],
+    ["the copy given to the shop", { copy: 6, shopReadsCopy: true }],
+    ["a copy beyond the budget", { copy: 8 }],
+  ])("is not passed with %s", (_, options) => {
+    expect(passes(options)).toBe(false);
   });
 });

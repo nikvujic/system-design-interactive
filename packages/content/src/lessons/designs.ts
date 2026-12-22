@@ -1067,3 +1067,45 @@ export const historyLoad = (loaders: number, cores: number, exported = 1000) => 
     ],
   );
 };
+
+/**
+ * A shop and its reports: 1,200 customers' requests a second, and analysts who run `reports` heavy queries a
+ * second and give up after 10 seconds. Both use the shop's database, or with `copy` (its cores) the reports
+ * read a copy of it. `shopReadsCopy` gives the copy to the shop instead, and leaves the reports on the original.
+ */
+export const shopWithReports = ({
+  cores = 4,
+  replicas = 0,
+  copy,
+  copySettings,
+  shopReadsCopy = false,
+  reports = 4,
+}: {
+  cores?: number;
+  replicas?: number;
+  copy?: number;
+  copySettings?: object;
+  shopReadsCopy?: boolean;
+  reports?: number;
+} = {}) => {
+  const lognormal = (medianMs: number, p99Ms: number) => ({ kind: "lognormal" as const, medianMs, p99Ms });
+  const searchTime = lognormal(400, 1500);
+  const copied = copy !== undefined;
+  return design(
+    [
+      { ...clients(1200), id: "customers" },
+      { ...clients(reports), id: "analysts", writeShare: 0, searchShare: 1, timeoutMs: 10_000 },
+      { ...server("shop", 4), queueCapacity: 200, serviceTime: lognormal(1, 4) },
+      { ...server("reports", 2), queueCapacity: 200 },
+      { ...database(cores), readReplicas: replicas, searchTime },
+      ...(copied ? [{ ...database(copy), id: "db-reports", searchTime, ...copySettings }] : []),
+    ],
+    [
+      edge("customers", "shop"),
+      edge("analysts", "reports"),
+      ...(copied ? [edge("db", "db-reports")] : []),
+      edge("shop", copied && shopReadsCopy ? "db-reports" : "db"),
+      edge("reports", copied && !shopReadsCopy ? "db-reports" : "db"),
+    ],
+  );
+};

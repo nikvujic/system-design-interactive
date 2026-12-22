@@ -1,5 +1,5 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
-import { cartStore, design, historyLoad, productSearch, shardedShop } from "./designs";
+import { cartStore, design, historyLoad, productSearch, shardedShop, shopWithReports } from "./designs";
 
 /** Level 6: Data across machines. */
 export const DATA_ACROSS_MACHINES: Lesson[] = [
@@ -1916,7 +1916,7 @@ In an interview, whenever a design writes to a database and also publishes, send
     summary:
       "Why the database that runs an app is a poor place for big reports, how column stores answer them by reading less, and how data gets from one to the other.",
     concepts: ["oltp", "olap", "column-stores", "data-warehouses", "etl"],
-    unlockedComponents: [],
+    unlockedComponents: ["database"],
     startingDesign: design([], []),
     steps: [
       {
@@ -2000,6 +2000,43 @@ The diagram runs both against a normal, row-by-row database, and against a [[col
                 "That keeps reports off the primary, and small teams often start there, but a replica is still a row store, so large scans stay slow.",
             },
           ],
+        },
+      },
+      {
+        title: "Four reports a second",
+        body: `The effect is easy to see. This shop has 1,200 customers' requests a second on a 4-core database, which keeps it about a third busy. Its analysts run just 4 reports a second on the same database, each taking a core for about 400 ms.`,
+        design: shopWithReports(),
+        task: {
+          instruction: "Press play and watch the latency and the database for ten seconds.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "runFor", seconds: 10 },
+              { kind: "metric", metric: "latencyP99Ms", above: 50 },
+            ],
+          },
+          feedback: `The slowest 1% of requests take hundreds of milliseconds and some fail, although each customer's query needs about one. The reports hold the cores, and everything else waits behind them.`,
+        },
+      },
+      {
+        title: "A copy for the reports",
+        body: `The first step many teams take is a copy of the database that only the reports use. Connecting a database to another makes the second a copy of the first, which receives every change shortly after it is saved.`,
+        task: {
+          instruction:
+            "Add a **Database** and connect the shop's database to it. Remove the connection from **reports** to the shop's database and connect **reports** to the copy instead. Then watch for ten seconds.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "connection", from: "database", to: "database" },
+              { kind: "connectionBetween", from: "shop", to: "db", exists: true },
+              { kind: "connectionBetween", from: "reports", to: "db", exists: false },
+              { kind: "runs" },
+              { kind: "runFor", seconds: 10 },
+              { kind: "metric", metric: "latencyP99Ms", below: 20 },
+            ],
+          },
+          feedback: `The customers are fast again with the same reports running. Too many reports now only slow down other reports. A warehouse goes one step further: its column store also makes each report read less.`,
+          example: shopWithReports({ copy: 4 }),
         },
       },
     ],
