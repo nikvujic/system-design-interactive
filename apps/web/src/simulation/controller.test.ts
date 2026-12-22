@@ -84,6 +84,18 @@ describe("recording a run", () => {
     expect(again.last().metrics).toEqual(watched);
   });
 
+  it("does not go back to the start when a run changed just after play is paused and played", () => {
+    const { controller, wait, last } = setup();
+    controller.handle({ type: "load", design: twoServers, seed: 1 });
+    controller.handle({ type: "play" });
+    // Before the first tick, as when the worker was still loading.
+    controller.handle({ type: "setRequestsPerSecond", nodeId: "users", requestsPerSecond: 3000 });
+    wait(2_000, 20);
+    controller.handle({ type: "pause" });
+    controller.handle({ type: "play" });
+    expect(last().metrics.timeSeconds).toBe(2);
+  });
+
   it("leaves out changes that change nothing", () => {
     const run = setup();
     run.controller.handle({ type: "load", design: twoServers, seed: 1 });

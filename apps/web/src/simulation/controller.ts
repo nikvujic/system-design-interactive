@@ -72,7 +72,6 @@ export class SimController {
           break;
         case "play":
           this.requireRun();
-          this.rebuildIfOutdated();
           this.playing = true;
           this.lastTick = this.now();
           break;
@@ -135,12 +134,15 @@ export class SimController {
     this.lastTick = wall;
     // Simulated time is integer microseconds.
     const step = Math.round(gapMs * 1000 * this.speed);
-    if (step > 0) this.advance(this.run, step);
+    if (step > 0) this.advance(step);
     if (wall >= this.nextPost) this.postMetrics();
   }
 
   /** Advances the run, making each change of a recorded run exactly when it was made. */
-  private advance(run: LiveRun, step: number): void {
+  private advance(step: number): void {
+    // Here rather than on play, as a change can still arrive between play and the first step.
+    this.rebuildIfOutdated();
+    const run = this.requireRun();
     const until = run.now + step;
     for (let next = this.script[0]; next && next.at <= until; next = this.script[0]) {
       this.script.shift();

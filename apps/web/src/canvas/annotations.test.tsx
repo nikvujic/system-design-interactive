@@ -12,7 +12,7 @@ afterEach(cleanup);
 const Note = annotationTypes.note;
 const note = (text: string): Annotation => ({ id: "note-1", kind: "note", text, position: { x: 0, y: 0 } });
 
-function show(annotation: Annotation, actions: NodeActions) {
+function show(annotation: Annotation, actions: NodeActions | undefined) {
   const props = {
     id: annotation.id,
     data: { annotation },
@@ -43,6 +43,11 @@ describe("a note on the canvas", () => {
     fireEvent.change(field, { target: { value: "Watch the backlog" } });
     fireEvent.blur(field);
     expect(spy.updateAnnotation).toHaveBeenCalledWith(note("Watch the backlog"));
+  });
+
+  it("can be read but not written where nothing can be edited", () => {
+    render(show(note("Watch the backlog"), undefined));
+    expect((screen.getByRole("textbox", { name: "Note" }) as HTMLTextAreaElement).readOnly).toBe(true);
   });
 
   it("shows the saved text after an undo, without saving the undone text again", () => {

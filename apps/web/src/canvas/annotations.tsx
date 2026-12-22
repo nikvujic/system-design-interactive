@@ -24,6 +24,7 @@ function NoteNode({ data, selected }: Props) {
         aria-label="Note"
         placeholder="Write a note…"
         maxLength={1000}
+        readOnly={!actions}
         {...field}
       />
     </div>
@@ -58,6 +59,7 @@ function BoundaryNode({ data, selected }: Props) {
         className="nodrag annotation-label"
         aria-label="Boundary label"
         maxLength={100}
+        readOnly={!actions}
         {...field}
         onKeyDown={(event) => {
           if (event.key === "Enter") event.currentTarget.blur();
@@ -90,6 +92,7 @@ function SketchNode({ data }: Props) {
             className="nodrag sketch-name node-name"
             aria-label={`${kind.label} name`}
             maxLength={60}
+            readOnly={!actions}
             {...field}
             onKeyDown={(event) => {
               if (event.key === "Enter") event.currentTarget.blur();

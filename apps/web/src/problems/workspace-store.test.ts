@@ -51,6 +51,19 @@ describe("problems of one's own", () => {
     expect(useOwnProblems.getState().problems).toHaveLength(1);
   });
 
+  it("keep the design built so far when the same problem is opened again", () => {
+    workspace().openOwnProblem(own);
+    designs().addNode("cache");
+    workspace().markSolved("mine-1");
+    const built = designs().design;
+    workspace().openSandbox();
+    expect(workspace().forgetsWork(own)).toBe(false);
+    expect(workspace().forgetsWork({ ...own, title: "Better" })).toBe(true);
+    workspace().openOwnProblem(structuredClone(own));
+    expect(designs().design).toEqual(built);
+    expect(workspace().solved).toEqual(["mine-1"]);
+  });
+
   it("leave nothing behind when removed, and removing the open one goes back to the sandbox", () => {
     workspace().openOwnProblem(own);
     workspace().chooseProblem();

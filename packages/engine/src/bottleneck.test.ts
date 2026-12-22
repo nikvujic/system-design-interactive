@@ -220,6 +220,10 @@ describe("findBottleneck", () => {
       nodeId: "db",
     });
     const short = { id: "jobs", oldestJobAgeMs: 0, longestJobWaitMs: 2000 };
+    // A queue that held work a little longer does not hide the index.
+    expect(findBottleneck({ nodes: [busier, short, { ...index, searchLagMs: 1500 }] })).toMatchObject({
+      nodeId: "search",
+    });
     expect(findBottleneck({ nodes: [busy, short] })).toMatchObject({ nodeId: "api", kind: "busy" });
     expect(findBottleneck({ nodes: [nodes[0]!, short] })).toMatchObject({ nodeId: "jobs", kind: "behind" });
   });

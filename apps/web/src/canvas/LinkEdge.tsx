@@ -18,7 +18,7 @@ export function LinkEdge(props: EdgeProps<LinkCanvasEdge>) {
     <>
       <BaseEdge id={props.id} path={path} markerEnd={props.markerEnd} className="link-edge" />
       <ConnectionToolbar id={props.id} x={labelX} y={labelY - 12} selected={props.selected} />
-      {(label || props.selected) && actions && (
+      {(label || (props.selected && actions)) && (
         <EdgeLabelRenderer>
           <input
             className="nodrag nopan link-label"
@@ -27,6 +27,7 @@ export function LinkEdge(props: EdgeProps<LinkCanvasEdge>) {
             placeholder="label"
             maxLength={40}
             size={Math.max(5, field.value.length)}
+            readOnly={!actions}
             {...field}
             onKeyDown={(event) => {
               if (event.key === "Enter") event.currentTarget.blur();

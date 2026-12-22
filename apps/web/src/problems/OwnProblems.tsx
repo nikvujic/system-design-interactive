@@ -1,3 +1,4 @@
+import type { Problem } from "@sdi/schema";
 import { useRef, useState } from "react";
 import { ListGroup } from "../learn/ListGroup";
 import { Icon } from "../ui/Icon";
@@ -15,9 +16,13 @@ export function OwnProblems() {
   const [startsOpen] = useState(problems.length > 0);
   /** The problem whose removal was asked for once; it cannot be undone, so it takes a second click. */
   const [removing, setRemoving] = useState<string>();
+  /** A file with a new version of a problem already worked on, which opens only if the learner agrees. */
+  const [replacement, setReplacement] = useState<Problem>();
+  const { forgetsWork, openOwnProblem } = useWorkspaceStore.getState();
   const open = async (file: File) => {
     const result = readProblemFile(await file.text());
-    if (result.ok) useWorkspaceStore.getState().openOwnProblem(result.problem);
+    if (result.ok && forgetsWork(result.problem)) setReplacement(result.problem);
+    else if (result.ok) openOwnProblem(result.problem);
     else setErrors([`${file.name} could not be opened:`, ...result.errors]);
   };
   return (
@@ -73,11 +78,26 @@ export function OwnProblems() {
           onChange={(event) => {
             const file = event.target.files?.[0];
             setErrors([]);
+            setReplacement(undefined);
             if (file) void open(file);
             // Allow opening the same file again.
             event.target.value = "";
           }}
         />
+        {replacement && (
+          <div role="alert" className="hint">
+            <p>
+              The file has another version of “{replacement.title}”. Opening it replaces the one in the list,
+              with the design you built for it.
+            </p>
+            <button type="button" className="btn" onClick={() => openOwnProblem(replacement)}>
+              Replace and open
+            </button>{" "}
+            <button type="button" className="btn btn-ghost" onClick={() => setReplacement(undefined)}>
+              Keep the old one
+            </button>
+          </div>
+        )}
         {errors.length > 0 && (
           <ul role="alert" className="field-error">
             {errors.slice(0, 6).map((error) => (

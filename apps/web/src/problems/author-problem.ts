@@ -201,8 +201,9 @@ export function provenBy(
 ): { proven: boolean; start: Finding; solution: Finding } {
   const startPassed = start.kind === "checked" && start.result.passed;
   const solved = solution.kind === "checked" && solution.result.passed;
-  // A start that broke the rules or stopped the check is a mistake in the problem, not a challenge.
-  const startOk = !startPassed && (start.kind === "checked" || start.kind === "invalid");
+  // The start sets the rules, so the only one it can break is that requests reach what the problem sets, which
+  // is for the learner to connect. A check that stopped shows nothing.
+  const startOk = !startPassed && start.kind !== "failed";
   return {
     proven: startOk && solved,
     start: {

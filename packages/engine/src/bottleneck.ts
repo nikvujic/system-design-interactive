@@ -105,14 +105,20 @@ export function findBottleneck(run: { nodes: readonly NodeLoad[] }): Bottleneck 
     undefined,
   );
   const behindBy = behind ? waited(behind) : 0;
-  const fellBehind = { nodeId: behind?.id ?? "", kind: "behind" as const, utilization: 0, rejected: 0 };
+  const fellBehind = (nodeId: string) => ({ nodeId, kind: "behind" as const, utilization: 0, rejected: 0 });
+  if (behind && behindBy >= LONG_BEHIND_MS) return fellBehind(behind.id);
   // An index holds nothing back on purpose, as a queue does: with room it is only milliseconds behind.
-  const indexBehind = (behind?.searchLagMs ?? 0) >= BEHIND_MS;
-  if (behindBy >= LONG_BEHIND_MS || indexBehind) return fellBehind;
+  const index = needed
+    .filter((node) => (node.searchLagMs ?? 0) >= BEHIND_MS)
+    .reduce<NodeLoad | undefined>(
+      (worst, node) => (worst && waited(worst) >= waited(node) ? worst : node),
+      undefined,
+    );
+  if (index) return fellBehind(index.id);
   if (busiest && busiest.utilization >= BUSY) {
     const { nodeId, utilization, rejected } = busiest;
     return { nodeId, utilization, rejected, kind: "busy" };
   }
-  if (behindBy >= BEHIND_MS) return fellBehind;
+  if (behind && behindBy >= BEHIND_MS) return fellBehind(behind.id);
   return undefined;
 }

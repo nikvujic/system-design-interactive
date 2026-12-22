@@ -70,8 +70,13 @@ export interface WorkspaceState {
   /** Saves the open design and opens a problem: its draft, or its starting design the first time. */
   openProblem(id: string): void;
   markSolved(id: string): void;
-  /** Adds a problem of the learner's own, or replaces it with a new version, which starts afresh, and opens it. */
+  /**
+   * Adds a problem of the learner's own and opens it. A new version of one replaces it and starts afresh; the
+   * same one again just opens.
+   */
   openOwnProblem(problem: Problem): void;
+  /** Whether opening this problem would replace a version the learner has worked on, losing that work. */
+  forgetsWork(problem: Problem): boolean;
   /** Removes a problem of the learner's own, with its design and progress. */
   removeOwnProblem(id: string): void;
   /** Shows the lesson list. */
@@ -105,6 +110,12 @@ export const WORKSPACE_STORAGE_KEY = "sdi.workspace";
 /** The problem with this id, one of the app's or the learner's own, if there is one. */
 export function findProblem(id: string): Problem | undefined {
   return [...PROBLEMS, ...useOwnProblems.getState().problems].find((problem) => problem.id === id);
+}
+
+/** Whether a problem has the id of one there is, but differs from it. */
+function isNewVersion(problem: Problem): boolean {
+  const known = findProblem(problem.id);
+  return known !== undefined && JSON.stringify(known) !== JSON.stringify(problem);
 }
 
 /** The lesson open in this slot, if it is a lesson's. */
@@ -286,7 +297,18 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         markSolved: (id) => {
           if (!get().solved.includes(id)) set({ solved: [...get().solved, id] });
         },
+        forgetsWork: (problem) => {
+          const { open, drafts, solved } = get();
+          return (
+            isNewVersion(problem) &&
+            (open === problem.id || drafts[problem.id] !== undefined || solved.includes(problem.id))
+          );
+        },
         openOwnProblem: (problem) => {
+          if (findProblem(problem.id) && !isNewVersion(problem)) {
+            get().openProblem(problem.id);
+            return;
+          }
           // Leaving an earlier version first saves its design, which is then forgotten with the rest.
           if (get().open === problem.id) switchTo(SANDBOX, twoServers);
           forgetProblem(problem.id);

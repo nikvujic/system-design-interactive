@@ -117,6 +117,11 @@ describe("provenBy", () => {
     expect(verdict().proven).toBe(true);
   });
 
+  it("accepts a start that is not connected yet, even to a component the problem sets", () => {
+    const start = shop(1);
+    expect(verdict({ starting: { ...start, edges: [] }, keep: ["api-1"] })).toMatchObject({ proven: true });
+  });
+
   it("refuses one that is solved before it starts", () => {
     expect(verdict({ peak: 1 })).toMatchObject({ proven: false, start: { ok: false } });
   });

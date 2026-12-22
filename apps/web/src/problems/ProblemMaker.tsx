@@ -49,6 +49,7 @@ export function ProblemMaker({
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [onClose]);
 
+  const replacesWork = built.ok && useWorkspaceStore.getState().forgetsWork(built.problem);
   const verdict = tested && tested.of === current ? tested.verdict : undefined;
   const test = async (problem: Problem) => {
     const start = startCheck({ ...problem, phaseIndex: 0, phaseCount: 1 }, problem.startingDesign);
@@ -226,12 +227,15 @@ export function ProblemMaker({
               <button
                 type="button"
                 className="btn btn-primary"
+                title={
+                  replacesWork ? "Replaces the earlier version and the design you built for it" : undefined
+                }
                 onClick={() => {
                   onClose();
                   useWorkspaceStore.getState().openOwnProblem(built.problem);
                 }}
               >
-                Add to Problems and open
+                {replacesWork ? "Replace in Problems and open" : "Add to Problems and open"}
               </button>
             </>
           ) : (
