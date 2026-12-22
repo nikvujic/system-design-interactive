@@ -417,3 +417,31 @@ describe("found-34-payments-in-order", () => {
     expect(passes(partitions as number, readers as number)).toBe(false);
   });
 });
+
+describe("found-35-one-slow-server", () => {
+  const problem = PROBLEMS.find((p) => p.id === "found-35-one-slow-server")!;
+  const solution = problem.referenceSolutions[0]!;
+  const passes = (balancer: object) =>
+    checkDesign(
+      {
+        ...solution,
+        nodes: solution.nodes.map((node) =>
+          node.type === "load_balancer" ? { ...node, ejectAfterErrors: 0, ...balancer } : node,
+        ),
+      },
+      {
+        scenarios: [problem.visibleScenario, ...problem.hiddenScenarios],
+        seeds: problem.seeds,
+        targets: problem.targets,
+      },
+    ).passed;
+
+  // Health checks pass a slow server; least connections still sends it some; a high count is reset.
+  it.each([
+    ["faster health checks", { healthCheckIntervalMs: 250, unhealthyAfter: 1 }],
+    ["least connections", { algorithm: "least_connections" }],
+    ["20 errors in a row", { ejectAfterErrors: 20 }],
+  ])("is not passed with %s", (_, balancer) => {
+    expect(passes(balancer)).toBe(false);
+  });
+});

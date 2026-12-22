@@ -249,7 +249,9 @@ has two phases: an internal tool on two idle servers must cost under $100 a mont
 server group of 8-core servers, starting large enough, passes under $2,500. In problem 34, payment events keyed by
 customer go through a stream of 2 partitions read by two 2-core workers; it passes with about 8 partitions and 8
 reader cores under $500, while more partitions without reader cores, more readers without partitions, or more of
-both than the budget allows fail. The
+both than the budget allows fail. In problem 35, one of two servers becomes ten times slower for 40 seconds and
+keeps passing its health checks; outlier detection (out after 1 to 5 errors in a row) passes with a p99 near 12 ms,
+while faster health checks, least connections (p99 near 50 ms) or a count of 20 fail. The
 simulation sends every read to a replica when a
 database has them, so it cannot model read-your-writes routing; problem 12's guide covers that with a
 question.

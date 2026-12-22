@@ -20,7 +20,7 @@ simulation** to see whether the design meets its targets: latency, error rate, a
 - **Regions:** place users and regions on continents, and route users by failover, nearest region or weight.
 - **Lessons:** seventy-four interactive lessons, twenty-seven of them case studies, teach system design step by
   step, with tasks the app detects on the canvas.
-- **Problems:** thirty-four Foundations problems, three of them in three phases and one in two, each checked in the browser
+- **Problems:** thirty-five Foundations problems, three of them in three phases and one in two, each checked in the browser
   against hidden scenarios and several seeds, with a report on what held the design back.
 - **Insight:** charts over time, request traces with a waterfall view, a monthly cost estimate, and a glossary
   whose definitions appear wherever a term is used.

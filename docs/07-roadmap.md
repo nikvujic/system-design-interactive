@@ -58,7 +58,7 @@ what is happening without additional explanation.
 
 **Progress:** the problem format, the content package with its validation tests, problem mode in the editor
 (brief, locks, targets on the tiles, hints), Check solution against the visible and hidden scenarios with
-three seeds, bottleneck detection v1 with a result report, and problems 1 to 34 are built (problem 6 is built
+three seeds, bottleneck detection v1 with a result report, and problems 1 to 35 are built (problem 6 is built
 from scratch). The local check goes
 further than planned: it also runs the hidden scenarios, in the browser. In place of learn cards, the concepts
 are taught by interactive lessons: step-by-step explanations with tasks on the canvas that the app detects,
@@ -118,7 +118,8 @@ steps) can continue here; the larger items of Phase 5 are not started.
   databases, region outages as crashes of every server in a region, and slow-downs ([ADR 0012](adr/0012-slow-downs.md)).
 - Reliability mechanics: retries, circuit breakers, health checks. Server crashes and load balancer health checks
   are built ([ADR 0009](adr/0009-server-crashes-and-health-checks.md)), with a lesson and problem 27, and so is
-  outlier detection, which takes out a server that keeps failing ([ADR 0018](adr/0018-outlier-detection.md)).
+  outlier detection, which takes out a server that keeps failing ([ADR 0018](adr/0018-outlier-detection.md)),
+  practised in problem 35.
 - Traces + waterfall view. A first version is built: sampled request traces in live runs and a waterfall of
   the slowest, a typical or a failed recent request in the charts drawer.
 - First case-study tracks (URL shortener, Rate limiter).
