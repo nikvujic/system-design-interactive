@@ -18,8 +18,6 @@ export class EventStream {
   /** Events each worker is working on now, so it never gets more than it has cores. */
   private readonly inHand: number[] = [];
   private readonly partitionOf = new Map<SimRequest, number>();
-  /** For events without a key: the partition the next one goes to. */
-  private nextKeyless = 0;
   private publishedCount = 0;
   private longestWaitSoFar: Micros = 0;
 
@@ -74,7 +72,8 @@ export class EventStream {
   publish(event: SimRequest): void {
     this.publishedCount++;
     const partitions = this.logs.length;
-    const partition = event.item !== undefined ? event.item % partitions : this.nextKeyless++ % partitions;
+    // Every request carries a data item in a design with a stream, and it is the event's key.
+    const partition = event.item! % partitions;
     this.logs[partition]!.push({ event, since: this.sim.now });
     this.read(partition);
   }

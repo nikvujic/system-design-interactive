@@ -11,6 +11,7 @@
     "test": "turbo run test",
     "lint": "biome check .",
     "format": "biome check --write .",
+    "coverage": "pnpm -r --no-bail exec vitest run --coverage.enabled --coverage.reporter=text-summary --testTimeout=120000",
     "bench": "pnpm --filter @sdi/engine bench",
     "sim": "pnpm --filter @sdi/cli sim"
   },
@@ -24,6 +25,7 @@
   "packageManager": "pnpm@12.21.0",
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
+    "@vitest/coverage-v8": "5.1.1",
     "turbo": "^2.11.13",
     "typescript": "^7.0.2"
   }

@@ -1,4 +1,4 @@
-import type { Node } from "@sdi/schema";
+import { type Node, NodeSchema } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
 import { designCost, formatMonthly, nodeCost, PRICES } from "./cost";
 
@@ -123,5 +123,27 @@ describe("cost", () => {
       "$27.50/month",
       "$127/month",
     ]);
+  });
+});
+
+describe("flat and per-partition prices", () => {
+  // The catalog's price table (docs/03-component-catalog.md §3.9), initial estimates.
+  it.each([
+    [{ id: "lb", type: "load_balancer" }, 20],
+    [{ id: "dns", type: "dns" }, 5],
+    [{ id: "jobs", type: "queue", maxDepth: 100 }, 10],
+    [{ id: "gateway", type: "api_gateway", rateLimitPerSecond: 0, burst: 100, overheadMs: 1 }, 25],
+    [
+      { id: "edge", type: "cdn", edgeRoundTripMs: 15, cacheableShare: 1, capacityItems: 100, ttlSeconds: 60 },
+      20,
+    ],
+    [{ id: "files", type: "object_storage", responseTime: { kind: "constant", ms: 30 } }, 25],
+    [{ id: "events", type: "stream", partitions: 6 }, 90],
+    [{ id: "payments", type: "external_service", responseTime: { kind: "constant", ms: 50 } }, 0],
+    [{ id: "fn", type: "function", serviceTime: { kind: "constant", ms: 20 }, alwaysWarm: 2 }, 22],
+  ])("prices %o at $%i a month", (input, monthly) => {
+    const parsed = NodeSchema.parse(input);
+    expect(nodeCost(parsed).monthly).toBe(monthly);
+    expect(nodeCost(parsed).explanation).not.toBe("");
   });
 });

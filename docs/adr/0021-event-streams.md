@@ -14,8 +14,7 @@ uneven key leaves one partition behind while the others keep up. Those are the l
 - **A `stream` component** with `partitions` (1 to 32, default 4). Servers, server groups and functions publish to
   it as they do to a queue: the event is added and the request is answered at once. Workers read from it.
 - **Keys pick partitions.** An event's key is the data item its request concerns, and its partition is the item
-  modulo the number of partitions, so the clients' popularity skew decides how even the partitions are. Events
-  without a key take the partitions in turn.
+  modulo the number of partitions, so the clients' popularity skew decides how even the partitions are.
 - **One consumer group.** The workers connected to the stream share its partitions: partition `p` belongs to
   worker `p` modulo the number of workers. A partition hands its worker one event at a time, in order, and a
   worker reads at most as many partitions at once as it has cores. Workers beyond the partitions get none.
