@@ -22,6 +22,9 @@ simulation** to see whether the design meets its targets: latency, error rate, a
   step, with tasks the app detects on the canvas.
 - **Problems:** thirty-nine Foundations problems, three of them in three phases and one in two, each checked in the browser
   against hidden scenarios and several seeds, with a report on what held the design back.
+- **Your own problems:** turn Sandbox designs into a problem, prove that it can be solved, and share it as a file.
+- **Sharing:** a link carries a design, or a run with everything that happened in it, for others to replay, edit or
+  embed in a page. Nothing is uploaded.
 - **Insight:** charts over time, request traces with a waterfall view, a monthly cost estimate, and a glossary
   whose definitions appear wherever a term is used.
 
