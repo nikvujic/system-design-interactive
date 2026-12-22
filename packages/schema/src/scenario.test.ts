@@ -236,6 +236,15 @@ describe("zone outages", () => {
     expect(zoneOutageServers(zoned.design, outage)).toEqual(["eu-1"]);
   });
 
+  it("take servers whose zone was not chosen as running in zone a", () => {
+    const unchosen = {
+      ...zoned.design,
+      nodes: zoned.design.nodes.map((n) => (n.id === "eu-1" ? { ...n, zone: "none" as const } : n)),
+    };
+    const outage = { zone: "a" as const, location: "europe" as const, atSeconds: 10, durationSeconds: 10 };
+    expect(zoneOutageServers(unchosen, outage)).toEqual(["eu-1"]);
+  });
+
   it("must end before the scenario does, as other outages", () => {
     const result = parseScenario(
       { name: "Zone", durationSeconds: 30, zoneOutages: [{ zone: "a", atSeconds: 20, durationSeconds: 10 }] },

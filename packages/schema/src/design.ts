@@ -546,7 +546,7 @@ export const ServerNodeSchema = z.object({
       field({
         title: "Zone",
         description:
-          "Which availability zone of its region the server runs in: a separate data center with its own power and network, a millisecond or two from the others. A whole zone can fail at once, so servers spread over zones keep running when one goes. None: not placed in a zone.",
+          "Which availability zone of its region the server runs in: a separate data center with its own power and network, a millisecond or two from the others. A whole zone can fail at once, so servers spread over zones keep running when one goes. None: not chosen, so it runs in zone a, as providers place it by default.",
         choices: { none: "None", a: "Zone a", b: "Zone b", c: "Zone c" },
       }),
     ),

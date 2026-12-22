@@ -45,14 +45,17 @@ export const ZoneOutageSchema = z.object({
 });
 export type ZoneOutage = z.infer<typeof ZoneOutageSchema>;
 
-/** The servers a zone outage crashes: those in its zone whose place, often taken from their load balancer, is its location. */
+/**
+ * The servers a zone outage crashes: those in its zone whose place, often taken from their load balancer, is
+ * its location. A server whose zone was not chosen runs in zone a, where providers put it by default.
+ */
 export function zoneOutageServers(design: Design, outage: ZoneOutage): string[] {
   const places = nodePlaces(design);
   return design.nodes
     .filter(
       (node) =>
         node.type === "server" &&
-        node.zone === outage.zone &&
+        (node.zone === "none" ? "a" : node.zone) === outage.zone &&
         (places.get(node.id) ?? "none") === outage.location,
     )
     .map((node) => node.id);

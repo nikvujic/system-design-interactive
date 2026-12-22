@@ -11,7 +11,9 @@ a learner needs to see is that copies in one zone fail together, and copies spre
 
 ## Decision
 
-- **Servers have a `zone`:** none, a, b or c, default none. It changes nothing in the simulation by itself, so it
+- **Servers have a `zone`:** none, a, b or c, default none. Every server runs in some zone, so none means not
+  chosen, and such a server runs in zone a, as providers place it by default; a zone outage of zone a takes it
+  down too. It changes nothing in the simulation by itself, so it
   can change during a run, and distances between zones are not modeled.
 - **A zone outage crashes every server in the zone.** The inspector of a server in a zone offers Take zone *x*
   down, which crashes each server with the same zone in the same region, using the crashes that already exist

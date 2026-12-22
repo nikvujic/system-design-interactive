@@ -208,7 +208,13 @@ function zoneServers(design: Design, node: Node): string[] {
   if (node.type !== "server" || node.zone === "none") return [];
   const places = nodePlaces(design);
   const place = places.get(node.id) ?? "none";
+  // A server whose zone was not chosen runs in zone a.
   return design.nodes
-    .filter((n) => n.type === "server" && n.zone === node.zone && (places.get(n.id) ?? "none") === place)
+    .filter(
+      (n) =>
+        n.type === "server" &&
+        (n.zone === "none" ? "a" : n.zone) === node.zone &&
+        (places.get(n.id) ?? "none") === place,
+    )
     .map((n) => n.id);
 }

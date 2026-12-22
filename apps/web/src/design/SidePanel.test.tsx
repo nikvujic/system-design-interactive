@@ -34,7 +34,7 @@ describe("SidePanel zone outage", () => {
     return store;
   };
 
-  it("crashes every server in the selected server's zone of its region", () => {
+  it("crashes every server in the selected server's zone of its region, those whose zone was not chosen in zone a", () => {
     const onOutage = vi.fn<(id: string, down: boolean) => void>();
     render(
       <LiveStoreContext value={live()}>
@@ -54,6 +54,7 @@ describe("SidePanel zone outage", () => {
     expect(onOutage.mock.calls).toEqual([
       ["api-1", true],
       ["api-2", true],
+      ["api-4", true],
     ]);
   });
 
@@ -103,7 +104,7 @@ describe("SidePanel zone outage", () => {
     );
     const { rerender } = render(panel(["api-1"]));
     expect(screen.getByRole("button", { name: "Take zone a down" })).toBeDefined();
-    rerender(panel(["api-1", "api-2"]));
+    rerender(panel(["api-1", "api-2", "api-4"]));
     expect(screen.getByRole("button", { name: "Bring zone a back" })).toBeDefined();
   });
 
