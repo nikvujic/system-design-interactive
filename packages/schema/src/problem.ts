@@ -200,6 +200,8 @@ const WORK_SETTINGS: ReadonlySet<string> = new Set([
   "readTime",
   "writeTime",
   "lookupTime",
+  "searchTime",
+  "indexTime",
   "responseTime",
   "edgeRoundTripMs",
   "overheadMs",

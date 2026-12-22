@@ -17,6 +17,7 @@ export interface LessonMetrics {
     utilization?: number;
     hitRate?: number;
     staleReadShare?: number;
+    searchLagMs?: number;
     queueLength?: number;
     oldestJobAgeMs?: number;
     retriesPerSecond?: number;

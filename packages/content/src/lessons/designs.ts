@@ -1,7 +1,7 @@
 /**
  * Designs and chart data the lessons share, so each lesson file reads as its steps.
  */
-import type { NosqlDatabaseNode } from "@sdi/schema";
+import type { NosqlDatabaseNode, SearchIndexNode } from "@sdi/schema";
 import { clients, database, edge, loadBalancer, server } from "../problems/parts";
 
 export const design = (nodes: object[], edges: object[]) => ({ schemaVersion: 2, nodes, edges });
@@ -984,4 +984,48 @@ export const cartStore = (settings: Partial<Omit<NosqlDatabaseNode, "id" | "type
       },
     ],
     [edge("users", "api"), edge("api", "carts")],
+  );
+
+/**
+ * A shop at `rate` requests a second where 30% of the reads search by words. Without `index` the database
+ * answers the searches; with it, a search index the database feeds does.
+ */
+export const productSearch = (
+  index?: Partial<Omit<SearchIndexNode, "id" | "type">>,
+  { rate = 400, writeShare = 0.1 } = {},
+) =>
+  design(
+    [
+      {
+        ...clients(rate),
+        writeShare,
+        searchShare: 0.3,
+        dataItems: 50_000,
+        popularitySkew: 0.8,
+        ...at(0, 0.5),
+      },
+      { ...server("api", 8), queueCapacity: 500, ...at(1, 0.5) },
+      { ...database(4), id: "products", ...at(2, 0) },
+      ...(index
+        ? [
+            {
+              id: "search",
+              type: "search_index" as const,
+              shards: 2,
+              copies: 1,
+              cores: 2,
+              maxConnections: 100,
+              searchTime: { kind: "lognormal" as const, medianMs: 10, p99Ms: 40 },
+              indexTime: { kind: "lognormal" as const, medianMs: 4, p99Ms: 15 },
+              ...index,
+              ...at(3, 1),
+            },
+          ]
+        : []),
+    ],
+    [
+      edge("users", "api"),
+      edge("api", "products"),
+      ...(index ? [edge("api", "search"), edge("products", "search")] : []),
+    ],
   );

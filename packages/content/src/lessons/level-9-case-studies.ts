@@ -12,6 +12,7 @@ import {
   mapTiles,
   messageLog,
   notifications,
+  productSearch,
   rollingDeploy,
   stockEngines,
   suggestions,
@@ -2967,6 +2968,25 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           },
           feedback: `Three indexers are about 80% busy and the queue stays nearly empty, so a post is searchable within a fraction of a second. Search systems watch exactly this, the indexing lag, and alert when it grows, because users notice a missing post long before anyone notices a busy indexer.`,
           example: handedOff(200, 3),
+        },
+      },
+      {
+        title: "One search, every shard",
+        body: `Now the index itself, as one component that the database feeds directly. All posts are in a single shard, so one machine does the whole of every search.`,
+        design: productSearch({ shards: 1 }),
+        task: {
+          instruction:
+            'Press play and look at the latency p99. Then select the search index and set "Shards" to 4.',
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "search_index", field: "shards", atLeast: 4 },
+              { kind: "runFor", seconds: 10 },
+              { kind: "metric", metric: "latencyP99Ms", below: 30 },
+            ],
+          },
+          feedback: `The slowest requests are searches, and their p99 falls from about 60 ms to under 20 ms: four machines each search a quarter of the posts at the same time. It is not four times as fast, because each shard has some work whatever its size and the search waits for the slowest one.`,
+          example: productSearch({ shards: 4 }),
         },
       },
     ],

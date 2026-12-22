@@ -1,5 +1,5 @@
 import { checkDesign } from "@sdi/engine";
-import { parseDesign, type Scenario, type Target } from "@sdi/schema";
+import { parseDesign, ruleViolations, type Scenario, type Target } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
 import { PROBLEMS } from "./index";
 
@@ -168,5 +168,59 @@ describe("found-38-everyone-wants-one-product", () => {
     ["only as many machines as copies", { machines: 3, readConsistency: "one", writeConsistency: "all" }],
   ])("is not passed with %s", (_, settings) => {
     expect(passesWithStore("found-38-everyone-wants-one-product", settings)).toBe(false);
+  });
+});
+
+describe("found-39-search-during-the-import", () => {
+  const problem = PROBLEMS.find((p) => p.id === "found-39-search-during-the-import")!;
+  const spec = {
+    scenarios: [problem.visibleScenario, ...problem.hiddenScenarios],
+    seeds: problem.seeds,
+    targets: problem.targets,
+  };
+  const solution = problem.referenceSolutions[0]!;
+  const passesWithIndex = (settings: object) =>
+    checkDesign(
+      {
+        ...solution,
+        nodes: solution.nodes.map((node) =>
+          node.type === "search_index" ? { ...node, shards: 2, copies: 1, cores: 2, ...settings } : node,
+        ),
+      },
+      spec,
+    ).passed;
+
+  // Copies repeat every change, so only shards or bigger machines keep up with the import.
+  it.each([
+    ["the index as it is added", {}],
+    ["three copies of two shards", { copies: 3 }],
+    ["four shards, too few for the busier import", { shards: 4 }],
+    ["more shards than the budget allows", { shards: 7 }],
+  ])("is not passed with %s", (_, settings) => {
+    expect(passesWithIndex(settings)).toBe(false);
+  });
+
+  it("fixes how long searching and indexing take, on an index the learner adds too", () => {
+    const quick = { kind: "constant", ms: 0.01 };
+    const nodes = solution.nodes.map((node) =>
+      node.type === "search_index" ? { ...node, id: "mine", searchTime: quick, indexTime: quick } : node,
+    );
+    expect(ruleViolations(problem, { ...solution, nodes } as typeof solution)).toEqual([
+      "mine: searchTime, indexTime are set by the problem",
+    ]);
+  });
+
+  it("is not passed by a bigger database or read replicas without an index", () => {
+    const start = problem.startingDesign as Parameters<typeof checkDesign>[0];
+    const passes = (settings: object) =>
+      checkDesign(
+        {
+          ...start,
+          nodes: start.nodes.map((node) => (node.type === "database" ? { ...node, ...settings } : node)),
+        },
+        spec,
+      ).passed;
+    expect(passes({ cores: 16 })).toBe(false);
+    expect(passes({ readReplicas: 3 })).toBe(false);
   });
 });

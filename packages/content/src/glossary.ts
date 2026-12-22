@@ -649,6 +649,16 @@ export const GLOSSARY = {
     definition:
       "For each word, the list of documents that contain it (its postings). A search reads only the lists of its words and combines them, instead of reading every document.",
   },
+  searchIndex: {
+    term: "Search index",
+    definition:
+      "Machines that keep an inverted index of data stored elsewhere, so searches by words are quick and stay off the database. It is a copy: every change must reach it before searches can find it.",
+  },
+  searchLag: {
+    term: "Search lag",
+    definition:
+      "How long a change that is saved in the database stays invisible to searches, until the search index has worked it in. It is also called indexing lag.",
+  },
   consumerGroup: {
     term: "Consumer group",
     definition:
