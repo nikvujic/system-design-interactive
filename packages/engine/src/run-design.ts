@@ -104,13 +104,14 @@ export interface NodeResult {
   jobsWaitingAtEnd?: number;
   oldestJobAgeMs?: number;
   longestJobWaitMs?: number;
-  /** Queues and streams only: the wait their workers' schedules plan for, 0 with workers that are always on. */
-  plannedWaitMs?: number;
+  /** Queues and streams only: how much longer any waited than their workers' schedules plan for. */
+  overdueMs?: number;
   /**
    * Workers on a schedule only: the cores paid for on average after the warm-up, over whole periods from one
-   * due run to a later one.
+   * due run to a later one. `undefined` when the run was too short for one.
    */
   paidCores?: number;
+  scheduled?: true;
   /**
    * Search indexes only: changes the database saved that searches could still miss at the end of the run, and
    * the longest one took to show up in searches after the warm-up, counting those, in milliseconds.
@@ -357,7 +358,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
           jobsWaitingAtEnd: queue.depth,
           oldestJobAgeMs: queue.oldestAge / MICROS_PER_MS,
           longestJobWaitMs: queue.longestWait / MICROS_PER_MS,
-          plannedWaitMs: queue.plannedWait / MICROS_PER_MS,
+          overdueMs: queue.overdue.longest / MICROS_PER_MS,
         };
       }
       const stream = streams.get(node.id);
@@ -370,7 +371,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
           jobsWaitingAtEnd: stream.depth,
           oldestJobAgeMs: stream.oldestAge / MICROS_PER_MS,
           longestJobWaitMs: stream.longestWait / MICROS_PER_MS,
-          plannedWaitMs: stream.plannedWait / MICROS_PER_MS,
+          overdueMs: stream.overdue.longest / MICROS_PER_MS,
         };
       }
       const sharding = shardings.get(node.id);
@@ -488,7 +489,10 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
         ...(node.type === "database" && { lost: stats.lost + (replicas?.lost ?? 0) }),
         ...(node.type === "function" && functionBilling(node.id, stats)),
         ...(windows.has(node.id) && windowResults([windows.get(node.id)!])),
-        ...(schedules.has(node.id) && { paidCores: schedules.get(node.id)!.averagePaidCores }),
+        ...(schedules.has(node.id) && {
+          scheduled: true,
+          paidCores: schedules.get(node.id)!.averagePaidCores,
+        }),
         ...(cache && { hitRate: hitRate(cache.hits, cache.misses) }),
         ...(replication &&
           replicas && {

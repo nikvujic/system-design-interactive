@@ -105,10 +105,10 @@ describe("component cards", () => {
 
   it("does not mark a queue as behind while its jobs wait for the next run", () => {
     const queue = startingNode("queue", "jobs");
-    card(queue, { queueLength: 900, backlogAgeMs: 50_000, plannedWaitMs: 130_000 });
+    card(queue, { queueLength: 900, backlogAgeMs: 50_000, overdueMs: 0 });
     expect(screen.queryByText("Busy")).toBeNull();
     cleanup();
-    card(queue, { queueLength: 900, backlogAgeMs: 50_000, plannedWaitMs: 0 });
+    card(queue, { queueLength: 900, backlogAgeMs: 50_000, overdueMs: 50_000 });
     expect(screen.getByText("Busy")).toBeDefined();
   });
 

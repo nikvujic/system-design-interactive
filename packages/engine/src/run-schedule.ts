@@ -5,6 +5,17 @@ import type { Micros } from "./time";
 /** What a worker that runs on a schedule is doing: nothing, starting its machine, or working. */
 export type RunState = "off" | "starting" | "on";
 
+/** What had been paid for, in core-microseconds, at a moment. */
+interface Reading {
+  at: Micros;
+  paid: number;
+}
+
+/** The cores paid for on average between two readings, or `undefined` without two. */
+function average(from: Reading | undefined, to: Reading | undefined): number | undefined {
+  return from && to && to.at > from.at ? (to.paid - from.paid) / (to.at - from.at) : undefined;
+}
+
 /**
  * The schedule of a worker that is not always on. A run is due every `every`; it takes `startup` to start, then
  * works through everything that had come by then and stops. A run due while the one before is still going is
@@ -18,11 +29,10 @@ export class RunSchedule {
   /** Core-microseconds paid for so far, up to `lastChange`. */
   private paid = 0;
   private lastChange: Micros = 0;
-  /** What had been paid when measuring began, at the first run due since, and at the latest two runs due. */
-  private measuredFrom = { at: 0, paid: 0 };
-  private firstDue: { at: Micros; paid: number } | undefined;
-  private previousDue: { at: Micros; paid: number } | undefined;
-  private latestDue: { at: Micros; paid: number } | undefined;
+  /** What had been paid when the first run since measuring began was due, and at the latest two runs due. */
+  private firstDue: Reading | undefined;
+  private previousDue: Reading | undefined;
+  private latestDue: Reading | undefined;
 
   constructor(
     private readonly sim: Simulation,
@@ -53,6 +63,11 @@ export class RunSchedule {
     return 2 * this.every + this.startup;
   }
 
+  /** Up to when the worker has looked at what came: the moment its latest run began working. */
+  get lookedUpTo(): Micros {
+    return this.worksUpTo;
+  }
+
   /** Whether the current run takes work that came at `since`. */
   takes(since: Micros): boolean {
     return this.current === "on" && since <= this.worksUpTo;
@@ -76,28 +91,21 @@ export class RunSchedule {
 
   /** Leaves everything so far out of `averagePaidCores`, as at the end of a warm-up. */
   startMeasuring(): void {
-    this.settle();
-    this.measuredFrom = { at: this.sim.now, paid: this.paid };
     this.firstDue = undefined;
   }
 
   /**
    * The cores paid for on average since measuring began. It counts whole periods, from one due run to a later
-   * one, so where the measurement happens to end does not change the price; before there is one, all the time.
+   * one, so where the measurement happens to end does not change the price. `undefined` before there is one.
    */
-  get averagePaidCores(): number {
-    return this.average(this.firstDue, this.latestDue);
+  get averagePaidCores(): number | undefined {
+    return average(this.firstDue, this.latestDue);
   }
 
-  /** The cores paid for on average over the latest whole period. */
+  /** The cores paid for on average over the latest whole period, or since the beginning before there is one. */
   get latestPaidCores(): number {
-    return this.average(this.previousDue, this.latestDue);
-  }
-
-  private average(from: { at: Micros; paid: number } | undefined, to: typeof from): number {
-    if (from && to && to.at > from.at) return (to.paid - from.paid) / (to.at - from.at);
-    const elapsed = this.sim.now - this.measuredFrom.at;
-    return elapsed === 0 ? 0 : (this.paidNow - this.measuredFrom.paid) / elapsed;
+    const elapsed = this.sim.now;
+    return average(this.previousDue, this.latestDue) ?? (elapsed === 0 ? 0 : this.paidNow / elapsed);
   }
 
   private change(state: RunState): void {

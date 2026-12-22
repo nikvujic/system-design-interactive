@@ -562,7 +562,7 @@ function CacheNode({ data, id }: Props) {
 function queueHeat(m: LiveNodeMetrics | undefined, maxDepth: number): Heat {
   if (m?.queueLength === undefined) return "idle";
   if (m.queueLength >= maxDepth) return "saturated";
-  return (m.backlogAgeMs ?? 0) - (m.plannedWaitMs ?? 0) > 1000 ? "busy" : "ok";
+  return Math.min(m.backlogAgeMs ?? 0, m.overdueMs ?? Number.POSITIVE_INFINITY) > 1000 ? "busy" : "ok";
 }
 
 /** A compact count, such as 950, 1.2k or 34k. */
@@ -620,7 +620,7 @@ function StreamNode({ data, id }: Props) {
   if (node.type !== "stream") return null;
   const unread = m?.queueLength ?? 0;
   // The wait for the next run of readers on a schedule is planned, so only more than that is falling behind.
-  const behindMs = Math.max(0, (m?.oldestJobAgeMs ?? 0) - (m?.plannedWaitMs ?? 0));
+  const behindMs = m?.overdueMs ?? m?.oldestJobAgeMs ?? 0;
   return (
     <Card
       node={node}
@@ -633,7 +633,7 @@ function StreamNode({ data, id }: Props) {
       <PartitionStrip
         partitions={node.partitions}
         lags={m?.partitionLag}
-        planned={(m?.plannedWaitMs ?? 0) > 0 && behindMs === 0}
+        planned={(m?.oldestJobAgeMs ?? 0) > 1000 && behindMs === 0}
       />
       <Figures
         left={`${perSecond(m?.completedPerSecond)} in`}

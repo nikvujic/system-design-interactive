@@ -53,7 +53,7 @@ export function describeBottleneck(bottleneck: Bottleneck): string {
     case "closes_late":
       return `${bottleneck.nodeId} waits for late events longer than its results may take.`;
     case "starts_rarely":
-      return `${bottleneck.nodeId} runs too rarely: work that comes just after a run began waits for the next one, which is longer than allowed.`;
+      return `${bottleneck.nodeId}'s schedule leaves work waiting too long: what just misses a run waits for the next one, which must start first.`;
   }
 }
 

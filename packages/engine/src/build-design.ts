@@ -889,7 +889,11 @@ export function buildDesign(
             send: (event) => deliver(sourceEdge, event),
           };
           stream.addConsumer(consumer);
-          runOnSchedule(node, consumer, () => stream.pull(consumer));
+          runOnSchedule(node, consumer, () => {
+            stream.pull(consumer);
+            // With nothing to read, the run still finds out that windows have ended.
+            windows.get(node.id)?.closeDue();
+          });
           if (node.windowSeconds > 0) {
             const wait = seconds(node.waitForLateSeconds);
             windows.set(

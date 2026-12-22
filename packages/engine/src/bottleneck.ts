@@ -20,10 +20,10 @@ export interface NodeLoad {
    */
   oldestJobAgeMs?: number;
   longestJobWaitMs?: number;
-  /** The part of that wait a schedule plans for, which is not being behind. */
-  plannedWaitMs?: number;
+  /** How much of that wait is more than its workers' schedules plan for: only this is being behind. */
+  overdueMs?: number;
   /** Set for a worker that runs on a schedule. It is meant to be fully busy while it runs. */
-  paidCores?: number;
+  scheduled?: true;
   /**
    * How far a search index is behind the database that feeds it, in milliseconds: now, or for a finished run
    * the longest it was.
@@ -84,9 +84,7 @@ export function findBottleneck(run: { nodes: readonly NodeLoad[] }): Bottleneck 
   const needed = run.nodes.filter((node) => !node.optional);
   const loads = needed
     // A node with no cores to be busy, such as an API gateway, still counts when it refuses requests.
-    .filter(
-      (node) => (node.utilization !== undefined && node.paidCores === undefined) || (node.rejected ?? 0) > 0,
-    )
+    .filter((node) => (node.utilization !== undefined && !node.scheduled) || (node.rejected ?? 0) > 0)
     .map((node) => ({
       nodeId: node.id,
       utilization: Math.max(node.utilization ?? 0, node.replicas?.utilization ?? 0),
@@ -119,7 +117,7 @@ export function findBottleneck(run: { nodes: readonly NodeLoad[] }): Bottleneck 
   // a queue doing its job, holding work while busy consumers catch up, so it comes after them.
   const waited = (node: NodeLoad) =>
     Math.max(
-      Math.max(node.oldestJobAgeMs ?? 0, node.longestJobWaitMs ?? 0) - (node.plannedWaitMs ?? 0),
+      node.overdueMs ?? Math.max(node.oldestJobAgeMs ?? 0, node.longestJobWaitMs ?? 0),
       node.searchLagMs ?? 0,
     );
   const behind = needed.reduce<NodeLoad | undefined>(

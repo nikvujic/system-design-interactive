@@ -1,4 +1,4 @@
-import type { Design, Scenario, Target, TargetMetric } from "@sdi/schema";
+import type { Design, Scenario, Target, TargetMetric, WorkerNode } from "@sdi/schema";
 import { type Bottleneck, findBottleneck } from "./bottleneck";
 import { runCost } from "./cost";
 import { type RunResult, runScenario } from "./run-design";
@@ -37,7 +37,10 @@ function measure(metric: TargetMetric, run: RunResult, design: Design): number |
     case "errorRate":
       return run.errorRate;
     case "monthlyCost":
-      return runCost(design, run);
+      // A worker on a schedule has no price until a whole period was measured, and must not pass as free.
+      return run.nodes.some((node) => node.scheduled && node.paidCores === undefined)
+        ? undefined
+        : runCost(design, run);
     case "jobWaitMs":
       return run.longestJobWaitMs;
     case "jobErrorRate":
@@ -78,7 +81,7 @@ export function checkDesign(design: Design, spec: CheckSpec): CheckResult {
     if (passed) return { name: scenario.name, passed, targets };
     const worst = runs.reduce((a, b) => (worse(b, a) ? b : a));
     const bottleneck =
-      rareStart(design, targets) ?? wrongWait(design, worst, targets) ?? findBottleneck(worst);
+      lateRuns(design, worst, targets) ?? wrongWait(design, worst, targets) ?? findBottleneck(worst);
     return { name: scenario.name, passed, targets, ...(bottleneck && { bottleneck }) };
   });
   return { passed: scenarios.every((s) => s.passed), scenarios };
@@ -102,7 +105,11 @@ function wrongWait(design: Design, run: RunResult, targets: readonly TargetResul
       (node) =>
         node.type === "worker" && node.windowSeconds > 0 && node.waitForLateSeconds * 1000 >= late.max,
     );
-    return waits && cause(waits.id, "closes_late");
+    if (waits) return cause(waits.id, "closes_late");
+    const rare = design.nodes.find(
+      (node) => node.type === "worker" && node.windowSeconds > 0 && scheduledWaitMs(node) >= late.max,
+    );
+    return rare && cause(rare.id, "starts_rarely");
   }
   if (!missed.has("lateDroppedShare")) return undefined;
   const dropped = (node: RunResult["nodes"][number]) => node.lateDroppedShare ?? 0;
@@ -111,15 +118,34 @@ function wrongWait(design: Design, run: RunResult, targets: readonly TargetResul
 }
 
 /**
- * The worker whose schedule alone makes jobs wait longer than they may, when only targets on that wait (and
- * cost) are missed: a job that comes just after a run began waits for the next one, however fast the worker is.
+ * Why work waited longer than it may, when only targets on that wait (and cost) are missed and the workers that
+ * should have taken it run on a schedule. A schedule that alone makes work wait that long is the cause; if it
+ * would do, its runs take too long, and the queue or stream is behind.
  */
-function rareStart(design: Design, targets: readonly TargetResult[]): Bottleneck | undefined {
+function lateRuns(design: Design, run: RunResult, targets: readonly TargetResult[]): Bottleneck | undefined {
   const missed = targets.filter((target) => !target.met);
   const late = missed.find((target) => target.metric === "jobWaitMs");
   if (!late || missed.some(({ metric }) => !["jobWaitMs", "monthlyCost"].includes(metric))) return undefined;
-  const rare = design.nodes.find((node) => node.type === "worker" && node.runEverySeconds * 1000 >= late.max);
-  return rare && { nodeId: rare.id, kind: "starts_rarely", utilization: 0, rejected: 0 };
+  const waited = (node: RunResult["nodes"][number]) => node.longestJobWaitMs ?? 0;
+  const source = run.nodes.reduce((a, b) => (waited(b) > waited(a) ? b : a));
+  const workers = design.nodes.filter(
+    (node): node is WorkerNode =>
+      node.type === "worker" && design.edges.some((edge) => edge.from === source.id && edge.to === node.id),
+  );
+  const alwaysOn = workers.some((worker) => worker.runEverySeconds === 0);
+  // An always-on worker takes any job of a queue, but in a stream only the events of its own partitions.
+  if (workers.length === 0 || (alwaysOn && source.type === "queue")) return undefined;
+  const rare = workers.find((worker) => scheduledWaitMs(worker) >= late.max);
+  if (rare) return { nodeId: rare.id, kind: "starts_rarely", utilization: 0, rejected: 0 };
+  return alwaysOn ? undefined : { nodeId: source.id, kind: "behind", utilization: 0, rejected: 0 };
+}
+
+/**
+ * How long work that just misses a run waits at least, however fast the worker: until the next run is due, and
+ * never less than a run takes to start. 0 for a worker that is always on.
+ */
+function scheduledWaitMs(worker: WorkerNode): number {
+  return worker.runEverySeconds === 0 ? 0 : Math.max(worker.runEverySeconds, worker.startupSeconds) * 1000;
 }
 
 /** Whether run `a` went worse than run `b`: more errors, or as many and a slower p99. */

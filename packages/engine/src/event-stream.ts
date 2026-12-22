@@ -20,6 +20,7 @@ export class EventStream {
   private readonly partitionOf = new Map<SimRequest, number>();
   private publishedCount = 0;
   private longestWaitSoFar: Micros = 0;
+  private longestOverdue: Micros = 0;
 
   constructor(
     private readonly sim: Simulation,
@@ -64,14 +65,28 @@ export class EventStream {
     return Math.max(this.longestWaitSoFar, this.oldestAge);
   }
 
-  /** The longest an event waits by design: the longest schedule of its workers, 0 when all are always on. */
-  get plannedWait(): Micros {
-    return Math.max(0, ...this.consumers.map(({ schedule }) => schedule?.plannedWait ?? 0));
+  /**
+   * How much longer the oldest unread event has waited than the schedule of its partition's worker plans for, and
+   * the longest that was since the last reset.
+   */
+  get overdue(): { now: Micros; longest: Micros } {
+    let now = 0;
+    this.logs.forEach((log, p) => {
+      const first = log.peek();
+      if (first) now = Math.max(now, this.sim.now - first.since - this.plannedWait(p));
+    });
+    return { now, longest: Math.max(now, this.longestOverdue) };
+  }
+
+  /** How long events of a partition wait by design: 0 when its worker is always on. */
+  private plannedWait(partition: number): Micros {
+    return this.consumers[partition % this.consumers.length]?.schedule?.plannedWait ?? 0;
   }
 
   /** Up to when this worker has read, and finished, everything published to its partitions. */
   readUpTo(consumer: Consumer): Micros {
-    let upTo = this.sim.now;
+    // A worker on a schedule has not looked at anything that came after its latest run began.
+    let upTo = consumer.schedule?.lookedUpTo ?? this.sim.now;
     const workers = this.consumers.length;
     for (let p = this.consumers.indexOf(consumer); p < this.logs.length; p += workers) {
       upTo = Math.min(upTo, this.reading[p] ?? this.logs[p]!.peek()?.since ?? upTo);
@@ -82,6 +97,7 @@ export class EventStream {
   /** Forgets the longest wait so far, as at the end of a warm-up. */
   resetLongestWait(): void {
     this.longestWaitSoFar = 0;
+    this.longestOverdue = 0;
   }
 
   publish(event: SimRequest): void {
@@ -135,7 +151,9 @@ export class EventStream {
     this.reading[partition] = next.since;
     this.inHand[index]!++;
     this.partitionOf.set(next.event, partition);
-    this.longestWaitSoFar = Math.max(this.longestWaitSoFar, this.sim.now - next.since);
+    const waited = this.sim.now - next.since;
+    this.longestWaitSoFar = Math.max(this.longestWaitSoFar, waited);
+    this.longestOverdue = Math.max(this.longestOverdue, waited - (consumer.schedule?.plannedWait ?? 0));
     consumer.send(next.event);
   }
 }

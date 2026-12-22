@@ -170,7 +170,11 @@ function ScenarioRow({ scenario, seeds }: { scenario: ScenarioCheck; seeds: numb
         {scenario.targets.map((target) => (
           <div key={target.metric} className={target.met ? "result-target" : "result-target missed"}>
             <span className="mono">
-              {target.value === undefined ? "no requests" : formatTargetValue(target.metric, target.value)}
+              {target.value === undefined
+                ? target.metric === "monthlyCost"
+                  ? "too short to tell"
+                  : "no requests"
+                : formatTargetValue(target.metric, target.value)}
             </span>
             <span className="caption">
               {TARGET_LABEL[target.metric]} {formatLimit(target)}

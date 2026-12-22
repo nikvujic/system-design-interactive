@@ -123,9 +123,13 @@ export function formatResult({ file, design, scenario, run, seed, wallMs }: Repo
     );
   }
   for (const node of run.nodes) {
-    if (node.paidCores === undefined) continue;
+    if (!node.scheduled) continue;
     lines.push("");
-    lines.push(`Schedule    ${node.id}: paid for ${decimal(node.paidCores, 2)} cores on average`);
+    lines.push(
+      node.paidCores === undefined
+        ? `Schedule    ${node.id}: not in the cost, since the run is shorter than two scheduled starts (see --duration)`
+        : `Schedule    ${node.id}: paid for ${decimal(node.paidCores, 2)} cores on average`,
+    );
   }
   const stale = run.nodes.filter((node) => node.staleReadShare !== undefined);
   if (stale.length > 0) {

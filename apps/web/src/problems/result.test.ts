@@ -69,7 +69,7 @@ describe("describeBottleneck", () => {
   it("says when a schedule leaves work waiting too long", () => {
     expect(
       describeBottleneck({ nodeId: "loader", kind: "starts_rarely", utilization: 0, rejected: 0 }),
-    ).toContain("loader runs too rarely");
+    ).toContain("loader's schedule leaves work waiting");
   });
 
   it("leaves out how busy a node was when it has no cores, such as a gateway refusing over its limit", () => {

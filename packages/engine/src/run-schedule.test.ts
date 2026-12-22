@@ -109,17 +109,6 @@ describe("A worker that runs on a schedule", () => {
     expect(findBottleneck(run(loading(60)))).toBeUndefined();
   });
 
-  it("is named as the cause when a check allows less waiting than its schedule", () => {
-    const result = checkDesign(loading(60), {
-      scenarios: [
-        { name: "Day", durationSeconds: 300, warmupSeconds: 120, events: [], outages: [], zoneOutages: [] },
-      ],
-      seeds: [1],
-      targets: [{ metric: "jobWaitMs", max: 30_000 }],
-    });
-    expect(result.scenarios[0]?.bottleneck).toMatchObject({ nodeId: "loader", kind: "starts_rarely" });
-  });
-
   it("shows in a live run whether it is running, when it starts next, and what it costs", () => {
     const live = new LiveRun(loading(60), { seed: 1 });
     const loader = () => live.metrics(5).nodes.find((node) => node.id === "loader")!;
@@ -134,5 +123,113 @@ describe("A worker that runs on a schedule", () => {
     // The second, up to second 180, had 60 seconds of events.
     expect(loader().paidCores! / ((4 * 25) / 60)).toBeGreaterThan(0.95);
     expect(loader().paidCores! / ((4 * 25) / 60)).toBeLessThan(1.05);
+  });
+});
+
+describe("why a check fails with a worker on a schedule", () => {
+  const minutes = (durationSeconds: number) => ({
+    name: "Day",
+    durationSeconds,
+    warmupSeconds: 120,
+    events: [],
+    outages: [],
+    zoneOutages: [],
+  });
+  const worker = (design: Design, changes: object): Design => ({
+    ...design,
+    nodes: design.nodes.map((node) => (node.type === "worker" ? { ...node, ...changes } : node)),
+  });
+  /** What a check names when jobs may wait this long. */
+  const cause = (design: Design, waitSeconds: number) => {
+    const { bottleneck } = checkDesign(design, {
+      scenarios: [minutes(420)],
+      seeds: [1],
+      targets: [{ metric: "jobWaitMs", max: waitSeconds * 1000 }],
+    }).scenarios[0]!;
+    return bottleneck && { nodeId: bottleneck.nodeId, kind: bottleneck.kind };
+  };
+  const rarely = { nodeId: "loader", kind: "starts_rarely" };
+
+  it("is the schedule when the time between runs is longer than work may wait", () => {
+    expect(cause(loading(60), 30)).toEqual(rarely);
+  });
+
+  it("is the schedule when starting alone takes longer than work may wait, however often it runs", () => {
+    expect(cause(loading(1), 5)).toEqual(rarely);
+  });
+
+  it("is the queue when the schedule would do but each run takes too long", () => {
+    // One core needs 54 seconds for a minute of events and 10 to start, so every other run is left out.
+    const slow = worker(loading(60), { cores: 1, serviceTime: { kind: "constant", ms: 18 } });
+    expect(cause(slow, 65)).toEqual({ nodeId: "events", kind: "behind" });
+  });
+
+  it("is not the schedule of a helper when an always-on worker takes jobs from the same queue", () => {
+    const helped = loading(0);
+    const busy = worker(helped, { cores: 1, serviceTime: { kind: "constant", ms: 21 } });
+    const loader = busy.nodes.find((node) => node.type === "worker")!;
+    const design: Design = {
+      ...busy,
+      nodes: [...busy.nodes, { ...loader, id: "helper", runEverySeconds: 600 } as typeof loader],
+      edges: [...busy.edges, { from: "events", to: "helper" } as (typeof busy.edges)[number]],
+    };
+    expect(cause(design, 2)).toEqual({ nodeId: "loader", kind: "saturated" });
+  });
+
+  it("is the schedule when window counts come out late because of it", () => {
+    const counting = worker(loading(120, { type: "stream", partitions: 4 }), {
+      windowSeconds: 10,
+      waitForLateSeconds: 5,
+    });
+    const { bottleneck } = checkDesign(counting, {
+      scenarios: [minutes(420)],
+      seeds: [1],
+      targets: [{ metric: "resultDelayMs", max: 9000 }],
+    }).scenarios[0]!;
+    expect(bottleneck).toMatchObject(rarely);
+  });
+
+  it("has no cost to compare, and does not pass, without a whole period to measure it over", () => {
+    const [cost] = checkDesign(loading(600), {
+      scenarios: [minutes(420)],
+      seeds: [1],
+      targets: [{ metric: "monthlyCost", max: 1000 }],
+    }).scenarios[0]!.targets;
+    expect(cost).toMatchObject({ value: undefined, met: false });
+  });
+});
+
+describe("a stream with a worker on a schedule", () => {
+  it("shows a partition behind when its own worker is always on, whatever the other's schedule", () => {
+    // The always-on worker has one of two partitions, 25 events a second of 50 ms each: more than it can do.
+    const base = loading(300, { type: "stream", partitions: 2 });
+    const loader = base.nodes.find((node) => node.type === "worker")!;
+    const slow = { ...loader, id: "slow", runEverySeconds: 0, serviceTime: { kind: "constant", ms: 50 } };
+    const design: Design = {
+      ...base,
+      nodes: [...base.nodes, slow as typeof loader],
+      edges: [...base.edges, { from: "events", to: "slow" } as (typeof base.edges)[number]],
+    };
+    // One of its four cores is busy, so the stream is what shows the trouble.
+    expect(findBottleneck(run(design))).toMatchObject({ nodeId: "events", kind: "behind" });
+  });
+
+  it("publishes window counts only while the worker runs", () => {
+    // Traffic stops after 30 seconds, so later runs find nothing; the count of a window still waits for one.
+    const counting = loading(60, { type: "stream", partitions: 4 });
+    const nodes = counting.nodes.map((node) =>
+      node.type === "worker" ? { ...node, windowSeconds: 10 } : node,
+    );
+    const result = runDesign(
+      { ...counting, nodes },
+      {
+        durationSeconds: 400,
+        warmupSeconds: 120,
+        seed: 1,
+        traffic: [{ atSeconds: 30, requestsPerSecond: 0, rampSeconds: 0 }],
+      },
+    );
+    // Runs start working at 190, 250 and so on. The window ending at 200 is the first after one, 50 seconds early.
+    expect(result.resultDelayMs).toBe(50_000);
   });
 });

@@ -82,6 +82,13 @@ describe("sim run", () => {
     expect(stdout).toMatch(/Cost\s+\$1\d\d\/month/);
   });
 
+  it("says when a run is too short to price a worker on a schedule", () => {
+    const { stdout } = cli(["run", "scheduled-batch.json", "--duration", "60"], {
+      "/work/scheduled-batch.json": example("scheduled-batch.json"),
+    });
+    expect(stdout).toMatch(/Schedule\s+loader: not in the cost/);
+  });
+
   it("prices a serverless function at what the run used, as a check does", () => {
     const { stdout } = cli(["run", "examples/serverless-api.json"], {
       "/work/examples/serverless-api.json": example("serverless-api.json"),

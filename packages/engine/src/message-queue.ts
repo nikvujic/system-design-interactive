@@ -150,8 +150,14 @@ export class MessageQueue {
     this.start(consumer, oldest.job);
   }
 
+  /** How much longer the oldest job has waited than its workers' schedules plan for, and the longest that was. */
+  get overdue(): { now: Micros; longest: Micros } {
+    const planned = this.plannedWait;
+    return { now: Math.max(0, this.oldestAge - planned), longest: Math.max(0, this.longestWait - planned) };
+  }
+
   /** The longest a job waits by design: 0 with a worker that is always on, else the shortest of the schedules. */
-  get plannedWait(): Micros {
+  private get plannedWait(): Micros {
     if (this.consumers.length === 0) return 0;
     return Math.min(...this.consumers.map(({ schedule }) => schedule?.plannedWait ?? 0));
   }

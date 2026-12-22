@@ -120,6 +120,7 @@ export interface LiveNodeMetrics {
    * Workers on a schedule only: whether one is running right now, how long until its next run is due, and
    * the cores paid for on average over the latest whole period between two due runs.
    */
+  scheduled?: true;
   running?: RunState;
   nextStartMs?: number;
   paidCores?: number;
@@ -138,8 +139,8 @@ export interface LiveNodeMetrics {
    * `oldestJobAgeMs` is the oldest unread event's age; `completedPerSecond` counts events published.
    */
   partitionLag?: number[];
-  /** Queues and streams only: the wait their workers' schedules plan for, 0 with workers that are always on. */
-  plannedWaitMs?: number;
+  /** Queues and streams only: how much longer than their workers' schedules plan for the oldest has waited, right now. */
+  overdueMs?: number;
   /** Queues only, right now: how long the job next in line has waited for a worker, in milliseconds. */
   backlogAgeMs?: number;
   /** Queues only, right now: failed jobs waiting out the delay before their next try. */
@@ -571,7 +572,7 @@ export class LiveRun {
             oldestJobAgeMs: queue.oldestAge / MICROS_PER_MS,
             backlogAgeMs: queue.backlogAge / MICROS_PER_MS,
             jobsToRetry: queue.waitingToRetry.size,
-            plannedWaitMs: queue.plannedWait / MICROS_PER_MS,
+            overdueMs: queue.overdue.now / MICROS_PER_MS,
           };
         }
         const stream = this.streams.get(node.id);
@@ -585,7 +586,7 @@ export class LiveRun {
             queueLength: stream.depth,
             partitionLag: stream.partitionLags,
             oldestJobAgeMs: stream.oldestAge / MICROS_PER_MS,
-            plannedWaitMs: stream.plannedWait / MICROS_PER_MS,
+            overdueMs: stream.overdue.now / MICROS_PER_MS,
           };
         }
         const sharding = this.shardings.get(node.id);
@@ -742,6 +743,7 @@ export class LiveRun {
             ...(resultDelay !== undefined && { resultDelayMs: resultDelay / MICROS_PER_MS }),
           }),
           ...(schedule && {
+            scheduled: true as const,
             running: schedule.state,
             nextStartMs: schedule.untilNext / MICROS_PER_MS,
             paidCores: schedule.latestPaidCores,

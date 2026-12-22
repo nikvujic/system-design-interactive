@@ -17,11 +17,14 @@ paid for all month, so a design could show neither the saving of a batch nor wha
   due while another is still going is left out.
 - **It is paid for from the start of a run to its end**, startup included, at the price per core of any worker. The
   average is taken over whole periods, from one due run to a later one, so where a measurement ends does not change the
-  price. Before a run its price is unknown and shown as $0 with an explanation, like that of a serverless function.
+  price. A run without a whole period has no cost to compare, so a target on cost is missed. Before a run its price is unknown and shown as $0 with an explanation, like that of a serverless function.
 - **A planned wait is not a bottleneck.** A queue or stream read on a schedule counts as behind only when its work waits
   longer than two periods and a startup, which allows for one run left out after a busy stretch. A scheduled worker is
   never named for being busy, since a run is meant to use the cores it pays for. A check that fails because the period
-  alone is longer than the allowed wait names the worker instead (`starts_rarely`).
+  or the startup alone is longer than the allowed wait names the worker instead (`starts_rarely`). When the schedule
+  would do and work still waits too long, the runs take too long, and the queue or stream is named.
+- **Counts in windows come out during runs.** A worker that is off has not read what came since its last run, so a
+  window that ended meanwhile is published by the next one.
 - **Problems fix the startup time**, as they fix how long work takes. The schedule is the design's choice. Changing it
   starts the simulation over; cores and job time can change while it runs.
 
