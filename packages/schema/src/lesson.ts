@@ -11,8 +11,8 @@ const Bounds = { above: z.number().optional(), below: z.number().optional() };
  * latest live metrics of the practice run. Every kind is data, so lessons stay content.
  */
 export type Condition =
-  /** At least `min` nodes of a kind (default 1). */
-  | { kind: "node"; type: Node["type"]; min?: number }
+  /** At least `min` nodes of a kind (default 1), and at most `max`. */
+  | { kind: "node"; type: Node["type"]; min?: number; max?: number }
   /**
    * A connection from a node of one kind to a node of another; with `every`, from every node of that kind,
    * and with `nodes`, from each of these, such as two of a problem's three groups of users.
@@ -70,7 +70,12 @@ export type Condition =
 
 export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
   z.discriminatedUnion("kind", [
-    z.object({ kind: z.literal("node"), type: NodeType, min: z.number().int().positive().optional() }),
+    z.object({
+      kind: z.literal("node"),
+      type: NodeType,
+      min: z.number().int().positive().optional(),
+      max: z.number().int().positive().optional(),
+    }),
     z.object({
       kind: z.literal("connection"),
       from: NodeType,

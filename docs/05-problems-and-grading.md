@@ -328,7 +328,7 @@ Done conditions are data, combined with `all`:
 
 | Condition | Holds when |
 |---|---|
-| `node` | the design has at least `min` nodes of a kind |
+| `node` | the design has at least `min` (default 1) and at most `max` nodes of a kind |
 | `connection` | a node of one kind connects to a node of another; with `every`, every node of that kind does |
 | `setting` | some node of a kind has a setting equal to a value, or at least or at most a number |
 | `runs` | the design passes every rule, so it can run |

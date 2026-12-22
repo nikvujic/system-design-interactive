@@ -1,6 +1,7 @@
 import { checkDesign } from "@sdi/engine";
 import { parseDesign, ruleViolations, type Scenario, type Target } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
+import { conditionMet } from "../lessons/conditions";
 import { historyLoad } from "../lessons/designs";
 import { PROBLEMS } from "./index";
 
@@ -245,5 +246,23 @@ describe("found-40-ten-years-of-orders", () => {
     ["one big loader instead of four", 1, 32],
   ])("is not passed with %s", (_, loaders, cores) => {
     expect(passes(loaders, cores)).toBe(false);
+  });
+
+  it("does not call the guide's last step done with loader cores that would fail the check", () => {
+    const { done } = problem.guide.at(-1)!.task!;
+    const conditions = done.kind === "all" ? done.conditions : [done];
+    const design = conditions.filter((c) => c.kind === "node" || c.kind === "setting");
+    const accepted = (loaders: number, cores: number) => {
+      const result = parseDesign(historyLoad(loaders, cores));
+      return result.ok && design.every((c) => conditionMet(c, result.design, undefined));
+    };
+    expect(accepted(1, 4)).toBe(true);
+    for (const [loaders, cores] of [
+      [1, 1],
+      [1, 2],
+      [4, 2],
+      [1, 8],
+    ] as const)
+      expect(accepted(loaders, cores), `${loaders} × ${cores}`).toBe(false);
   });
 });

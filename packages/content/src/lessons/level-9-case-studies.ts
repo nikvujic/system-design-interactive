@@ -4765,6 +4765,7 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
             kind: "all",
             conditions: [
               { kind: "setting", type: "clients", field: "requestsPerSecond", atLeast: 500 },
+              { kind: "setting", type: "stream", field: "partitions", atLeast: 5 },
               { kind: "runFor", seconds: 10 },
               { kind: "nodeMetric", type: "stream", metric: "oldestJobAgeMs", below: 1000 },
               { kind: "nodeMetric", type: "stream", metric: "completedPerSecond", above: 400 },

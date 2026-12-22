@@ -2184,6 +2184,7 @@ Here a job loads old orders into the database that also runs the shop. The expor
           done: {
             kind: "all",
             conditions: [
+              { kind: "node", type: "worker", max: 1 },
               { kind: "setting", type: "worker", field: "cores", atMost: 6 },
               { kind: "runFor", seconds: 10 },
               { kind: "metric", metric: "latencyP99Ms", below: 35 },

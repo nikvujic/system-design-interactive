@@ -73,6 +73,8 @@ describe("conditionMet", () => {
     expect(conditionMet({ kind: "node", type: "server", min: 2 }, balanced, undefined)).toBe(true);
     expect(conditionMet({ kind: "node", type: "server", min: 3 }, balanced, undefined)).toBe(false);
     expect(conditionMet({ kind: "node", type: "cache" }, balanced, undefined)).toBe(false);
+    expect(conditionMet({ kind: "node", type: "server", max: 2 }, balanced, undefined)).toBe(true);
+    expect(conditionMet({ kind: "node", type: "server", max: 1 }, balanced, undefined)).toBe(false);
   });
 
   it("finds connections between kinds", () => {

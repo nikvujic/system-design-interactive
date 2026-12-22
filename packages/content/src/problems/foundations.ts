@@ -4921,9 +4921,10 @@ The same applies to any [[backfill]]. Give it a limit you can change while it ru
           done: {
             kind: "all",
             conditions: [
-              { kind: "setting", type: "worker", field: "cores", atMost: 6 },
+              { kind: "node", type: "worker", max: 1 },
+              { kind: "setting", type: "worker", field: "cores", atLeast: 3, atMost: 6 },
               { kind: "runFor", seconds: 10 },
-              { kind: "metric", metric: "latencyP99Ms", below: 35 },
+              { kind: "metric", metric: "latencyP99Ms", below: 30 },
               { kind: "metric", metric: "errorRate", below: 0.01 },
             ],
           },

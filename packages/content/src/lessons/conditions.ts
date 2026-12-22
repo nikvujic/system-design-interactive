@@ -49,8 +49,10 @@ export function conditionMet(
   metrics: LessonMetrics | undefined,
 ): boolean {
   switch (condition.kind) {
-    case "node":
-      return design.nodes.filter((node) => node.type === condition.type).length >= (condition.min ?? 1);
+    case "node": {
+      const count = design.nodes.filter((node) => node.type === condition.type).length;
+      return count >= (condition.min ?? 1) && count <= (condition.max ?? Number.POSITIVE_INFINITY);
+    }
     case "connection": {
       const type = (id: string) => design.nodes.find((node) => node.id === id)?.type;
       const connects = (id: string) =>
