@@ -75,4 +75,12 @@ describe("own targets in the design overview", () => {
     fireEvent.click(screen.getByRole("button", { name: "undo" }));
     expect(latency().value).toBe("");
   });
+
+  it("empties a field whose value sets no target", () => {
+    render(<Harness start={[{ metric: "latencyP99Ms", max: 200 }]} onCheck={() => {}} />);
+    fireEvent.change(latency(), { target: { value: "-5" } });
+    fireEvent.blur(latency());
+    expect(latency().value).toBe("");
+    expect(screen.getByRole("button", { name: /check against targets/i })).toHaveProperty("disabled", true);
+  });
 });

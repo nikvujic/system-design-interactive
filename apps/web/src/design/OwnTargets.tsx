@@ -40,11 +40,16 @@ export function OwnTargets({
   const apply = () => {
     // Targets the editor does not show, such as a job wait in an imported file, are kept as they are.
     const next: Target[] = targets.filter((t) => !FIELDS.some((f) => f.metric === t.metric));
+    const rejected: Record<string, string> = {};
     for (const field of FIELDS) {
       const value = Number(text[field.metric]);
-      if (text[field.metric]?.trim() && Number.isFinite(value) && value > 0)
+      if (!text[field.metric]?.trim()) continue;
+      if (Number.isFinite(value) && value > 0)
         next.push({ metric: field.metric, max: value * field.toTarget });
+      else rejected[field.metric] = "";
     }
+    // A value that sets no target, such as 0, leaves the field empty, so a field never shows a target that is not set.
+    if (Object.keys(rejected).length > 0) setText({ ...text, ...rejected });
     written.current = JSON.stringify(next);
     onChange(next);
   };
