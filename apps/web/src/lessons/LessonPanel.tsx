@@ -3,8 +3,10 @@ import type { Design, Lesson, Widget } from "@sdi/schema";
 import { useState } from "react";
 import type { NodeKind } from "../design/design-store";
 import { ComponentList, PriceNote } from "../design/Palette";
-import { searchLessons } from "../learn/lesson-search";
+import { ListGroup } from "../learn/ListGroup";
+import { searchLessons, searchProblems } from "../learn/lesson-search";
 import { nextLesson } from "../learn/next-lesson";
+import { OtherMatches } from "../learn/OtherMatches";
 import { useWorkspaceStore } from "../problems/workspace-store";
 import { Icon } from "../ui/Icon";
 import { RichText } from "../ui/RichText";
@@ -13,27 +15,25 @@ import { FigureChart } from "./FigureChart";
 import { QuestionCard } from "./QuestionCard";
 import type { CurrentStep } from "./use-lesson-step";
 
-/** How many of a level's lessons are finished, as "2 of 4". */
-function levelProgress(level: number, finished: readonly string[]): string {
-  const lessons = LESSONS.filter((lesson) => lesson.level === level);
-  return `${lessons.filter((lesson) => finished.includes(lesson.id)).length} of ${lessons.length}`;
-}
-
 const conceptList = (lesson: Lesson) => lesson.concepts.map((c) => c.replaceAll("-", " ")).join(" · ");
+
+/** The levels that have lessons, in order. */
+const LEVELS = [...new Set(LESSONS.map((lesson) => lesson.level))];
 
 /**
  * Every lesson in order, grouped by level, with which ones are finished and how far a started one
- * got; choosing one opens it where it was left. A lesson's number marks it finished, or not, by hand.
- * A search box narrows the list.
+ * got; choosing one opens it where it was left. The level the learner is on starts open and the others
+ * folded. A search lists the matching lessons instead, best match first, then the problems on the same topic.
  */
 export function LessonList() {
   const finished = useWorkspaceStore((state) => state.finished);
   const progress = useWorkspaceStore((state) => state.progress);
-  const { openLesson, toggleFinished } = useWorkspaceStore.getState();
   const [query, setQuery] = useState("");
+  const searching = query.trim() !== "";
   const shown = searchLessons(LESSONS, query);
   const lastLesson = useWorkspaceStore((state) => state.lastLesson);
   const next = nextLesson(LESSONS, finished, progress, lastLesson);
+  const [currentLevel] = useState((next ?? LESSONS[0])?.level);
   return (
     <aside className="side side-left" aria-label="Lessons">
       <div className="panel-head">
@@ -54,8 +54,12 @@ export function LessonList() {
         />
       </div>
       <div className="side-scroll">
-        {next && query === "" && (
-          <button type="button" className="btn lesson-continue" onClick={() => openLesson(next.id)}>
+        {next && !searching && (
+          <button
+            type="button"
+            className="btn lesson-continue"
+            onClick={() => useWorkspaceStore.getState().openLesson(next.id)}
+          >
             <Icon name="play" small />
             <span>
               Continue with {LESSONS.indexOf(next) + 1}. {next.title}
@@ -63,51 +67,74 @@ export function LessonList() {
           </button>
         )}
         {shown.length === 0 && <p className="hint lesson-search-empty">No lesson matches “{query}”.</p>}
-        <ol className="problem-list">
-          {shown.map((lesson, i) => {
-            const done = finished.includes(lesson.id);
-            const started = progress[lesson.id];
-            const firstOfLevel = shown[i - 1]?.level !== lesson.level;
-            const number = LESSONS.indexOf(lesson) + 1;
+        {searching ? (
+          <>
+            <ol className="problem-list">
+              {shown.map(({ item, step }) => (
+                <LessonRow key={item.id} lesson={item} foundInStep={step} />
+              ))}
+            </ol>
+            <OtherMatches
+              heading="Problems that match"
+              icon="play"
+              matches={searchProblems(PROBLEMS, query)}
+              onOpen={useWorkspaceStore.getState().openProblem}
+            />
+          </>
+        ) : (
+          LEVELS.map((level) => {
+            const lessons = LESSONS.filter((lesson) => lesson.level === level);
             return (
-              <li key={lesson.id}>
-                {firstOfLevel && (
-                  <h3 className="caption lesson-level">
-                    <span>
-                      Level {lesson.level} · {LESSON_LEVELS[lesson.level]}
-                    </span>
-                    <span className="faint">{levelProgress(lesson.level, finished)}</span>
-                  </h3>
-                )}
-                <div className="lesson-row">
-                  <button
-                    type="button"
-                    className={done ? "problem-number done" : "problem-number"}
-                    aria-pressed={done}
-                    aria-label={`Lesson ${number} finished`}
-                    title={done ? "Finished; click to mark it not finished" : "Click to mark it finished"}
-                    onClick={() => toggleFinished(lesson.id)}
-                  >
-                    {done ? <Icon name="check" small /> : number}
-                  </button>
-                  <button type="button" className="problem-item" onClick={() => openLesson(lesson.id)}>
-                    <span className="pal-name" style={{ display: "block" }}>
-                      {lesson.title}
-                    </span>
-                    <span className="pal-desc">
-                      {!done && started && started.step > 0
-                        ? `Step ${started.step + 1} of ${lesson.steps.length} · `
-                        : ""}
-                      {conceptList(lesson)}
-                    </span>
-                  </button>
-                </div>
-              </li>
+              <ListGroup
+                key={level}
+                id={`lessons-level-${level}`}
+                title={`Level ${level} · ${LESSON_LEVELS[level]}`}
+                done={lessons.filter((lesson) => finished.includes(lesson.id)).length}
+                of={lessons.length}
+                startsOpen={level === currentLevel}
+              >
+                {lessons.map((lesson) => (
+                  <LessonRow key={lesson.id} lesson={lesson} />
+                ))}
+              </ListGroup>
             );
-          })}
-        </ol>
+          })
+        )}
       </div>
     </aside>
+  );
+}
+
+/** One lesson in the list. Its number marks it finished, or not, by hand; the rest opens it. */
+function LessonRow({ lesson, foundInStep }: { lesson: Lesson; foundInStep?: string }) {
+  const done = useWorkspaceStore((state) => state.finished.includes(lesson.id));
+  const started = useWorkspaceStore((state) => state.progress[lesson.id]);
+  const { openLesson, toggleFinished } = useWorkspaceStore.getState();
+  const number = LESSONS.indexOf(lesson) + 1;
+  return (
+    <li className="lesson-row">
+      <button
+        type="button"
+        className={done ? "problem-number done" : "problem-number"}
+        aria-pressed={done}
+        aria-label={`Lesson ${number} finished`}
+        title={done ? "Finished; click to mark it not finished" : "Click to mark it finished"}
+        onClick={() => toggleFinished(lesson.id)}
+      >
+        {done ? <Icon name="check" small /> : number}
+      </button>
+      <button type="button" className="problem-item" onClick={() => openLesson(lesson.id)}>
+        <span className="pal-name" style={{ display: "block" }}>
+          {lesson.title}
+        </span>
+        <span className="pal-desc">
+          {!done && started && started.step > 0
+            ? `Step ${started.step + 1} of ${lesson.steps.length} · `
+            : ""}
+          {foundInStep ? `Mentioned in the step “${foundInStep}”` : conceptList(lesson)}
+        </span>
+      </button>
+    </li>
   );
 }
 

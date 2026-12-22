@@ -1,9 +1,12 @@
-import { PROBLEMS } from "@sdi/content";
-import { type PhasedProblem, phaseTitle } from "@sdi/schema";
+import { LESSONS, PROBLEMS } from "@sdi/content";
+import { type PhasedProblem, type Problem, phaseTitle } from "@sdi/schema";
 import { useState } from "react";
 import type { NodeKind } from "../design/design-store";
 import { ComponentList, PriceNote } from "../design/Palette";
-import { searchProblems } from "../learn/lesson-search";
+import { ListGroup } from "../learn/ListGroup";
+import { searchLessons, searchProblems } from "../learn/lesson-search";
+import { nextProblem } from "../learn/next-problem";
+import { OtherMatches } from "../learn/OtherMatches";
 import { Icon } from "../ui/Icon";
 import { useLayoutStore } from "../ui/layout-store";
 import { RichText } from "../ui/RichText";
@@ -11,14 +14,26 @@ import { HelpfulLessons } from "./HelpfulLessons";
 import { checkDescription, formatLimit, TARGET_LABEL } from "./targets";
 import { useWorkspaceStore } from "./workspace-store";
 
-/** Every problem in order, with which ones are solved; choosing one opens it. */
+/** The groups of the problem list, by difficulty out of 10. */
+const GROUPS = [
+  { id: "problems-easier", title: "Easier · difficulty 1 to 3", from: 1, to: 3 },
+  { id: "problems-medium", title: "Medium · difficulty 4 and 5", from: 4, to: 5 },
+  { id: "problems-harder", title: "Harder · difficulty 6 and up", from: 6, to: 10 },
+];
+
+/**
+ * Every problem, grouped by difficulty, with which ones are solved; choosing one opens it. The suggested
+ * problem's group starts open and the others folded. A search lists the matching problems instead, best
+ * match first, then the lessons on the same topic.
+ */
 export function ProblemList() {
   const solved = useWorkspaceStore((state) => state.solved);
-  const openProblem = useWorkspaceStore((state) => state.openProblem);
-  const phases = useWorkspaceStore((state) => state.phases);
-  const phaseOf = (id: string) => phases[id] ?? 0;
+  const finished = useWorkspaceStore((state) => state.finished);
   const [query, setQuery] = useState("");
+  const searching = query.trim() !== "";
   const shown = searchProblems(PROBLEMS, query);
+  const next = nextProblem(PROBLEMS, solved, finished);
+  const [currentDifficulty] = useState(next?.problem.difficulty ?? 1);
   return (
     <aside className="side side-left" aria-label="Problems">
       <div className="panel-head">
@@ -39,34 +54,86 @@ export function ProblemList() {
         />
       </div>
       <div className="side-scroll">
+        {next && !searching && (
+          <button
+            type="button"
+            className="btn lesson-continue"
+            title={
+              next.prepared ? "You finished the lessons that help with it" : "The easiest one not solved yet"
+            }
+            onClick={() => useWorkspaceStore.getState().openProblem(next.problem.id)}
+          >
+            <Icon name="play" small />
+            <span>
+              Try next: {PROBLEMS.indexOf(next.problem) + 1}. {next.problem.title}
+            </span>
+          </button>
+        )}
         {shown.length === 0 && <p className="hint lesson-search-empty">No problem matches “{query}”.</p>}
-        <ol className="problem-list">
-          {shown.map((problem) => {
-            const done = solved.includes(problem.id);
+        {searching ? (
+          <>
+            <ol className="problem-list">
+              {shown.map(({ item }) => (
+                <ProblemRow key={item.id} problem={item} />
+              ))}
+            </ol>
+            <OtherMatches
+              heading="Lessons that match"
+              icon="book"
+              matches={searchLessons(LESSONS, query)}
+              onOpen={useWorkspaceStore.getState().openLesson}
+            />
+          </>
+        ) : (
+          GROUPS.map(({ id, title, from, to }) => {
+            const problems = PROBLEMS.filter(({ difficulty }) => difficulty >= from && difficulty <= to);
             return (
-              <li key={problem.id}>
-                <button type="button" className="problem-item" onClick={() => openProblem(problem.id)}>
-                  <span className={done ? "problem-number done" : "problem-number"}>
-                    {done ? <Icon name="check" small /> : PROBLEMS.indexOf(problem) + 1}
-                  </span>
-                  <span>
-                    <span className="pal-name" style={{ display: "block" }}>
-                      {problem.title}
-                    </span>
-                    <span className="pal-desc">
-                      Difficulty {problem.difficulty} of 10 ·{" "}
-                      {problem.phases.length > 0 &&
-                        `${problem.phases.length + 1} phases${phaseOf(problem.id) > 0 ? `, on phase ${phaseOf(problem.id) + 1}` : ""} · `}
-                      {problem.concepts.map((c) => c.replaceAll("-", " ")).join(" · ")}
-                    </span>
-                  </span>
-                </button>
-              </li>
+              <ListGroup
+                key={id}
+                id={id}
+                title={title}
+                done={problems.filter((problem) => solved.includes(problem.id)).length}
+                of={problems.length}
+                startsOpen={currentDifficulty >= from && currentDifficulty <= to}
+              >
+                {problems.map((problem) => (
+                  <ProblemRow key={problem.id} problem={problem} />
+                ))}
+              </ListGroup>
             );
-          })}
-        </ol>
+          })
+        )}
       </div>
     </aside>
+  );
+}
+
+function ProblemRow({ problem }: { problem: Problem }) {
+  const done = useWorkspaceStore((state) => state.solved.includes(problem.id));
+  const phase = useWorkspaceStore((state) => state.phases[problem.id] ?? 0);
+  return (
+    <li>
+      <button
+        type="button"
+        className="problem-item"
+        onClick={() => useWorkspaceStore.getState().openProblem(problem.id)}
+      >
+        <span className={done ? "problem-number done" : "problem-number"}>
+          {done ? <Icon name="check" small /> : PROBLEMS.indexOf(problem) + 1}
+        </span>
+        <span>
+          <span className="pal-name" style={{ display: "block" }}>
+            {problem.title}
+          </span>
+          <span className="pal-desc">
+            Difficulty {problem.difficulty} of 10 ·{" "}
+            {problem.phases.length > 0 &&
+              `${problem.phases.length + 1} phases${phase > 0 ? `, on phase ${phase + 1}` : ""} · `}
+            {problem.concepts.map((c) => c.replaceAll("-", " ")).join(" · ")}
+          </span>
+        </span>
+      </button>
+    </li>
   );
 }
 

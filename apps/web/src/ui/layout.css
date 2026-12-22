@@ -734,6 +734,10 @@
   cursor: pointer;
 }
 
+.problem-item .pal-desc {
+  display: block;
+}
+
 .problem-item:hover {
   background: var(--bg-hover);
 }
@@ -1249,10 +1253,6 @@ button.problem-number:hover {
   fill: var(--text-muted);
 }
 
-.lesson-level {
-  margin: var(--space-3) 6px var(--space-1);
-}
-
 /* A step's question: options as full-width buttons, each followed by its explanation once chosen. */
 .question-options {
   list-style: none;
@@ -1678,14 +1678,49 @@ button.problem-number:hover {
   color: var(--text-muted);
 }
 
-.lesson-level {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
+/* A group of the lesson or problem list, folded by its heading. */
+.list-group {
+  border-bottom: 1px solid var(--line);
 }
 
-.lesson-level > .faint {
+.list-group > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 10px var(--space-3);
+  cursor: pointer;
+  list-style: none;
+}
+
+.list-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.list-group > summary::before {
+  content: "";
   flex: none;
+  width: 6px;
+  height: 6px;
+  border: solid var(--text-muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+
+.list-group[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.list-group > summary:hover {
+  background: var(--bg-hover);
+}
+
+.list-group > summary > h3 {
+  flex: 1;
+  margin: 0;
+}
+
+.list-group > .problem-list {
+  padding-top: 0;
 }
 
 .lesson-no-canvas {
@@ -1785,7 +1820,7 @@ button.problem-number:hover {
 .lesson-continue {
   width: calc(100% - 2 * var(--space-3));
   height: auto;
-  margin: var(--space-3) var(--space-3) 0;
+  margin: var(--space-3);
   padding: 8px 10px;
   justify-content: flex-start;
   text-align: left;

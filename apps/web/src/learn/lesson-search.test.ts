@@ -19,7 +19,7 @@ const LESSONS = [
     ["A retried payment needs an [[idempotency|idempotency key]]."],
   ),
 ];
-const ids = (query: string) => searchLessons(LESSONS, query).map((l) => l.id);
+const ids = (query: string) => searchLessons(LESSONS, query).map((match) => match.item.id);
 
 describe("searchLessons", () => {
   it("lists every lesson, in order, for an empty query", () => {
@@ -39,6 +39,19 @@ describe("searchLessons", () => {
   it("needs every word to appear", () => {
     expect(ids("replicas storm")).toEqual([]);
   });
+
+  it("puts a title match first, then a topic, then a mention in a step, with the step named", () => {
+    const lessons = [
+      lesson("mentions", "Backpressure", "Slowing callers.", ["load"], ["Unlike a queue."]),
+      lesson("topic", "Background work", "Jobs that wait in a queue.", ["workers"]),
+      lesson("title", "Queue basics", "Waiting in line.", ["load"]),
+    ];
+    expect(searchLessons(lessons, "queue").map(({ item, found, step }) => [item.id, found, step])).toEqual([
+      ["title", "title", undefined],
+      ["topic", "topic", undefined],
+      ["mentions", "text", "Step"],
+    ]);
+  });
 });
 
 describe("searchProblems", () => {
@@ -46,7 +59,7 @@ describe("searchProblems", () => {
     { title: "Plan for the peak", concepts: ["peak-traffic"], story: "Lunch doubles the orders." },
     { title: "One hot shard", concepts: ["hot-keys"], story: "One product is everywhere." },
   ];
-  const titles = (query: string) => searchProblems(PROBLEMS, query).map((p) => p.title);
+  const titles = (query: string) => searchProblems(PROBLEMS, query).map((match) => match.item.title);
 
   it("matches titles, concepts and stories, and lists every problem for an empty query", () => {
     expect(titles("")).toHaveLength(2);

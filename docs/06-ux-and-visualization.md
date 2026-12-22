@@ -198,8 +198,7 @@ closed, the design is changed, or a lesson or problem is opened. The first lesso
 ## 6.7 Learning layer
 
 - **Lessons** (format in [Problems & grading §5.8](05-problems-and-grading.md)): the mode switch in the top
-  bar has Sandbox, Lessons and Problems. Lessons mode lists the lessons grouped by level (each level showing how
-  many of its lessons are finished) under a search box that matches titles, concepts and step text, with which ones are
+  bar has Sandbox, Lessons and Problems. Lessons mode lists the lessons grouped by level under a search box, with which ones are
   finished and how far a started one got (clicking a lesson's number marks it finished or not by hand); an
   open lesson shows its title, summary and the components it uses on the left, and its current step in the
   right panel's Lesson tab: the explanation, the task, a "Show me" button that puts a design completing the
@@ -214,8 +213,15 @@ closed, the design is changed, or a lesson or problem is opened. The first lesso
   Lessons taught through questions and diagrams alone (no components unlocked) say so in the left panel,
   which then offers only notes and boundaries. The canvas, which they do not otherwise use, shows the current
   step's diagram at full size below any banners, with a pointer to it in the step; it can be hidden to reach notes underneath, and each step starts its diagram with fresh settings. Steps without a diagram show the lesson's title.
-- **Lesson list:** lessons are grouped by level and can be searched. Once something is begun, a Continue button at the
+- **Lesson list:** lessons are grouped by level, and each level folds under its heading with how many of its lessons
+  are finished; only the level the learner is on starts open. Once something is begun, a Continue button at the
   top opens the lesson in progress, or else the first unfinished one.
+- **Problem list:** problems are grouped by difficulty (1 to 3, 4 and 5, 6 and up) in the same folding groups. Once a
+  lesson is finished or a problem solved, "Try next" offers the easiest unsolved problem whose lessons are all
+  finished, or else the easiest unsolved one.
+- **Search in both lists:** results come as one list, title matches first, then topics, then mentions in the text; a
+  lesson found only by its text names the step. Below them are up to five matches from the other list, so searching
+  lessons for "sharding" also finds the problems that practise it.
 - **Questions:** a step can ask a multiple-choice question instead of a canvas task. The options are shown in a mixed order
   that stays the same for each question, whatever order the lesson lists them in. Choosing an option shows
   why it is right or wrong; a wrong one can be followed by another try, and a right one completes the step.
