@@ -131,9 +131,10 @@ steps) can continue here; the larger items of Phase 5 are not started.
 ## Phase 5: Scale & community (later)
 
 **Progress:** serverless functions are built ([ADR 0020](adr/0020-serverless-functions.md)), with a lesson and
-problem 33, and so are event streams with partitions ([ADR 0021](adr/0021-event-streams.md)), with steps in the message log
-case study and problem 34. Sharding and copies of
-a database in other regions came earlier, in Phases 2 and 4.
+problem 33, and so are event streams with partitions ([ADR 0021](adr/0021-event-streams.md)), with steps in the
+message log case study, a lesson and problem 34. Sharding and copies of a database in other regions came earlier,
+in Phases 2 and 4. A first step toward problem authoring: a Sandbox design can carry its own targets and be checked
+against them as a problem is ([ADR 0022](adr/0022-targets-of-ones-own.md)).
 
 - Wave 4-5 components (sharding, streams, serverless, multi-region data).
 - Hybrid fluid engine for very high RPS, if profiling demands it.

@@ -23,6 +23,7 @@ import {
 import { useCurrentStep } from "./lessons/use-lesson-step";
 import { useGreeting, Welcome } from "./lessons/Welcome";
 import { keepsLocks, keepsName, nodeLock } from "./problems/locks";
+import { OWN_TARGETS_ID, ownTargetsProblem } from "./problems/own-targets";
 import { ProblemList, ProblemPanel } from "./problems/ProblemPanel";
 import { ResultSheet } from "./problems/ResultSheet";
 import { useCheck } from "./problems/use-check";
@@ -98,7 +99,8 @@ export function App() {
   // A passed check of a problem's last phase marks the problem solved, once, when its result arrives.
   useEffect(() => {
     const lastPhase = done && done.problem.phaseIndex === done.problem.phaseCount - 1;
-    if (lastPhase && done.outcome.kind === "checked" && done.outcome.result.passed) {
+    const ownTargets = done?.problem.id === OWN_TARGETS_ID;
+    if (lastPhase && !ownTargets && done.outcome.kind === "checked" && done.outcome.result.passed) {
       useWorkspaceStore.getState().markSolved(done.problem.id);
     }
   }, [done]);
@@ -193,6 +195,9 @@ export function App() {
                   })
             }
           />
+        )}
+        {done && done.problem.id === OWN_TARGETS_ID && !solving && (
+          <ResultSheet problem={done.problem} outcome={done.outcome} onClose={check.close} />
         )}
         <div className={rightCollapsed ? "app-body panel-collapsed" : "app-body"}>
           <PanelResizer side="left" />
@@ -292,7 +297,7 @@ export function App() {
               design={design}
               metrics={simulation.metrics}
               history={simulation.history}
-              targets={solving?.targets}
+              targets={solving ? solving.targets : !problem && !openLesson ? design.targets : undefined}
             />
             <ChartsDrawer history={simulation.history} traces={simulation.traces} />
           </main>
@@ -316,6 +321,18 @@ export function App() {
             onOutage={controllable && simulation.setOutage}
             onSlow={controllable && simulation.setSlowerBy}
             onDeleteEdge={(key) => editing.remove([], [key])}
+            ownTargets={
+              !problem && !openLesson
+                ? {
+                    onChange: (targets) => useDesignStore.getState().setTargets(targets),
+                    onCheck: () => {
+                      const own = ownTargetsProblem(design);
+                      if (own) check.start(own, design);
+                    },
+                    checking: check.state.status === "running",
+                  }
+                : undefined
+            }
             note={
               choosing &&
               (choosing === "lesson"

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { migrateDesign } from "./migrations";
+import { TargetSchema } from "./targets";
 
 /** Version of the saved design format. Bumped when the format changes, with a migration. */
 export const DESIGN_SCHEMA_VERSION = 2;
@@ -1381,6 +1382,8 @@ export const DraftDesignSchema = z
     annotations: z.array(AnnotationSchema).default([]),
     /** Drawn arrows to and from planned components; the simulation ignores them. */
     links: z.array(LinkSchema).default([]),
+    /** Targets the design's author set for it, which the Sandbox can check it against, as a problem does. */
+    targets: z.array(TargetSchema).optional(),
   })
   .superRefine((design, ctx) => {
     checkAnnotationIds(design, ctx);
@@ -1426,6 +1429,8 @@ export const DesignSchema = z
     annotations: z.array(AnnotationSchema).default([]),
     /** Drawn arrows to and from planned components; the simulation ignores them. */
     links: z.array(LinkSchema).default([]),
+    /** Targets the design's author set for it, which the Sandbox can check it against, as a problem does. */
+    targets: z.array(TargetSchema).optional(),
   })
   .superRefine((design, ctx) => {
     checkAnnotationIds(design, ctx);

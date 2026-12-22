@@ -7,6 +7,7 @@ import {
   NodeIdSchema,
   parseDraftDesign,
   type SketchComponent,
+  type Target,
 } from "@sdi/schema";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -349,6 +350,8 @@ export interface DesignState {
   duplicateNode(id: string): string | undefined;
   /** Sets the label of the link with this `from->to` key; an empty label removes it. */
   labelLink(linkKey: string, label: string): void;
+  /** Sets the targets the design is checked against in the Sandbox, as one undo step; none removes them. */
+  setTargets(targets: Target[]): void;
   /**
    * Gives a node a new id, in its connections, links and the selection too, as one undo step.
    * Returns why the name cannot be used, if it cannot: not a valid id, or already taken.
@@ -589,6 +592,13 @@ export const useDesignStore = create<DesignState>()(
             ...design,
             links: design.links.map((l) => (l === link ? (text ? { ...plain, label: text } : plain) : l)),
           });
+        },
+
+        setTargets: (targets) => {
+          const { design } = get();
+          const { targets: _old, ...rest } = design;
+          if (JSON.stringify(design.targets ?? []) === JSON.stringify(targets)) return;
+          commit(targets.length > 0 ? { ...rest, targets } : rest);
         },
 
         renameNode: (id, newId) => {

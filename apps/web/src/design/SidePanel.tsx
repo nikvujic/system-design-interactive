@@ -1,11 +1,12 @@
 import { designCost, formatMonthly } from "@sdi/engine";
-import { type Design, type Node, nodePlaces } from "@sdi/schema";
+import { type Design, type Node, nodePlaces, type Target } from "@sdi/schema";
 import type { ReactNode } from "react";
 import { useOpenProblem } from "../problems/workspace-store";
 import { Icon } from "../ui/Icon";
 import type { SideTab } from "../ui/layout-store";
 import { ConnectionInspector } from "./ConnectionInspector";
 import { Inspector } from "./Inspector";
+import { OwnTargets } from "./OwnTargets";
 
 /**
  * The panel on the right. It is always there, so selecting a node never opens or closes anything
@@ -29,6 +30,7 @@ export function SidePanel({
   note,
   tab = "inspect",
   onTab,
+  ownTargets,
 }: {
   design: Design;
   selected: Node | undefined;
@@ -51,6 +53,8 @@ export function SidePanel({
   note?: string | false | undefined;
   tab?: SideTab;
   onTab?: (tab: SideTab) => void;
+  /** In the Sandbox: setting the design's own targets and checking it against them. */
+  ownTargets?: { onChange: (targets: Target[]) => void; onCheck: () => void; checking: boolean };
 }) {
   const shown: SideTab = guide ? tab : "inspect";
   const edge = selectedEdge === undefined ? undefined : design.edges[selectedEdge];
@@ -141,7 +145,7 @@ export function SidePanel({
             onDelete={() => onDeleteEdge(`${edge.from}->${edge.to}`)}
           />
         ) : (
-          <Overview design={design} />
+          <Overview design={design} ownTargets={ownTargets} />
         )}
       </div>
     </aside>
@@ -149,7 +153,13 @@ export function SidePanel({
 }
 
 /** With nothing selected: what the design costs, part by part, and how to work with the canvas. */
-function Overview({ design }: { design: Design }) {
+function Overview({
+  design,
+  ownTargets,
+}: {
+  design: Design;
+  ownTargets?: { onChange: (targets: Target[]) => void; onCheck: () => void; checking: boolean };
+}) {
   const cost = designCost(design);
   const billed = cost.nodes.filter((node) => node.monthly > 0);
   return (
@@ -182,6 +192,7 @@ function Overview({ design }: { design: Design }) {
           included, so a real bill would be higher.
         </p>
       </div>
+      {ownTargets && <OwnTargets targets={design.targets ?? []} {...ownTargets} />}
       <div className="section" style={{ borderBottom: 0 }}>
         <span className="caption">Working with the canvas</span>
         <ul className="hint" style={{ paddingLeft: 16, display: "grid", gap: 4 }}>

@@ -126,6 +126,10 @@ red) with text labels. Delete buttons are red wherever they appear. Chart lines 
   starts them again. Engine state is not carried over: a running simulation cannot gain or lose nodes,
   because requests in flight and scheduled events refer to them. Moving nodes changes nothing in the run.
   Restart starts again paused, at normal speed, with the clients' current traffic.
+- **Targets of one's own:** in the Sandbox, the design overview (the Inspect tab with nothing selected) sets
+  targets for the design (p99 latency, error rate, monthly cost), which the metric tiles then show, and **Check
+  against targets** runs a minute of the design's own traffic three times and opens the same result sheet as Check
+  solution ([ADR 0022](adr/0022-targets-of-ones-own.md)).
 - **Traffic control during a run:** change a clients node's request rate while the simulation runs and
   watch queues, latency and errors respond. The traffic slider is the clients node's request rate: while
   it is dragged the running simulation follows it, and on release the rate is saved in the design as one

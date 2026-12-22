@@ -60,7 +60,8 @@ export function ResultSheet({
             <span className="spacer" />
             {outcome.kind === "checked" && (
               <span className="caption">
-                Checked on this device · {outcome.result.scenarios.length} scenarios × {problem.seeds.length}{" "}
+                Checked on this device · {outcome.result.scenarios.length}{" "}
+                {outcome.result.scenarios.length === 1 ? "scenario" : "scenarios"} × {problem.seeds.length}{" "}
                 seeds
               </span>
             )}
