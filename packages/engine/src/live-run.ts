@@ -100,6 +100,14 @@ export interface LiveNodeMetrics {
    * database's machines are listed the same way, with each read or write counted once.
    */
   shardUtilization?: number[];
+  /**
+   * Search indexes only: changes saved in the database that searches can still miss, how long the oldest of
+   * them has waited, and changes worked in per second. `shardUtilization` then lists its shards, each with
+   * its copies together.
+   */
+  changesBehind?: number;
+  searchLagMs?: number;
+  changesPerSecond?: number;
   /** Caches only, over the window: share of lookups that found their item, or `undefined` without lookups. */
   hitRate?: number;
   /** Caches only, right now: items stored. */
@@ -159,6 +167,8 @@ export interface LiveMetrics {
   wentWithoutShare: number;
   /** Writes lost since the run started by copies of databases that took over (see `RunResult.lostWrites`). */
   lostWrites: number;
+  /** How long the oldest saved change that searches can still miss has waited, in milliseconds; 0 with none. */
+  searchLagMs: number;
   nodes: LiveNodeMetrics[];
   /** One entry per connection, in the order of `design.edges`. */
   edges: LiveEdgeMetrics[];
@@ -181,6 +191,8 @@ interface ServerReading {
   replicas?: ReplicaTotals;
   /** NoSQL databases only: its reads and the stale ones among them. */
   reads?: { reads: number; staleReads: number };
+  /** Search indexes only: changes worked in. */
+  changes?: number;
   /** Copies of another database only: its reads and the stale ones among them. */
   copied?: ReplicaTotals;
   /** CDNs only: requests passed to the origin without a lookup. */
@@ -244,6 +256,7 @@ export class LiveRun {
   private readonly takeovers: BuiltDesign["takeovers"];
   private readonly shardings: Map<string, Sharding>;
   private readonly stores: BuiltDesign["stores"];
+  private readonly searchIndexes: BuiltDesign["searchIndexes"];
   private readonly queues: Map<string, MessageQueue>;
   private readonly streams: BuiltDesign["streams"];
   private readonly sources: Map<string, PoissonSource>;
@@ -299,6 +312,7 @@ export class LiveRun {
     this.takeovers = built.takeovers;
     this.shardings = built.shardings;
     this.stores = built.stores;
+    this.searchIndexes = built.searchIndexes;
     this.queues = built.queues;
     this.streams = built.streams;
     this.sources = built.sources;
@@ -588,6 +602,27 @@ export class LiveRun {
             ...(store.slowdown > 1 && { slowerBy: store.slowdown }),
           };
         }
+        const index = this.searchIndexes.get(node.id);
+        if (index) {
+          const now = index.totals;
+          const start = first.servers.get(node.id)!;
+          const shardUtilization = index.shardTotals.map((shard, i) =>
+            covered === 0 ? 0 : busyShare(shard, first.servers.get(`${node.id}#shard-${i + 1}`)!),
+          );
+          return {
+            id: node.id,
+            type: node.type,
+            completedPerSecond: perSecond(now.completed - start.completed),
+            rejectedPerSecond: perSecond(now.rejected - start.rejected),
+            utilization: Math.max(...shardUtilization),
+            inService: index.machines.reduce((total, machine) => total + machine.inService, 0),
+            queueLength: index.machines.reduce((total, machine) => total + machine.queueLength, 0),
+            shardUtilization,
+            changesBehind: index.behind,
+            searchLagMs: index.lag / MICROS_PER_MS,
+            changesPerSecond: perSecond(now.changes - start.changes!),
+          };
+        }
         const resolver = this.dns.get(node.id);
         if (resolver) return { id: node.id, type: node.type, dnsAnswer: resolver.answer() };
         const group = this.groups.get(node.id);
@@ -697,7 +732,10 @@ export class LiveRun {
       staleReadShare: 0,
       wentWithoutShare: 0,
       lostWrites: 0,
+      searchLagMs: 0,
     };
+    for (const index of this.searchIndexes.values())
+      result.searchLagMs = Math.max(result.searchLagMs, index.lag / MICROS_PER_MS);
     for (const copying of this.copies.values()) result.lostWrites += copying.lostWrites;
     result.staleReadShare = share(reads.stale, reads.all) ?? 0;
     result.wentWithoutShare = share(optionalCalls.without, optionalCalls.all) ?? 0;
@@ -777,6 +815,19 @@ export class LiveRun {
       });
       store.machineTotals.forEach((machine, i) => {
         servers.set(`${id}#machine-${i + 1}`, { ...machine, failed: 0, hits: 0, misses: 0 });
+      });
+    }
+    for (const [id, index] of this.searchIndexes) {
+      servers.set(id, {
+        ...index.totals,
+        failed: 0,
+        busyCoreMicros: 0,
+        capacityMicros: 0,
+        hits: 0,
+        misses: 0,
+      });
+      index.shardTotals.forEach((shard, i) => {
+        servers.set(`${id}#shard-${i + 1}`, { ...shard, failed: 0, hits: 0, misses: 0 });
       });
     }
     for (const [id, group] of this.groups) {

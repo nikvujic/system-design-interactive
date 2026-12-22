@@ -12,6 +12,8 @@ export interface SimRequest {
   item?: number;
   /** Whether it changes data rather than reading it. */
   write?: boolean;
+  /** Whether it searches the data by words rather than reading one item. */
+  search?: boolean;
   /**
    * Time that adds to the latency the client sees but that no node's capacity limits: travel over
    * networks, such as between the users and the servers and back, and an API gateway's own work. The

@@ -68,6 +68,21 @@ describe("component cards", () => {
     expect(screen.getByText("R 2 · W 2 of 3")).toBeDefined();
   });
 
+  it("shows a search index's shards, and what is waiting once it is over a second behind", () => {
+    const node = startingNode("search_index", "search");
+    card(node, { shardUtilization: [0.4, 0.5], completedPerSecond: 90, searchLagMs: 12 }).unmount();
+    card(node, {
+      shardUtilization: [0.4, 1],
+      completedPerSecond: 90,
+      searchLagMs: 2500,
+      changesBehind: 1480,
+    });
+    expect(screen.getByTitle("Shard 2: 100% busy")).toBeDefined();
+    expect(screen.getByText("90/s searches")).toBeDefined();
+    expect(screen.getByText("2.5 s behind")).toBeDefined();
+    expect(screen.getByText("1.5k waiting")).toBeDefined();
+  });
+
   it("shows a stream's unread events per partition and how far it is behind", () => {
     card(
       { id: "events", type: "stream", partitions: 3 },

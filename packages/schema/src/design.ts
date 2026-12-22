@@ -276,6 +276,19 @@ export const ClientsNodeSchema = z.object({
           "Share of requests that change data, from 0 to 1 (0.1 is 10%), such as placing an order. The rest only read. Only matters with a database.",
       }),
     ),
+  /** Share of the reads that search by words instead of reading one item. */
+  searchShare: z
+    .number()
+    .min(0)
+    .max(1)
+    .default(0)
+    .meta(
+      field({
+        title: "Search share",
+        description:
+          "Share of the reads that search the data by words, from 0 to 1, such as typing in a search box. A search index answers them; without one, the database reads through its rows for each. Caches do not hold their answers. Only matters with a database or a search index.",
+      }),
+    ),
   /** Time a request spends travelling between the users and the servers and back. */
   networkRoundTripMs: z
     .number()
@@ -689,6 +702,13 @@ export const DatabaseNodeSchema = z
           "How long one query that changes data takes on a core, not counting waiting. Usually longer than a read, because the change must be saved safely to disk.",
       }),
     ),
+    searchTime: ServiceTimeSchema.default({ kind: "lognormal", medianMs: 40, p99Ms: 150 }).meta(
+      field({
+        title: "Search time",
+        description:
+          "How long searching the data by words takes on a core, not counting waiting. It reads through many rows, so it takes far longer than reading one item. Only matters when users search and no search index answers them.",
+      }),
+    ),
     location: CalledLocation,
     /** For a copy of another database: whether that database waits for this copy before answering a write. */
     replication: z
@@ -841,6 +861,85 @@ export const NosqlDatabaseNodeSchema = z
   .refine((store) => store.copies <= store.machines, {
     message: "Each copy of an item needs a machine of its own, so copies cannot exceed machines",
     path: ["copies"],
+  });
+
+/**
+ * A search index (an inverted index on its own machines, like Elasticsearch): it finds items by their
+ * words. The database it is connected from passes it every saved change, which it works in afterwards, so
+ * its results can be behind the data.
+ */
+export const SearchIndexNodeSchema = z
+  .object({
+    ...NodeBase,
+    type: z.literal("search_index"),
+    shards: z
+      .number()
+      .int()
+      .min(1)
+      .max(12)
+      .default(2)
+      .meta(
+        field({
+          title: "Shards",
+          description:
+            "Parts the index is split into, each on its own machines. A match can be in any of them, so every search asks all shards and waits for the slowest. More shards make each one's part smaller and quicker, and split the changes between them.",
+        }),
+      ),
+    copies: z
+      .number()
+      .int()
+      .min(1)
+      .max(5)
+      .default(1)
+      .meta(
+        field({
+          title: "Copies of each shard",
+          description:
+            "Machines that hold each shard. They share its searches, so more copies answer more searches, but each of them works in every change.",
+        }),
+      ),
+    cores: z
+      .number()
+      .int()
+      .min(1)
+      .max(256)
+      .meta(
+        field({
+          title: "Cores",
+          description: "Searches and changes each machine works on at the same time, one per core.",
+        }),
+      ),
+    maxConnections: z
+      .number()
+      .int()
+      .min(1)
+      .max(1_000_000)
+      .meta(
+        field({
+          title: "Max connections",
+          description:
+            "Searches that can be in one machine at once, running or waiting for a core. Beyond this, the machine refuses new ones. Changes from the database are never refused; they wait.",
+        }),
+      ),
+    searchTime: ServiceTimeSchema.meta(
+      field({
+        title: "Search time",
+        description:
+          "How long one search takes one core with the whole index in one shard, not counting waiting. With more shards each does its part of that, and at least a tenth.",
+      }),
+    ),
+    indexTime: ServiceTimeSchema.meta(
+      field({
+        title: "Time to index a change",
+        description:
+          "How long working one changed item into the index takes one core, on every copy of its shard.",
+      }),
+    ),
+    location: CalledLocation,
+  })
+  .refine((index) => index.maxConnections >= index.cores, {
+    message: "Max connections must be at least the number of cores",
+    path: ["maxConnections"],
   });
 
 export const CacheNodeSchema = z.object({
@@ -1336,6 +1435,7 @@ export const NodeSchema = z.discriminatedUnion("type", [
   FunctionNodeSchema,
   StreamNodeSchema,
   NosqlDatabaseNodeSchema,
+  SearchIndexNodeSchema,
 ]);
 
 /** Which node types each node type can send requests to. */
@@ -1352,11 +1452,20 @@ const SENDS_TO: Record<Node["type"], readonly Node["type"][]> = {
   ],
   dns: ["load_balancer", "server", "server_group", "api_gateway"],
   load_balancer: ["load_balancer", "server", "server_group", "function"],
-  server: ["cache", "database", "nosql_database", "queue", "stream", "external_service"],
-  server_group: ["cache", "database", "nosql_database", "queue", "stream", "external_service"],
-  function: ["cache", "database", "nosql_database", "queue", "stream", "external_service"],
-  database: ["database"],
-  nosql_database: [],
+  server: ["cache", "database", "nosql_database", "search_index", "queue", "stream", "external_service"],
+  server_group: [
+    "cache",
+    "database",
+    "nosql_database",
+    "search_index",
+    "queue",
+    "stream",
+    "external_service",
+  ],
+  function: ["cache", "database", "nosql_database", "search_index", "queue", "stream", "external_service"],
+  database: ["database", "search_index"],
+  nosql_database: ["search_index"],
+  search_index: [],
   cache: [],
   queue: ["worker"],
   stream: ["worker"],
@@ -1381,6 +1490,7 @@ const TYPE_NAME: Record<Node["type"], string> = {
   dns: "DNS",
   database: "database",
   nosql_database: "NoSQL database",
+  search_index: "search index",
   cache: "cache",
   queue: "queue",
   stream: "stream",
@@ -1572,6 +1682,7 @@ export const DesignSchema = z
       design.edges.filter((edge) => edge.from === id && byId.get(edge.to)?.type === type).length;
     /** Databases of either kind a component calls: it keeps its data in one of them. */
     const databasesOf = (id: string) => callsTo(id, "database") + callsTo(id, "nosql_database");
+    const searching = design.nodes.some((node) => node.type === "clients" && node.searchShare > 0);
     const seenEdges = new Set<string>();
     design.edges.forEach((edge, index) => {
       const path = ["edges", index];
@@ -1673,10 +1784,39 @@ export const DesignSchema = z
             path,
           });
         }
+        if ((primaries > 0 || takers > 0) && callsTo(node.id, "search_index") > 0) {
+          ctx.addIssue({
+            code: "custom",
+            message: `Database "${node.id}" is a copy or has one that can take over, so it cannot feed a search index yet`,
+            path,
+          });
+        }
         if (copies > 0 && node.shards > 1) {
           ctx.addIssue({
             code: "custom",
             message: `Database "${node.id}" is sharded, so it cannot have copies yet`,
+            path,
+          });
+        }
+      }
+      if (node.type === "database" || node.type === "nosql_database") {
+        if (callsTo(node.id, "search_index") > 1) {
+          ctx.addIssue({
+            code: "custom",
+            message: `"${node.id}" can feed only one search index for now`,
+            path,
+          });
+        }
+      }
+      if (node.type === "search_index") {
+        const feeds = design.edges.filter((edge) => {
+          const type = byId.get(edge.from)?.type;
+          return edge.to === node.id && (type === "database" || type === "nosql_database");
+        }).length;
+        if (feeds !== 1) {
+          ctx.addIssue({
+            code: "custom",
+            message: `Search index "${node.id}" needs exactly one database connected to it, which passes it the changes`,
             path,
           });
         }
@@ -1742,6 +1882,7 @@ export const DesignSchema = z
         for (const [type, calls] of [
           ["database", databases],
           ["cache", caches],
+          ["search index", callsTo(node.id, "search_index")],
           ["queue", callsTo(node.id, "queue")],
           ["stream", callsTo(node.id, "stream")],
           ["external service", callsTo(node.id, "external_service")],
@@ -1753,6 +1894,17 @@ export const DesignSchema = z
               path,
             });
           }
+        }
+        const store = design.edges
+          .filter((edge) => edge.from === node.id)
+          .map((edge) => byId.get(edge.to))
+          .find((to) => to?.type === "nosql_database" || (to?.type === "database" && to.shards > 1));
+        if (searching && store && callsTo(node.id, "search_index") === 0) {
+          ctx.addIssue({
+            code: "custom",
+            message: `"${store.id}" finds items only by their key, so "${node.id}" needs a search index to answer its users' searches`,
+            path,
+          });
         }
         if (caches > 0 && databases === 0) {
           ctx.addIssue({
@@ -1812,6 +1964,7 @@ export type ServerGroupNode = z.infer<typeof ServerGroupNodeSchema>;
 export type DnsNode = z.infer<typeof DnsNodeSchema>;
 export type DatabaseNode = z.infer<typeof DatabaseNodeSchema>;
 export type NosqlDatabaseNode = z.infer<typeof NosqlDatabaseNodeSchema>;
+export type SearchIndexNode = z.infer<typeof SearchIndexNodeSchema>;
 export type CacheNode = z.infer<typeof CacheNodeSchema>;
 export type QueueNode = z.infer<typeof QueueNodeSchema>;
 export type WorkerNode = z.infer<typeof WorkerNodeSchema>;
@@ -1875,6 +2028,7 @@ export function nodeJsonSchema(type: Node["type"]): JsonSchema {
     dns: DnsNodeSchema,
     database: DatabaseNodeSchema,
     nosql_database: NosqlDatabaseNodeSchema,
+    search_index: SearchIndexNodeSchema,
     cache: CacheNodeSchema,
     queue: QueueNodeSchema,
     worker: WorkerNodeSchema,

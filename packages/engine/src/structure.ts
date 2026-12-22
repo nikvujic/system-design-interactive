@@ -5,6 +5,7 @@ const TUNABLE: Record<Node["type"], readonly string[]> = {
   clients: [
     "requestsPerSecond",
     "writeShare",
+    "searchShare",
     "retries",
     "retryDelayMs",
     "retryBackoff",
@@ -31,7 +32,8 @@ const TUNABLE: Record<Node["type"], readonly string[]> = {
     "dnsWeight",
   ],
   function: ["serviceTime", "maxConcurrency", "coldStartMs", "keepWarmSeconds", "alwaysWarm"],
-  database: ["cores", "maxConnections", "readTime", "writeTime"],
+  database: ["cores", "maxConnections", "readTime", "writeTime", "searchTime"],
+  search_index: ["cores", "maxConnections", "searchTime", "indexTime"],
   nosql_database: ["cores", "maxConnections", "readTime", "writeTime", "readConsistency", "writeConsistency"],
   cache: ["capacityItems", "maxConnections", "lookupTime", "ttlSeconds", "onMiss"],
   queue: ["maxDepth", "retries", "retryDelayMs"],

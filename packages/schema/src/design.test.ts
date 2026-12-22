@@ -233,6 +233,65 @@ describe("parseDesign", () => {
       expect(parseDesign(design).ok).toBe(true);
     });
 
+    describe("with a search index", () => {
+      const index = (id: string) => ({
+        id,
+        type: "search_index",
+        cores: 2,
+        maxConnections: 100,
+        searchTime: { kind: "constant", ms: 10 },
+        indexTime: { kind: "constant", ms: 5 },
+      });
+      const withNodes = (nodes: object[], edges: [string, string][], searchShare = 0.5) => {
+        const design = validDesign();
+        const clients = design.nodes.find((node) => (node as { type: string }).type === "clients")!;
+        Object.assign(clients, { searchShare });
+        design.nodes.push(...(nodes as never[]));
+        design.edges.push(...edges.map(([from, to]) => ({ from, to })));
+        return design;
+      };
+
+      it("accepts one that a database feeds and a server searches", () => {
+        const design = withNodes(
+          [database("db"), index("search")],
+          [
+            ["api-1", "db"],
+            ["api-1", "search"],
+            ["db", "search"],
+          ],
+        );
+        expect(parseDesign(design).ok).toBe(true);
+      });
+
+      it("rejects one that no database feeds", () => {
+        const design = withNodes([index("search")], [["api-1", "search"]]);
+        expect(errorsOf(design)).toEqual([
+          expect.stringContaining('Search index "search" needs exactly one database connected to it'),
+        ]);
+      });
+
+      it("rejects searches on a database that finds items only by their key", () => {
+        const edges: [string, string][] = [["api-1", "db"]];
+        const complaint = expect.stringContaining('"db" finds items only by their key');
+        expect(errorsOf(withNodes([nosql("db")], edges))).toEqual([complaint]);
+        expect(errorsOf(withNodes([{ ...database("db"), shards: 2 }], edges))).toEqual([complaint]);
+        expect(parseDesign(withNodes([nosql("db")], edges, 0)).ok).toBe(true);
+      });
+
+      it("rejects one fed by a database that a copy can take over from", () => {
+        const design = withNodes(
+          [database("db"), { ...database("copy"), takeOverAfterSeconds: 5 }, index("search")],
+          [
+            ["api-1", "db"],
+            ["api-1", "search"],
+            ["db", "copy"],
+            ["db", "search"],
+          ],
+        );
+        expect(errorsOf(design)).toEqual([expect.stringContaining("so it cannot feed a search index yet")]);
+      });
+    });
+
     it("rejects a NoSQL database with more copies of an item than machines to hold them", () => {
       const design = validDesign();
       design.nodes.push(nosql("carts", { machines: 2, copies: 3 }) as never);
@@ -785,6 +844,7 @@ describe("migrateDesign", () => {
       writeTime: { kind: "constant", ms: 1 },
       location: "none",
       replication: "asynchronous",
+      searchTime: { kind: "lognormal", medianMs: 40, p99Ms: 150 },
       takeOverAfterSeconds: 0,
     });
     // Drafts are upgraded too, for browser data and imported files.

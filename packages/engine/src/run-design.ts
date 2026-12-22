@@ -103,6 +103,13 @@ export interface NodeResult {
   jobsWaitingAtEnd?: number;
   oldestJobAgeMs?: number;
   longestJobWaitMs?: number;
+  /**
+   * Search indexes only: changes the database saved that searches could still miss at the end of the run, and
+   * the longest one took to show up in searches after the warm-up, counting those, in milliseconds.
+   * `shards` lists the shards, each with all its copies together, and `utilization` is the busiest one's.
+   */
+  changesBehind?: number;
+  searchLagMs?: number;
 }
 
 export interface RunResult {
@@ -151,6 +158,11 @@ export interface RunResult {
    * source first, over the whole run. 0 without a takeover.
    */
   lostWrites: number;
+  /**
+   * With a search index: the longest a change the database had saved took to show up in searches after the
+   * warm-up, in milliseconds, counting changes still not in the index at the end. 0 without one.
+   */
+  searchLagMs: number;
   /** Simulation work done; useful for performance reporting. */
   eventsProcessed: number;
 }
@@ -223,6 +235,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     takeovers,
     shardings,
     stores,
+    searchIndexes,
     queues,
     streams,
     sources,
@@ -246,6 +259,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     }
     for (const queue of queues.values()) queue.resetLongestWait();
     for (const stream of streams.values()) stream.resetLongestWait();
+    for (const index of searchIndexes.values()) index.resetLongestLag();
     for (const replication of readers) {
       readsAtWarmup.reads += replication.totals.reads;
       readsAtWarmup.staleReads += replication.totals.staleReads;
@@ -367,6 +381,26 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
           })),
         };
       }
+      const index = searchIndexes.get(node.id);
+      if (index) {
+        const { completed, rejected } = index.totals;
+        const shards = index.shardTotals;
+        return {
+          id: node.id,
+          type: node.type,
+          completed,
+          rejected,
+          utilization: Math.max(...shards.map((shard) => shard.utilization)),
+          averageInFlight: shards.reduce((sum, shard) => sum + shard.averageInFlight, 0),
+          shards: shards.map(({ completed, rejected, utilization }) => ({
+            completed,
+            rejected,
+            utilization,
+          })),
+          changesBehind: index.behind,
+          searchLagMs: index.longestLag / MICROS_PER_MS,
+        };
+      }
       const group = groups.get(node.id);
       if (group) {
         const { completed, rejected, busyCoreMicros, capacityMicros, averageServers, mostServers } =
@@ -453,6 +487,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     wentWithoutShare:
       share(optional.without - optionalAtWarmup.without, optional.calls - optionalAtWarmup.calls) ?? 0,
     lostWrites: [...copies.values()].reduce((sum, copying) => sum + copying.lostWrites, 0),
+    searchLagMs: Math.max(0, ...[...searchIndexes.values()].map((index) => index.longestLag / MICROS_PER_MS)),
     eventsProcessed: sim.eventsProcessed,
   };
 }

@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useAllDown, useNodeMetrics } from "../canvas/live-store";
 import { lag } from "../canvas/nodes";
 import { isSettingLocked, nodeLock } from "../problems/locks";
+import { formatTargetValue } from "../problems/targets";
 import { useOpenProblem } from "../problems/workspace-store";
 import { Explain } from "../ui/Explain";
 import { Icon, NODE_ICON } from "../ui/Icon";
@@ -118,6 +119,18 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
           `Machine ${i + 1}`,
           i === 0 && m.down ? "down" : percent(value),
         ]),
+      ];
+    case "search_index":
+      return [
+        [(m.shardUtilization?.length ?? 1) > 1 ? "Busiest shard" : "Busy", percent(m.utilization)],
+        ["Searches", perSecond(m.completedPerSecond)],
+        ["Rejected", perSecond(m.rejectedPerSecond)],
+        ["Changes indexed", perSecond(m.changesPerSecond)],
+        ["Changes waiting", (m.changesBehind ?? 0).toLocaleString("en-US")],
+        ["Behind by", formatTargetValue("searchLagMs", m.searchLagMs ?? 0)],
+        ...((m.shardUtilization?.length ?? 1) > 1 ? m.shardUtilization! : []).map(
+          (value, i): [string, string] => [`Shard ${i + 1}`, percent(value)],
+        ),
       ];
     case "stream":
       return [

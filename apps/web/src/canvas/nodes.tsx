@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { optionLabel } from "../design/form";
 import { NODE_KIND } from "../design/node-kinds";
 import { nodeLock } from "../problems/locks";
+import { formatTargetValue } from "../problems/targets";
 import { useOpenProblem } from "../problems/workspace-store";
 import { Icon, NODE_ICON } from "../ui/Icon";
 import { useNodeMetrics } from "./live-store";
@@ -156,7 +157,10 @@ function ClientsNode({ data, id }: Props) {
   const m = useNodeMetrics(id);
   const { node } = data;
   if (node.type !== "clients") return null;
-  const writes = node.writeShare > 0 ? `${Math.round(node.writeShare * 100)}% writes` : "reads only";
+  const share = (part: number) => `${Math.round(part * 100)}%`;
+  // The setting is a share of the reads; the card shows it, like the writes, as a share of all requests.
+  const searches = node.searchShare > 0 ? ` · ${share((1 - node.writeShare) * node.searchShare)} search` : "";
+  const writes = `${node.writeShare > 0 ? `${share(node.writeShare)} writes` : "reads only"}${searches}`;
   const retries = node.retries > 0 ? ` · ${node.retries} ${node.retries === 1 ? "retry" : "retries"}` : "";
   const away = node.networkRoundTripMs > 0 ? `${node.networkRoundTripMs} ms away · ` : "";
   const timeout = node.timeoutMs > 0 ? ` · waits ${node.timeoutMs} ms` : "";
@@ -467,7 +471,7 @@ function NosqlDatabaseNode({ data, id }: Props) {
       heat={trouble ? atLeastBusy(failing > 0 ? "saturated" : load) : load}
       trouble={trouble}
       inputs
-      outputs="links"
+      outputs
     >
       <ShardStrip
         part="Machine"
@@ -490,6 +494,40 @@ function NosqlDatabaseNode({ data, id }: Props) {
         // How many of an item's copies a read asks and a write waits for: "R 2 · W 2 of 3".
         left={`R ${copiesNeeded(node.readConsistency, node.copies)} · W ${copiesNeeded(node.writeConsistency, node.copies)} of ${node.copies}`}
         right={m?.staleReadShare === undefined ? undefined : `${(m.staleReadShare * 100).toFixed(1)}% stale`}
+      />
+    </Card>
+  );
+}
+
+/** A search index: its shards side by side, and how far its results are behind the database. */
+function SearchIndexNode({ data, id }: Props) {
+  const m = useNodeMetrics(id);
+  const { node } = data;
+  if (node.type !== "search_index") return null;
+  const lag = m?.searchLagMs;
+  // Up to a second behind is normal for an index; more means changes arrive faster than it works them in.
+  const behind = lag !== undefined && lag >= 1000;
+  return (
+    <Card
+      node={node}
+      place={data.place}
+      detail={`${node.shards * node.copies} × ${cores(node.cores)}`}
+      heat={behind ? atLeastBusy(heat(m?.utilization)) : heat(m?.utilization)}
+      inputs
+      outputs="links"
+    >
+      <ShardStrip shards={node.shards} utilization={m?.shardUtilization} />
+      <Figures
+        left={
+          m?.completedPerSecond === undefined ? "– searches" : `${perSecond(m.completedPerSecond)} searches`
+        }
+        right={(m?.rejectedPerSecond ?? 0) > 0 ? `${perSecond(m?.rejectedPerSecond)} rej` : undefined}
+        rightBad
+      />
+      <Figures
+        left={lag === undefined ? "– behind" : `${formatTargetValue("searchLagMs", lag)} behind`}
+        right={behind ? `${compact(m?.changesBehind ?? 0)} waiting` : undefined}
+        rightBad
       />
     </Card>
   );
@@ -773,6 +811,7 @@ export const nodeTypes = {
   server: ServerNode,
   database: DatabaseNode,
   nosql_database: NosqlDatabaseNode,
+  search_index: SearchIndexNode,
   cache: CacheNode,
   queue: QueueNode,
   worker: WorkerNode,

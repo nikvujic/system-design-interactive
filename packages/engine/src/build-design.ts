@@ -17,6 +17,7 @@ import { zipfPicker } from "./popularity";
 import { createStream, type RandomStream } from "./random";
 import { ReplicatedStore } from "./replicated-store";
 import { Replication } from "./replication";
+import { partOfSearch, SearchIndex } from "./search-index";
 import { type Outcome, Server, type ServerConfig, type SimRequest } from "./server";
 import { ServerGroup } from "./server-group";
 import {
@@ -64,6 +65,8 @@ export interface BuiltDesign {
   shardings: Map<string, Sharding>;
   /** NoSQL databases, by node id. Their machines are not in `servers`. */
   stores: Map<string, ReplicatedStore>;
+  /** Search indexes, by node id. Their machines are not in `servers`. */
+  searchIndexes: Map<string, SearchIndex>;
   /** Each API gateway's counts: requests passed on and requests refused by its rate limit. */
   gateways: Map<string, { passed: number; refused: number }>;
   /** Services run by someone else, which servers and workers call. */
@@ -372,8 +375,22 @@ export function buildDesign(
     return (request, reply) =>
       call(request, (outcome) => (outcome === "ok" ? data(request, reply) : reply(outcome)));
   };
-  /** The database and cache calls a server or worker makes, following cache-aside with a cache. */
+  /**
+   * The database, cache and search calls a server or worker makes. Searches go to the search index, or
+   * without one to the database, past any cache.
+   */
   const dataCallFrom = (id: string): ServerConfig["call"] => {
+    const items = itemCallFrom(id);
+    const searchEdge = edgeTo(id, "search_index") ?? edgeTo(id, "database");
+    if (searchEdge === undefined) return items;
+    return (request, reply) => {
+      if (request.search) ask(searchEdge, request, reply);
+      else if (items) items(request, reply);
+      else reply("ok");
+    };
+  };
+  /** The calls for one item: to the database, following cache-aside with a cache. */
+  const itemCallFrom = (id: string): ServerConfig["call"] => {
     const databaseEdge = edgeTo(id, "database") ?? edgeTo(id, "nosql_database");
     const cacheEdge = edgeTo(id, "cache");
     if (databaseEdge === undefined) return undefined;
@@ -423,6 +440,7 @@ export function buildDesign(
   const replications = new Map<string, Replication>();
   const shardings = new Map<string, Sharding>();
   const stores = new Map<string, ReplicatedStore>();
+  const searchIndexes = new Map<string, SearchIndex>();
   /** Each primary database's count of writes to each item, shared by its read replicas and copies. */
   const versions = new Map<string, Int32Array>();
   const versionsOf = (id: string) => {
@@ -575,10 +593,12 @@ export function buildDesign(
         const databaseConfig = (n: typeof node) => {
           const read = toServiceTime(n.readTime);
           const write = toServiceTime(n.writeTime);
+          const search = toServiceTime(n.searchTime);
           return {
             cores: n.cores,
             queueCapacity: n.maxConnections - n.cores,
-            serviceTime: (rng: RandomStream, request: SimRequest) => (request.write ? write(rng) : read(rng)),
+            serviceTime: (rng: RandomStream, request: SimRequest) =>
+              request.search ? search(rng) : request.write ? write(rng) : read(rng),
           };
         };
         const config: ServerConfig = databaseConfig(node);
@@ -775,6 +795,33 @@ export function buildDesign(
         });
         break;
       }
+      case "search_index": {
+        const machineConfig = (n: typeof node): ServerConfig => {
+          const search = toServiceTime(n.searchTime);
+          const change = toServiceTime(n.indexTime);
+          const part = partOfSearch(n.shards);
+          return {
+            cores: n.cores,
+            queueCapacity: n.maxConnections - n.cores,
+            serviceTime: (rng, request) => (request.search ? Math.round(search(rng) * part) : change(rng)),
+          };
+        };
+        const index = new SearchIndex(
+          sim,
+          node.shards,
+          node.copies,
+          // "#" cannot appear in a node id, so a machine's stream never coincides with a node's.
+          (i, onDone) =>
+            new Server(sim, machineConfig(node), createStream(seed, `${node.id}#machine-${i + 1}`), onDone),
+        );
+        searchIndexes.set(node.id, index);
+        receivers.set(node.id, (request) => index.search(request));
+        retune.set(node.id, (n) => {
+          if (n.type !== "search_index") return;
+          for (const machine of index.machines) machine.reconfigure(machineConfig(n));
+        });
+        break;
+      }
       case "queue": {
         const queue = queues.get(node.id)!;
         receivers.set(node.id, (job) => job.reply!(queue.publish(job)));
@@ -895,7 +942,7 @@ export function buildDesign(
           // Users reach the nearest edge rather than the servers, so this trip replaces theirs.
           request.travel = (request.travel ?? 0) + ms(current.edgeRoundTripMs);
           const item = request.item!;
-          const keepable = !request.write && isCacheable(item, current.cacheableShare);
+          const keepable = !request.write && !request.search && isCacheable(item, current.cacheableShare);
           if (!keepable) edge.passedOn++;
           else if (files.lookup(item, sim.now)) {
             finish(request, node.id, "ok");
@@ -1301,12 +1348,14 @@ export function buildDesign(
         const items = createStream(seed, `${node.id}#items`);
         // Writes only make a difference with a database. Without writes nothing is drawn, so designs
         // without them give the same results as before writes existed.
+        const searchable = design.nodes.some((n) => n.type === "database" || n.type === "search_index");
         const hasDatabase = design.nodes.some((n) => n.type === "database" || n.type === "nosql_database");
         // The settings that can change while running; the random streams for them are created when
         // first needed, so designs that never use them draw nothing from them.
         let current = node;
         let retryWaits: RandomStream | undefined;
         let writes: RandomStream | undefined;
+        let searches: RandomStream | undefined;
         /** The wait before retry number `retry` (1 for the first), in microseconds. */
         const waitBefore = (retry: number): number => {
           const base = ms(current.retryDelayMs);
@@ -1334,6 +1383,7 @@ export function buildDesign(
                 const again: SimRequest = { id: request.id, createdAt: request.createdAt };
                 if (request.item !== undefined) again.item = request.item;
                 if (request.write) again.write = true;
+                if (request.search) again.search = true;
                 // Earlier tries travelled too, and the user waited for them.
                 if (request.travel !== undefined) again.travel = request.travel;
                 if (trace) again.trace = trace;
@@ -1383,6 +1433,10 @@ export function buildDesign(
               writes ??= createStream(seed, `${node.id}#writes`);
               if (writes.next() < current.writeShare) request.write = true;
             }
+            if (current.searchShare > 0 && searchable && !request.write) {
+              searches ??= createStream(seed, `${node.id}#searches`);
+              if (searches.next() < current.searchShare) request.search = true;
+            }
             particles?.sample(request, source.ratePerSecond);
             traces?.sample(request, node.id, source.ratePerSecond);
             send(request, 0);
@@ -1396,6 +1450,28 @@ export function buildDesign(
       }
     }
   }
+  // A database passes each write it has confirmed on to the search index it feeds, after answering it.
+  design.edges.forEach((edge, edgeIndex) => {
+    const index = searchIndexes.get(edge.to);
+    if (!index || !["database", "nosql_database"].includes(typeOf.get(edge.from)!)) return;
+    const there = Math.floor(tripsBetween[edgeIndex]! / 2);
+    const receive = receivers.get(edge.from)!;
+    receivers.set(edge.from, (request) => {
+      if (request.write) {
+        const reply = request.reply!;
+        request.reply = (outcome) => {
+          reply(outcome);
+          if (outcome !== "ok") return;
+          const item = request.item!;
+          const savedAt = sim.now;
+          onHop?.({ id: -1, createdAt: savedAt, item, write: true }, edgeIndex);
+          if (there > 0) sim.schedule(there, () => index.change(item, savedAt));
+          else index.change(item, savedAt);
+        };
+      }
+      receive(request);
+    });
+  });
   for (const [id, hear] of alsoRetune) {
     const own = retune.get(id);
     retune.set(id, (n) => {
@@ -1419,6 +1495,7 @@ export function buildDesign(
     takeovers,
     shardings,
     stores,
+    searchIndexes,
     queues,
     streams,
     sources,

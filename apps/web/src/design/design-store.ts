@@ -29,6 +29,7 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     dataItems: 100_000,
     popularitySkew: 1,
     writeShare: 0.1,
+    searchShare: 0,
     retries: 0,
     retryDelayMs: 100,
     retryBackoff: "fixed",
@@ -99,9 +100,21 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     shards: 1,
     readTime: { kind: "lognormal", medianMs: 0.5, p99Ms: 2.5 },
     writeTime: { kind: "lognormal", medianMs: 2, p99Ms: 6 },
+    searchTime: { kind: "lognormal", medianMs: 40, p99Ms: 150 },
     location: "none",
     replication: "asynchronous",
     takeOverAfterSeconds: 0,
+  }),
+  search_index: (id) => ({
+    id,
+    type: "search_index",
+    shards: 2,
+    copies: 1,
+    cores: 2,
+    maxConnections: 100,
+    searchTime: { kind: "lognormal", medianMs: 10, p99Ms: 40 },
+    indexTime: { kind: "lognormal", medianMs: 4, p99Ms: 15 },
+    location: "none",
   }),
   nosql_database: (id) => ({
     id,
@@ -267,6 +280,7 @@ const ID_PREFIX: Record<NodeKind, string> = {
   dns: "dns",
   database: "db",
   nosql_database: "nosql",
+  search_index: "search",
   cache: "cache",
   queue: "queue",
   worker: "worker",
@@ -573,12 +587,13 @@ export const useDesignStore = create<DesignState>()(
           for (const edge of design.edges) {
             const other = design.nodes.find((node) => node.id === (edge.to === id ? edge.from : edge.to));
             // Clients send along exactly one connection, and servers, server groups, functions and workers
-            // use at most one database, cache, queue, stream and external service: the other end already uses the
-            // original, so it keeps that.
+            // use at most one database, search index, cache, queue, stream and external service: the other end
+            // already uses the original, so it keeps that.
             if (other?.type === "clients") continue;
             const oneEach = [
               "database",
               "nosql_database",
+              "search_index",
               "cache",
               "queue",
               "stream",
@@ -586,6 +601,10 @@ export const useDesignStore = create<DesignState>()(
             ].includes(original.type);
             const caller = ["server", "server_group", "function", "worker"].includes(other?.type ?? "");
             if (oneEach && caller) continue;
+            // A search index is fed by one database, and a database feeds one index.
+            const feeds = (type: string | undefined) => type === "database" || type === "nosql_database";
+            if (original.type === "search_index" && feeds(other?.type)) continue;
+            if (feeds(original.type) && other?.type === "search_index") continue;
             // A copy of a database has one source, which stays the original.
             if (original.type === "database" && other?.type === "database" && edge.from === id) continue;
             const copied =

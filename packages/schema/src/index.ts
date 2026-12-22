@@ -45,6 +45,8 @@ export {
   parseDraftDesign,
   type QueueNode,
   roundTripBetween,
+  type SearchIndexNode,
+  SearchIndexNodeSchema,
   type ServerGroupNode,
   ServerGroupNodeSchema,
   type ServerNode,

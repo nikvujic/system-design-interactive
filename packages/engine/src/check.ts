@@ -48,6 +48,8 @@ function measure(metric: TargetMetric, run: RunResult, design: Design): number |
       return run.wentWithoutShare;
     case "lostWrites":
       return run.lostWrites;
+    case "searchLagMs":
+      return run.searchLagMs;
   }
 }
 

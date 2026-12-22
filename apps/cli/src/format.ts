@@ -106,6 +106,14 @@ export function formatResult({ file, design, scenario, run, seed, wallMs }: Repo
         .trimEnd(),
     );
   }
+  for (const node of run.nodes) {
+    if (node.searchLagMs === undefined) continue;
+    lines.push("");
+    lines.push(
+      `Search lag  ${node.id}: a saved change took up to ${latency(node.searchLagMs)} to show up in searches` +
+        (node.changesBehind ? ` (${integer(node.changesBehind)} still waiting at the end)` : ""),
+    );
+  }
   const stale = run.nodes.filter((node) => node.staleReadShare !== undefined);
   if (stale.length > 0) {
     lines.push("");

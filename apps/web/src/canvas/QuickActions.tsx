@@ -51,6 +51,14 @@ export function quickSetting(node: Node): QuickSetting | undefined {
         down: node.machines - 1,
         up: node.machines + 1,
       };
+    case "search_index":
+      return {
+        field: "shards",
+        value: node.shards,
+        label: `${node.shards} ${node.shards === 1 ? "shard" : "shards"}`,
+        down: node.shards - 1,
+        up: node.shards + 1,
+      };
     case "cache":
     case "cdn":
       return {

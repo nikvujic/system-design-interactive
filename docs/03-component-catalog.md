@@ -346,8 +346,23 @@ High latency (~20-100 ms first byte), effectively infinite throughput and capaci
 time to first byte (starting at a median of 30 ms with a p99 of 100 ms, an initial estimate), and any number run
 at once, so it never queues or refuses. Request rate limits and data transfer pricing are not modeled.
 
-### Search Index (later)
+### Search Index
 Elasticsearch-like: expensive queries, indexing lag.
+
+**Implemented so far:** clients set a search share, the part of their reads that search by words instead of reading
+one item. Servers, server groups and functions send searches to the search index they are connected to, or without
+one to their database, which reads through its rows for each (`searchTime`, a median of 40 ms to start with). A NoSQL
+or sharded database finds items only by key, so searches there need an index. Caches and CDNs do not hold search
+answers.
+
+An index has 1 to 12 shards (default 2) with 1 to 5 copies each (default 1), and cores and max connections per
+machine. Every search asks all shards and waits for the slowest; with more shards each one does less, at least a
+tenth of a full search. Copies of a shard take turns at searches. The database connected to the index passes it each
+write it has confirmed, and every copy of the item's shard works it in between searches. Changes are never refused,
+so an index with too much to do falls behind: the search lag is how long a saved change stays invisible to searches,
+shown on the card and usable as a target (`searchLagMs`). It costs $60 per core a month for every machine, an initial
+estimate. Refresh intervals, ranking, outages of the index and feeding it through a stream are not modeled
+([ADR 0024](adr/0024-search-indexes-fed-by-a-database.md)).
 
 ---
 
@@ -483,4 +498,4 @@ estimated.
 | 2 | Queue, Worker, CDN, Object Storage, API Gateway | Async processing, static content, rate limiting |
 | 3 | Regions/AZs, DNS, Server Group (autoscaling), chaos events | High availability, failover, autoscaling |
 | 4 | Sharding, NoSQL, Kafka-like stream, Serverless | Partitioning, hot keys, event-driven architectures (all are built) |
-| 5 | Search, multi-region data replication | Global systems |
+| 5 | Search, multi-region data replication | Global systems (both are built) |

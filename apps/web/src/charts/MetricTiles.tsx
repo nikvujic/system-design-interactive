@@ -1,7 +1,7 @@
 import { METRICS, type MetricId } from "@sdi/content";
 import { type LiveMetrics, runCost } from "@sdi/engine";
 import type { Design, Target, TargetMetric } from "@sdi/schema";
-import { formatLimit } from "../problems/targets";
+import { formatLimit, formatTargetValue } from "../problems/targets";
 import { Explain } from "../ui/Explain";
 import { Icon } from "../ui/Icon";
 import type { Column, MetricsHistory } from "./metrics-history";
@@ -226,6 +226,15 @@ export function MetricTiles({
           unit=""
           note="since the run started"
           target={targetFor("lostWrites", metrics?.lostWrites)}
+        />
+      )}
+      {targets.some((target) => target.metric === "searchLagMs") && (
+        <Tile
+          metric="searchLag"
+          value={metrics === undefined ? "–" : formatTargetValue("searchLagMs", metrics.searchLagMs)}
+          unit=""
+          note="oldest change not searchable yet"
+          target={targetFor("searchLagMs", metrics?.searchLagMs)}
         />
       )}
       <Tile

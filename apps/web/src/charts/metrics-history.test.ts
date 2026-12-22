@@ -21,6 +21,7 @@ function sample(timeSeconds: number, servers: Record<string, number> = { "api-1"
     staleReadShare: 0,
     wentWithoutShare: 0,
     lostWrites: 0,
+    searchLagMs: 0,
   };
 }
 

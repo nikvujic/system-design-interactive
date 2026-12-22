@@ -48,6 +48,8 @@ Plain-language definitions of the concepts used in these docs. Many of these wil
 - **Sharding (partitioning)**: splitting data across multiple databases by key (e.g. user_id). Scales writes, but adds complexity.
 - **NoSQL / key-value database**: spreads items over many machines by key and keeps several copies of each. Grows by adding machines; gives up joins and queries without the key.
 - **Quorum**: more than half of an item's copies. When reads and writes each involve a quorum, a read always meets the latest confirmed write.
+- **Search index (inverted index)**: for every word, the list of items that contain it, so a search reads a few lists instead of every row.
+- **Search lag (indexing lag)**: how long a change saved in the database stays invisible to searches, until the index has worked it in.
 - **Consistent hashing**: a way of assigning keys to shards so adding/removing a shard moves only a small fraction of keys.
 - **Connection pool**: a fixed set of reusable DB connections. DBs support limited connections; too many app servers can exhaust them.
 - **Consistency (strong vs eventual)**: strong = every read sees the latest write; eventual = reads may be briefly stale but converge.

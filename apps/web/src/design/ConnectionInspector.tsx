@@ -10,6 +10,12 @@ export function connectionCarries(design: Design, edge: Edge): string {
   if (to === "database") return "Queries: the server asks the database for data, or sends it a change.";
   if (to === "nosql_database")
     return "Reads and writes of one item each, sent to the machines that hold its copies.";
+  if (to === "search_index") {
+    const from = design.nodes.find((node) => node.id === edge.from)?.type;
+    return from === "database" || from === "nosql_database"
+      ? "Changes: each write the database has saved, passed on for the index to work in."
+      : "Searches by words, which the index answers from every one of its shards.";
+  }
   if (to === "cache") return "Lookups: the server checks the cache before asking the database.";
   if (to === "external_service")
     return "Calls to a service run by someone else, whose answer the caller waits for.";

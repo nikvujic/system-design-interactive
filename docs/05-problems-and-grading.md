@@ -106,8 +106,9 @@ Submit ─► validate design (schema, unlocked components, locked nodes untouch
 `monthlyCost`, `jobWaitMs`, the longest a queued job waited for a worker, `jobErrorRate`, the share of
 jobs whose work failed after leaving the queue, `staleReadShare`, the share of database reads after the
 warm-up that a read replica answered with out-of-date data, `wentWithoutShare`, the share of calls that
-requests can go without which brought no answer, or `lostWrites`, the confirmed writes a database copy never got
-because it took over first, over the whole run) and a `max` the value must stay
+requests can go without which brought no answer, `lostWrites`, the confirmed writes a database copy never got
+because it took over first, over the whole run, or `searchLagMs`, the longest a saved change took to show up in
+searches) and a `max` the value must stay
 below. The check runs the design through each scenario with
 each seed, measures at the clients after the warm-up, and keeps each target's worst value over the seeds. A
 scenario passes when every target holds; the design passes when every scenario does. A latency target with

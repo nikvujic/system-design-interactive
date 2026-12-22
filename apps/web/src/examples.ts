@@ -9,6 +9,7 @@ import externalPayments from "../../../examples/external-payments.json";
 import nosqlDatabase from "../../../examples/nosql-database.json";
 import oneServerOverloaded from "../../../examples/one-server-overloaded.json";
 import photoSharingPlan from "../../../examples/photo-sharing-plan.json";
+import productSearch from "../../../examples/product-search.json";
 import readReplicas from "../../../examples/read-replicas.json";
 import serverlessApi from "../../../examples/serverless-api.json";
 import shardedDatabase from "../../../examples/sharded-database.json";
@@ -39,6 +40,7 @@ export const EXAMPLES: readonly Example[] = [
   { file: "read-replicas.json", title: "Database with read replicas", json: readReplicas },
   { file: "sharded-database.json", title: "Database split into shards", json: shardedDatabase },
   { file: "nosql-database.json", title: "Shopping carts in a NoSQL database", json: nosqlDatabase },
+  { file: "product-search.json", title: "Product search beside the database", json: productSearch },
   { file: "background-jobs.json", title: "Background jobs through a queue", json: backgroundJobs },
   { file: "cdn-images.json", title: "Images served through a CDN", json: cdnImages },
   { file: "external-payments.json", title: "Checkout with a payment provider", json: externalPayments },

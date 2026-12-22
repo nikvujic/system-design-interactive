@@ -29,6 +29,7 @@ const withQueue = (oldestJobAgeMs: number): LiveMetrics => ({
   staleReadShare: 0,
   wentWithoutShare: 0,
   lostWrites: 0,
+  searchLagMs: 0,
 });
 const tiles = (metrics: LiveMetrics | undefined, targets: Target[] = [{ metric: "jobWaitMs", max: 2000 }]) =>
   render(<MetricTiles design={design} metrics={metrics} history={new MetricsHistory()} targets={targets} />);

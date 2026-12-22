@@ -93,6 +93,13 @@ export const METRICS = {
     consequence:
       "Users still get their page, only without the extra. During an outage this cannot be avoided; afterwards it should fall back to zero quickly.",
   },
+  searchLag: {
+    term: "Search lag",
+    definition:
+      "How long the oldest change the database has saved but searches cannot find yet has waited for the search index. A check counts the longest any change took.",
+    consequence:
+      "The index works changes in between searches, so it falls behind when both together are more than it can do. More shards split the changes; more copies do not, since every copy works in every change.",
+  },
   lostWrites: {
     term: "Writes lost",
     definition:

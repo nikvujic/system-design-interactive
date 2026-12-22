@@ -227,6 +227,7 @@ export const NODE_ICON: Record<Node["type"], IconName> = {
   dns: "lb",
   database: "database",
   nosql_database: "nosql",
+  search_index: "search",
   cache: "cache",
   queue: "queue",
   stream: "stream",
