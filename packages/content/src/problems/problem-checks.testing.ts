@@ -1,0 +1,123 @@
+import { checkDesign } from "@sdi/engine";
+import {
+  type Design,
+  type Problem,
+  parseDesign,
+  parseScenario,
+  problemPhase,
+  ruleViolations,
+  unreachedNodes,
+  withTraffic,
+} from "@sdi/schema";
+import { describe, expect, it } from "vitest";
+import { testSteps } from "../steps.testing";
+import { PROBLEMS } from "./index";
+
+/**
+ * Content validation: every problem must be solvable and must start unsolved. The starting design
+ * misses its targets in the visible scenario, and every reference solution keeps to the problem's
+ * rules and meets every target in every scenario with every seed.
+ */
+function checkFirstPhase(problem: Problem) {
+  const scenarios = [problem.visibleScenario, ...problem.hiddenScenarios];
+
+  it("has scenarios that fit its starting design", () => {
+    for (const scenario of scenarios)
+      expect(parseScenario(scenario, problem.startingDesign)).toMatchObject({ ok: true });
+  });
+
+  it("starts with a design that keeps to the rules but cannot run yet or misses the targets", () => {
+    expect(ruleViolations(problem, problem.startingDesign)).toEqual([]);
+    if (!parseDesign(problem.startingDesign).ok) return;
+    const result = checkDesign(problem.startingDesign, {
+      scenarios: [problem.visibleScenario],
+      seeds: problem.seeds,
+      targets: problem.targets,
+    });
+    expect(result.passed).toBe(false);
+  });
+
+  it.each(problem.referenceSolutions.map((design, i) => [i + 1, design] as const))(
+    "is solved by reference solution %i",
+    (_n, design) => {
+      expect(ruleViolations(problem, design)).toEqual([]);
+      expect(unreachedNodes(problem, design)).toEqual([]);
+      const result = checkDesign(design, { scenarios, seeds: problem.seeds, targets: problem.targets });
+      const missed = result.scenarios.flatMap((s) =>
+        s.targets.filter((t) => !t.met).map((t) => `${s.name}: ${t.metric} ${t.value} (max ${t.max})`),
+      );
+      expect(missed).toEqual([]);
+    },
+  );
+}
+
+/**
+ * A problem's later phases: each is checked on the design that passed the phase before, with the new
+ * phase's traffic. That design keeps to the rules but misses the new targets, so every phase asks for
+ * a change, and the phase's own reference solutions pass.
+ */
+const laterPhases = PROBLEMS.flatMap((problem) =>
+  problem.phases.map((_phase, i) => {
+    const phased = problemPhase(problem, i + 1);
+    const before = problemPhase(problem, i);
+    // What the learner arrives with: the phase before's solution, now with this phase's traffic.
+    const arriving = withTraffic(before.referenceSolutions[0]!, problem.phases[i]!.traffic) as Design;
+    return [`${problem.id} phase ${i + 2}`, { phased, arriving }] as const;
+  }),
+);
+
+function checkLaterPhase({ phased, arriving }: { phased: Problem; arriving: Design }) {
+  const scenarios = [phased.visibleScenario, ...phased.hiddenScenarios];
+
+  it("has scenarios that fit the design it starts from", () => {
+    for (const scenario of scenarios) expect(parseScenario(scenario, arriving)).toMatchObject({ ok: true });
+  });
+
+  it("is not passed by the previous phase's solution", () => {
+    expect(ruleViolations(phased, arriving)).toEqual([]);
+    const result = checkDesign(arriving, {
+      scenarios: [phased.visibleScenario],
+      seeds: phased.seeds,
+      targets: phased.targets,
+    });
+    expect(result.passed).toBe(false);
+  });
+
+  it.each(phased.referenceSolutions.map((design, i) => [i + 1, design] as const))(
+    "is solved by reference solution %i",
+    (_n, design) => {
+      expect(ruleViolations(phased, design)).toEqual([]);
+      expect(unreachedNodes(phased, design)).toEqual([]);
+      const result = checkDesign(design, { scenarios, seeds: phased.seeds, targets: phased.targets });
+      const missed = result.scenarios.flatMap((s) =>
+        s.targets.filter((t) => !t.met).map((t) => `${s.name}: ${t.metric} ${t.value} (max ${t.max})`),
+      );
+      expect(missed).toEqual([]);
+    },
+  );
+
+  if (phased.guide.length > 0) testSteps(arriving, phased.guide, (design) => ruleViolations(phased, design));
+}
+
+/** Everything to check about the problems, as named groups of tests that do not depend on each other. */
+const CHECKS: readonly (readonly [name: string, defineTests: () => void])[] = [
+  ...PROBLEMS.map((problem) => [problem.id, () => checkFirstPhase(problem)] as const),
+  ...laterPhases.map(([name, phase]) => [name, () => checkLaterPhase(phase)] as const),
+  ...PROBLEMS.filter((problem) => problem.guide.length > 0).map(
+    (problem) =>
+      [
+        `${problem.id} guide`,
+        () => testSteps(problem.startingDesign, problem.guide, (design) => ruleViolations(problem, design)),
+      ] as const,
+  ),
+];
+
+/** Test files the checks are split over, so that they run at the same time: one for each part from 1. */
+const PARTS = 8;
+
+/** Defines one part of the checks. Every part from 1 to `PARTS` needs a test file that calls this. */
+export function checkProblems(part: number) {
+  CHECKS.forEach(([name, defineTests], i) => {
+    if (i % PARTS === part - 1) describe(name, defineTests);
+  });
+}

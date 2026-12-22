@@ -1,0 +1,129 @@
+import { checkDesign } from "@sdi/engine";
+import { parseDesign, type Scenario, type Target } from "@sdi/schema";
+import { describe, expect, it } from "vitest";
+import { PROBLEMS } from "./index";
+
+/** Answers that look right but leave out part of what each problem asks for must not pass. */
+describe("found-33-paying-for-what-runs", () => {
+  const problem = PROBLEMS.find((p) => p.id === "found-33-paying-for-what-runs")!;
+  const phase = problem.phases[0]!;
+  const work = { kind: "lognormal" as const, medianMs: 20, p99Ms: 80 };
+  const checked = (nodes: object[], spec: { scenarios: Scenario[]; targets: Target[] }): boolean => {
+    const result = parseDesign({
+      schemaVersion: 2,
+      nodes: [{ id: "users", type: "clients", requestsPerSecond: 20, writeShare: 0 }, ...nodes],
+      edges: [{ from: "users", to: "tool" }],
+    });
+    if (!result.ok) throw new Error(result.errors.join("\n"));
+    return checkDesign(result.design, { ...spec, seeds: problem.seeds }).passed;
+  };
+  const first = {
+    scenarios: [problem.visibleScenario, ...problem.hiddenScenarios],
+    targets: problem.targets,
+  };
+  const second = { scenarios: [phase.visibleScenario, ...phase.hiddenScenarios], targets: phase.targets };
+  const oneServer = { id: "tool", type: "server", cores: 4, queueCapacity: 100, serviceTime: work };
+  const fn = { id: "tool", type: "function", serviceTime: work };
+  const group = { id: "tool", type: "server_group", cores: 4, queueCapacity: 100, serviceTime: work };
+
+  it("is not passed by a single server, which costs more than the budget", () => {
+    expect(checked([oneServer], first)).toBe(false);
+  });
+
+  it("in its second phase, is not passed by the function, nor by a group that starts too small", () => {
+    expect(checked([fn], second)).toBe(false);
+    expect(checked([group], second)).toBe(false);
+  });
+});
+
+describe("found-34-payments-in-order", () => {
+  const problem = PROBLEMS.find((p) => p.id === "found-34-payments-in-order")!;
+  const solution = problem.referenceSolutions[0]!;
+  const passes = (partitions: number, readers: number) => {
+    const reader = solution.nodes.find((node) => node.id === "reader-1")!;
+    const ids = Array.from({ length: readers }, (_, i) => `reader-${i + 1}`);
+    const nodes = [
+      ...solution.nodes
+        .filter((node) => node.type !== "worker")
+        .map((node) => (node.type === "stream" ? { ...node, partitions } : node)),
+      ...ids.map((id) => ({ ...reader, id })),
+    ];
+    const edges = [
+      ...solution.edges.filter((edge) => !edge.to.startsWith("reader-")),
+      ...ids.map((id) => ({ from: "payments", to: id })),
+    ];
+    return checkDesign(
+      { ...solution, nodes, edges },
+      {
+        scenarios: [problem.visibleScenario, ...problem.hiddenScenarios],
+        seeds: problem.seeds,
+        targets: problem.targets,
+      },
+    ).passed;
+  };
+
+  // Both are needed: partitions for the readers to share, and reader cores for the partitions.
+  it.each([
+    ["more partitions without more readers", 8, 2],
+    ["more readers without more partitions", 2, 6],
+    ["more of both than the budget allows", 12, 6],
+  ])("is not passed with %s", (_, partitions, readers) => {
+    expect(passes(partitions as number, readers as number)).toBe(false);
+  });
+});
+
+describe("found-35-one-slow-server", () => {
+  const problem = PROBLEMS.find((p) => p.id === "found-35-one-slow-server")!;
+  const solution = problem.referenceSolutions[0]!;
+  const passes = (balancer: object) =>
+    checkDesign(
+      {
+        ...solution,
+        nodes: solution.nodes.map((node) =>
+          node.type === "load_balancer" ? { ...node, ejectAfterErrors: 0, ...balancer } : node,
+        ),
+      },
+      {
+        scenarios: [problem.visibleScenario, ...problem.hiddenScenarios],
+        seeds: problem.seeds,
+        targets: problem.targets,
+      },
+    ).passed;
+
+  // Health checks pass a slow server; least connections still sends it some; a high count is reset.
+  it.each([
+    ["faster health checks", { healthCheckIntervalMs: 250, unhealthyAfter: 1 }],
+    ["least connections", { algorithm: "least_connections" }],
+    ["20 errors in a row", { ejectAfterErrors: 20 }],
+  ])("is not passed with %s", (_, balancer) => {
+    expect(passes(balancer)).toBe(false);
+  });
+});
+
+describe("found-36-a-data-center-fails", () => {
+  const problem = PROBLEMS.find((p) => p.id === "found-36-a-data-center-fails")!;
+  const solution = problem.referenceSolutions[0]!;
+  const passes = (zones: ("none" | "a" | "b" | "c")[]) =>
+    checkDesign(
+      {
+        ...solution,
+        nodes: solution.nodes.map((node) =>
+          node.type === "server" ? { ...node, zone: zones[Number(node.id.slice(4)) - 1]! } : node,
+        ),
+      },
+      {
+        scenarios: [problem.visibleScenario, ...problem.hiddenScenarios],
+        seeds: problem.seeds,
+        targets: problem.targets,
+      },
+    ).passed;
+
+  // One server per zone survives either zone failing; leaving zones unchosen puts them all in zone a.
+  it.each([
+    ["two servers in zone a", ["a", "a", "b"] as const],
+    ["two servers in zone b", ["a", "b", "b"] as const],
+    ["zones left unchosen", ["none", "none", "none"] as const],
+  ])("is not passed with %s", (_, zones) => {
+    expect(passes([...zones])).toBe(false);
+  });
+});
