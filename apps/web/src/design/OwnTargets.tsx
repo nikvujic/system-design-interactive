@@ -19,11 +19,14 @@ export function OwnTargets({
   onChange,
   onCheck,
   checking,
+  canRun,
 }: {
   targets: readonly Target[];
   onChange: (targets: Target[]) => void;
   onCheck: () => void;
   checking: boolean;
+  /** Whether the design can run; one that cannot is not checked. */
+  canRun: boolean;
 }) {
   const shown = (metric: TargetMetric) => {
     const target = targets.find((t) => t.metric === metric);
@@ -32,7 +35,8 @@ export function OwnTargets({
   };
   const [text, setText] = useState(() => Object.fromEntries(FIELDS.map((f) => [f.metric, shown(f.metric)])));
   const apply = () => {
-    const next: Target[] = [];
+    // Targets the editor does not show, such as a job wait in an imported file, are kept as they are.
+    const next: Target[] = targets.filter((t) => !FIELDS.some((f) => f.metric === t.metric));
     for (const field of FIELDS) {
       const value = Number(text[field.metric]);
       if (text[field.metric]?.trim() && Number.isFinite(value) && value > 0)
@@ -68,9 +72,15 @@ export function OwnTargets({
         type="button"
         className="btn"
         style={{ marginTop: 8 }}
-        disabled={targets.length === 0 || checking}
+        disabled={targets.length === 0 || checking || !canRun}
         onClick={onCheck}
-        title={targets.length === 0 ? "Set a target first" : "Run the design against its targets"}
+        title={
+          targets.length === 0
+            ? "Set a target first"
+            : !canRun
+              ? "The design can't run yet; the canvas lists what to fix"
+              : "Run the design against its targets"
+        }
       >
         <Icon name="check" small /> {checking ? "Checking…" : "Check against targets"}
       </button>

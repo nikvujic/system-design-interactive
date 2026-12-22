@@ -107,8 +107,8 @@ export function App() {
   // Opening another problem, or the sandbox, drops a check of the previous one.
   const { close: closeCheck } = check;
   const solvingId = solving?.id;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the check closes when the open problem changes.
-  useEffect(() => closeCheck(), [solvingId]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the check closes when the open problem, lesson or list changes.
+  useEffect(() => closeCheck(), [solvingId, openLesson?.id, choosing]);
   const nextProblem = solving ? PROBLEMS[PROBLEMS.findIndex((p) => p.id === solving.id) + 1] : undefined;
   const { leftWidth, rightWidth, rightCollapsed, sideTab, setSideTab } = useLayoutStore();
   // The simulation runs the design while it is valid, and restarts only when something it
@@ -196,7 +196,7 @@ export function App() {
             }
           />
         )}
-        {done && done.problem.id === OWN_TARGETS_ID && !solving && (
+        {done && done.problem.id === OWN_TARGETS_ID && !problem && !openLesson && !choosing && (
           <ResultSheet problem={done.problem} outcome={done.outcome} onClose={check.close} />
         )}
         <div className={rightCollapsed ? "app-body panel-collapsed" : "app-body"}>
@@ -326,10 +326,12 @@ export function App() {
                 ? {
                     onChange: (targets) => useDesignStore.getState().setTargets(targets),
                     onCheck: () => {
-                      const own = ownTargetsProblem(design);
+                      // The current design, with its latest traffic and targets; it runs if `runnable` does.
+                      const own = runnable && ownTargetsProblem(design);
                       if (own) check.start(own, design);
                     },
                     checking: check.state.status === "running",
+                    canRun: runnable !== undefined,
                   }
                 : undefined
             }

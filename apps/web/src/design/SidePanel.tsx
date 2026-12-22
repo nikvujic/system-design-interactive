@@ -54,7 +54,12 @@ export function SidePanel({
   tab?: SideTab;
   onTab?: (tab: SideTab) => void;
   /** In the Sandbox: setting the design's own targets and checking it against them. */
-  ownTargets?: { onChange: (targets: Target[]) => void; onCheck: () => void; checking: boolean };
+  ownTargets?: {
+    onChange: (targets: Target[]) => void;
+    onCheck: () => void;
+    checking: boolean;
+    canRun: boolean;
+  };
 }) {
   const shown: SideTab = guide ? tab : "inspect";
   const edge = selectedEdge === undefined ? undefined : design.edges[selectedEdge];
@@ -158,7 +163,12 @@ function Overview({
   ownTargets,
 }: {
   design: Design;
-  ownTargets?: { onChange: (targets: Target[]) => void; onCheck: () => void; checking: boolean };
+  ownTargets?: {
+    onChange: (targets: Target[]) => void;
+    onCheck: () => void;
+    checking: boolean;
+    canRun: boolean;
+  };
 }) {
   const cost = designCost(design);
   const billed = cost.nodes.filter((node) => node.monthly > 0);
@@ -192,7 +202,14 @@ function Overview({
           included, so a real bill would be higher.
         </p>
       </div>
-      {ownTargets && <OwnTargets targets={design.targets ?? []} {...ownTargets} />}
+      {ownTargets && (
+        // Keyed on the targets, so the fields start again when undo or another design changes them.
+        <OwnTargets
+          key={JSON.stringify(design.targets ?? [])}
+          targets={design.targets ?? []}
+          {...ownTargets}
+        />
+      )}
       <div className="section" style={{ borderBottom: 0 }}>
         <span className="caption">Working with the canvas</span>
         <ul className="hint" style={{ paddingLeft: 16, display: "grid", gap: 4 }}>

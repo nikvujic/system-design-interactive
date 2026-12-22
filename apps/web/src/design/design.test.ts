@@ -133,6 +133,13 @@ describe("annotations", () => {
     expect(simulationKey(store().design)).toBe(before);
   });
 
+  it("keeps the run when the design's own targets change, since they are not simulated", () => {
+    const before = simulationKey(store().design);
+    store().setTargets([{ metric: "latencyP99Ms", max: 100 }]);
+    expect(store().design.targets).toEqual([{ metric: "latencyP99Ms", max: 100 }]);
+    expect(simulationKey(store().design)).toBe(before);
+  });
+
   it("places planned components added by click beside the design without stacking them", () => {
     store().addAnnotation("sketch", undefined, "cdn");
     store().addAnnotation("sketch", undefined, "dns");
