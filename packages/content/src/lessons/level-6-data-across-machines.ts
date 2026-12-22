@@ -1,5 +1,13 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
-import { cartStore, design, historyLoad, productSearch, shardedShop, shopWithReports } from "./designs";
+import {
+  cartStore,
+  dashboards,
+  design,
+  historyLoad,
+  productSearch,
+  shardedShop,
+  shopWithReports,
+} from "./designs";
 
 /** Level 6: Data across machines. */
 export const DATA_ACROSS_MACHINES: Lesson[] = [
@@ -2285,6 +2293,278 @@ Here a job loads old orders into the database that also runs the shop. The expor
               correct: false,
               explanation:
                 "The rows that did arrive are complete. It would catch the missing country, though.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-80-data-modeling",
+    title: "Data modeling",
+    level: 6,
+    summary:
+      "Deciding which tables there are and what goes in them: one place for each fact in the app, facts and dimensions for reports, keeping history, results worked out in advance, and keys chosen for the questions asked.",
+    concepts: [
+      "data-modeling",
+      "data-engineering",
+      "normalization",
+      "star-schema",
+      "slowly-changing-dimensions",
+      "nosql",
+    ],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "One place for each fact",
+        body: `Data modeling is deciding which tables there are, what a row of each stands for, and how they point to each other. An app changes its data all day, so its tables are usually [[normalization|normalized]]: each fact is stored once. An order holds the customer's id, and the customer's email is only in the customer's row.`,
+        question: {
+          prompt: "A shop stored the customer's email in every order instead. What goes wrong first?",
+          options: [
+            {
+              text: "A customer changes their email, some orders keep the old one, and nobody can tell which is right.",
+              correct: true,
+              explanation:
+                "One change now has to reach many rows, and any that are missed disagree with the rest. Stored once, the email changes in one row, and every order leads to the new one.",
+            },
+            {
+              text: "The orders table takes up too much space.",
+              correct: false,
+              explanation: "It grows a little, but storage is cheap. Copies that disagree are the real cost.",
+            },
+            {
+              text: "Orders can no longer be found by customer.",
+              correct: false,
+              explanation: "They can, with an index on the email, until the email changes.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Not every copy is a mistake",
+        body: `The price of a product is in the product's row. When a customer buys it, the shop also writes the price into the order's item.`,
+        question: {
+          prompt: "Is that a copy to remove?",
+          options: [
+            {
+              text: "No: what the customer paid is a fact of its own, which must stay when the product's price changes.",
+              correct: true,
+              explanation:
+                "The two values start out equal but mean different things: the price now, and the price agreed that day. Before removing a copy, ask whether it should change along with the original.",
+            },
+            {
+              text: "Yes: the order can look the price up in the product's row.",
+              correct: false,
+              explanation: "After a price change, every old invoice would show an amount nobody paid.",
+            },
+            {
+              text: "Yes, unless the copy makes the page faster.",
+              correct: false,
+              explanation:
+                "Speed can be a reason to copy, but here the order would be wrong without its own price, however fast the lookup.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Tables for reports",
+        body: `Reports ask other questions: sales per country, per product group, per week. Answering them from an app's many small tables takes long chains of joins, so a [[dataWarehouse|data warehouse]] often arranges the same data as a [[starSchema|star schema]].
+
+In the middle is a **fact table** with one row per thing that happened. Around it are **dimension tables**, which describe who, what, where and when. The first decision is the [[grain]] of the facts.`,
+        question: {
+          prompt: "A shop wants sales by product group, country and week. Which fact table fits?",
+          options: [
+            {
+              text: "One row per item of an order, with the amount, the quantity, and the keys of the product, the customer and the day.",
+              correct: true,
+              explanation:
+                "Every question is then the same shape: join a dimension or two, group, and add up. The finest grain can also answer questions nobody has asked yet, which totals cannot.",
+            },
+            {
+              text: "One row per order, with its total.",
+              correct: false,
+              explanation:
+                "An order can hold products of several groups, and its total cannot be split between them afterwards.",
+            },
+            {
+              text: "One row per customer, with their total sales so far.",
+              correct: false,
+              explanation: "The products and the days are gone, and the row changes with every order.",
+            },
+          ],
+        },
+      },
+      {
+        title: "When a customer moves",
+        body: `Dimensions change slowly: a customer moves, a product changes groups. Ana lives in Serbia and moves to Germany on 1 March. The customer table can overwrite her country, or end the old row and add a new one. With a new row, each order keeps pointing to the row that was valid when it was placed. This is the problem of the [[slowlyChangingDimension|slowly changing dimension]].
+
+Try both in the diagram, with both ways of counting sales per country.`,
+        widget: "customerHistory",
+        question: {
+          prompt:
+            "Last year's sales per country were already published. Which way of storing changes keeps them the same?",
+          options: [
+            {
+              text: "Adding a row for each change, since old orders still point to where the customer lived then.",
+              correct: true,
+              explanation:
+                "It also still answers the other question, by looking up each customer's current row. The price is more rows, and more care: counting the table's rows no longer counts customers.",
+            },
+            {
+              text: "Overwriting, since there is one clear row per customer.",
+              correct: false,
+              explanation:
+                "Every move then changes the past: in the diagram, $100 of old sales go from Serbia to Germany. Overwriting is right for corrections, such as a misspelled name.",
+            },
+            {
+              text: "Both, as long as orders are never changed.",
+              correct: false,
+              explanation: "The orders stay the same. What changes is the country they are joined to.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Numbers that do not add up",
+        body: `Sales can be added up over any products, countries and days. Not every number works like that. Say a table holds the number of different visitors for each day.`,
+        question: {
+          prompt: "The week had 1,000 visitors each day. How many different visitors did the week have?",
+          options: [
+            {
+              text: "It cannot be told from this table: anywhere from 1,000 to 7,000.",
+              correct: true,
+              explanation:
+                "Someone who came every day is in all seven numbers. Count the week from the visits themselves, or keep something for each day that can be merged, such as a [[hyperLogLog|HyperLogLog]].",
+            },
+            {
+              text: "7,000.",
+              correct: false,
+              explanation: "Only if nobody came on two days of the week.",
+            },
+            {
+              text: "1,000, the average of the days.",
+              correct: false,
+              explanation: "Only if the same 1,000 people came every day.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Averages of averages",
+        body: `Serbia had 10 orders with an average of $100, and Germany 90 orders with an average of $20. A dashboard should show the average order of both together, from a table with one row per country.`,
+        question: {
+          prompt: "What should each country's row hold?",
+          options: [
+            {
+              text: "The sum of the orders and their number, so the dashboard divides after adding up.",
+              correct: true,
+              explanation:
+                "($1,000 + $1,800) / 100 orders is $28. Store the parts that can be added, and work out averages, shares and rates last.",
+            },
+            {
+              text: "The average, so the dashboard can average the two.",
+              correct: false,
+              explanation:
+                "That gives $60, more than twice the real average, because 10 orders count as much as 90.",
+            },
+            {
+              text: "The average, rounded to whole dollars.",
+              correct: false,
+              explanation:
+                "Rounding is not the trouble. The number of orders behind each average is missing.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Asked thirty times a second",
+        body: `Everyone in the company opens the same sales dashboard, 30 times a second at the busiest hour. Each time, the warehouse adds up the raw rows again, which takes a core about 400 ms.`,
+        design: dashboards(),
+        task: {
+          instruction: "Press play and watch the warehouse and the latency for fifteen seconds.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "runFor", seconds: 15 },
+              { kind: "nodeMetric", type: "database", metric: "utilization", above: 0.95 },
+              { kind: "metric", metric: "errorRate", above: 0.5 },
+            ],
+          },
+          feedback: `The warehouse can answer about 8 of these a second, and 30 come, so most people give up after 10 seconds. With 16 cores it would just about cope, at $1,020 a month instead of $300, and each dashboard would still take half a second.`,
+        },
+      },
+      {
+        title: "Work it out once",
+        body: `All those dashboards show the same few numbers. A [[summaryTable|summary table]] holds them ready, with one row per day, country and product group, refreshed by a job every hour. A dashboard then reads some hundred rows instead of millions, in about 5 ms.`,
+        task: {
+          instruction:
+            "The model decides how much work a question is. Select **warehouse** and give its **Search time** a median of 5 ms and a p99 of 20 ms, as with a summary table. Then watch for ten seconds.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "clients", field: "requestsPerSecond", atLeast: 30 },
+              { kind: "setting", type: "database", field: "cores", atMost: 4 },
+              { kind: "connection", from: "server", to: "database" },
+              { kind: "runFor", seconds: 10 },
+              { kind: "metric", metric: "errorRate", below: 0.01 },
+              { kind: "metric", metric: "latencyP99Ms", below: 100 },
+              { kind: "nodeMetric", type: "database", metric: "utilization", below: 0.3 },
+            ],
+          },
+          feedback: `The same 4 cores are now about 5% busy. The price is that the numbers can be an hour old, that a job has to keep them right, and that a question the table does not cover still needs the raw rows. So keep both.`,
+          example: dashboards({ kind: "lognormal", medianMs: 5, p99Ms: 20 }),
+        },
+      },
+      {
+        title: "Keys for the questions",
+        body: `A key-value [[nosqlDatabase|NoSQL database]] turns the order around. It finds items quickly only by their key, so the questions come first and the tables follow. A key often has two parts: a [[partitionKey|partition key]] that decides which machine has the item, and a [[sortKey|sort key]] that orders the items sharing it.`,
+        design: design([], []),
+        question: {
+          prompt: "A messaging app opens a conversation by showing its latest 50 messages. Which key fits?",
+          options: [
+            {
+              text: "The conversation as the partition key, and the time of the message as the sort key.",
+              correct: true,
+              explanation:
+                "The messages of a conversation then lie together in order, and the question reads 50 neighbours on one machine.",
+            },
+            {
+              text: "A random message id.",
+              correct: false,
+              explanation:
+                "One message is found quickly by its id, but a conversation's messages are spread over every machine.",
+            },
+            {
+              text: "The day as the partition key, and the conversation as the sort key.",
+              correct: false,
+              explanation:
+                "All of today's messages, from every conversation, would land on one machine, and a quiet conversation's latest 50 may be spread over months.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A second question",
+        body: `Later the app needs a new page: all messages in which a user was mentioned, newest first. The table's key does not help, because those messages are in many conversations.`,
+        question: {
+          prompt: "What is the usual answer in such a database?",
+          options: [
+            {
+              text: "A second table with the user as the partition key and the time as the sort key, written along with each message that mentions someone.",
+              correct: true,
+              explanation:
+                "This is [[denormalization]]: one copy for each question. Reads stay quick, writes do more work, and something has to keep the copies in step. Some databases maintain such a table themselves and call it a secondary index.",
+            },
+            {
+              text: "Reading every conversation and keeping the messages that mention the user.",
+              correct: false,
+              explanation: "That reads the whole table for each page view.",
+            },
+            {
+              text: "Changing the first table's key to the user.",
+              correct: false,
+              explanation: "Then the mentions are quick to find and the conversations are not.",
             },
           ],
         },

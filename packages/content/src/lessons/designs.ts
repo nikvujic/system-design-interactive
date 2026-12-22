@@ -1161,3 +1161,20 @@ export const countedInWindows = ({
     [edge(users, "api"), edge("api", stream), ...ids.map((id) => edge(stream, id))],
   );
 };
+
+/**
+ * 30 dashboards opened a second, each asking a 4-core warehouse one question. Adding up the raw rows takes a core
+ * about 400 ms; `searchTime` sets another time, as for reading a table that holds the results.
+ */
+export const dashboards = (
+  searchTime = { kind: "lognormal" as const, medianMs: 400, p99Ms: 1500 },
+  cores = 4,
+) =>
+  design(
+    [
+      { ...clients(30), id: "analysts", writeShare: 0, searchShare: 1, timeoutMs: 10_000 },
+      { ...server("dashboards", 2), queueCapacity: 200 },
+      { ...database(cores), id: "warehouse", searchTime },
+    ],
+    [edge("analysts", "dashboards"), edge("dashboards", "warehouse")],
+  );

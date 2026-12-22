@@ -91,6 +91,14 @@ definitions wherever a lesson or problem uses them.
 - **Window**: a stretch of time, such as a minute, whose events are counted together. An event that arrives after its
   window's count was published is **late**.
 
+## Data for analysis
+
+- **Grain**: what one row of a table stands for, such as one item of an order.
+- **Star schema**: a fact table with one row per thing that happened, joined to small dimension tables that describe it.
+- **Slowly changing dimension**: a descriptive table whose rows change now and then. Overwriting them changes old
+  reports; adding dated rows keeps history.
+- **Summary table**: results worked out in advance, so a report reads a few rows instead of adding up millions.
+
 ## Serverless
 
 - **Serverless function**: code the provider runs per request, starting instances on demand and billing per request

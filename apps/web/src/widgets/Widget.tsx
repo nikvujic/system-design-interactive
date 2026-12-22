@@ -13,6 +13,7 @@ import { CollabWidget } from "./CollabWidget";
 import { ConsistentHashingWidget } from "./ConsistentHashingWidget";
 import { ConsumerGroupWidget } from "./ConsumerGroupWidget";
 import { CountMinWidget } from "./CountMinWidget";
+import { CustomerHistoryWidget } from "./CustomerHistoryWidget";
 import { ErrorBudgetWidget } from "./ErrorBudgetWidget";
 import { FanoutWidget } from "./FanoutWidget";
 import { HotKeyWidget } from "./HotKeyWidget";
@@ -125,6 +126,8 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <LiveCommentsWidget />;
     case "batching":
       return <BatchingWidget />;
+    case "customerHistory":
+      return <CustomerHistoryWidget />;
     case "hyperLogLog":
       return <HyperLogLogWidget />;
   }

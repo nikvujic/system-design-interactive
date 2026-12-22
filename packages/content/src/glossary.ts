@@ -843,6 +843,31 @@ export const GLOSSARY = {
     definition:
       "What one row of a table stands for, such as one order or one item of an order. Adding up a value stored at another grain counts it more than once.",
   },
+  normalization: {
+    term: "Normalization",
+    definition:
+      "Storing each fact in one place, such as a customer's address in the customer's row only, so a change touches one row and copies cannot disagree.",
+  },
+  starSchema: {
+    term: "Star schema",
+    definition:
+      "A layout for analysis: a large fact table with one row per thing that happened, such as an item sold, joined to small dimension tables that describe who, what, where and when.",
+  },
+  slowlyChangingDimension: {
+    term: "Slowly changing dimension",
+    definition:
+      "A descriptive table whose rows change now and then, such as a customer's country. Overwriting a row (type 1) changes old reports; adding a new row with dates (type 2) keeps them as they were.",
+  },
+  summaryTable: {
+    term: "Summary table",
+    definition:
+      "A table of results worked out in advance, such as sales per day and country, so a report reads a few rows instead of adding up millions. It must be refreshed when the data behind it changes.",
+  },
+  sortKey: {
+    term: "Sort key",
+    definition:
+      "In many NoSQL databases, the part of a key that orders the items sharing a partition key, such as a message's time within its conversation, so a range of them is read together.",
+  },
   datePartition: {
     term: "Partition by date",
     definition:
