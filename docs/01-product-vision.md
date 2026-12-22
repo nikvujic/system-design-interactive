@@ -101,7 +101,7 @@ The app collects no usage data, so these are checked by tests and by review rath
 
 | Quality | How it is checked |
 |---|---|
-| The simulation behaves like real systems | The validation suite ([Simulation engine §2.10](02-simulation-engine.md)); component defaults are labelled as estimates |
+| The simulation behaves like real systems | The validation suite ([Simulation engine §2.10](02-simulation-engine.md)); a comparison with a real service, and defaults set beside published figures ([Accuracy](10-accuracy.md)) |
 | Every lesson and problem can be completed with the help the app gives | Content tests check every task and reference solution |
 | A failed check explains itself | The result report names the bottleneck and the lessons that teach the way out |
 | Designs are judged by outcomes | Problems state targets, not shapes, and fix what would otherwise solve anything, such as the traffic |

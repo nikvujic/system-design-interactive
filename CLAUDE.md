@@ -103,6 +103,7 @@ Run from the repository root:
 | `pnpm lint` | Check lint rules and formatting with Biome (fails on any problem) |
 | `pnpm format` | Apply Biome formatting, import sorting and safe lint fixes |
 | `pnpm bench` | Run the engine benchmark (not cached, so it always measures) |
+| `pnpm --filter @sdi/engine compare` | Compare the engine with a real web service on this machine (about a minute, not in CI) |
 | `pnpm coverage` | Run every package's tests with a coverage summary (slower than `pnpm test`) |
 | `pnpm sim run <design.json>` | Validate and simulate a design file, e.g. `examples/two-servers.json` (`--help` for options) |
 | `pnpm --filter @sdi/engine <script>` | Run a script in one package |

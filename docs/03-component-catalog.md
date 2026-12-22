@@ -3,8 +3,8 @@
 Every block a user can place, what it's configured with, how it behaves in the simulation, and
 **realistic default numbers**.
 
-> **On numbers:** defaults are initial estimates, not vendor specifications. Before release, document each
-> default's source and assumptions in a `calibration.md` file and review values for consistency.
+> **On numbers:** defaults are initial estimates, not vendor specifications. [Accuracy](10-accuracy.md) compares them
+> with published figures where there are any.
 
 Components are introduced progressively: problem 1 only unlocks `Clients`, `Server` and `Load Balancer`.
 The full palette is only available in Sandbox and later problems.

@@ -9,7 +9,8 @@
   "scripts": {
     "typecheck": "tsc -p . && tsc -p bench",
     "test": "vitest run",
-    "bench": "tsx bench/benchmark.ts"
+    "bench": "tsx bench/benchmark.ts",
+    "compare": "tsx bench/compare.ts"
   },
   "dependencies": {
     "@sdi/schema": "workspace:*"

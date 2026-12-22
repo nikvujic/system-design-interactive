@@ -446,12 +446,15 @@ tests check specific behaviors and do not prove correctness for every topology o
 | Cache stampede: one item at λ = 1,000/s, 100 ms fetch, 5 s time to live | 1 + λD = 101 queries per expiry; exactly 1 with request coalescing | within 7%; exact |
 
 Plus:
-- **Determinism tests**: same seed → identical event log hash.
-- **Property-based tests** (fast-check): conservation (every request ends exactly once: success, error, or
-  timeout), no negative queue lengths, monotonic time.
-- **Golden scenario tests**: canonical designs with snapshot metrics, to catch unintended behavior changes
-  when we tune the engine. A change that alters golden outputs updates the snapshots in the same commit, with the
-  reason.
+- **Determinism**: the same design and seed give identical results, and another seed others, for systems with crashes,
+  outages, retries and caches.
+- **Conservation**: every request ends exactly once, as a success or a failure. Clients draw from their own random
+  stream, so the same clients with the same seed send the same requests to any system; after traffic stops and the system
+  drains, very different systems must have finished exactly as many.
+- **The content as a regression test**: every problem's starting design must fail and its solutions pass, and chart
+  figures in lessons are measured again, so an engine change that shifts results noticeably fails the build.
+
+[Accuracy](10-accuracy.md) compares the engine with a real web service and its defaults with published figures.
 
 ---
 

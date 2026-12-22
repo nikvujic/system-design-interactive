@@ -120,7 +120,7 @@ export const LOCATION_LABELS: Record<Location, string> = {
 
 /**
  * Round trips across the internet between two places, in milliseconds, by the two places in
- * alphabetical order. Initial estimates of typical figures between large cities, not measurements.
+ * alphabetical order. Estimates of typical figures; docs/10-accuracy.md compares them with published ones.
  */
 const ROUND_TRIPS: Record<string, number> = {
   "asia|asia": 20,

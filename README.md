@@ -59,5 +59,6 @@ Read them in this order:
 | 7 | [Roadmap](docs/07-roadmap.md) | Phased delivery plan with exit criteria |
 | 8 | [Design questions](docs/08-decisions-needed.md) | Questions answered during implementation, and those still open |
 | 9 | [Glossary](docs/09-glossary.md) | System design concepts explained, as a reference while reading |
+| 10 | [Accuracy](docs/10-accuracy.md) | How close the simulation is to theory, a real service and published figures, and what it leaves out |
 
 The [Glossary](docs/09-glossary.md) defines the system design terms used throughout these documents.
