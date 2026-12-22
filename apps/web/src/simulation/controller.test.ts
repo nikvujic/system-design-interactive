@@ -1,3 +1,4 @@
+import { type Design, type Node, parseSharedRun } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
 import { twoServers } from "../examples";
 import { MAX_TICK_GAP_MS, SimController } from "./controller";
@@ -24,6 +25,86 @@ function setup() {
   };
   return { controller, posted, wait, last };
 }
+
+describe("recording a run", () => {
+  /** The controller's recording so far. */
+  const recordingOf = ({ controller, posted }: ReturnType<typeof setup>) => {
+    controller.handle({ type: "getRecording" });
+    const message = posted.at(-1);
+    if (message?.type !== "recording") throw new Error("Expected a recording");
+    return message.run;
+  };
+  const withCores = (cores: number): Design => ({
+    ...twoServers,
+    nodes: twoServers.nodes.map((node) => (node.id === "api-1" ? ({ ...node, cores } as Node) : node)),
+  });
+
+  it("plays again exactly, whatever the ticks, with changes made before and during the run", () => {
+    const first = setup();
+    const { controller, wait, last } = first;
+    controller.handle({ type: "load", design: twoServers, seed: 7 });
+    controller.handle({ type: "setRequestsPerSecond", nodeId: "users", requestsPerSecond: 2500 });
+    controller.handle({ type: "play" });
+    wait(1_000, 20);
+    controller.handle({ type: "setOutage", nodeId: "api-2", down: true });
+    wait(1_000, 20);
+    controller.handle({ type: "setOutage", nodeId: "api-2", down: false });
+    controller.handle({ type: "setRequestsPerSecond", nodeId: "users", requestsPerSecond: 4000 });
+    wait(1_000, 20);
+    // The page sends the whole design, with the users' rate in it as it is now.
+    const bigger = withCores(8);
+    controller.handle({
+      type: "retune",
+      design: {
+        ...bigger,
+        nodes: bigger.nodes.map((n) => (n.type === "clients" ? { ...n, requestsPerSecond: 4000 } : n)),
+      },
+    });
+    controller.handle({ type: "setSlowerBy", nodeId: "api-2", factor: 3 });
+    wait(2_000, 20);
+    controller.handle({ type: "pause" });
+    const watched = last().metrics;
+    expect(watched.timeSeconds).toBe(5);
+
+    // Through JSON, as a link carries it.
+    const run = parseSharedRun(JSON.parse(JSON.stringify(recordingOf(first))));
+    if (!run.ok) throw new Error(run.errors.join("\n"));
+    expect(run.run.changes.map(({ type, at }) => [type, at])).toEqual([
+      ["outage", 1_000_000],
+      ["outage", 2_000_000],
+      ["traffic", 2_000_000],
+      ["settings", 3_000_000],
+      ["slowdown", 3_000_000],
+    ]);
+    const again = setup();
+    again.controller.handle({ type: "load", ...run.run });
+    again.controller.handle({ type: "play" });
+    again.wait(5_000, 50);
+    again.controller.handle({ type: "pause" });
+    expect(again.last().metrics).toEqual(watched);
+  });
+
+  it("leaves out changes that change nothing", () => {
+    const run = setup();
+    run.controller.handle({ type: "load", design: twoServers, seed: 1 });
+    run.controller.handle({ type: "play" });
+    run.wait(100);
+    run.controller.handle({ type: "setRequestsPerSecond", nodeId: "users", requestsPerSecond: 2000 });
+    run.controller.handle({ type: "setOutage", nodeId: "api-1", down: false });
+    run.controller.handle({ type: "setSlowerBy", nodeId: "api-1", factor: 1 });
+    run.controller.handle({ type: "retune", design: withCores(4) });
+    expect(recordingOf(run).changes).toEqual([]);
+  });
+
+  it("starts over with a new run", () => {
+    const run = setup();
+    run.controller.handle({ type: "load", design: twoServers, seed: 1 });
+    run.controller.handle({ type: "setOutage", nodeId: "api-1", down: true });
+    expect(recordingOf(run).changes).toHaveLength(1);
+    run.controller.handle({ type: "load", design: twoServers, seed: 1 });
+    expect(recordingOf(run).changes).toEqual([]);
+  });
+});
 
 describe("SimController", () => {
   it("runs simulated time in step with the wall clock while playing", () => {

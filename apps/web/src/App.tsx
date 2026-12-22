@@ -1,5 +1,5 @@
 import { PROBLEMS } from "@sdi/content";
-import { type ClientsNode, type Design, type Node, workSettings } from "@sdi/schema";
+import { type ClientsNode, type Design, type Node, type SharedRun, workSettings } from "@sdi/schema";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { DesignCanvas, type DesignEditing } from "./canvas/DesignCanvas";
 import { LiveStoreContext } from "./canvas/live-store";
@@ -29,6 +29,7 @@ import { ProblemList, ProblemPanel } from "./problems/ProblemPanel";
 import { ResultSheet } from "./problems/ResultSheet";
 import { useCheck } from "./problems/use-check";
 import { findProblem, useOpenLesson, useOpenProblem, useWorkspaceStore } from "./problems/workspace-store";
+import { ShareSheet } from "./share/ShareSheet";
 import { useSimulation } from "./simulation/use-simulation";
 import { Icon } from "./ui/Icon";
 import { useLayoutStore } from "./ui/layout-store";
@@ -60,6 +61,18 @@ const editing: DesignEditing = {
   },
   inspect: () => useLayoutStore.getState().setSideTab("inspect"),
 };
+
+/** A recorded design as the canvas shows it now: moving cards and writing notes is not part of a run. */
+function laidOut(recorded: Design, shown: Design): Design {
+  const positions = new Map(shown.nodes.map((node) => [node.id, node.position]));
+  return {
+    ...recorded,
+    nodes: recorded.nodes.map((node) => ({ ...node, position: positions.get(node.id) })),
+    annotations: shown.annotations,
+    links: shown.links,
+    targets: shown.targets,
+  };
+}
 
 /** Adds a component; in a problem, its work takes as long as the problem says. */
 function addNode(kind: NodeKind, position?: { x: number; y: number }) {
@@ -113,6 +126,9 @@ export function App() {
   const position = PROBLEMS.findIndex((p) => p.id === solvingId);
   const nextProblem = position >= 0 ? PROBLEMS[position + 1] : undefined;
   const [makingProblem, setMakingProblem] = useState(false);
+  /** The run when Share was pressed, shown in the sheet until it closes. */
+  const [sharing, setSharing] = useState<{ design: Design; recording: SharedRun | undefined }>();
+  const closeShare = useCallback(() => setSharing(undefined), []);
   const closeMaker = useCallback(() => setMakingProblem(false), []);
   const { leftWidth, rightWidth, rightCollapsed, sideTab, setSideTab } = useLayoutStore();
   // The simulation runs the design while it is valid, and restarts only when something it
@@ -137,6 +153,13 @@ export function App() {
   const loadDesign = (next: Design) => {
     setDesign(next);
     simulation.endOutages();
+  };
+  const share = async () => {
+    const recording = await simulation.recording();
+    setSharing({
+      design,
+      recording: recording && { ...recording, design: laidOut(recording.design, design) },
+    });
   };
   const renameNode = (id: string, name: string) => {
     const refused = useDesignStore.getState().renameNode(id, name);
@@ -164,7 +187,13 @@ export function App() {
         className="app"
         style={{ "--left-w": `${leftWidth}px`, "--inspector-w": `${rightWidth}px` } as CSSProperties}
       >
-        <TopBar design={design} problem={problem} lesson={openLesson} onLoad={loadDesign}>
+        <TopBar
+          design={design}
+          problem={problem}
+          lesson={openLesson}
+          onLoad={loadDesign}
+          onShare={runnable && !choosing ? share : undefined}
+        >
           {solving && (
             <button
               type="button"
@@ -203,6 +232,7 @@ export function App() {
         {done && done.problem.id === OWN_TARGETS_ID && !problem && !openLesson && !choosing && (
           <ResultSheet problem={done.problem} outcome={done.outcome} onClose={check.close} />
         )}
+        {sharing && <ShareSheet {...sharing} onClose={closeShare} />}
         {makingProblem && !problem && !openLesson && !choosing && (
           <ProblemMaker
             design={design}

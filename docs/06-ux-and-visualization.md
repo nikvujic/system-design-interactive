@@ -131,6 +131,11 @@ red) with text labels. Delete buttons are red wherever they appear. Chart lines 
   against targets** runs a minute of the design's own traffic three times and opens the same result sheet as Check
   solution ([ADR 0022](adr/0022-targets-of-ones-own.md)). **Make a problem** below it opens a form that turns Sandbox
   designs into a problem ([ADR 0025](adr/0025-problems-made-in-the-app.md)).
+- **Share** (top bar, once the design can run) makes a link to the design, or to the run so far with every change made
+  during it, and the HTML to embed it in a page ([ADR 0026](adr/0026-shared-runs-in-links.md)). The link opens a viewer:
+  the canvas without editing, the run controls, the metric tiles and the charts. A recorded run lists what happens
+  and when over the canvas and has no traffic slider; a design alone does. "Edit a copy" puts it in the Sandbox as
+  one edit that undo takes back. Opening a link changes nothing saved on the device.
 - **Traffic control during a run:** change a clients node's request rate while the simulation runs and
   watch queues, latency and errors respond. The traffic slider is the clients node's request rate: while
   it is dragged the running simulation follows it, and on release the rate is saved in the design as one

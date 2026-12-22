@@ -10,6 +10,7 @@ import {
   withTraffic,
   withWorkSettings,
 } from "@sdi/schema";
+import { createContext, useContext } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { useDesignStore } from "../design/design-store";
@@ -391,14 +392,20 @@ export const useWorkspaceStore = create<WorkspaceState>()(
   ),
 );
 
+/** True around a design that is not the workspace's, such as a shared run: no open problem or lesson applies. */
+export const OutsideWorkspace = createContext(false);
+
 /** The open problem as it stands in its current phase, or `undefined` in the sandbox. */
 export function useOpenProblem(): PhasedProblem | undefined {
+  const outside = useContext(OutsideWorkspace);
   const open = useWorkspaceStore((state) => state.open);
   const phase = useWorkspaceStore((state) => state.phases[open] ?? 0);
-  return open === SANDBOX ? undefined : findPhasedProblem(open, phase);
+  return outside || open === SANDBOX ? undefined : findPhasedProblem(open, phase);
 }
 
 /** The open lesson, if a lesson is open. */
 export function useOpenLesson(): Lesson | undefined {
-  return findLesson(useWorkspaceStore((state) => state.open));
+  const outside = useContext(OutsideWorkspace);
+  const lesson = findLesson(useWorkspaceStore((state) => state.open));
+  return outside ? undefined : lesson;
 }

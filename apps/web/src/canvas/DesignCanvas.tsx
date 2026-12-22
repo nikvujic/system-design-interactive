@@ -90,19 +90,21 @@ export const DesignCanvas = memo(function DesignCanvas({
   /** The node shown in the inspector. When it is closed from outside, the canvas deselects the node too. */
   selectedId: string | undefined;
   live: LiveStore;
-  editing: DesignEditing;
+  /** Where edits go; without it, the design can be looked at but not changed. */
+  editing?: DesignEditing;
 }) {
   const flow = useMemo(() => toFlow(design), [design]);
   const problem = useOpenProblem();
-  const actions = useMemo<NodeActions>(
-    () => ({
-      update: editing.updateNode,
-      remove: (id) => editing.remove([id], []),
-      updateAnnotation: editing.updateAnnotation,
-      labelLink: editing.labelLink,
-      duplicate: editing.duplicateNode,
-      removeConnection: (key) => editing.remove([], [key]),
-    }),
+  const actions = useMemo<NodeActions | undefined>(
+    () =>
+      editing && {
+        update: editing.updateNode,
+        remove: (id) => editing.remove([id], []),
+        updateAnnotation: editing.updateAnnotation,
+        labelLink: editing.labelLink,
+        duplicate: editing.duplicateNode,
+        removeConnection: (key) => editing.remove([], [key]),
+      },
     [editing],
   );
   // React Flow's own copies: it moves nodes while dragging, records their measured size and tracks
@@ -247,7 +249,7 @@ export const DesignCanvas = memo(function DesignCanvas({
             const kind = event.dataTransfer.getData(NODE_KIND_DRAG_TYPE) as Node["type"];
             const annotation = event.dataTransfer.getData(ANNOTATION_DRAG_TYPE) as Annotation["kind"];
             const sketch = event.dataTransfer.getData(SKETCH_DRAG_TYPE) as SketchComponent;
-            if ((!kind && !annotation && !sketch) || !instance.current) return;
+            if (!editing || (!kind && !annotation && !sketch) || !instance.current) return;
             event.preventDefault();
             const point = instance.current.screenToFlowPosition({ x: event.clientX, y: event.clientY });
             const at = { x: point.x - DROP_OFFSET.x, y: point.y - DROP_OFFSET.y };
@@ -258,32 +260,36 @@ export const DesignCanvas = memo(function DesignCanvas({
           onInit={(flowInstance) => {
             instance.current = flowInstance;
           }}
-          onNodeDragStop={(_event, node) => editing.moveNode(node.id, node.position)}
+          onNodeDragStop={(_event, node) => editing?.moveNode(node.id, node.position)}
           isValidConnection={isValidConnection}
-          onConnect={(connection) => editing.connect(connection.source, connection.target)}
+          onConnect={(connection) => editing?.connect(connection.source, connection.target)}
           onDelete={({ nodes: removedNodes, edges: removedEdges }) =>
-            editing.remove(
+            editing?.remove(
               removedNodes.map((node) => node.id),
               removedEdges.map((edge) => edge.id),
             )
           }
           onSelectionChange={({ nodes: selectedNodes, edges: selectedEdges }) => {
-            editing.select(selectedNodes.length === 1 ? selectedNodes[0]?.id : undefined);
-            editing.selectEdge(
+            editing?.select(selectedNodes.length === 1 ? selectedNodes[0]?.id : undefined);
+            editing?.selectEdge(
               selectedNodes.length === 0 && selectedEdges.length === 1 ? selectedEdges[0]?.id : undefined,
             );
           }}
           // Annotations have nothing to inspect, so clicking one leaves the side panel as it is.
           onNodeClick={(_event, node) => {
-            if (node.type !== "note" && node.type !== "boundary" && node.type !== "sketch") editing.inspect();
+            if (node.type !== "note" && node.type !== "boundary" && node.type !== "sketch")
+              editing?.inspect();
           }}
           // Selection must not lift a boundary above the components drawn inside it.
           elevateNodesOnSelect={false}
           // Links to planned components carry no traffic, so only connections have something to inspect.
           onEdgeClick={(_event, edge) => {
-            if (edge.type === "traffic") editing.inspect();
+            if (edge.type === "traffic") editing?.inspect();
           }}
-          deleteKeyCode={["Delete", "Backspace"]}
+          deleteKeyCode={editing ? ["Delete", "Backspace"] : null}
+          nodesDraggable={editing !== undefined}
+          nodesConnectable={editing !== undefined}
+          elementsSelectable={editing !== undefined}
           forceColorMode="dark"
           fitView
           fitViewOptions={FIT_OPTIONS}

@@ -138,6 +138,8 @@ works in afterwards ([ADR 0024](adr/0024-search-indexes-fed-by-a-database.md)). 
 in Phases 2 and 4. A Sandbox design can carry its own targets and be checked
 against them as a problem is ([ADR 0022](adr/0022-targets-of-ones-own.md)), and be made into a full problem, tested and
 shared as a file ([ADR 0025](adr/0025-problems-made-in-the-app.md)). Community problems need a backend and are not planned.
+Any design, or a run with everything changed during it, can be shared as a link or shown inside another page
+([ADR 0026](adr/0026-shared-runs-in-links.md)).
 
 - Wave 4-5 components (sharding, streams, serverless, multi-region data).
 - Hybrid fluid engine for very high RPS, if profiling demands it.

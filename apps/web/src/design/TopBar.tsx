@@ -29,6 +29,7 @@ export function TopBar({
   problem,
   lesson,
   onLoad,
+  onShare,
   children,
 }: {
   design: Design;
@@ -37,6 +38,8 @@ export function TopBar({
   /** The open lesson, if any. */
   lesson?: Lesson | undefined;
   onLoad: (design: Design) => void;
+  /** Opens the share sheet; absent while the design cannot run. */
+  onShare?: (() => void) | undefined;
   /** Actions at the right end, such as Check solution. */
   children?: ReactNode;
 }) {
@@ -184,6 +187,17 @@ export function TopBar({
       >
         <Icon name="download" small />
         <span className="btn-text">Export</span>
+      </button>
+      <button
+        type="button"
+        className="btn"
+        onClick={onShare}
+        disabled={!onShare}
+        title={onShare ? "Get a link to this design or run" : "A design can be shared once it can run"}
+        aria-label="Share"
+      >
+        <Icon name="external" small />
+        <span className="btn-text">Share</span>
       </button>
       {children}
       <input

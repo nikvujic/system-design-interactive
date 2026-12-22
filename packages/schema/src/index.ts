@@ -107,4 +107,13 @@ export {
   ZoneOutageSchema,
   zoneOutageServers,
 } from "./scenario";
+export {
+  applyChange,
+  parseSharedRun,
+  type RecordedChange,
+  RecordedChangeSchema,
+  type SharedRun,
+  type SharedRunParseResult,
+  SharedRunSchema,
+} from "./shared-run";
 export { type Target, type TargetMetric, TargetSchema } from "./targets";

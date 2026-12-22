@@ -1,5 +1,5 @@
 import { type LiveMetrics, structureKey } from "@sdi/engine";
-import { canGoDown, canSlowDown, type Design } from "@sdi/schema";
+import { canGoDown, canSlowDown, type Design, type RecordedChange, type SharedRun } from "@sdi/schema";
 import { useEffect, useRef, useState } from "react";
 import { LiveStore } from "../canvas/live-store";
 import { MetricsHistory } from "../charts/metrics-history";
@@ -36,7 +36,11 @@ export interface SimulationState {
   renameOutage(from: string, to: string): void;
   /** Brings every service back, at normal speed. */
   endOutages(): void;
+  /** The current run so far, to be played again; `undefined` without a design that can run. */
+  recording(): Promise<SharedRun | undefined>;
 }
+
+const NO_CHANGES: readonly RecordedChange[] = [];
 
 /**
  * Runs `design` in a Web Worker and returns its latest metrics, which update about once a
@@ -49,13 +53,15 @@ export interface SimulationState {
  * and no metrics.
  *
  * `rates` are the clients' request rates by node id. They are applied to the running simulation
- * when they change, and to every new run, so traffic never needs a restart.
+ * when they change, and to every new run, so traffic never needs a restart. `changes` are those of a
+ * recorded run of the design, made again at their times in every run.
  */
 export function useSimulation(
   design: Design | undefined,
   rates: Record<string, number>,
   loads = 0,
   seed = 1,
+  changes = NO_CHANGES,
 ): SimulationState {
   const worker = useRef<Worker | undefined>(undefined);
   const [metrics, setMetrics] = useState<LiveMetrics>();
@@ -69,6 +75,10 @@ export function useSimulation(
   const slowed = useRef(new Map<string, number>());
   const currentRates = useRef(rates);
   currentRates.current = rates;
+  const script = useRef(changes);
+  script.current = changes;
+  /** Those waiting for the run's recording. */
+  const wantRecording = useRef<((run: SharedRun | undefined) => void)[]>([]);
   const [error, setError] = useState<string>();
   // One store for the hook's whole life; useState's initializer runs only on the first render.
   const [live] = useState(() => new LiveStore());
@@ -115,11 +125,13 @@ export function useSimulation(
         live.set(message.metrics, message.playing);
         history.add(message.metrics);
         traces.add(message.traces, Math.round(message.metrics.timeSeconds * 1_000_000));
+      } else if (message.type === "recording") {
+        for (const answer of wantRecording.current.splice(0)) answer(message.run);
       } else {
         setError(message.message);
       }
     };
-    instance.postMessage(loadMessage(design, seed, currentRates.current));
+    instance.postMessage(loadMessage(design, seed, currentRates.current, script.current));
     // Loading resets the worker to normal speed; the speed shown in the dock carries over.
     instance.postMessage({ type: "setSpeed", speed: continueRun.current.speed } satisfies ToWorker);
     for (const nodeId of outages.current) {
@@ -137,6 +149,7 @@ export function useSimulation(
     return () => {
       instance.terminate();
       worker.current = undefined;
+      for (const answer of wantRecording.current.splice(0)) answer(undefined);
     };
   }, [structure, seed, live, history]);
 
@@ -195,7 +208,7 @@ export function useSimulation(
       outages.current.clear();
       slowed.current.clear();
       history.clear();
-      if (design) send(loadMessage(design, seed, currentRates.current));
+      if (design) send(loadMessage(design, seed, currentRates.current, script.current));
     },
     setSpeed: (next) => {
       setSpeedState(next);
@@ -214,6 +227,12 @@ export function useSimulation(
         slowed.current.set(to, factor);
       }
     },
+    recording: () =>
+      new Promise((resolve) => {
+        if (!worker.current) return resolve(undefined);
+        wantRecording.current.push(resolve);
+        send({ type: "getRecording" });
+      }),
     endOutages: () => {
       for (const nodeId of [...outages.current]) setOutage(nodeId, false);
       for (const nodeId of [...slowed.current.keys()]) setSlowerBy(nodeId, 1);
@@ -226,8 +245,13 @@ export function useSimulation(
  * rates (it is only replaced when something other than traffic changes), so the rates are written
  * into it first; the run is then the same as one of the saved design.
  */
-export function loadMessage(design: Design, seed: number, rates: Record<string, number>): ToWorker {
-  return { type: "load", design: withRates(design, rates), seed };
+export function loadMessage(
+  design: Design,
+  seed: number,
+  rates: Record<string, number>,
+  changes: readonly RecordedChange[] = NO_CHANGES,
+): ToWorker {
+  return { type: "load", design: withRates(design, rates), seed, ...(changes.length > 0 && { changes }) };
 }
 
 /** The design with the clients' current rates written into it. */

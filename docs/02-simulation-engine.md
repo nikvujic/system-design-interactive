@@ -527,7 +527,8 @@ its particles can travel as compact frames (typed arrays) instead of JSON per re
 - An event budget per frame in interactive mode, so the UI never freezes; the sim runs ahead in chunks.
 - Interactive runs advance simulated time in slices. Slicing does not change results: running 12 s in
   one step or in 120 steps of 100 ms produces identical metrics. Traffic changes take effect at the
-  simulated time they are applied, so a recorded sequence of changes replays exactly.
+  simulated time they are applied, so a recorded sequence of changes replays exactly. The app's shared runs rely on
+  this ([ADR 0026](adr/0026-shared-runs-in-links.md)).
 - Benchmarks in CI (events/sec on a reference topology) to catch performance regressions.
 - If JS ever becomes the bottleneck, the engine boundary is clean enough to port the core to Rust → WASM
   without touching the UI. **Don't start there.** TS is easier to iterate on while the model is still changing.

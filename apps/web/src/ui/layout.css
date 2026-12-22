@@ -2642,3 +2642,67 @@ button.problem-number:hover {
   padding-left: 16px;
   overflow-wrap: anywhere;
 }
+
+.copy-field {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.copy-field .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.copy-field > .btn {
+  flex: none;
+  min-width: 72px;
+  justify-content: center;
+}
+
+a.btn {
+  text-decoration: none;
+}
+
+/* What happens in a shared run, over its canvas. */
+.viewer-moments {
+  max-width: 300px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  pointer-events: auto;
+}
+
+.viewer-moments ol {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.viewer-moments li {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+}
+
+.viewer-moments li.past {
+  color: var(--text-faint);
+}
+
+.viewer-moments li[aria-current] {
+  font-weight: 600;
+}
+
+.broken-link {
+  max-width: 480px;
+  margin: 15vh auto 0;
+  padding: var(--space-4);
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
