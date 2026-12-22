@@ -1,5 +1,5 @@
 import { checkDesign } from "@sdi/engine";
-import { parseDesign, ruleViolations, type Scenario, type Target } from "@sdi/schema";
+import { parseDesign, ruleViolations, type Scenario, type Target, unreachedNodes } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
 import { conditionMet } from "../lessons/conditions";
 import { historyLoad, shopWithReports } from "../lessons/designs";
@@ -289,5 +289,44 @@ describe("found-41-month-end-reports", () => {
     ["a copy beyond the budget", { copy: 8 }],
   ])("is not passed with %s", (_, options) => {
     expect(passes(options)).toBe(false);
+  });
+
+  it("reports a server cut off from its data, which would answer at once without doing its work", () => {
+    const cutOff = (id: string) => {
+      const { nodes, edges } = shopWithReports({ copy: 6 });
+      const result = parseDesign({
+        schemaVersion: 2,
+        nodes,
+        edges: edges.filter((e) => (e as { from: string }).from !== id),
+      });
+      if (!result.ok) throw new Error(result.errors.join("\n"));
+      return unreachedNodes(problem, result.design);
+    };
+    expect(cutOff("reports")).toEqual([
+      "reports: answers without using a database; connect it, so it does the same work",
+    ]);
+    expect(cutOff("shop")).toEqual([
+      "shop: answers without using a database; connect it, so it does the same work",
+    ]);
+  });
+
+  it("does not call a guide step done while the reports have no data, or with the wrong database resized", () => {
+    const accepted = (step: number, options: Parameters<typeof shopWithReports>[0], cut?: string) => {
+      const { done } = problem.guide[step]!.task!;
+      const { nodes, edges } = shopWithReports(options);
+      const result = parseDesign({
+        schemaVersion: 2,
+        nodes,
+        edges: edges.filter((e) => (e as { from: string }).from !== cut),
+      });
+      const conditions = done.kind === "all" ? done.conditions : [done];
+      const design = conditions.filter((c) => c.kind !== "runFor" && c.kind !== "metric");
+      return result.ok && design.every((c) => conditionMet(c, result.design, undefined));
+    };
+    expect(accepted(2, { copy: 4 })).toBe(true);
+    expect(accepted(2, { copy: 4 }, "reports")).toBe(false);
+    expect(accepted(3, { copy: 6 })).toBe(true);
+    expect(accepted(3, { copy: 6 }, "reports")).toBe(false);
+    expect(accepted(3, { cores: 6, copy: 4 })).toBe(false);
   });
 });

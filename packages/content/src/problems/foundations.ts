@@ -5044,6 +5044,7 @@ This is the first step many teams take. The next is a [[dataWarehouse|data wareh
               { kind: "connection", from: "database", to: "database" },
               { kind: "connectionBetween", from: "shop", to: "db", exists: true },
               { kind: "connectionBetween", from: "reports", to: "db", exists: false },
+              { kind: "connection", from: "server", to: "database", nodes: ["shop", "reports"] },
               { kind: "runs" },
               { kind: "runFor", seconds: 10 },
               { kind: "metric", metric: "latencyP99Ms", below: 20 },
@@ -5064,6 +5065,9 @@ This is the first step many teams take. The next is a [[dataWarehouse|data wareh
               { kind: "connection", from: "database", to: "database" },
               { kind: "connectionBetween", from: "shop", to: "db", exists: true },
               { kind: "connectionBetween", from: "reports", to: "db", exists: false },
+              { kind: "connection", from: "server", to: "database", nodes: ["shop", "reports"] },
+              // The shop's own database keeps its size, so the larger one is the copy.
+              { kind: "setting", type: "database", node: "db", field: "cores", atMost: 4 },
               { kind: "setting", type: "database", field: "cores", atLeast: 5, atMost: 6 },
               { kind: "runs" },
             ],

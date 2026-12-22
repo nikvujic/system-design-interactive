@@ -180,7 +180,8 @@ Most problems start from a working design with a flaw to fix. Problems 6 and 25 
 with only the users and a database, so it cannot run until the learner builds the rest. Components a problem sets (its
 locked nodes) must also be part of the solution: Check solution reports any that requests never reach, such as a
 database left unconnected, and any server or worker that takes requests without leading to one when all of those in
-the reference solutions do, since it would answer without doing its work.
+the reference solutions do, since it would answer without doing its work. The same goes for a server or worker the
+problem sets that leads to some database in every reference solution and to none in the design.
 
 How the checks are set up:
 
@@ -252,8 +253,9 @@ Done conditions are data, combined with `all`:
 | Condition | Holds when |
 |---|---|
 | `node` | the design has at least `min` (default 1) and at most `max` nodes of a kind |
-| `connection` | a node of one kind connects to a node of another; with `every`, every node of that kind does |
-| `setting` | some node of a kind has a setting equal to a value, or at least or at most a number |
+| `connection` | a node of one kind connects to a node of another; with `every`, every node of that kind does, and with `nodes`, each of these |
+| `connectionBetween` | two named nodes are connected, or with `exists: false`, are not |
+| `setting` | some node of a kind, or with `node` that one, has a setting equal to a value, or at least or at most a number |
 | `runs` | the design passes every rule, so it can run |
 | `runFor` | the practice run has reached this much simulated time |
 | `metric` | the error rate, p99 latency or throughput of the latest window is above or below a value |

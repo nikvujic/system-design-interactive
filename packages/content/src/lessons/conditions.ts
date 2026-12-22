@@ -72,6 +72,7 @@ export function conditionMet(
     case "setting":
       return design.nodes.some((node) => {
         if (node.type !== condition.type) return false;
+        if (condition.node !== undefined && node.id !== condition.node) return false;
         const value = (node as Record<string, unknown>)[condition.field];
         if (condition.equals !== undefined && value !== condition.equals) return false;
         if (condition.atLeast !== undefined && !(typeof value === "number" && value >= condition.atLeast))

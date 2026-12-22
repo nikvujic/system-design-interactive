@@ -2020,15 +2020,17 @@ The diagram runs both against a normal, row-by-row database, and against a [[col
       },
       {
         title: "A copy for the reports",
-        body: `The first step many teams take is a copy of the database that only the reports use. Connecting a database to another makes the second a copy of the first, which receives every change shortly after it is saved.`,
+        body: `The first step many teams take is a copy of the database that only the reports use. Connecting a database to another makes the second a copy of the first, which receives every change shortly after it is saved. A second database, **db-reports**, is ready but not connected.`,
+        design: shopWithReports({ copy: 4, connected: false }),
         task: {
           instruction:
-            "Add a **Database** and connect the shop's database to it. Remove the connection from **reports** to the shop's database and connect **reports** to the copy instead. Then watch for ten seconds.",
+            "Connect **db** to **db-reports**. Remove the connection from **reports** to **db** and connect **reports** to **db-reports** instead. Then press play and watch for ten seconds.",
           done: {
             kind: "all",
             conditions: [
-              { kind: "connection", from: "database", to: "database" },
+              { kind: "connectionBetween", from: "db", to: "db-reports", exists: true },
               { kind: "connectionBetween", from: "shop", to: "db", exists: true },
+              { kind: "connectionBetween", from: "reports", to: "db-reports", exists: true },
               { kind: "connectionBetween", from: "reports", to: "db", exists: false },
               { kind: "runs" },
               { kind: "runFor", seconds: 10 },

@@ -20,10 +20,11 @@ export type Condition =
   | { kind: "connection"; from: Node["type"]; to: Node["type"]; every?: boolean; nodes?: string[] }
   /** The connection between two named nodes exists, or with `exists: false`, does not. */
   | { kind: "connectionBetween"; from: string; to: string; exists: boolean }
-  /** Some node of a kind whose setting equals a value, or is at least or at most a number. */
+  /** Some node of a kind, or with `node`, that one, whose setting equals a value or is at least or at most a number. */
   | {
       kind: "setting";
       type: Node["type"];
+      node?: string;
       field: string;
       equals?: string | number;
       atLeast?: number;
@@ -92,6 +93,7 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
     z.object({
       kind: z.literal("setting"),
       type: NodeType,
+      node: z.string().min(1).optional(),
       field: z.string().min(1),
       equals: z.union([z.string(), z.number()]).optional(),
       atLeast: z.number().optional(),

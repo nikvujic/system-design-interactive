@@ -1071,7 +1071,7 @@ export const historyLoad = (loaders: number, cores: number, exported = 1000) => 
 /**
  * A shop and its reports: 1,200 customers' requests a second, and analysts who run `reports` heavy queries a
  * second and give up after 10 seconds. Both use the shop's database, or with `copy` (its cores) the reports
- * read a copy of it. `shopReadsCopy` gives the copy to the shop instead, and leaves the reports on the original.
+ * read a copy of it. `shopReadsCopy` gives the copy to the shop instead, and leaves the reports on the original. With `connected: false` the copy is there but nothing uses it.
  */
 export const shopWithReports = ({
   cores = 4,
@@ -1079,6 +1079,7 @@ export const shopWithReports = ({
   copy,
   copySettings,
   shopReadsCopy = false,
+  connected = true,
   reports = 4,
 }: {
   cores?: number;
@@ -1086,19 +1087,22 @@ export const shopWithReports = ({
   copy?: number;
   copySettings?: object;
   shopReadsCopy?: boolean;
+  connected?: boolean;
   reports?: number;
 } = {}) => {
   const lognormal = (medianMs: number, p99Ms: number) => ({ kind: "lognormal" as const, medianMs, p99Ms });
   const searchTime = lognormal(400, 1500);
-  const copied = copy !== undefined;
+  const copied = copy !== undefined && connected;
   return design(
     [
-      { ...clients(1200), id: "customers" },
-      { ...clients(reports), id: "analysts", writeShare: 0, searchShare: 1, timeoutMs: 10_000 },
-      { ...server("shop", 4), queueCapacity: 200, serviceTime: lognormal(1, 4) },
-      { ...server("reports", 2), queueCapacity: 200 },
-      { ...database(cores), readReplicas: replicas, searchTime },
-      ...(copied ? [{ ...database(copy), id: "db-reports", searchTime, ...copySettings }] : []),
+      { ...clients(1200), id: "customers", ...at(0, 0) },
+      { ...clients(reports), id: "analysts", writeShare: 0, searchShare: 1, timeoutMs: 10_000, ...at(0, 1) },
+      { ...server("shop", 4), queueCapacity: 200, serviceTime: lognormal(1, 4), ...at(1, 0) },
+      { ...server("reports", 2), queueCapacity: 200, ...at(1, 1) },
+      { ...database(cores), readReplicas: replicas, searchTime, ...at(2, 0) },
+      ...(copy !== undefined
+        ? [{ ...database(copy), id: "db-reports", searchTime, ...copySettings, ...at(3, 1) }]
+        : []),
     ],
     [
       edge("customers", "shop"),

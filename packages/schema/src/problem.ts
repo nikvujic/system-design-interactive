@@ -345,8 +345,10 @@ export function ruleViolations(problem: Problem, design: Design): string[] {
  * Where requests miss a component the problem sets (a locked node other than clients), such as a
  * database it fixes: the component is cut off altogether, or a server or worker that takes requests
  * does not lead to it while every one in the reference solutions does. Such a server would answer
- * without doing its work, which looks fast and never fails. Check solution reports these. The editor
- * does not prevent them, since a design is incomplete while it is being built.
+ * without doing its work, which looks fast and never fails. The same goes for a server or worker the
+ * problem sets that leads to a database in every reference solution, whichever database that is, and to
+ * none here. Check solution reports these. The editor does not prevent them, since a design is
+ * incomplete while it is being built.
  */
 export function unreachedNodes(problem: Problem, design: Design): string[] {
   const users = design.nodes.filter((node) => node.type === "clients").map((node) => node.id);
@@ -358,7 +360,12 @@ export function unreachedNodes(problem: Problem, design: Design): string[] {
     );
     return ofKind.length > 0 && ofKind.every(Boolean);
   };
-  return problem.locks.flatMap(({ node: id }) => {
+  const usesDatabase = (d: Design, id: string) => {
+    const found = reachedFrom(d, [id]);
+    return d.nodes.some((n) => (n.type === "database" || n.type === "nosql_database") && found.has(n.id));
+  };
+  const cutOff = new Set<string>();
+  const missed = problem.locks.flatMap(({ node: id }) => {
     const set = design.nodes.find((node) => node.id === id);
     if (!set || set.type === "clients") return [];
     if (!reached.has(id))
@@ -367,6 +374,24 @@ export function unreachedNodes(problem: Problem, design: Design): string[] {
       .filter((type) => type !== set.type && always(type, id))
       .flatMap((type) => design.nodes.filter((node) => node.type === type && reached.has(node.id)))
       .filter((node) => !reachedFrom(design, [node.id]).has(id))
-      .map((node) => `${node.id}: answers without using ${id}; connect it, so it does the same work`);
+      .map((node) => {
+        cutOff.add(node.id);
+        return `${node.id}: answers without using ${id}; connect it, so it does the same work`;
+      });
   });
+  const withoutData = design.nodes.filter(
+    (node) =>
+      (node.type === "server" || node.type === "worker") &&
+      problem.locks.some((lock) => lock.node === node.id) &&
+      reached.has(node.id) &&
+      !cutOff.has(node.id) &&
+      problem.referenceSolutions.every((solution) => usesDatabase(solution, node.id)) &&
+      !usesDatabase(design, node.id),
+  );
+  return [
+    ...missed,
+    ...withoutData.map(
+      (node) => `${node.id}: answers without using a database; connect it, so it does the same work`,
+    ),
+  ];
 }
