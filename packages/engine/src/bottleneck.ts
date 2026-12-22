@@ -36,8 +36,19 @@ export interface Bottleneck {
    * a job or event waited five seconds or more, or one second with nothing busy, or a search index a second
    * or more behind, so work piled up there.
    * `busy`: 70% busy or more, the first place latency rises.
+   *
+   * Only for a check, which knows the targets: `closes_early` and `closes_late` name a worker whose wait for
+   * late events is too short or too long, which no load explains.
    */
-  kind: "rejecting" | "crashed" | "saturated" | "failing" | "behind" | "busy";
+  kind:
+    | "rejecting"
+    | "crashed"
+    | "saturated"
+    | "failing"
+    | "behind"
+    | "busy"
+    | "closes_early"
+    | "closes_late";
   /** The busiest part's share of busy cores, from 0 to 1. */
   utilization: number;
   rejected: number;

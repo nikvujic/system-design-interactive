@@ -77,10 +77,36 @@ export function checkDesign(design: Design, spec: CheckSpec): CheckResult {
     const passed = targets.every((t) => t.met);
     if (passed) return { name: scenario.name, passed, targets };
     const worst = runs.reduce((a, b) => (worse(b, a) ? b : a));
-    const bottleneck = findBottleneck(worst);
+    const bottleneck = wrongWait(design, worst, targets) ?? findBottleneck(worst);
     return { name: scenario.name, passed, targets, ...(bottleneck && { bottleneck }) };
   });
   return { passed: scenarios.every((s) => s.passed), scenarios };
+}
+
+/**
+ * The worker whose wait for late events makes a run miss its targets, when only targets on window counts (and
+ * cost) are missed: the wait alone takes longer than results may, or results are on time and too many events
+ * are dropped. A worker that is behind drops no more events, so load never explains dropped ones.
+ */
+function wrongWait(design: Design, run: RunResult, targets: readonly TargetResult[]): Bottleneck | undefined {
+  const missed = new Map(targets.filter((t) => !t.met).map((t) => [t.metric, t]));
+  const others = [...missed.keys()].filter(
+    (metric) => !["lateDroppedShare", "resultDelayMs", "monthlyCost"].includes(metric),
+  );
+  if (others.length > 0) return undefined;
+  const cause = (nodeId: string, kind: Bottleneck["kind"]) => ({ nodeId, kind, utilization: 0, rejected: 0 });
+  const late = missed.get("resultDelayMs");
+  if (late) {
+    const waits = design.nodes.find(
+      (node) =>
+        node.type === "worker" && node.windowSeconds > 0 && node.waitForLateSeconds * 1000 >= late.max,
+    );
+    return waits && cause(waits.id, "closes_late");
+  }
+  if (!missed.has("lateDroppedShare")) return undefined;
+  const dropped = (node: RunResult["nodes"][number]) => node.lateDroppedShare ?? 0;
+  const worst = run.nodes.reduce((a, b) => (dropped(b) > dropped(a) ? b : a));
+  return dropped(worst) > 0 ? cause(worst.id, "closes_early") : undefined;
 }
 
 /** Whether run `a` went worse than run `b`: more errors, or as many and a slower p99. */

@@ -48,6 +48,10 @@ export function describeBottleneck(bottleneck: Bottleneck): string {
       return `${bottleneck.nodeId} fell behind: work arrived there faster than it was taken, so it waited longer and longer.`;
     case "busy":
       return `${bottleneck.nodeId} was ${busy}, the busiest component; requests start queueing there first.`;
+    case "closes_early":
+      return `${bottleneck.nodeId} published its counts before many late events had come, so it dropped them. It was not short of room.`;
+    case "closes_late":
+      return `${bottleneck.nodeId} waits for late events longer than its results may take.`;
   }
 }
 

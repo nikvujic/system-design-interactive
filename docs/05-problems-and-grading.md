@@ -104,7 +104,9 @@ more of them were lost to a crash. Without such failures, the busiest node at 90
 then an external service whose calls failed ("failing"), then a queue or stream where a job waited five seconds or
 more during the run ("behind", such as a stream with too few partitions while its readers have room), then the busiest
 at 70% or more ("busy"), and then a queue or stream where a job waited a second or more. A database's read replicas
-count as part of the database. A failed scenario in a check reports the bottleneck of its worst run (most errors, then
+count as part of the database. When only targets on window counts are missed, a check names a worker whose wait for late
+events is too short ("closes_early") or longer than its results may take ("closes_late") instead, since load does not
+explain those. A failed scenario in a check reports the bottleneck of its worst run (most errors, then
 slowest). The node totals include the warm-up, while the targets do not, so a node that only struggled while the
 system filled up can still be named. The report does not say when a node filled up.
 

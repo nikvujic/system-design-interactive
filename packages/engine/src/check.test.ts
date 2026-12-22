@@ -142,3 +142,57 @@ describe("checkDesign", () => {
     expect(result.scenarios[0]?.targets[0]?.met).toBe(false);
   });
 });
+
+describe("the cause of window counts that miss their targets", () => {
+  /** Events, a fifth of them 5 seconds late on average, counted in windows of 10 seconds at 10 ms each. */
+  const cause = (wait: number, partitions = 4) => {
+    const counted = design({
+      schemaVersion: 2,
+      nodes: [
+        {
+          id: "phones",
+          type: "clients",
+          requestsPerSecond: 300,
+          writeShare: 0,
+          lateShare: 0.2,
+          lateBySeconds: 5,
+        },
+        { id: "api", type: "server", cores: 4, queueCapacity: 50, serviceTime: { kind: "constant", ms: 1 } },
+        { id: "events", type: "stream", partitions },
+        {
+          id: "counter",
+          type: "worker",
+          cores: 4,
+          serviceTime: { kind: "constant", ms: 10 },
+          windowSeconds: 10,
+          waitForLateSeconds: wait,
+        },
+      ].map((node) => (node.type === "clients" ? { ...node, popularitySkew: 0 } : node)),
+      edges: [
+        { from: "phones", to: "api" },
+        { from: "api", to: "events" },
+        { from: "events", to: "counter" },
+      ],
+    });
+    const result = checkDesign(counted, {
+      scenarios: [{ ...steady, durationSeconds: 60, warmupSeconds: 20 }],
+      seeds: [1],
+      targets: [
+        { metric: "lateDroppedShare", max: 0.02 },
+        { metric: "resultDelayMs", max: 9000 },
+      ],
+    });
+    const { nodeId, kind } = result.scenarios[0]?.bottleneck ?? {};
+    return { nodeId, kind };
+  };
+
+  it("is the counter's wait when it closes windows too early or too late, however busy it is", () => {
+    // Four partitions at 100 events a second each keep up with 300, which keeps the counter 75% busy.
+    expect(cause(0)).toEqual({ nodeId: "counter", kind: "closes_early" });
+    expect(cause(12)).toEqual({ nodeId: "counter", kind: "closes_late" });
+  });
+
+  it("is the stream when its events wait to be read", () => {
+    expect(cause(8, 1)).toEqual({ nodeId: "events", kind: "behind" });
+  });
+});

@@ -58,6 +58,14 @@ describe("describeBottleneck", () => {
     );
   });
 
+  it("tells a wait for late events that is too short from one that is too long", () => {
+    const counter = { nodeId: "counter", utilization: 0, rejected: 0 };
+    expect(describeBottleneck({ ...counter, kind: "closes_early" })).toContain("before many late events");
+    expect(describeBottleneck({ ...counter, kind: "closes_late" })).toContain(
+      "longer than its results may take",
+    );
+  });
+
   it("leaves out how busy a node was when it has no cores, such as a gateway refusing over its limit", () => {
     expect(describeBottleneck({ nodeId: "gateway", kind: "rejecting", utilization: 0, rejected: 500 })).toBe(
       "gateway turned requests away, so they failed.",

@@ -682,7 +682,7 @@ function WorkerNode({ data, id }: Props) {
       place={data.place}
       detail={
         node.windowSeconds > 0
-          ? `${cores(node.cores)} · ${duration(node.windowSeconds)} windows`
+          ? `${cores(node.cores)} · per ${duration(node.windowSeconds)}`
           : cores(node.cores)
       }
       heat={heat(m?.utilization)}
@@ -699,12 +699,10 @@ function WorkerNode({ data, id }: Props) {
       />
       {node.windowSeconds > 0 && (
         <Figures
-          left={
-            m?.resultDelayMs === undefined ? "no count out yet" : `count ${lag(m.resultDelayMs)} after window`
-          }
+          left={m?.resultDelayMs === undefined ? "no count yet" : `out after ${lag(m.resultDelayMs)}`}
           right={
             m?.lateDroppedShare
-              ? `${formatTargetValue("lateDroppedShare", m.lateDroppedShare)} dropped`
+              ? `${formatTargetValue("lateDroppedShare", m.lateDroppedShare)} late`
               : undefined
           }
           rightBad

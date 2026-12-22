@@ -87,9 +87,9 @@ describe("component cards", () => {
     const worker = { ...startingNode("worker", "counter"), windowSeconds: 60 } as Node;
     card(worker).unmount();
     card(worker, { completedPerSecond: 90, resultDelayMs: 5100, lateDroppedShare: 0.021 });
-    expect(screen.getByText(/2 cores · 1 min windows/)).toBeDefined();
-    expect(screen.getByText("count 5.1 s after window")).toBeDefined();
-    expect(screen.getByText("2.1% dropped")).toBeDefined();
+    expect(screen.getByText(/2 cores · per 1 min/)).toBeDefined();
+    expect(screen.getByText("out after 5.1 s")).toBeDefined();
+    expect(screen.getByText("2.1% late")).toBeDefined();
   });
 
   it("shows a stream's unread events per partition and how far it is behind", () => {
