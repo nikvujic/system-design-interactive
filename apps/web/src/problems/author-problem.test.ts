@@ -5,6 +5,7 @@ import {
   draftFromProblem,
   emptyDraft,
   failureChoices,
+  hasContent,
   type ProblemDraft,
   problemFromDraft,
   provenBy,
@@ -137,11 +138,34 @@ describe("draftFromProblem", () => {
     }
   });
 
+  it("keeps a peak that the largest possible rate cuts short", () => {
+    const start = shop(1);
+    const huge = {
+      ...start,
+      nodes: start.nodes.map((n) => (n.type === "clients" ? { ...n, requestsPerSecond: 200_000 } : n)),
+    };
+    expect(draftFromProblem(built({ starting: huge, peak: 10 }))).toMatchObject({ peak: 10 });
+  });
+
+  it("refuses a problem whose check is not among the form's choices", () => {
+    expect(draftFromProblem(built({ peak: 4 }))).toBeUndefined();
+    expect(draftFromProblem(built({ extraTraffic: 20 }))).toBeUndefined();
+    expect(draftFromProblem(built({ failure: { node: "api-1", slowerBy: 5 } }))).toBeUndefined();
+  });
+
   it("refuses a problem with parts the form would lose", () => {
     const problem = built();
     expect(draftFromProblem({ ...problem, guide: [{ title: "Look", body: "At it." }] })).toBeUndefined();
     expect(draftFromProblem({ ...problem, seeds: [9] })).toBeUndefined();
     expect(draftFromProblem(PROBLEMS[0]!)).toBeUndefined();
+  });
+});
+
+describe("hasContent", () => {
+  it("counts anything the author filled in", () => {
+    expect(hasContent(emptyDraft("mine-1"))).toBe(false);
+    expect(hasContent({ ...emptyDraft("mine-1"), hints: "Count the servers." })).toBe(true);
+    expect(hasContent({ ...emptyDraft("mine-1"), targets: [{ metric: "errorRate", max: 0.01 }] })).toBe(true);
   });
 });
 

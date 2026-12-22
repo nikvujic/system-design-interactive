@@ -2,15 +2,19 @@ import type { Design, Problem } from "@sdi/schema";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { TargetFields } from "../design/OwnTargets";
 import { Icon } from "../ui/Icon";
-import { failureChoices, type ProblemDraft, problemFromDraft, provenBy } from "./author-problem";
+import {
+  EXTRA_TRAFFIC,
+  failureChoices,
+  PEAKS,
+  type ProblemDraft,
+  problemFromDraft,
+  provenBy,
+  SLOWER_BY,
+} from "./author-problem";
 import { useOwnProblems } from "./own-problems";
 import { downloadProblem } from "./problem-files";
 import { startCheck } from "./use-check";
 import { useWorkspaceStore } from "./workspace-store";
-
-const PEAKS = [1, 2, 3, 5, 10];
-const EXTRA_TRAFFIC = [0, 10, 25, 50];
-const SLOWER_BY = 10;
 
 type Verdict = ReturnType<typeof provenBy>;
 

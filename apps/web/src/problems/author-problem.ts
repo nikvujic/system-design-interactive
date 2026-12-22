@@ -69,6 +69,11 @@ const WARMUP_SECONDS = 10;
 const PEAK = { from: 25, to: 45 };
 const FAILURE = { atSeconds: 25, durationSeconds: 10 };
 
+/** What the form offers: times the usual traffic, percent more traffic, and how many times slower. */
+export const PEAKS = [1, 2, 3, 5, 10];
+export const EXTRA_TRAFFIC = [0, 10, 25, 50];
+export const SLOWER_BY = 10;
+
 /** The components of a design that a check can take down or slow down. */
 export const failureChoices = (design: Design): string[] => design.nodes.filter(canGoDown).map((n) => n.id);
 
@@ -136,20 +141,10 @@ export function draftFromProblem(problem: Problem): ProblemDraft | undefined {
   const starting = problem.startingDesign;
   const [solution] = problem.referenceSolutions;
   const users = starting.nodes.filter((node) => node.type === "clients");
-  // The busiest users, whose rates lose the least to rounding.
-  const busiest = users.reduce<(typeof users)[number] | undefined>(
-    (best, node) => (best && best.requestsPerSecond >= node.requestsPerSecond ? best : node),
-    undefined,
-  );
-  if (!busiest) return undefined;
-  const timesAt = (events: readonly TrafficEvent[] | undefined, atSeconds: number) => {
-    const event = events?.find((e) => e.clients === busiest.id && e.atSeconds === atSeconds);
-    return event ? event.requestsPerSecond / busiest.requestsPerSecond : 1;
-  };
   const [outage] = problem.visibleScenario.outages;
   const fixed = problem.locks.filter((lock) => !lock.fields).map((lock) => lock.node);
   const draft: ProblemDraft = {
-    id: problem.id,
+    ...emptyDraft(problem.id),
     title: problem.title,
     story: problem.story,
     hints: problem.hints.join("\n"),
@@ -161,13 +156,15 @@ export function draftFromProblem(problem: Problem): ProblemDraft | undefined {
     targets: problem.targets,
     keep: fixed.filter((id) => !users.some((node) => node.id === id)),
     anyComponent: problem.unlockedComponents.length === Object.keys(NODE_KIND).length - 1,
-    peak: Math.round(timesAt(problem.visibleScenario.events, PEAK.from)),
-    extraTraffic: Math.round((timesAt(problem.hiddenScenarios[0]?.events, 0) - 1) * 100),
     ...(outage && {
       failure: { node: outage.node, ...(outage.slowerBy && { slowerBy: outage.slowerBy }) },
     }),
   };
-  return makes(draft, problem) ? draft : undefined;
+  if (outage?.slowerBy && outage.slowerBy !== SLOWER_BY) return undefined;
+  // Trying each choice is exact, while the rates in the problem are rounded and capped.
+  return PEAKS.flatMap((peak) =>
+    EXTRA_TRAFFIC.map((extraTraffic) => ({ ...draft, peak, extraTraffic })),
+  ).find((choice) => makes(choice, problem));
 }
 
 /** Whether a draft makes exactly this problem. */
@@ -185,8 +182,7 @@ const sorted = (value: unknown) =>
   );
 
 /** Whether anything was put into a draft that starting another would lose. */
-export const hasContent = (draft: ProblemDraft) =>
-  Boolean(draft.title.trim() || draft.story.trim() || draft.starting || draft.solution);
+export const hasContent = (draft: ProblemDraft) => sorted(draft) !== sorted(emptyDraft(draft.id));
 
 const lines = (text: string, separator: string) =>
   text

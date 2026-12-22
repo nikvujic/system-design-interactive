@@ -36,4 +36,5 @@ a shared library.
 - A problem in the list can be edited: the form is filled from the problem itself, so no second copy of the form's
   content has to be kept. This works only when the form would make exactly the same problem again. One written by hand
   with a guide, phases or more elaborate scenarios has no Edit button, since the form would lose those parts; such
-  problems are still written in code.
+  problems are still written in code. The same goes for a problem that offers every component, once the app has gained
+  a new kind of component since: its list then looks like a hand-picked one, and guessing could change it.
