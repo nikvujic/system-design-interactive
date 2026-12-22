@@ -928,6 +928,50 @@ const zoneDown = (name: string, zone: "a" | "b" | "c") => ({
   zoneOutages: [{ zone, atSeconds: 30, durationSeconds: 40 }],
 });
 
+/** A minute in which one machine of the NoSQL database is down for 25 seconds, at this many requests a second. */
+const machineDown = (name: string, requestsPerSecond: number) => ({
+  name,
+  durationSeconds: 60,
+  warmupSeconds: 10,
+  events: [{ atSeconds: 0, requestsPerSecond }],
+  outages: [{ node: "store", atSeconds: 20, durationSeconds: 25 }],
+});
+
+/** Users -> one server -> a NoSQL database, with these settings, and optionally a cache in front of it. */
+const keyValueShop = (users: object, store: object, cacheItems?: number) =>
+  design(
+    [
+      { ...clients(2000), dataItems: 10_000, ...users },
+      { ...server("api", 8), queueCapacity: 500, serviceTime: { kind: "constant" as const, ms: 0.5 } },
+      {
+        id: "store",
+        type: "nosql_database" as const,
+        machines: 4,
+        copies: 1,
+        cores: 2,
+        maxConnections: 200,
+        readConsistency: "quorum" as const,
+        writeConsistency: "quorum" as const,
+        readTime: { kind: "lognormal" as const, medianMs: 1, p99Ms: 5 },
+        writeTime: { kind: "lognormal" as const, medianMs: 1, p99Ms: 5 },
+        ...store,
+      },
+      ...(cacheItems === undefined ? [] : [cache(cacheItems)]),
+    ],
+    [edge("users", "api"), edge("api", "store"), ...(cacheItems === undefined ? [] : [edge("api", "cache")])],
+  );
+
+/** 2,000 cart requests a second, 40% of them writes. */
+const cartShop = (store: object) => keyValueShop({ writeShare: 0.4, popularitySkew: 0.6 }, store);
+
+/** 4,000 product page requests a second, over half of them for one product. */
+const launchShop = (store: object, cacheItems?: number) =>
+  keyValueShop(
+    { requestsPerSecond: 4000, writeShare: 0.05, popularitySkew: 1.8 },
+    { machines: 6, copies: 3, ...store },
+    cacheItems,
+  );
+
 export const FOUNDATIONS: Problem[] = [
   {
     id: "found-01-one-server",
@@ -4358,6 +4402,222 @@ Spreading over zones costs nothing here, since the zones of a region are a milli
           },
           feedback: `Now each zone holds one server. When one fails, the other two carry the traffic. Press **Check solution**.`,
           example: zonedShop(["a", "b", "c"]),
+        },
+      },
+    ],
+  },
+  {
+    id: "found-37-carts-that-survive",
+    version: 1,
+    title: "Carts that survive a machine",
+    track: "foundations",
+    difficulty: 5,
+    concepts: ["nosql", "quorums", "availability"],
+    lessons: ["lesson-75-nosql", "lesson-11-quorums"],
+    unlockedComponents: ["server"],
+    story: `Your shop keeps its carts in a NoSQL database of four machines, with a single copy of each cart to save money. Last week a machine was down for less than half a minute, and every fourth shopper found their cart gone or could not change it.
+
+Keep errors under 1% and the p99 under 30 ms while a machine is down and when it returns, with no more than 0.1% of reads returning an old cart, for less than $1,250 a month. The check plays a minute in which one machine is down for 25 seconds, and the same with 10% more traffic.
+
+The users and the server stay as they are. You can change everything about the database except how long its work takes.`,
+    startingDesign: cartShop({}),
+    locks: [
+      { node: "users" },
+      { node: "api" },
+      { node: "store", fields: ["readTime", "writeTime", "location"] },
+    ],
+    visibleScenario: machineDown("A machine goes down", 2000),
+    hiddenScenarios: [machineDown("A machine goes down on a busier day", 2200)],
+    targets: [
+      { metric: "errorRate", max: 0.01 },
+      { metric: "latencyP99Ms", max: 30 },
+      { metric: "staleReadShare", max: 0.001 },
+      { metric: "monthlyCost", max: 1250 },
+    ],
+    hints: [
+      "Press play, select the database and press Take machine 1 down. Which carts are lost while it is gone?",
+      "With two copies, a quorum is both of them. How many copies leave a quorum when one is missing?",
+      "Three copies are three times the writes. Watch how busy the machines are, and what the one that returns has to catch up on.",
+      "If the p99 is the target you miss, the returning machine is too busy to catch up and answer at once. Give the machines more room: more of them, or more cores each.",
+    ],
+    referenceSolutions: [
+      cartShop({ copies: 3, machines: 7 }),
+      cartShop({ copies: 3, machines: 8 }),
+      cartShop({ copies: 3, machines: 5, cores: 3 }),
+      cartShop({ copies: 3, machines: 3, cores: 4 }),
+    ],
+    debrief: `With one copy, a machine takes its share of the carts with it. Two copies do not help as much as they seem to: a [[quorum]] of two is both of them, so any loss still stops reads and writes. Three copies are the usual choice because they are the fewest that can lose one and still have more than half.
+
+Asking a single copy for both reads and writes also survives, and costs less, but the machine that returns has missed 25 seconds of writes, and reads that ask it get old carts until it has caught up.
+
+The surprise is often the return, not the failure. The machine has thousands of missed writes to apply while it already gets its full share of the traffic again. Machines that were busy but fine before the failure are then too busy, and the slowest requests take a quarter of a second. Room for a failure means room for the recovery too.`,
+    guide: [
+      {
+        title: "One copy each",
+        body: `Four machines, and each cart is on just one of them.`,
+        task: {
+          instruction: "Press play. Select the database and press Take machine 1 down.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "outage", node: "store" },
+              { kind: "metric", metric: "errorRate", above: 0.1 },
+            ],
+          },
+          feedback: `About a quarter of the requests fail: those for the carts that only machine 1 holds.`,
+        },
+      },
+      {
+        title: "How many copies?",
+        body: `Reads and writes both wait for a [[quorum]], more than half of the copies.`,
+        question: {
+          prompt:
+            "What is the smallest number of copies that keeps every cart working with one machine down?",
+          options: [
+            {
+              text: "3",
+              correct: true,
+              explanation: "A quorum of three is two, so one copy can be missing.",
+            },
+            {
+              text: "2",
+              correct: false,
+              explanation:
+                "More than half of two is two, so both copies are needed and losing either stops the cart.",
+            },
+            {
+              text: "5",
+              correct: false,
+              explanation:
+                "Five survive two missing machines, which is more than asked for, and every write is then work for five machines.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Room for the copies",
+        body: `Each write is now work for three machines and each read for two, so the four machines would be nearly full, with nothing left for a failure or for catching up after it.`,
+        task: {
+          instruction:
+            'Set "Copies of each item" to 3 and "Machines" to 7. Take machine 1 down for a while and bring it back. Then press **Check solution**.',
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "nosql_database", field: "copies", atLeast: 3 },
+              { kind: "setting", type: "nosql_database", field: "machines", atLeast: 7 },
+              { kind: "outage", node: "store" },
+              { kind: "metric", metric: "errorRate", below: 0.01 },
+            ],
+          },
+          feedback: `No request fails, and no read is old, since two copies asked and two written always share one. When the machine returns it catches up with room to spare. Press **Check solution**.`,
+          example: cartShop({ copies: 3, machines: 7 }),
+        },
+      },
+    ],
+  },
+  {
+    id: "found-38-everyone-wants-one-product",
+    version: 1,
+    title: "Everyone wants one product",
+    track: "foundations",
+    difficulty: 5,
+    concepts: ["nosql", "hot-keys", "caching", "quorums"],
+    lessons: ["lesson-75-nosql", "lesson-42-sharding", "lesson-05-caching"],
+    unlockedComponents: ["cache"],
+    story: `Your product pages come from a NoSQL database of six machines, with three copies of each product. A new phone goes on sale today, and over half of all requests are for that one product. Requests fail, although half of the machines have little to do.
+
+Keep errors under 1% and the p99 under 30 ms, with no more than 0.1% of reads returning an old price, for less than $1,100 a month. The check also runs with 10% more traffic.
+
+The machines come in one size, and three copies stay. You can change how many machines there are and how many copies must answer, and add a cache.`,
+    startingDesign: launchShop({}),
+    locks: [
+      { node: "users" },
+      { node: "api" },
+      { node: "store", fields: ["cores", "copies", "maxConnections", "readTime", "writeTime", "location"] },
+    ],
+    visibleScenario: steady("Launch day", 4000),
+    hiddenScenarios: [steady("10% more traffic", 4400)],
+    targets: [
+      { metric: "errorRate", max: 0.01 },
+      { metric: "latencyP99Ms", max: 30 },
+      { metric: "staleReadShare", max: 0.001 },
+      { metric: "monthlyCost", max: 1100 },
+    ],
+    hints: [
+      "Press play and look at the database's machines on its card. Which are full, and how many copies does a product have?",
+      "Which machines would the phone's requests go to if there were twice as many?",
+      "95% of requests are reads. What if they never reached the database, or if each were work for one machine instead of two?",
+    ],
+    referenceSolutions: [
+      launchShop({}, 1000),
+      launchShop({ readConsistency: "one", writeConsistency: "all" }),
+      launchShop({ machines: 4 }, 1000),
+    ],
+    debrief: `This is a hot partition. A database that spreads items over machines spreads the traffic only as evenly as the traffic is spread over items. One very popular item stays on the machines that hold it, here three, however many others there are: even 24 machines would leave those three nearly full.
+
+What helps is less work per read of the [[hotKey|hot key]]. A cache answers nearly all of its reads before they reach the database, and lets the database shrink. Asking one copy instead of two halves the work of a read, and stays correct if writes wait for all three copies, since 1 + 3 is more than 3. That suits data that is read far more than it is written, at the price that writes fail while any copy is down. Asking one copy without changing the writes is just as fast, but shows some shoppers an old price.
+
+When the hot item is written a lot, neither helps. Then its data has to be split, such as a counter kept in ten parts that are added up when read.`,
+    guide: [
+      {
+        title: "Full and idle at once",
+        body: `Six machines, and requests fail.`,
+        task: {
+          instruction: "Press play and compare the machines on the database's card.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "runFor", seconds: 5 },
+              { kind: "nodeMetric", type: "nosql_database", metric: "utilization", above: 0.95 },
+              { kind: "metric", metric: "errorRate", above: 0.05 },
+            ],
+          },
+          feedback: `Three machines are full and the other three are not. The phone's three copies are on the full ones, and over half of all requests ask two of them.`,
+        },
+      },
+      {
+        title: "More machines?",
+        body: `More machines helped when the traffic was spread over many carts.`,
+        question: {
+          prompt: "What would going from 6 to 12 machines do for the phone's requests?",
+          options: [
+            {
+              text: "Almost nothing: the phone would still be on three machines, and they would still be full.",
+              correct: true,
+              explanation:
+                "New machines take over other products, which frees a little room on the full ones. The phone's own requests stay where its copies are.",
+            },
+            {
+              text: "Halve the work on each machine.",
+              correct: false,
+              explanation:
+                "It would if every product were equally popular. An item is on three machines however many there are.",
+            },
+            {
+              text: "Give the phone six copies.",
+              correct: false,
+              explanation: "The number of copies is a separate setting, and stays at three.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Answer it earlier",
+        body: `Nearly all of these requests read the same few products. A cache fits that well: the more popular an item, the more often it is already there.`,
+        task: {
+          instruction:
+            "Add a cache and connect the server to it. Run for a while, then press **Check solution**.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "connection", from: "server", to: "cache" },
+              { kind: "runs" },
+              { kind: "runFor", seconds: 10 },
+              { kind: "metric", metric: "errorRate", below: 0.01 },
+            ],
+          },
+          feedback: `The cache answers most reads, and no machine is close to full. Press **Check solution**. Afterwards, try it without the cache: reads that ask one copy and writes that wait for all.`,
+          example: launchShop({}, 1000),
         },
       },
     ],

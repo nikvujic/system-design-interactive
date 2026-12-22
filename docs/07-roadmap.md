@@ -58,11 +58,11 @@ what is happening without additional explanation.
 
 **Progress:** the problem format, the content package with its validation tests, problem mode in the editor
 (brief, locks, targets on the tiles, hints), Check solution against the visible and hidden scenarios with
-three seeds, bottleneck detection v1 with a result report, and problems 1 to 36 are built (problem 6 is built
+three seeds, bottleneck detection v1 with a result report, and problems 1 to 38 are built (problem 6 is built
 from scratch). The local check goes
 further than planned: it also runs the hidden scenarios, in the browser. In place of learn cards, the concepts
 are taught by interactive lessons: step-by-step explanations with tasks on the canvas that the app detects,
-seventy-four of them so far, and a glossary whose definitions appear wherever a term is used. The exit
+seventy-five of them so far, and a glossary whose definitions appear wherever a term is used. The exit
 criterion is met: every lesson, and every phase of every problem through its guide, has been completed in the browser.
 
 Some items from later phases were brought forward because problems and lessons needed them: database sharding
@@ -133,7 +133,7 @@ steps) can continue here; the larger items of Phase 5 are not started.
 **Progress:** serverless functions are built ([ADR 0020](adr/0020-serverless-functions.md)), with a lesson and
 problem 33, and so are event streams with partitions ([ADR 0021](adr/0021-event-streams.md)), with steps in the
 message log case study, a lesson and problem 34. A NoSQL database keeps copies of each item on several machines and
-lets reads and writes choose how many must answer ([ADR 0023](adr/0023-nosql-database-with-copies-and-consistency.md)). Sharding and copies of a database in other regions came earlier,
+lets reads and writes choose how many must answer ([ADR 0023](adr/0023-nosql-database-with-copies-and-consistency.md)), with a lesson and problems 37 and 38. Sharding and copies of a database in other regions came earlier,
 in Phases 2 and 4. A first step toward problem authoring: a Sandbox design can carry its own targets and be checked
 against them as a problem is ([ADR 0022](adr/0022-targets-of-ones-own.md)).
 

@@ -1,6 +1,7 @@
 /**
  * Designs and chart data the lessons share, so each lesson file reads as its steps.
  */
+import type { NosqlDatabaseNode } from "@sdi/schema";
 import { clients, database, edge, loadBalancer, server } from "../problems/parts";
 
 export const design = (nodes: object[], edges: object[]) => ({ schemaVersion: 2, nodes, edges });
@@ -958,3 +959,29 @@ export const messageLog = (partitions: number, skew = 0) => {
     [edge("users", "api"), edge("api", "events"), ...ids.map((id) => edge("events", id))],
   );
 };
+
+/**
+ * 3,000 cart requests a second, 40% of them writes, in a NoSQL database with three copies of each cart. On
+ * three machines each does every write and is overloaded; on six each is about 77% busy.
+ */
+export const cartStore = (settings: Partial<Omit<NosqlDatabaseNode, "id" | "type">> = {}) =>
+  design(
+    [
+      { ...clients(3000), writeShare: 0.4, dataItems: 10_000, popularitySkew: 0.6 },
+      { ...server("api", 16), queueCapacity: 500, serviceTime: { kind: "constant" as const, ms: 0.5 } },
+      {
+        id: "carts",
+        type: "nosql_database" as const,
+        machines: 6,
+        copies: 3,
+        cores: 2,
+        maxConnections: 200,
+        readConsistency: "quorum" as const,
+        writeConsistency: "quorum" as const,
+        readTime: { kind: "lognormal" as const, medianMs: 1, p99Ms: 5 },
+        writeTime: { kind: "lognormal" as const, medianMs: 1, p99Ms: 5 },
+        ...settings,
+      },
+    ],
+    [edge("users", "api"), edge("api", "carts")],
+  );

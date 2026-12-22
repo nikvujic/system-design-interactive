@@ -39,7 +39,7 @@ export function describeBottleneck(bottleneck: Bottleneck): string {
       if (bottleneck.utilization === 0) return `${bottleneck.nodeId} turned requests away, so they failed.`;
       return `${bottleneck.nodeId} turned requests away (${busy}): it had no room left for them, so they failed.`;
     case "crashed":
-      return `${bottleneck.nodeId} crashed, and the requests it had and was still sent while down failed.`;
+      return `${bottleneck.nodeId} went down, or one of its machines did, and requests that needed it failed.`;
     case "saturated":
       return `${bottleneck.nodeId} was ${busy}, so requests waited in its queue and the slowest ones took much longer.`;
     case "failing":

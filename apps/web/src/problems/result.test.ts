@@ -54,7 +54,7 @@ describe("describeBottleneck", () => {
       describeBottleneck({ nodeId: "api-1", kind: "saturated", utilization: 0.93, rejected: 0 }),
     ).toContain("api-1 was 93% busy");
     expect(describeBottleneck({ nodeId: "api-1", kind: "crashed", utilization: 0.4, rejected: 0 })).toBe(
-      "api-1 crashed, and the requests it had and was still sent while down failed.",
+      "api-1 went down, or one of its machines did, and requests that needed it failed.",
     );
   });
 
