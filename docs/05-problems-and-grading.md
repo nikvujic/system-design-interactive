@@ -83,7 +83,8 @@ in searches, `lateDroppedShare`, the share of a stream's events left out of the 
 late, or `resultDelayMs`, the longest from a window's end to its count) and a `max` the value must stay below. The check runs the design through each scenario with each seed,
 measures at the clients after the warm-up, and keeps each target's worst value over the seeds. A scenario passes when
 every target holds; the design passes when every scenario does. A target with nothing to
-measure, such as latency without a finished request, counts as missed. A problem's rules (locks and unlocked components) are checked separately with `ruleViolations` (§5.2).
+measure, such as latency without a finished request or the wait for jobs in a design that hands none over, counts as
+missed. A problem's rules (locks and unlocked components) are checked separately with `ruleViolations` (§5.2).
 
 ### Why multiple seeds and hidden scenarios
 

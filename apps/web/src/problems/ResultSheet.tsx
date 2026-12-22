@@ -1,11 +1,20 @@
 import type { ScenarioCheck } from "@sdi/engine";
-import { type PhasedProblem, phaseTitle } from "@sdi/schema";
+import { type PhasedProblem, phaseTitle, type TargetMetric } from "@sdi/schema";
 import { useEffect, useState } from "react";
 import { Icon } from "../ui/Icon";
 import { RichText } from "../ui/RichText";
 import { HelpfulLessons } from "./HelpfulLessons";
 import { type CheckOutcome, describeBottleneck, resultHeadline } from "./result";
 import { formatLimit, formatTargetValue, TARGET_LABEL } from "./targets";
+
+/** What to show for a target without a value, where "no requests" is not the reason. */
+const NOTHING_MEASURED: Partial<Record<TargetMetric, string>> = {
+  monthlyCost: "too short to tell",
+  jobWaitMs: "no jobs",
+  jobErrorRate: "no jobs",
+  lateDroppedShare: "no counts",
+  resultDelayMs: "no counts",
+};
 
 /**
  * The result of Check solution, over the editor. A pass shows the debrief and offers the next problem,
@@ -171,9 +180,7 @@ function ScenarioRow({ scenario, seeds }: { scenario: ScenarioCheck; seeds: numb
           <div key={target.metric} className={target.met ? "result-target" : "result-target missed"}>
             <span className="mono">
               {target.value === undefined
-                ? target.metric === "monthlyCost"
-                  ? "too short to tell"
-                  : "no requests"
+                ? (NOTHING_MEASURED[target.metric] ?? "no requests")
                 : formatTargetValue(target.metric, target.value)}
             </span>
             <span className="caption">

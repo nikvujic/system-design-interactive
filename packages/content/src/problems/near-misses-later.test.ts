@@ -72,6 +72,15 @@ describe("found-34-payments-in-order", () => {
   ])("is not passed with %s", (_, partitions, readers) => {
     expect(passes(partitions as number, readers as number)).toBe(false);
   });
+
+  it("is not passed without the stream, when no payment is ever recorded", () => {
+    const nodes = solution.nodes.filter((node) => node.id === "users" || node.id === "api");
+    const check = checkDesign(
+      { ...solution, nodes, edges: solution.edges.filter((edge) => edge.to === "api") },
+      { scenarios: [problem.visibleScenario], seeds: [1], targets: problem.targets },
+    );
+    expect(check.passed).toBe(false);
+  });
 });
 
 describe("found-35-one-slow-server", () => {

@@ -29,6 +29,13 @@ export interface CheckResult {
   scenarios: ScenarioCheck[];
 }
 
+/** Whether any job or event was handed over, so that a design without its background work does not pass as quick. */
+function tookJobs(run: RunResult): boolean {
+  return run.nodes.some(
+    (node) => (node.type === "queue" || node.type === "stream") && (node.completed ?? 0) > 0,
+  );
+}
+
 /** A run's value for a target, or `undefined` when there was nothing to measure, such as no request that finished. */
 function measure(metric: TargetMetric, run: RunResult, design: Design): number | undefined {
   switch (metric) {
@@ -42,9 +49,9 @@ function measure(metric: TargetMetric, run: RunResult, design: Design): number |
         ? undefined
         : runCost(design, run);
     case "jobWaitMs":
-      return run.longestJobWaitMs;
+      return tookJobs(run) ? run.longestJobWaitMs : undefined;
     case "jobErrorRate":
-      return run.jobErrorRate;
+      return tookJobs(run) ? run.jobErrorRate : undefined;
     case "staleReadShare":
       return run.staleReadShare;
     case "wentWithoutShare":

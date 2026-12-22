@@ -5267,9 +5267,9 @@ The loader is always on, with enough cores for a plane, and the design costs $1,
 
 Have every scan taken by the loader within 10 minutes and keep errors under 0.1%, for less than $200 a month. The check plays an hour with one plane, and another with a fuller plane that lands at a worse moment.
 
-The scanners and the server stay as they are. A loader that runs on a schedule takes 20 seconds to start.`,
+The scanners, the server and the queue stay as they are. A loader that runs on a schedule takes 20 seconds to start.`,
     startingDesign: parcelScans(5, 36),
-    locks: [{ node: "scanners" }, { node: "api" }],
+    locks: [{ node: "scanners" }, { node: "api" }, { node: "scans" }],
     visibleScenario: planeHour("An hour with one plane", 300, 1500),
     hiddenScenarios: [planeHour("A fuller plane, at a worse moment", 330, 1825)],
     targets: [
@@ -5408,14 +5408,14 @@ A small loader that is always on could also empty the queue after each plane. Wi
         body: `A plane brings 36,000 scans, about an hour of work for one core. With 16 cores a run gets through them in about 4 minutes.`,
         task: {
           instruction:
-            "Select the loader, set **Run every** to 300 and **Cores** to 16. Run at 20× speed until the first run is over, a little more than five minutes of simulated time. Then press **Check solution**.",
+            "Select the loader, set **Run every** to 300 and **Cores** to 16. Run at 20× speed for about seven minutes of simulated time, so that the first run is over. Then press **Check solution**.",
           done: {
             kind: "all",
             conditions: [
-              { kind: "setting", type: "worker", field: "runEverySeconds", atLeast: 240, atMost: 420 },
+              { kind: "setting", type: "worker", field: "runEverySeconds", atLeast: 240, atMost: 360 },
               { kind: "setting", type: "worker", field: "cores", atLeast: 16, atMost: 24 },
               { kind: "runs" },
-              { kind: "runFor", seconds: 335 },
+              { kind: "runFor", seconds: 400 },
             ],
           },
           feedback: `The queue fills for five minutes and is empty again seconds after the loader starts. Between runs the loader costs nothing. Press **Check solution** to see what it does with a plane.`,

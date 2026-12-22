@@ -42,6 +42,13 @@ describe("found-43-fresh-or-cheap", () => {
     expect(missed(1, settings)).toContain("jobWaitMs");
   });
 
+  it("does not accept a design without the queue, in which no scan is ever loaded", () => {
+    const { nodes, edges, ...rest } = withLoader(problem.referenceSolutions[0], { cores: 16 });
+    const kept = nodes.filter((node) => node.id === "scanners" || node.id === "api");
+    const design = { ...rest, nodes: kept, edges: edges.filter((edge) => edge.to === "api") };
+    expect(ruleViolations(problem, design)).toEqual(["scans: is set by the problem and cannot be removed"]);
+  });
+
   it("fixes how long a loader takes to start, for added ones too", () => {
     const design = withLoader(problem.referenceSolutions[0], { cores: 16, runEverySeconds: 300 });
     const nodes = design.nodes.map((node) =>

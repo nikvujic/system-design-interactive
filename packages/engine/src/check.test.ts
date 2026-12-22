@@ -196,3 +196,51 @@ describe("the cause of window counts that miss their targets", () => {
     expect(cause(8, 1)).toEqual({ nodeId: "events", kind: "behind" });
   });
 });
+
+describe("targets on background work", () => {
+  const spec = {
+    scenarios: [steady],
+    seeds: [1],
+    targets: [
+      { metric: "jobWaitMs" as const, max: 1000 },
+      { metric: "jobErrorRate" as const, max: 0.01 },
+    ],
+  };
+  const users = { id: "users", type: "clients", requestsPerSecond: 50, writeShare: 0 };
+  const api = {
+    id: "api",
+    type: "server",
+    cores: 2,
+    queueCapacity: 50,
+    serviceTime: { kind: "constant", ms: 1 },
+  };
+  const jobs = { id: "jobs", type: "queue", maxDepth: 1000 };
+  const worker = { id: "worker", type: "worker", cores: 2, serviceTime: { kind: "constant", ms: 5 } };
+  const check = (nodes: object[], edges: object[]) =>
+    checkDesign(design({ schemaVersion: 2, nodes, edges }), spec).scenarios[0]!;
+
+  it("are met when jobs are taken in time", () => {
+    const edges = [
+      { from: "users", to: "api" },
+      { from: "api", to: "jobs" },
+      { from: "jobs", to: "worker" },
+    ];
+    expect(check([users, api, jobs, worker], edges).passed).toBe(true);
+  });
+
+  it("are missed when no job was handed over, since there is nothing to measure", () => {
+    const without = check([users, api], [{ from: "users", to: "api" }]);
+    const cutOff = check(
+      [users, api, jobs, worker],
+      [
+        { from: "users", to: "api" },
+        { from: "jobs", to: "worker" },
+      ],
+    );
+    for (const { targets } of [without, cutOff])
+      expect(targets.map(({ value, met }) => ({ value, met }))).toEqual([
+        { value: undefined, met: false },
+        { value: undefined, met: false },
+      ]);
+  });
+});
