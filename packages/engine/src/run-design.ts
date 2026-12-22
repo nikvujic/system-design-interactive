@@ -251,8 +251,14 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
 
   // Ends first: where one outage follows another at once, the node must stay down.
   const outages = options.outages ?? [];
-  // A slowed node keeps answering, more slowly; the others go down.
+  // A slowed node keeps answering, more slowly; the others go down. A node covered by several outages at
+  // once, such as its own and its zone's, comes back only when the last of them ends.
+  const active = new Map<string, number>();
   const affect = (node: string, slowerBy: number | undefined, on: boolean) => {
+    const key = slowerBy === undefined ? node : `${node}#slow`;
+    const count = (active.get(key) ?? 0) + (on ? 1 : -1);
+    active.set(key, count);
+    if (on ? count !== 1 : count !== 0) return;
     if (slowerBy === undefined)
       (externals.get(node) ?? databaseOutages.get(node) ?? servers.get(node))?.setDown(on);
     else (externals.get(node) ?? servers.get(node))?.setSlowerBy(on ? slowerBy : 1);

@@ -22,7 +22,8 @@ a learner needs to see is that copies in one zone fail together, and copies spre
   location is in the same place. The zone counts as down when all its servers are, and bringing it back
   brings back every server in it at that moment, including one crashed on its own before. Scenarios have `zoneOutages` (a zone, a location, a start and a length), which a run turns
   into crashes of the servers in that zone and place as the design has them, so moving a server to another zone
-  takes it out of the outage.
+  takes it out of the outage. A scenario must place a zone outage where some server of the design runs; a server
+  covered by several outages at once, such as its own and its zone's, comes back when the last one ends.
 - **Only servers have a zone for now.** Databases, caches and other components keep running in a zone outage.
 
 ## Consequences

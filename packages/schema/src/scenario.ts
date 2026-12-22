@@ -198,5 +198,16 @@ export function parseScenario(input: unknown, design: Design): ScenarioParseResu
         `outages[${i}].node: "${outage.node}" is not an external service, server or unsharded database of the design`,
       );
   });
+  // An empty zone is a real case (nothing runs there), but a place with no servers at all is a mistake,
+  // such as leaving out the location of servers placed in a region.
+  const serverPlaces = new Set(
+    design.nodes
+      .filter((node) => node.type === "server")
+      .map((node) => nodePlaces(design).get(node.id) ?? "none"),
+  );
+  result.data.zoneOutages.forEach((outage, i) => {
+    if (!serverPlaces.has(outage.location))
+      errors.push(`zoneOutages[${i}].location: no server of the design runs in "${outage.location}"`);
+  });
   return errors.length > 0 ? { ok: false, errors } : { ok: true, scenario: result.data };
 }

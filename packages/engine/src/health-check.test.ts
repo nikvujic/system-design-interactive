@@ -129,6 +129,21 @@ describe("A zone outage in a scenario", () => {
     zoneOutages: [{ zone: "a" as const, location: "none" as const, atSeconds: 20, durationSeconds: 20 }],
   };
 
+  it("keeps a server down until every outage covering it has ended", () => {
+    const both = zoned("a");
+    if (!both.ok) throw new Error("invalid design");
+    // api-1 alone from 10 s to 30 s, then zone a from 20 s to 50 s: api-1 stays down from 10 s to 50 s.
+    const overlapping = {
+      ...scenario,
+      outages: [{ node: "api-1", atSeconds: 10, durationSeconds: 20 }],
+      zoneOutages: [{ zone: "a" as const, location: "none" as const, atSeconds: 20, durationSeconds: 30 }],
+    };
+    const result = runScenario(both.design, overlapping, 3);
+    // api-1 serves its half for the 20 s outside 10-50 s, less the seconds its checks take to notice.
+    const served = result.nodes.find((n) => n.id === "api-1")!.completed!;
+    expect(served / 10_000).toBeCloseTo(1, 0);
+  });
+
   it("crashes every server in the zone at the time, so spreading servers over zones survives it", () => {
     const both = zoned("a");
     const spread = zoned("b");

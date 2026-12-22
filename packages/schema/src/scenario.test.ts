@@ -245,6 +245,20 @@ describe("zone outages", () => {
     expect(zoneOutageServers(unchosen, outage)).toEqual(["eu-1"]);
   });
 
+  it("must name a place where some server runs, though its zone may be empty", () => {
+    const parse = (location: string, zone: string) =>
+      parseScenario(
+        {
+          name: "Zone",
+          durationSeconds: 60,
+          zoneOutages: [{ zone, location, atSeconds: 10, durationSeconds: 10 }],
+        },
+        zoned.design,
+      ).ok;
+    expect(parse("europe", "c")).toBe(true);
+    expect(parse("none", "a")).toBe(false);
+  });
+
   it("must end before the scenario does, as other outages", () => {
     const result = parseScenario(
       { name: "Zone", durationSeconds: 30, zoneOutages: [{ zone: "a", atSeconds: 20, durationSeconds: 10 }] },
