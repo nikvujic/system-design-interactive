@@ -140,10 +140,18 @@ export class SimController {
 
   /** Advances the run, making each change of a recorded run exactly when it was made. */
   private advance(step: number): void {
+    const until = this.requireRun().now + step;
+    this.playScript(0);
     // Here rather than on play, as a change can still arrive between play and the first step.
     this.rebuildIfOutdated();
+    this.playScript(until);
     const run = this.requireRun();
-    const until = run.now + step;
+    if (until > run.now) run.advance(until - run.now);
+  }
+
+  /** Makes the recorded changes due by `until`, advancing to the time of each. */
+  private playScript(until: number): void {
+    const run = this.requireRun();
     for (let next = this.script[0]; next && next.at <= until; next = this.script[0]) {
       this.script.shift();
       if (next.at > run.now) run.advance(next.at - run.now);
@@ -153,7 +161,6 @@ export class SimController {
         this.post({ type: "error", message: error instanceof Error ? error.message : String(error) });
       }
     }
-    if (until > run.now) run.advance(until - run.now);
   }
 
   private build(design: Design): void {

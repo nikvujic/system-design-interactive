@@ -96,6 +96,21 @@ describe("recording a run", () => {
     expect(last().metrics.timeSeconds).toBe(2);
   });
 
+  it("starts a recorded run from the changes it has at time 0, and keeps its time", () => {
+    const { controller, wait, last } = setup();
+    controller.handle({
+      type: "load",
+      design: twoServers,
+      seed: 1,
+      changes: [{ type: "traffic", at: 0, node: "users", requestsPerSecond: 3000 }],
+    });
+    controller.handle({ type: "play" });
+    wait(1_000, 20);
+    controller.handle({ type: "pause" });
+    expect(last().metrics.timeSeconds).toBe(1);
+    expect(last().metrics.nodes.find(({ id }) => id === "users")?.requestsPerSecond).toBe(3000);
+  });
+
   it("leaves out changes that change nothing", () => {
     const run = setup();
     run.controller.handle({ type: "load", design: twoServers, seed: 1 });
