@@ -202,14 +202,7 @@ function Overview({
           included, so a real bill would be higher.
         </p>
       </div>
-      {ownTargets && (
-        // Keyed on the targets, so the fields start again when undo or another design changes them.
-        <OwnTargets
-          key={JSON.stringify(design.targets ?? [])}
-          targets={design.targets ?? []}
-          {...ownTargets}
-        />
-      )}
+      {ownTargets && <OwnTargets targets={design.targets ?? []} {...ownTargets} />}
       <div className="section" style={{ borderBottom: 0 }}>
         <span className="caption">Working with the canvas</span>
         <ul className="hint" style={{ paddingLeft: 16, display: "grid", gap: 4 }}>

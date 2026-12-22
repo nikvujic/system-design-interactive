@@ -1,5 +1,5 @@
 import type { Target, TargetMetric } from "@sdi/schema";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "../ui/Icon";
 
 /** The targets a Sandbox design can set, as the field shows them and as the target stores them. */
@@ -28,12 +28,15 @@ export function OwnTargets({
   /** Whether the design can run; one that cannot is not checked. */
   canRun: boolean;
 }) {
-  const shown = (metric: TargetMetric) => {
-    const target = targets.find((t) => t.metric === metric);
-    const field = FIELDS.find((f) => f.metric === metric)!;
-    return target ? String(Number((target.max / field.toTarget).toPrecision(6))) : "";
-  };
-  const [text, setText] = useState(() => Object.fromEntries(FIELDS.map((f) => [f.metric, shown(f.metric)])));
+  const [text, setText] = useState(() => fieldText(targets));
+  // Targets changed from outside, by undo or another design, show in the fields. The ones this editor just
+  // wrote are already there, and replacing the fields then would lose what is being typed next.
+  const current = JSON.stringify(targets);
+  const written = useRef(current);
+  useEffect(() => {
+    if (current !== written.current) setText(fieldText(JSON.parse(current) as Target[]));
+    written.current = current;
+  }, [current]);
   const apply = () => {
     // Targets the editor does not show, such as a job wait in an imported file, are kept as they are.
     const next: Target[] = targets.filter((t) => !FIELDS.some((f) => f.metric === t.metric));
@@ -42,6 +45,7 @@ export function OwnTargets({
       if (text[field.metric]?.trim() && Number.isFinite(value) && value > 0)
         next.push({ metric: field.metric, max: value * field.toTarget });
     }
+    written.current = JSON.stringify(next);
     onChange(next);
   };
   return (
@@ -85,5 +89,15 @@ export function OwnTargets({
         <Icon name="check" small /> {checking ? "Checking…" : "Check against targets"}
       </button>
     </div>
+  );
+}
+
+/** What each field shows for these targets: the value in the field's unit, or nothing. */
+function fieldText(targets: readonly Target[]): Record<string, string> {
+  return Object.fromEntries(
+    FIELDS.map((field) => {
+      const target = targets.find((t) => t.metric === field.metric);
+      return [field.metric, target ? String(Number((target.max / field.toTarget).toPrecision(6))) : ""];
+    }),
   );
 }
