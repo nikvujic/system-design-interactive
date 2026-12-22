@@ -30,4 +30,5 @@ its time to live (TTL).
 
 - The DNS draws from its own random stream only while old answers are cached, so designs without a switch give the
   same results as before.
-- Latency-based and weighted routing, and network distance between users and regions, remain later work.
+- Routing by distance and by weight are separate decisions ([ADR 0013](0013-locations-and-nearest-region-routing.md),
+  [ADR 0017](0017-weighted-dns-routing.md)).

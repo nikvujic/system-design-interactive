@@ -1,79 +1,62 @@
 # 7. Roadmap
 
-Each phase has an **exit criterion**. Later phases depend on the preceding phase meeting its exit criteria,
-except Phase 3, which was dropped.
-Timeline ranges are estimates, not commitments.
+The project is built in phases, each with something to show for itself before the next begins. This page says what each
+phase set out to do and what it built.
+
+| Phase | Goal | Status |
+|---|---|---|
+| 0 | A validated, fast simulation engine | Done |
+| 1 | The Sandbox: build a design, run it, see what happens | Done |
+| 2 | Problems and lessons | Done |
+| 3 | A backend | Dropped |
+| 4 | Depth: failures, regions, case studies | Every item built; more can be added |
+| 5 | Scale and sharing | Every item built; more can be added |
 
 ---
 
-## Phase 0: Foundations & engine spike (2-4 weeks)
+## Phase 0: Foundations and engine
 
-**Goal:** validate the feasibility and performance of the simulation engine before building the UI.
+**Goal:** show that the simulation is feasible, correct and fast enough before building an interface on it.
 
-- Monorepo skeleton (pnpm, Turborepo, TS strict, Vitest, Biome for lint and format, CI).
-- `@sdi/engine` headless: clock, event queue, seeded RNG, Clients → Server → (LB) topology.
-- Lognormal/exponential service times, bounded queue, rejections.
-- Metrics with HDR histograms.
-- **Validation suite:** M/M/1, M/M/c, Little's Law within tolerance.
-- CLI runner: `pnpm sim run examples/two-servers.json` validates a design file, simulates it and prints a
-  metrics table. Run length, warm-up and seed are command-line options; scripted scenarios come later.
-- Benchmark: events/sec on a reference topology.
+- The monorepo, with strict TypeScript, tests, lint and CI.
+- `@sdi/engine` without an interface: clock, event queue, seeded random streams, service times, bounded queues, latency
+  histograms.
+- The validation suite against queueing theory ([Simulation engine §2.10](02-simulation-engine.md)).
+- The command-line runner (`pnpm sim run`) and the benchmark (`pnpm bench`).
 
-**Exit criterion:** the M/M/c validation passes, and a 3-node topology at 5k RPS simulates 60 s of sim
-time in < 2 s wall time.
+**Exit criterion (met):** the M/M/c validation passes, and a 3-node design at 5,000 requests a second simulates 60 seconds
+in under 2 seconds of wall time.
 
 ---
 
-## Phase 1: Sandbox MVP (4-8 weeks)
+## Phase 1: Sandbox
 
-**Goal:** a free-form editor where you can build, run and *see* a simulation.
+**Goal:** a free-form editor where a design can be built, run and *seen*.
 
-- React app, React Flow canvas, palette, inspector forms generated from zod schemas.
-- Components: Clients, Load Balancer, Server, Database, Cache (wave 1).
-- Handler presets (direct call, cache-aside, read-replica routing). Implemented as behavior that follows from
-  the connections (engine §2.4); an explicit choice between patterns is needed once there is more than one
-  pattern for the same connections, such as write-through next to cache-aside.
-- Engine in a Web Worker; play/pause/speed controls. The simulation runs until stopped.
-- Live traffic control: change the request rate during a run and watch the system react.
-- Traffic shown on connections: animated edges with per-connection labels.
-- Node heat and live badges; metrics bar; latency/throughput/utilization charts.
-- Save/load designs to local storage; export/import JSON.
-- Undo/redo.
+- The canvas, the palette, and settings forms generated from the schemas.
+- Clients, load balancers, servers, databases and caches.
+- The engine in a Web Worker, with play, pause, speed and live traffic control.
+- Traffic on connections, live numbers on components, metric tiles and charts.
+- Undo and redo, saving in the browser, export and import.
 
-**Exit criterion:** problem-1 behavior works end-to-end in Sandbox, and a first-time user can understand
-what is happening without additional explanation.
+**Exit criterion (met):** the behavior of problem 1 works from end to end in the Sandbox.
 
 ---
 
-## Phase 2: Problem mode, local (3-5 weeks)
+## Phase 2: Problems and lessons
 
-- Problem format + content package + CI content validation.
-- Problem view: story, locked nodes, SLO tiles, hints.
-- Local "check" against the visible scenario.
-- Bottleneck detector v1 + failure explanation report.
-- First 5 Foundations problems.
-- Learn cards for those concepts.
+**Goal:** learning by solving, with everything needed to do so in the app.
 
-**Exit criterion:** every problem and lesson can be completed in the browser with only the help the app gives.
+- The problem format, Check solution with visible and hidden scenarios over three seeds, and a report that names the
+  bottleneck.
+- Forty Foundations problems, each with hints and a step-by-step guide.
+- Seventy-nine lessons with tasks the app detects on the canvas, twenty-eight of them case studies.
+- A glossary whose definitions appear wherever a term is used.
+- Components the content needed: queues, workers, CDNs, object storage, API gateways, external services, sharding, client
+  retries, cache expiry and a network round trip.
 
-**Progress:** the problem format, the content package with its validation tests, problem mode in the editor
-(brief, locks, targets on the tiles, hints), Check solution against the visible and hidden scenarios with
-three seeds, bottleneck detection v1 with a result report, and problems 1 to 40 are built (problem 6 is built
-from scratch). The local check goes
-further than planned: it also runs the hidden scenarios, in the browser. In place of learn cards, the concepts
-are taught by interactive lessons: step-by-step explanations with tasks on the canvas that the app detects,
-seventy-nine of them so far, and a glossary whose definitions appear wherever a term is used. The exit
-criterion is met: every lesson, and every phase of every problem through its guide, has been completed in the browser.
-
-Some items from later phases were brought forward because problems and lessons needed them: database sharding
-(wave 4), client retries with backoff and jitter, and cache expiry with request coalescing (Phase 4 reliability
-mechanics), each with validation tests. A CDN, object storage and an API gateway with a rate limit (wave 2) are
-simulated too, with a simple network round trip between users and the data center
-([ADR 0004](adr/0004-cdn-object-storage-and-network-round-trips.md)), and so are external services that servers
-and workers call ([ADR 0006](adr/0006-external-services-and-requests-in-progress.md)), including outages of
-them ([ADR 0008](adr/0008-circuit-breakers-and-optional-calls.md)), the first of the Phase 4 failure events. Other components, such as a search
-index or logging, can be drawn as planned components for sketching a system, but are not simulated. (DNS was
-first one of them and is simulated since Phase 4.)
+**Exit criterion (met):** every lesson, and every phase of every problem through its guide, has been completed in the
+browser with only the help the app gives.
 
 ---
 
@@ -85,69 +68,53 @@ shared as links and files. The phase keeps its number so that references to late
 
 ---
 
-## Phase 4: Depth (ongoing)
+## Phase 4: Depth
 
-**Progress:** every item below has a first version built. Further depth (more failure kinds, more case-study
-steps) can continue here.
+**Goal:** failures and geography, which decide how real systems are built.
 
-- Wave 3 components: Regions/AZs, DNS, Autoscaling. Availability zones are a label on servers with a zone outage
-  that crashes every server in a zone ([ADR 0019](adr/0019-availability-zones.md)), practised in problem 36. Autoscaling is built as a server group
-  ([ADR 0010](adr/0010-server-groups-that-scale.md)), with a lesson and problem 28. DNS failover between regions is
-  built ([ADR 0011](adr/0011-dns-failover.md)); a region is drawn as its own load balancer and servers, and a region
-  outage is the crash of all its servers. The regions lesson has hands-on steps with it, and problem 29 asks for a
-  failover that survives a region outage. Users and regions can have a location, with a round trip between places,
-  and the DNS can send each user to the nearest region ([ADR 0013](adr/0013-locations-and-nearest-region-routing.md)),
-  with steps at the end of the regions lesson and problem 30. Calls between regions wait for the round trip between
-  them ([ADR 0014](adr/0014-calls-between-regions.md)), and the regions lesson shows servers near the users with
-  their data far away. A database can have a copy in another region, copied asynchronously or synchronously
-  ([ADR 0015](adr/0015-copies-of-a-database-in-other-regions.md)), also shown in the regions lesson. A database
-  can go down, and its copy can take over, losing the writes still on their way
-  ([ADR 0016](adr/0016-database-outages-and-copies-that-take-over.md)), practised in problem 31. The DNS can also
-  share users out by weight ([ADR 0017](adr/0017-weighted-dns-routing.md)), shown at the end of the regions lesson
-  and practised in problem 32. (Queue and Worker, then CDN, Object storage and API Gateway,
-  were brought forward into Phase 2; see [ADR 0003](adr/0003-background-work-through-queues.md) and
-  [ADR 0004](adr/0004-cdn-object-storage-and-network-round-trips.md).)
-- Chaos events and failure scenarios. Built so far: crashes of servers, outages of external services and of
-  databases, region outages as crashes of every server in a region, and slow-downs ([ADR 0012](adr/0012-slow-downs.md)).
-- Reliability mechanics: retries, circuit breakers, health checks. Server crashes and load balancer health checks
-  are built ([ADR 0009](adr/0009-server-crashes-and-health-checks.md)), with a lesson and problem 27, and so is
-  outlier detection, which takes out a server that keeps failing ([ADR 0018](adr/0018-outlier-detection.md)),
-  practised in problem 35.
-- Traces + waterfall view. A first version is built: sampled request traces in live runs and a waterfall of
-  the slowest, a typical or a failed recent request in the charts drawer.
-- First case-study tracks (URL shortener, Rate limiter).
-- Live editing of components during runs (adding servers, resizing caches). Traffic changes arrive in Phase 1.
-  Settings, such as cores, a cache's size or a load balancer's health checks, change in the running simulation.
-  Adding or removing components starts a new run with empty queues, and the charts and clock carry on across
-  it with the change marked.
+| Built | Decision record | Practised in |
+|---|---|---|
+| Circuit breakers, optional calls and outages of external services | [0008](adr/0008-circuit-breakers-and-optional-calls.md) | Problem 26 |
+| Server crashes and load balancer health checks | [0009](adr/0009-server-crashes-and-health-checks.md) | Problem 27 |
+| Server groups that scale with their load | [0010](adr/0010-server-groups-that-scale.md) | Problem 28 |
+| DNS failover between regions | [0011](adr/0011-dns-failover.md) | Problem 29 |
+| Slow-downs | [0012](adr/0012-slow-downs.md) | Problem 35 |
+| Locations, and routing to the nearest region | [0013](adr/0013-locations-and-nearest-region-routing.md) | Problem 30 |
+| Calls between regions | [0014](adr/0014-calls-between-regions.md) | The regions lesson |
+| Database copies in other regions | [0015](adr/0015-copies-of-a-database-in-other-regions.md) | The regions lesson |
+| Database outages and copies that take over | [0016](adr/0016-database-outages-and-copies-that-take-over.md) | Problem 31 |
+| Weighted DNS routing | [0017](adr/0017-weighted-dns-routing.md) | Problem 32 |
+| Outlier detection | [0018](adr/0018-outlier-detection.md) | Problem 35 |
+| Availability zones | [0019](adr/0019-availability-zones.md) | Problem 36 |
 
-## Phase 5: Scale & sharing
-
-**Progress:** serverless functions are built ([ADR 0020](adr/0020-serverless-functions.md)), with a lesson and
-problem 33, and so are event streams with partitions ([ADR 0021](adr/0021-event-streams.md)), with steps in the
-message log case study, a lesson and problem 34. A NoSQL database keeps copies of each item on several machines and
-lets reads and writes choose how many must answer ([ADR 0023](adr/0023-nosql-database-with-copies-and-consistency.md)), with a lesson and problems 37 and 38. A search index answers searches by words, fed by a database whose changes it
-works in afterwards ([ADR 0024](adr/0024-search-indexes-fed-by-a-database.md)). Sharding and copies of a database in other regions came earlier,
-in Phases 2 and 4. A Sandbox design can carry its own targets and be checked
-against them as a problem is ([ADR 0022](adr/0022-targets-of-ones-own.md)), and be made into a full problem, tested and
-shared as a file ([ADR 0025](adr/0025-problems-made-in-the-app.md)).
-Any design, or a run with everything changed during it, can be shared as a link or shown inside another page
-([ADR 0026](adr/0026-shared-runs-in-links.md)).
-
-- Wave 4-5 components (sharding, streams, serverless, multi-region data).
-- Hybrid fluid engine for very high RPS, if profiling demands it.
-- Making problems in the app and sharing them as files.
-- Replays and embeds, such as a live simulation of a retry storm inside an article.
+Request traces with a waterfall view, changing settings while a run continues, and the case-study lessons also belong to
+this phase.
 
 ---
 
-## Risk register
+## Phase 5: Scale and sharing
 
-| Risk | Likelihood | Impact | Mitigation |
-|---|---|---|---|
-| Simulation feels unrealistic to experienced engineers | Medium | **Critical** | Validation suite, sourced calibration, early review by experienced engineers and SREs |
-| Handler/behavior config too complex for beginners | High | High | Presets first, advanced editor hidden; guides that explain each step |
-| Performance: animation jank or slow sim | Medium | High | CSS-animated edges, stable nodes with a live store, worker, benchmarks in CI from Phase 0 |
-| Scope creep (too many components before the core is good) | **High** | High | Strict waves; exit criteria per phase |
-| Content creation is slower than code | High | Medium | Authoring in-app, CI validation, templates |
-| Legal: copying existing question banks/solutions | Low (if careful) | High | Original content only; crawl for topics, never text |
+**Goal:** the remaining building blocks of large systems, and ways to pass on what was built.
+
+| Built | Decision record | Practised in |
+|---|---|---|
+| Serverless functions | [0020](adr/0020-serverless-functions.md) | Problem 33 |
+| Event streams with partitions | [0021](adr/0021-event-streams.md) | Problem 34 |
+| Targets for a design of one's own | [0022](adr/0022-targets-of-ones-own.md) | The Sandbox |
+| A NoSQL database with copies and quorums | [0023](adr/0023-nosql-database-with-copies-and-consistency.md) | Problems 37 and 38 |
+| Search indexes fed by a database | [0024](adr/0024-search-indexes-fed-by-a-database.md) | Problem 39 |
+| Problems made in the app and shared as files | [0025](adr/0025-problems-made-in-the-app.md) | The Sandbox |
+| Designs and runs shared as links, or embedded in a page | [0026](adr/0026-shared-runs-in-links.md) | The Sandbox |
+
+---
+
+## Risks
+
+| Risk | What is done about it |
+|---|---|
+| The simulation teaches something false | The validation suite, a comparison with a real service and published figures ([Accuracy](10-accuracy.md)), and stating what is not modeled |
+| Too much configuration for a beginner | Behavior follows from the connections, problems and lessons offer only the components they need, and guides explain each step |
+| A slow or stuttering interface | The engine in a worker, CSS-animated connections, live numbers outside the React tree, a benchmark |
+| Components added faster than they are taught | Work in waves ([Component catalog §3.10](03-component-catalog.md)), each with lessons or problems that use it |
+| An engine change silently breaks content | Every problem and lesson task is checked by tests on every change |
+| Copying existing question banks | Original content only: research informs topics, never text |

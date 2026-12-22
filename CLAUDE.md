@@ -8,16 +8,10 @@ System Design Interactive is a browser app for learning system design. Users bui
 infrastructure components, run a traffic simulation, and see whether the design meets its latency, error-rate,
 availability and cost targets.
 
-**Status:** Phase 4, depth, has every item built, and Phase 5 has started with serverless functions, event streams, a NoSQL database, a search index,
-problems made in the app and shared as files, and runs shared as links ([Roadmap](docs/07-roadmap.md)). The app is a static front end: a backend, accounts and
-community features are not planned. The project is a learning tool, with no monetization. Phase 0 delivered the engine core and its
-validation suite; Phase 1 the Sandbox: the editor in `apps/web` with five components, a live simulation in a Web
-Worker, charts and cost. Phase 2: scenarios, checking a design against targets, a bottleneck detector,
-queues and workers, a CDN, object storage and an API gateway with a rate limit (wave 2, brought forward), external
-services, a network round trip and client timeouts, the problem format (with phases), forty Foundations problems in
-`packages/content`, problem mode in the web app, a glossary, and interactive lessons (seventy-nine so far, with
-case studies at level 9) with tasks the app detects on the canvas. Phase 4 so far: server crashes and load
-balancer health checks, outlier detection, availability zones, request traces with a waterfall view, server groups that scale with their load, DNS failover between regions, routing users to the nearest region or by weight, distance between regions, database copies in other regions, database outages with copies that take over, and slow-downs.
+**Status:** every phase of the [Roadmap](docs/07-roadmap.md) is built, except the backend of Phase 3, which was
+dropped. The app is a static front end: a backend, accounts and community features are not planned. The project is a
+learning tool, with no monetization. Content so far: seventy-nine lessons (twenty-eight of them case studies) and forty
+Foundations problems.
 
 ## Read first
 
@@ -37,8 +31,8 @@ significant technical decisions as ADRs in `docs/adr/` (context, decision, conse
 
 ## Current scope
 
-- Work follows the roadmap phases in order. Do not start work from a later phase, or add components beyond
-  the current wave ([Component catalog §3.10](docs/03-component-catalog.md)), unless explicitly asked.
+- Work deepens what is built: content, accuracy, polish and performance. Do not add components beyond the catalog
+  ([Component catalog §3.10](docs/03-component-catalog.md)) unless explicitly asked.
 - The app is client-only: the simulation runs in the browser and designs are stored locally with JSON
   export/import. There are no accounts and no backend, and none is planned.
 
@@ -67,9 +61,9 @@ significant technical decisions as ADRs in `docs/adr/` (context, decision, conse
 - TypeScript strict mode. No `any` in `engine` or `schema`.
 - Biome for linting and formatting ([ADR 0001](docs/adr/0001-biome-for-lint-and-format.md)). Run `pnpm format`
   before handing over changes; CI fails on unformatted code.
-- Tests with Vitest. Engine changes need tests; behavior changes to the simulation need validation-suite or
-  golden-scenario coverage ([Simulation engine §2.10](docs/02-simulation-engine.md)).
-- Watch engine performance. Benchmarks run in CI once they exist.
+- Tests with Vitest. Engine changes need tests; behavior changes to the simulation need coverage in the
+  validation suite or in behavior tests ([Simulation engine §2.10](docs/02-simulation-engine.md)).
+- Watch engine performance: run `pnpm bench` before and after a change to the engine's hot paths.
 - Conventional commits.
 
 ## Code quality

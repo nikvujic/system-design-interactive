@@ -4,7 +4,7 @@
 
 > **Learn system design by building systems that actually break, then fixing them, instead of drawing boxes on a whiteboard and hoping.**
 
-## 1.2 The problem we solve
+## 1.2 The problem it addresses
 
 System design is commonly learned through books and blogs, mock interviews, and experience on production
 systems. Each format has limitations for experimenting with design choices:
@@ -30,13 +30,13 @@ Someone who teaches can make a problem in the app and share it as a file, or sha
 
 1. **Faithful, not perfect.** The simulation has to produce the same *qualitative* behavior as real systems:
    queues explode non-linearly near saturation, retries amplify outages, caches shift load, replicas lag.
-   We are not trying to predict AWS bills to the cent. We are trying to never teach something false.
-2. **Visible.** Every important number can be seen *and* felt: dots piling up, nodes turning red, charts spiking.
+   It does not predict a cloud bill to the cent. It should never teach something false.
+2. **Visible.** Every important number can be seen *and* felt: queues growing, components turning red, charts spiking.
 3. **Judged by outcomes, not by shape.** A solution passes if it meets its SLOs (latency, errors, availability, cost)
    under the scenario, not because it matches a reference diagram. Multiple valid designs exist and should all pass.
 4. **Constrained by cost.** Without a budget every problem is solved by "add 500 servers". Cost is what makes
-   design a trade-off, so it is a first-class metric in every problem.
-5. **Progressive.** The first problem takes 2 minutes and teaches one idea. The last one takes an hour and combines twenty.
+   design a trade-off, so it is always shown, and most problems limit it.
+5. **Progressive.** The first problem teaches one idea in a few minutes; later ones combine several.
 
 ## 1.5 Core user loop
 
@@ -64,7 +64,7 @@ The app is a static front end. It has no accounts and no backend, and none is pl
 
 ## 1.7 Scope: what the simulator can and cannot teach
 
-Being honest about this early prevents scope creep and misleading users.
+Being clear about this keeps the project focused and avoids misleading learners.
 
 **Can teach well (quantitative, simulatable):**
 - Capacity and scaling (vertical vs horizontal, load balancing, autoscaling)
@@ -75,25 +75,24 @@ Being honest about this early prevents scope creep and misleading users.
 - Cost trade-offs
 
 **Can teach partially (simulatable with simplifications):**
-- Consistency trade-offs (we can show stale reads and replication lag, not formally verify linearizability)
-- Partitioning strategies (hash vs range, hotspots)
-- Data volume growth (storage filling up over simulated months)
+- Consistency trade-offs (stale reads and replication lag can be shown; linearizability cannot be verified)
+- Partitioning strategies (hash partitioning and hot keys in the simulation, range partitioning in text)
 
-**Cannot teach via simulation (handle with text/quiz content, or leave out):**
+**Cannot teach via simulation (covered by questions and diagrams, or left out):**
 - API design, data modeling and schema design
 - Security and auth flows
-- Specific algorithms (e.g. how a geohash works), but we can simulate their *performance profile*
+- Specific algorithms (e.g. how a geohash works), though their *effect on performance* can be simulated
 
-> **Implication:** a classic interview question like "Design Twitter" can't be one problem. It becomes a
-> **problem track** of 5-8 simulatable sub-problems: timeline reads at scale, fan-out on write vs read,
-> celebrity hot keys, media via CDN, and so on. See [Problems & grading](05-problems-and-grading.md).
+> **Implication:** a classic interview question like "Design Twitter" can't be one problem. Its parts, such as timeline
+> reads at scale, fan-out on write or read, celebrity hot keys and media through a CDN, are practised one at a time in
+> problems, and put together in a case-study lesson. See [Problems & grading](05-problems-and-grading.md).
 
-## 1.8 Non-goals (for now)
+## 1.8 Non-goals
 
-- Generating real infrastructure code (Terraform etc.). Tempting, but it's a different product.
-- Exact cloud-vendor fidelity (specific EC2 instance types, real AWS pricing APIs). We use *representative* tiers.
-- Multiplayer real-time collaboration.
-- Mobile editing. The editor is desktop-only; mobile can view designs and results.
+- Generating infrastructure code (Terraform and similar).
+- Exact fidelity to one cloud provider: specific machine types or live prices. Prices and defaults are representative.
+- Real-time collaboration on a design.
+- Editing on phones. The editor is for laptop and tablet widths.
 
 ## 1.9 What good looks like
 

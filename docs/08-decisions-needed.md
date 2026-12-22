@@ -10,7 +10,7 @@ architecture decision records in `docs/adr/`.
 - The project is named System Design Interactive. Internal packages use the `@sdi/` scope.
 - The app is a static front end with no accounts and no backend, and none is planned. Designs, progress and problems
   made in the app are stored in the browser and can be exported; shared runs travel inside their links.
-- The product should teach through realistic, observable outcomes while clearly communicating the limits
+- The app should teach through realistic, observable outcomes while clearly communicating the limits
   of its simulation model.
 - Content should be original. Research may inform topic selection, but published text, diagrams, and
   solutions should not be copied.
@@ -27,7 +27,7 @@ architecture decision records in `docs/adr/`.
 
 ### Simulation
 
-- **Engine model:** discrete-event simulation, as proposed in [Simulation Engine](02-simulation-engine.md). The
+- **Engine model:** discrete-event simulation, described in [Simulation Engine](02-simulation-engine.md). The
   editor was built after the validation suite (M/M/1, M/M/c and Little's law within tolerance) passed.
 - **Benchmark target:** a three-node design at 5,000 requests a second simulates 60 seconds in under 2 seconds of
   wall time; the benchmark runs with `pnpm bench` and takes about 90 ms for that design on a development machine.

@@ -73,13 +73,13 @@ focus. Tests check each entry's shape and that every marked term exists in the g
 | Build | **Vite** | Fast, first-class worker support |
 | Routing | **None** | The app has three modes (Sandbox, Lessons, Problems) kept in a store. A shared run is read from the `#run=` part of the address. |
 | Graph editor | **React Flow (@xyflow/react)** | Industry standard for node editors; custom nodes are plain React components; handles pan/zoom/selection/minimap |
-| Traffic on connections | **CSS-animated dashes inside a custom React Flow edge**, with a label for the numbers | Follows React Flow's own edge path, runs in the browser's animation engine rather than per-frame JavaScript, and costs the same at any traffic. A canvas overlay remains an option for a later per-request trace view. See [ADR 0002](adr/0002-traffic-shown-on-connections.md). |
+| Traffic on connections | **CSS-animated dashes inside a custom React Flow edge**, with a label for the numbers | Follows React Flow's own edge path, runs in the browser's animation engine rather than per-frame JavaScript, and costs the same at any traffic. See [ADR 0002](adr/0002-traffic-shown-on-connections.md). |
 | App state | **Zustand** | Simple, fast, works with React Flow's own store patterns |
 | Undo/redo | **Snapshots of the design** in the design store: the previous designs (up to 100) and the undone ones; no library | Expected in any professional editor. Every edit already produces a new, immutable design that shares unchanged nodes with the old one, so keeping earlier designs is cheap and no edit needs its own reverse operation, which a command pattern would. Edits that change nothing are not recorded. The history is not saved with the design. |
 | Forms | **Generated from the zod schemas** in `@sdi/schema`: each field carries a title, description, unit and limits (`.meta()`), exported as JSON Schema (`nodeJsonSchema`) that the inspector renders; no form library | One schema describes, validates and labels each field, so a new component's settings need no form code. Inspector edits apply one field at a time on blur or Enter, which a form library would not simplify. |
 | Charts | **uPlot** | Built for high-frequency streaming time series and tiny. Recharts struggles with live data. |
 | Styling | **Plain CSS** with custom properties for colors, spacing and type (`apps/web/src/ui/tokens.css`) | One theme and few shared elements; a utility framework or component library would add more than it saves |
-| Worker comms | Plain `postMessage` with a typed message list (`apps/web/src/simulation/protocol.ts`); transferable `ArrayBuffer`s if a high-volume stream (such as request traces) is added | Few message types, and the worker pushes updates on its own timer rather than answering calls, so an RPC library such as Comlink adds little. Every message between the threads is visible in one file. |
+| Worker comms | Plain `postMessage` with a typed message list (`apps/web/src/simulation/protocol.ts`) | Few message types, and the worker pushes updates on its own timer rather than answering calls, so an RPC library such as Comlink adds little. Every message between the threads is visible in one file. |
 | Testing | **Vitest** + Testing Library | Tests drive components through what a user sees and does |
 | Lint & format | **Biome** | One tool for both, independent of the TypeScript compiler version. See [ADR 0001](adr/0001-biome-for-lint-and-format.md). |
 
@@ -97,9 +97,9 @@ focus. Tests check each entry's shape and that every marked term exists in the g
   or re-measure them for metrics updates.
 - Charts work the same way: each metrics update adds a sample to a history kept outside React state, and
   each chart subscribes to it and redraws its own canvas with uPlot.
-- React does **not** re-render per frame. Node and edge labels subscribe to their part of a live metrics store that updates once a second.
-  Only the canvas redraws every frame. Re-rendering the React tree at 60 Hz is a common performance
-  mistake in this kind of app.
+- React does **not** re-render per frame. Node and edge labels subscribe to their part of a live metrics store that
+  updates once a second. Only the canvas redraws every frame. Re-rendering the React tree at 60 Hz is a common
+  performance mistake in this kind of app.
 
 ---
 
@@ -122,30 +122,29 @@ A design is a JSON document defined by the zod schemas in `@sdi/schema`. The cur
 ```ts
 interface Design {
   schemaVersion: 2;
+  // Each node has an id, a type, an optional position, and its settings as fields, validated per type.
   nodes: Array<
-    // Settings are fields on the node, validated per type (a discriminated union on `type`).
-    | { id: string; type: "clients"; requestsPerSecond: number; dataItems: number; popularitySkew: number; writeShare: number; position?: { x: number; y: number } }
-    | { id: string; type: "load_balancer"; algorithm: "round_robin"; position?: { x: number; y: number } }
-    | { id: string; type: "server"; cores: number; queueCapacity: number; serviceTime: ServiceTime; position?: { x: number; y: number } }
-    | { id: string; type: "database"; cores: number; maxConnections: number; readReplicas: number; readTime: ServiceTime; writeTime: ServiceTime; position?: { x: number; y: number } }
-    | { id: string; type: "cache"; capacityItems: number; maxConnections: number; lookupTime: ServiceTime; position?: { x: number; y: number } }
+    | { id: string; type: "server"; cores: number; queueCapacity: number; serviceTime: ServiceTime /* ... */ }
+    | { id: string; type: "cache"; capacityItems: number; ttlSeconds: number /* ... */ }
+    // ... one per component (see the component catalog)
   >;
   edges: Array<{ from: string; to: string }>;
+  annotations: Annotation[]; // notes, boundaries and planned components; not simulated
+  links: Link[]; // labelled lines to planned components; not simulated
+  targets?: Target[]; // the design's own targets, if any
 }
 ```
 
-Planned additions as the catalog grows: placement (region and zone), per-connection settings (latency,
-bandwidth), a workload or scenario, and groups.
+A scenario is a separate document (`ScenarioSchema`), so one design can be run through several.
 
 There are two levels of checking:
 
 - **Draft** (`parseDraftDesign`): every field is valid, node ids are unique and every connection joins
   existing nodes. A design being edited may be a draft that cannot run yet; autosave and import accept drafts.
-- **Runnable** (`parseDesign`): additionally, the design makes sense as a graph (clients send to exactly one
-  node, load balancers have targets, servers call at most one database for now, with at most one cache to
-  check first, no loops). One table in
-  `@sdi/schema` (`canSendTo`) says which types can connect; the editor uses it too. The editor lists these problems
-  in plain words; the simulation and the command-line runner only accept runnable designs.
+- **Runnable** (`parseDesign`): additionally, the design makes sense as a graph (clients send to exactly one node,
+  load balancers have targets, servers call at most one database, with at most one cache to check first, no loops).
+  One table in `@sdi/schema` (`canSendTo`) says which types can connect; the editor uses it too. The editor lists
+  these problems in plain words; the simulation and the command-line runner only accept runnable designs.
 
 **Saving.** The Sandbox saves the design in the browser's local storage on every change and restores it on
 the next visit. Restored data is checked like an import; data that fails the draft check is ignored. Designs can
@@ -183,7 +182,8 @@ The only input the app did not make itself is a file or a link someone else made
 
 ## 4.8 Engineering practices
 
-- **ADRs** (Architecture Decision Records) in `docs/adr/` for each significant choice. Short: context, decision, consequences.
+- **ADRs** (Architecture Decision Records) in `docs/adr/` for each significant choice. Short: context, decision,
+  consequences.
 - Conventional commits.
 - Strict TS, no `any` in `engine` and `schema`.
 - Engine coverage target high (>90%); UI coverage targeted at logic, not snapshots.
@@ -192,9 +192,9 @@ The only input the app did not make itself is a file or a link someone else made
 
 ## 4.9 Things deliberately NOT chosen
 
-| Option | Why not (for now) |
+| Option | Why not |
 |---|---|
 | Next.js | The app is a client-side editor with nothing to render on a server. |
-| Rust/WASM engine | Premature. Port the hot core later if profiling demands it; the package boundary makes that possible. |
+| Rust/WASM engine | The TypeScript engine is fast enough, and easier to change. The package boundary would allow porting its core. |
 | A backend | Nothing the app does needs one: checks run on the device, and links and files carry what is shared. |
 | D3 for the editor | React Flow handles editor interactions much better; D3 is fine for custom charts if ever needed. |
