@@ -1,10 +1,8 @@
 # 4. Technical Architecture
 
-The proposed client uses React. The simulation engine and shared design and problem schemas use strict
-TypeScript. If server-side grading is introduced, Node.js can run the same engine package.
-
-The initial prototype runs simulations in the browser and stores designs locally. The backend architecture
-below describes a possible later phase if server-side grading or account-backed features are introduced.
+The app is a static front end: a React client that runs the simulation in a Web Worker and keeps designs and progress
+in the browser. There is no backend, no account and no server-side state, and none is planned. The simulation engine
+and the shared schemas are separate packages in strict TypeScript, which a command-line runner uses as well.
 
 ---
 
@@ -13,31 +11,25 @@ below describes a possible later phase if server-side grading or account-backed 
 ```
 ┌──────────────────────────── Browser ─────────────────────────────┐
 │                                                                  │
-│  React App (Vite)                                                │
+│  React app (apps/web)                                            │
 │   ├── Editor canvas (React Flow)  ◄── design state (Zustand)     │
 │   ├── Traffic on connections (animated edges, live store)        │
-│   ├── Inspector panels, config forms (zod-driven)                │
-│   └── Metrics dashboards (uPlot)                                 │
+│   ├── Side panels, config forms generated from the schemas       │
+│   ├── Lessons, problems, glossary  ◄── @sdi/content              │
+│   └── Charts (uPlot)                                             │
 │            ▲  metrics (1 Hz)                 │ commands          │
 │            │                                  ▼                  │
-│  Web Worker: @sdi/engine  (same package the server uses)         │
-└──────────────────────────────┬───────────────────────────────────┘
-                               │ HTTPS (REST / tRPC)
-┌──────────────────────────────▼───────────────────────────────────┐
-│  API (Node, Fastify)                                             │
-│   ├── Auth, users, progress                                      │
-│   ├── Problems & content (read-mostly)                           │
-│   ├── Designs (save/load/share)                                  │
-│   └── Submissions ──► Job queue (BullMQ on Redis)                │
-│                              │                                   │
-│  Grader workers (Node worker_threads) ── @sdi/engine (headless)  │
-│                              │                                   │
-│  PostgreSQL ◄────────────────┘          Object storage (replays) │
+│  Web Worker: @sdi/engine   (live runs and Check solution)        │
+│                                                                  │
+│  Local storage: designs, progress, own problems                  │
 └──────────────────────────────────────────────────────────────────┘
+        ▲ links and files: a design, a recorded run, a problem
+
+Terminal: apps/cli ── the same @sdi/engine, in Node.js
 ```
 
-Key idea: **the engine is an isomorphic library.** The browser runs it for instant feedback; the server
-runs the exact same version for authoritative grading. The client is never trusted for a score.
+The engine knows nothing about where it runs. The app, the command-line runner and the content tests use the same
+package, so a problem that passes its tests behaves the same way in the app.
 
 ---
 
@@ -49,14 +41,13 @@ runs the exact same version for authoritative grading. The client is never trust
 system-design-interactive/
 ├── apps/
 │   ├── web/                 # React app (Vite)
-│   └── api/                 # Node API + grader worker entrypoints
+│   └── cli/                 # `pnpm sim`: simulates a design file in the terminal
 ├── packages/
-│   ├── engine/              # Simulation engine: pure TS, zero deps on DOM/Node
-│   ├── schema/              # zod schemas: Design, Component configs, Problem, Scenario, Results
-│   ├── catalog/             # Component definitions: config schema, defaults, tiers, pricing, icons metadata
-│   ├── content/             # Problems (YAML/MDX) + learn cards, validated at build time
-│   └── ui/                  # Shared UI primitives (design system)
-├── docs/                    # These planning docs, then ADRs
+│   ├── engine/              # Simulation engine: pure TS, no DOM or Node.js dependencies
+│   ├── schema/              # zod schemas: designs, component settings, scenarios, problems, lessons, shared runs
+│   └── content/             # Lessons, problems, metric explanations and the glossary, as typed data
+├── docs/                    # Design documents and ADRs
+├── examples/                # Design files to simulate or import
 ├── tsconfig.base.json       # Shared compiler settings, extended by each package
 ├── biome.json               # Lint and format rules for the whole repository
 └── turbo.json
@@ -64,17 +55,14 @@ system-design-interactive/
 
 Why this split:
 - `engine` depends only on `schema`. It can be tested, benchmarked and versioned independently.
-- `catalog` is **data-driven**: adding a new component = adding a definition (config schema + engine behavior
-  + UI metadata), not touching editor code. The inspector forms are generated from the zod schemas.
-- `content` lives in git: problems are code-reviewed, versioned and validated in CI (every problem's
-  reference solution must pass, and its starting design must fail. See doc 05).
+- Components are **data-driven**: a component is its settings schema in `schema`, its behavior in `engine` and its
+  labels in the web app. The inspector forms are generated from the schemas.
+- `content` lives in git: problems and lessons are versioned with the engine and checked by tests (every problem's
+  reference solution must pass, and its starting design must fail. See [Problems & grading](05-problems-and-grading.md)).
 
-**Implemented so far:** `apps/web`, `apps/cli`, `packages/engine`, `packages/schema` and `packages/content`.
-`content` holds learning content as typed data: the problems, the explanation of each metric, and a
-glossary. Content text marks glossary terms with `[[id]]` (or `[[id|other words]]`) and emphasis with
+Content text marks glossary terms with `[[id]]` (or `[[id|other words]]`) and emphasis with
 `**text**`; the web app shows a marked term with a dotted underline and its definition on hover or keyboard
 focus. Tests check each entry's shape and that every marked term exists in the glossary.
-The catalog and UI packages do not exist yet: component definitions live in the schema and the web app.
 
 ---
 
@@ -83,17 +71,16 @@ The catalog and UI packages do not exist yet: component definitions live in the 
 | Concern | Choice | Reasoning |
 |---|---|---|
 | Build | **Vite** | Fast, first-class worker support |
-| Routing | **TanStack Router** (or React Router v7) | Type-safe routes |
+| Routing | **None** | The app has three modes (Sandbox, Lessons, Problems) kept in a store. A shared run is read from the `#run=` part of the address. |
 | Graph editor | **React Flow (@xyflow/react)** | Industry standard for node editors; custom nodes are plain React components; handles pan/zoom/selection/minimap |
 | Traffic on connections | **CSS-animated dashes inside a custom React Flow edge**, with a label for the numbers | Follows React Flow's own edge path, runs in the browser's animation engine rather than per-frame JavaScript, and costs the same at any traffic. A canvas overlay remains an option for a later per-request trace view. See [ADR 0002](adr/0002-traffic-shown-on-connections.md). |
-| App state | **Zustand** (+ Immer) | Simple, fast, works with React Flow's own store patterns |
+| App state | **Zustand** | Simple, fast, works with React Flow's own store patterns |
 | Undo/redo | **Snapshots of the design** in the design store: the previous designs (up to 100) and the undone ones; no library | Expected in any professional editor. Every edit already produces a new, immutable design that shares unchanged nodes with the old one, so keeping earlier designs is cheap and no edit needs its own reverse operation, which a command pattern would. Edits that change nothing are not recorded. The history is not saved with the design. |
-| Server state | **TanStack Query** | Caching, retries |
 | Forms | **Generated from the zod schemas** in `@sdi/schema`: each field carries a title, description, unit and limits (`.meta()`), exported as JSON Schema (`nodeJsonSchema`) that the inspector renders; no form library | One schema describes, validates and labels each field, so a new component's settings need no form code. Inspector edits apply one field at a time on blur or Enter, which a form library would not simplify. |
 | Charts | **uPlot** | Built for high-frequency streaming time series and tiny. Recharts struggles with live data. |
-| Styling | **Tailwind CSS + Radix UI primitives** (shadcn/ui) | Accessible, professional look, fast to build |
+| Styling | **Plain CSS** with custom properties for colors, spacing and type (`apps/web/src/ui/tokens.css`) | One theme and few shared elements; a utility framework or component library would add more than it saves |
 | Worker comms | Plain `postMessage` with a typed message list (`apps/web/src/simulation/protocol.ts`); transferable `ArrayBuffer`s if a high-volume stream (such as request traces) is added | Few message types, and the worker pushes updates on its own timer rather than answering calls, so an RPC library such as Comlink adds little. Every message between the threads is visible in one file. |
-| Testing | **Vitest** + Testing Library; **Playwright** for E2E | |
+| Testing | **Vitest** + Testing Library | Tests drive components through what a user sees and does |
 | Lint & format | **Biome** | One tool for both, independent of the TypeScript compiler version. See [ADR 0001](adr/0001-biome-for-lint-and-format.md). |
 
 ### Render loop (important for smoothness)
@@ -116,34 +103,15 @@ The catalog and UI packages do not exist yet: component definitions live in the 
 
 ---
 
-## 4.4 Backend
+## 4.4 What is stored, and where
 
-| Concern | Choice | Reasoning |
+| Data | Where | Leaves the device |
 |---|---|---|
-| Framework | **Fastify** | Fast, schema-first, good TS support. (NestJS is an alternative with more built-in structure, at the cost of more weight.) |
-| API style | **tRPC** or REST + OpenAPI generated from zod | tRPC gives end-to-end types for free in a TS monorepo. REST if a public API is planned. |
-| DB | **PostgreSQL** | Relational data (users, problems, submissions), JSONB for designs |
-| ORM / query | **Drizzle** | Type-safe, SQL-like, light. (Prisma is an acceptable alternative.) |
-| Jobs | **BullMQ + Redis** | Grading is CPU-heavy, so it runs off the request path with retries and concurrency control |
-| Grader isolation | `worker_threads` with time + event budget | A malicious or huge design can't hang the server |
-| Auth | **Better Auth** or a managed provider (Clerk) | Email + GitHub/Google OAuth. Don't hand-roll auth. |
-| Storage | S3-compatible (R2/S3) | Replay files, design thumbnails |
-| Observability | OpenTelemetry + Sentry | Trace and monitor API and grading workloads |
+| Sandbox design, problem designs, progress, layout | Local storage | Only when exported to a file |
+| Problems made in the app | Local storage ([ADR 0025](adr/0025-problems-made-in-the-app.md)) | When saved as a file |
+| A shared design or recorded run | The part of the link after `#` ([ADR 0026](adr/0026-shared-runs-in-links.md)) | In the link; browsers do not send that part to the server |
 
-### Core data model (first cut)
-
-```
-users(id, email, name, created_at, ...)
-problems(id, slug, version, track_id, difficulty, content_ref, engine_version)
-designs(id, user_id, problem_id?, name, graph JSONB, schema_version, updated_at, is_public, share_slug)
-submissions(id, user_id, problem_id, problem_version, design_snapshot JSONB,
-            engine_version, status, score JSONB, cost, created_at)
-progress(user_id, problem_id, best_submission_id, solved_at)
-```
-
-- Designs are stored as a **versioned JSON document** (`schema_version`) with migration functions in
-  `@sdi/schema`. The editor format *will* change, and old designs must keep loading.
-- Submissions store a **snapshot** of the design (not a reference), so later edits don't rewrite history.
+Clearing the browser's data removes everything that was not exported.
 
 ---
 
@@ -192,31 +160,33 @@ had no writes, so they are upgraded with a write share of 0.
 
 ---
 
-## 4.6 Security & abuse
+## 4.6 Untrusted input
 
-- Grading runs only server-side on server-held hidden scenarios. Scenarios are never sent to the client.
-- Submission rate limits per user (grading is the expensive endpoint).
-- Event budget + wall-clock timeout per grading job.
-- Validate every design against zod schemas plus sanity limits (max nodes, max replicas) before it reaches the engine.
+The only input the app did not make itself is a file or a link someone else made: a design, a problem or a shared run.
+
+- Each is parsed with the zod schemas, which limit every number, before anything uses it. What does not parse is
+  refused with a message.
+- The simulation runs in a Web Worker, so a heavy design slows its own run and leaves the page responsive.
+- Text in a problem is rendered as text with a small set of marks (`[[term]]`, `**bold**`), never as HTML.
+- A problem's id from a file gets a prefix that built-in problems do not have, so it cannot replace one of them.
 
 ---
 
-## 4.7 Infrastructure & deployment (keep it boring)
+## 4.7 Build and deployment
 
-- **Early stage:** web on Vercel/Netlify/Cloudflare Pages (static SPA); API + workers on Fly.io/Render/Railway; managed Postgres (Neon/Supabase) and managed Redis (Upstash).
-- Everything containerized (Docker) from day 1, so moving to AWS/GCP later is mechanical.
-- **CI:** GitHub Actions: typecheck, lint, unit tests, engine validation suite, content validation, E2E smoke, engine benchmark.
-- Environments: `preview` per PR (web), `staging`, `prod`.
+- `pnpm build` writes a folder of static files (`apps/web/dist`) that any static host can serve. No environment
+  variables or services are needed.
+- **CI:** GitHub Actions runs lint, type checks, every test (including the engine validation suite and the content
+  checks), the production build and a smoke test of the command-line runner.
 
 ---
 
 ## 4.8 Engineering practices
 
 - **ADRs** (Architecture Decision Records) in `docs/adr/` for each significant choice. Short: context, decision, consequences.
-- Conventional commits + changesets for package versioning (the engine version matters for grading).
+- Conventional commits.
 - Strict TS, no `any` in `engine` and `schema`.
 - Engine coverage target high (>90%); UI coverage targeted at logic, not snapshots.
-- Feature flags for unfinished components.
 
 ---
 
@@ -224,8 +194,7 @@ had no writes, so they are upgraded with a write share of 0.
 
 | Option | Why not (for now) |
 |---|---|
-| Next.js | The core app is a heavy client-side editor; SSR adds complexity with little benefit. A separate marketing site can use Next/Astro later for SEO. |
+| Next.js | The app is a client-side editor with nothing to render on a server. |
 | Rust/WASM engine | Premature. Port the hot core later if profiling demands it; the package boundary makes that possible. |
-| Microservices | A modular monolith keeps the initial API and grading workers deployable with less operational overhead. |
-| GraphQL | No need for it. tRPC/REST covers the access patterns. |
+| A backend | Nothing the app does needs one: checks run on the device, and links and files carry what is shared. |
 | D3 for the editor | React Flow handles editor interactions much better; D3 is fine for custom charts if ever needed. |

@@ -21,7 +21,6 @@ version: 3
 title: "One Server Isn't Enough"
 track: foundations
 difficulty: 1            # 1-10
-engineVersion: ^1.0
 concepts: [horizontal-scaling, load-balancer]
 unlockedComponents: [clients, server, load_balancer]
 
@@ -32,7 +31,7 @@ startingDesign: ./start.design.json     # what the user sees first; locked nodes
 lockedNodes: [clients]                  # user can't delete or reconfigure traffic
 
 visibleScenario: ./scenarios/visible.yaml
-hiddenScenarios:                        # grading only, never sent to client
+hiddenScenarios:                        # played only by Check solution, not shown beforehand
   - ./scenarios/hidden-steady.yaml
   - ./scenarios/hidden-spike.yaml       # e.g. 20% higher peak, different seed
 
@@ -40,10 +39,6 @@ slos:                                   # pass criteria (all must hold, measured
   - metric: latency.p99      target: "< 300ms"
   - metric: error_rate       target: "< 0.1%"
   - metric: cost.monthly     target: "< $400"
-
-scoring:                                # beyond pass/fail
-  primary: cost.monthly                 # lower is better → percentile vs other passing solutions
-  secondary: latency.p99
 
 hints:                                  # progressive disclosure
   - "Look at the server's CPU utilization. What happens above ~80%?"
@@ -62,7 +57,7 @@ postSolveReading: ./learn/load-balancing.mdx   # deeper explanation, unlocked af
 - `lessons` names the lessons that teach what the problem practises. The brief links to them, and a lesson offers
   its problems at its last step.
 - `seeds` lists the seeds each scenario runs with (default 1, 2 and 3).
-- `debrief` holds the text shown after solving; `scoring` and percentiles wait for the backend phase.
+- `debrief` holds the text shown after solving. A design passes or it does not; there is no score.
 - `phases` (optional) lists later phases of the same story, with `phaseTitle` naming the first. Each phase has
   its own title, story, `traffic` (new request rates for clients nodes, by id, which the locks then expect),
   scenarios, targets, hints, reference solutions and guide. The learner keeps their design from one phase to the
@@ -91,17 +86,18 @@ if it meets the budget).
 ### Pipeline
 
 ```
-Submit ─► validate design (schema, unlocked components, locked nodes untouched)
-       ─► enqueue grading job
-       ─► for each hidden scenario × N seeds (e.g. 3 seeds):
-              run engine headless
-              collect metrics after warmup
-       ─► SLO check per scenario (all must pass, reporting the worst seed)
-       ─► score: cost + latency + (optional) resilience
-       ─► store result, update percentiles, return report
+Check solution ─► validate the design (schema, unlocked components, locked nodes untouched)
+               ─► for the visible and each hidden scenario × 3 seeds:
+                      run the engine in a Web Worker
+                      collect metrics after the warm-up
+               ─► compare with the targets, per scenario (all must hold, on the worst seed)
+               ─► show the report
 ```
 
-**Implemented so far:** the check itself, in the engine (`checkDesign`). Targets are JSON
+Everything runs on the learner's device, so the hidden scenarios are hidden only from view: someone who reads the
+problem's data can find them. There is no ranking to protect, so nothing is lost by that.
+
+The check lives in the engine (`checkDesign`). Targets are JSON
 (`TargetSchema` in `@sdi/schema`): a metric (`latencyP99Ms`, `errorRate` as a share from 0 to 1, or
 `monthlyCost`, `jobWaitMs`, the longest a queued job waited for a worker, `jobErrorRate`, the share of
 jobs whose work failed after leaving the queue, `staleReadShare`, the share of database reads after the
@@ -125,7 +121,7 @@ separately with `ruleViolations` (§5.2).
 
 ### Result report (the most important learning moment)
 
-A failed submission must explain *why*, not only "failed":
+A failed check must explain *why*, not only "failed":
 
 ```
 ✗ Scenario "Peak traffic" — p99 latency 1,840 ms (target < 300 ms)
@@ -300,8 +296,8 @@ test before it replaces the old version. Guides, phases and several solutions ar
 
 ## 5.7 Difficulty calibration
 
-Initial difficulty is assigned by the author, then recalibrated from data: solve rate, median attempts,
-time-to-solve. Same approach as competitive programming platforms.
+Difficulty, from 1 to 10, is assigned by the author from how many ideas a problem combines and how far the solution is
+from the starting design. The app collects no usage data, so it is not recalibrated from solve rates.
 
 ## 5.8 Lessons
 

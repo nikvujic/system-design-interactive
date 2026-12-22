@@ -1,13 +1,13 @@
 # System Design Interactive
 
-A LeetCode-style platform for **system design**. Instead of writing code, users place infrastructure blocks
+A browser app for learning **system design** by practice. Instead of writing code, users place infrastructure blocks
 (load balancers, servers, caches, databases, queues, CDNs...), configure them, and run a **realistic traffic
 simulation** to see whether the design meets its targets: latency, error rate, availability, and cost.
 
 > Status: a working prototype that runs entirely in the browser, with no accounts and no backend. The
 > simulation engine (Phase 0), the Sandbox (Phase 1), problem mode with lessons (Phase 2) and the depth work of
-> Phase 4 are built, and Phase 5 has added serverless functions, event streams, a NoSQL database and a search index; the optional backend of Phase 3
-> is not planned. It is a learning tool, not a commercial product. See the [Roadmap](docs/07-roadmap.md).
+> Phase 4 are built, and Phase 5 has added serverless functions, event streams, a NoSQL database, a search index, and sharing by links and
+> files. It is a learning tool, not a commercial product. See the [Roadmap](docs/07-roadmap.md).
 
 ## What it does
 
@@ -50,10 +50,10 @@ Read them in this order:
 
 | # | Document | What it covers |
 |---|----------|----------------|
-| 1 | [Product vision](docs/01-product-vision.md) | What we're building, for whom, what is in scope and what is out |
+| 1 | [Product vision](docs/01-product-vision.md) | What the app is, for whom, what is in scope and what is out |
 | 2 | [Simulation engine](docs/02-simulation-engine.md) | **The core of the product.** How we model real systems faithfully |
 | 3 | [Component catalog](docs/03-component-catalog.md) | Every block, its configuration, its behavior, realistic default numbers |
-| 4 | [Technical architecture](docs/04-technical-architecture.md) | React/Node stack, monorepo layout, rendering, data flow |
+| 4 | [Technical architecture](docs/04-technical-architecture.md) | Front end, engine and content packages, rendering, data flow |
 | 5 | [Problems & grading](docs/05-problems-and-grading.md) | Problem format, how solutions are judged, content strategy |
 | 6 | [UX & visualization](docs/06-ux-and-visualization.md) | Editor, traffic on connections, dashboards, the learning loop |
 | 7 | [Roadmap](docs/07-roadmap.md) | Phased delivery plan with exit criteria |

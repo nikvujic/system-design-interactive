@@ -1,7 +1,7 @@
 # 7. Roadmap
 
 Each phase has an **exit criterion**. Later phases depend on the preceding phase meeting its exit criteria,
-except that Phase 3 is optional and Phase 4 does not depend on it.
+except Phase 3, which was dropped.
 Timeline ranges are estimates, not commitments.
 
 ---
@@ -77,25 +77,18 @@ first one of them and is simulated since Phase 4.)
 
 ---
 
-## Phase 3: Backend & real platform (optional)
+## Phase 3: Backend (dropped)
 
-Only needed for a hosted version with accounts, which is not planned. The app works without it.
-
-- Fastify API, Postgres, Drizzle, auth.
-- Save designs to account, progress tracking.
-- Submission pipeline: BullMQ + grader workers, hidden scenarios, multi-seed.
-- Results history, cost percentile ranking.
-- Shareable read-only design links.
-- Deploy: staging + prod, monitoring, error tracking.
-
-**Exit criterion:** public beta with 15 Foundations problems.
+An earlier plan had a hosted version with accounts, server-side grading and rankings. The app is a static front end
+and does not need them: checks run in the browser, progress is kept on the device, and designs, runs and problems are
+shared as links and files. The phase keeps its number so that references to later phases stay valid.
 
 ---
 
 ## Phase 4: Depth (ongoing)
 
 **Progress:** every item below has a first version built. Further depth (more failure kinds, more case-study
-steps) can continue here; the larger items of Phase 5 are not started.
+steps) can continue here.
 
 - Wave 3 components: Regions/AZs, DNS, Autoscaling. Availability zones are a label on servers with a zone outage
   that crashes every server in a zone ([ADR 0019](adr/0019-availability-zones.md)), practised in problem 36. Autoscaling is built as a server group
@@ -128,7 +121,7 @@ steps) can continue here; the larger items of Phase 5 are not started.
   Adding or removing components starts a new run with empty queues, and the charts and clock carry on across
   it with the change marked.
 
-## Phase 5: Scale & community (later)
+## Phase 5: Scale & sharing
 
 **Progress:** serverless functions are built ([ADR 0020](adr/0020-serverless-functions.md)), with a lesson and
 problem 33, and so are event streams with partitions ([ADR 0021](adr/0021-event-streams.md)), with steps in the
@@ -137,14 +130,14 @@ lets reads and writes choose how many must answer ([ADR 0023](adr/0023-nosql-dat
 works in afterwards ([ADR 0024](adr/0024-search-indexes-fed-by-a-database.md)). Sharding and copies of a database in other regions came earlier,
 in Phases 2 and 4. A Sandbox design can carry its own targets and be checked
 against them as a problem is ([ADR 0022](adr/0022-targets-of-ones-own.md)), and be made into a full problem, tested and
-shared as a file ([ADR 0025](adr/0025-problems-made-in-the-app.md)). Community problems need a backend and are not planned.
+shared as a file ([ADR 0025](adr/0025-problems-made-in-the-app.md)).
 Any design, or a run with everything changed during it, can be shared as a link or shown inside another page
 ([ADR 0026](adr/0026-shared-runs-in-links.md)).
 
 - Wave 4-5 components (sharding, streams, serverless, multi-region data).
 - Hybrid fluid engine for very high RPS, if profiling demands it.
-- Problem authoring UI, community problems with moderation.
-- Replays, embeds (great for blogs: "here's a live simulation of a retry storm").
+- Making problems in the app and sharing them as files.
+- Replays and embeds, such as a live simulation of a retry storm inside an article.
 
 ---
 

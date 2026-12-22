@@ -190,7 +190,7 @@ to play or pause and R to restart, autosave and export/import. Run shortcuts are
 
 ## 6.6 Onboarding: the first 3 minutes
 
-1. Landing → "Try it now" without an account (problem 1 runs fully client-side).
+1. The app opens ready to use, with nothing to sign up for.
 2. Problem 1 opens already running: traffic flowing, the server turning red, error counter climbing.
    **The user sees failure before reading anything.**
 3. A coach mark points to the palette: "Drag a Load Balancer here."

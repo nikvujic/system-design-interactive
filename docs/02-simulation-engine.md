@@ -75,7 +75,7 @@ Simulation
      between engines (V8, SpiderMonkey, JavaScriptCore). Results are reproducible on one engine; identical
      results across browsers would need engine-independent implementations of those functions.
 2. **The engine is pure TypeScript with no DOM or Node runtime dependencies.** The same engine package can
-   run in a browser Web Worker for interactive simulations and in Node.js for server-side grading.
+   run in a browser Web Worker for the app and in Node.js for the command-line runner and the tests.
 3. **The engine knows nothing about rendering.** It emits telemetry, and the UI decides what to draw.
 
 ---
@@ -450,8 +450,8 @@ Plus:
 - **Property-based tests** (fast-check): conservation (every request ends exactly once: success, error, or
   timeout), no negative queue lengths, monotonic time.
 - **Golden scenario tests**: canonical designs with snapshot metrics, to catch unintended behavior changes
-  when we tune the engine. Engine changes that alter golden outputs require an explicit version bump
-  (graded submissions record the engine version).
+  when we tune the engine. A change that alters golden outputs updates the snapshots in the same commit, with the
+  reason.
 
 ---
 
@@ -529,14 +529,15 @@ its particles can travel as compact frames (typed arrays) instead of JSON per re
   one step or in 120 steps of 100 ms produces identical metrics. Traffic changes take effect at the
   simulated time they are applied, so a recorded sequence of changes replays exactly. The app's shared runs rely on
   this ([ADR 0026](adr/0026-shared-runs-in-links.md)).
-- Benchmarks in CI (events/sec on a reference topology) to catch performance regressions.
+- `pnpm bench` measures a reference topology and whole example designs, to catch performance regressions.
 - If JS ever becomes the bottleneck, the engine boundary is clean enough to port the core to Rust → WASM
   without touching the UI. **Don't start there.** TS is easier to iterate on while the model is still changing.
 
 ---
 
-## 2.14 Engine versioning
+## 2.14 When the engine changes
 
-Every saved design and every graded submission records `engineVersion`. When we improve realism, old
-results stay reproducible (old engine versions remain runnable server-side for a deprecation window),
-and leaderboards are per engine major version.
+The app always runs the current engine, and designs and results do not record an engine version. Saved designs keep
+loading through `schemaVersion` migrations. A more realistic engine can change a design's numbers, so every
+problem's starting design and reference solutions are checked again on each change, and a shared run replays with
+the engine of the app that opens it.

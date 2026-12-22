@@ -18,13 +18,13 @@ systems. Each format has limitations for experimenting with design choices:
 The product provides an interactive feedback loop: build a design, run it against a workload, inspect the
 results, and iterate.
 
-## 1.3 Target users (in priority order)
+## 1.3 Who it is for
 
-1. **Engineers preparing for system design interviews.** A focused initial audience with a clear use case.
-2. **Mid-level engineers growing into senior roles.** They want intuition: *why* does the p99 blow up at 80% utilization?
-3. **Educators and bootcamps.** Later: classroom mode and custom problem sets.
+1. **Engineers preparing for system design interviews.** They need the common topics, and practice in weighing one
+   design against another.
+2. **Engineers who want intuition for running systems.** *Why* does the p99 blow up at 80% utilization?
 
-Design for (1) and (2). Don't build for (3) until there's traction.
+Someone who teaches can make a problem in the app and share it as a file, or share a run as a link.
 
 ## 1.4 Product pillars
 
@@ -44,23 +44,23 @@ Design for (1) and (2). Don't build for (3) until there's traction.
 Read problem ──► Inspect starting design ──► Run simulation ──► See it fail (why?)
       ▲                                                               │
       │                                                               ▼
- Next problem ◄── Submit ◄── Meets SLOs locally ◄── Modify design / config
-                     │
-                     ▼
-        Server grades against hidden scenarios ──► Score (pass + cost efficiency percentile)
+ Next problem ◄── Passes ◄── Check solution ◄────────────── Modify design / config
+                             (visible and hidden scenarios,
+                              several seeds, in the browser)
 ```
 
 ## 1.6 Product surfaces
 
-| Surface | Description | Phase |
-|---|---|---|
-| **Sandbox** | Free-form editor. Any components, any traffic, no grading. The foundation everything else is built on. | MVP |
-| **Problem mode** | Locked starting design + scenario + SLO targets + hidden test scenarios. | MVP |
-| **Learn cards** | Short explanation attached to each concept (e.g. "What is a load balancer?"), shown in-context. | MVP-lite |
-| **Chaos mode** | Inject failures mid-run: kill a node, slow a DB, lose an availability zone. | v1 |
-| **Shareable designs** | Public link to a design + replayable run. Good for growth. | v1 |
-| **Leaderboards / percentiles** | "Your design is cheaper than 87% of passing submissions." | v1 |
-| **Community problems** | User-authored problems with review. | Later |
+| Surface | Description |
+|---|---|
+| **Sandbox** | Free-form editor. Any components, any traffic, optional targets of one's own. The foundation everything else is built on. |
+| **Problems** | Starting design with locked parts, targets, and visible and hidden test scenarios. |
+| **Lessons** | Step-by-step explanations with tasks on the canvas, and a glossary shown wherever a term is used. |
+| **Failures** | Crash a server, take down a database or slow a component during a run. |
+| **Sharing** | A link to a design or a replayable run, and problems saved as files. Nothing is uploaded. |
+
+The app is a static front end. It has no accounts and no backend, and none is planned
+([Technical architecture](04-technical-architecture.md)).
 
 ## 1.7 Scope: what the simulator can and cannot teach
 
@@ -95,11 +95,13 @@ Being honest about this early prevents scope creep and misleading users.
 - Multiplayer real-time collaboration.
 - Mobile editing. The editor is desktop-only; mobile can view designs and results.
 
-## 1.9 Success metrics
+## 1.9 What good looks like
 
-| Metric | Why it matters |
+The app collects no usage data, so these are checked by tests and by review rather than measured from use.
+
+| Quality | How it is checked |
 |---|---|
-| % of new users who complete problem 1 | Onboarding quality |
-| Median runs per submitted solution | Healthy is 3-10. 1 means too easy, 50 means confusing feedback. |
-| Track completion rate | Content difficulty curve |
-| "Simulation felt realistic" survey score, especially from senior engineers | The product is only useful if experienced engineers trust its results |
+| The simulation behaves like real systems | The validation suite ([Simulation engine §2.10](02-simulation-engine.md)); component defaults are labelled as estimates |
+| Every lesson and problem can be completed with the help the app gives | Content tests check every task and reference solution |
+| A failed check explains itself | The result report names the bottleneck and the lessons that teach the way out |
+| Designs are judged by outcomes | Problems state targets, not shapes, and fix what would otherwise solve anything, such as the traffic |
