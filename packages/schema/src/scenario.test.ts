@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseDesign } from "./design";
-import { parseScenario } from "./scenario";
+import { parseScenario, zoneOutageServers } from "./scenario";
 
 const design = (() => {
   const parsed = parseDesign({
@@ -46,6 +46,7 @@ describe("parseScenario", () => {
           { atSeconds: 60, clients: "users", requestsPerSecond: 2000, rampSeconds: 0 },
         ],
         outages: [],
+        zoneOutages: [],
       },
     });
   });
@@ -202,5 +203,44 @@ describe("outages", () => {
     const first = { node: "payments", atSeconds: 10, durationSeconds: 20 };
     expect(errors([first, { ...first, atSeconds: 25 }])).toHaveLength(1);
     expect(errors([first, { ...first, atSeconds: 30 }])).toEqual([]);
+  });
+});
+
+describe("zone outages", () => {
+  const zoned = parseDesign({
+    schemaVersion: 2,
+    nodes: [
+      { id: "users", type: "clients", requestsPerSecond: 100, writeShare: 0 },
+      { id: "lb-eu", type: "load_balancer", location: "europe" },
+      { id: "lb-na", type: "load_balancer", location: "north_america" },
+      ...["eu-1", "eu-2", "na-1"].map((id) => ({
+        id,
+        type: "server",
+        cores: 1,
+        queueCapacity: 10,
+        serviceTime: { kind: "constant", ms: 1 },
+        zone: id === "eu-2" ? "b" : "a",
+      })),
+    ],
+    edges: [
+      { from: "users", to: "lb-eu" },
+      { from: "lb-eu", to: "eu-1" },
+      { from: "lb-eu", to: "eu-2" },
+      { from: "lb-na", to: "na-1" },
+    ],
+  });
+  if (!zoned.ok) throw new Error(zoned.errors.join("\n"));
+
+  it("crash the servers in their zone of their region, the place a server takes from its load balancer", () => {
+    const outage = { zone: "a" as const, location: "europe" as const, atSeconds: 10, durationSeconds: 10 };
+    expect(zoneOutageServers(zoned.design, outage)).toEqual(["eu-1"]);
+  });
+
+  it("must end before the scenario does, as other outages", () => {
+    const result = parseScenario(
+      { name: "Zone", durationSeconds: 30, zoneOutages: [{ zone: "a", atSeconds: 20, durationSeconds: 10 }] },
+      zoned.design,
+    );
+    expect(result.ok).toBe(false);
   });
 });

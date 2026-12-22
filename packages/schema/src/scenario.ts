@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Design, formatPath, type Node } from "./design";
+import { type Design, formatPath, LOCATIONS, type Node, nodePlaces } from "./design";
 
 /**
  * A change in the traffic one clients node (or every clients node) sends, at a moment of the
@@ -32,6 +32,32 @@ export const OutageSchema = z.object({
   slowerBy: z.number().min(2).max(100).optional(),
 });
 
+/**
+ * A time during which an availability zone of a region fails: every server in that zone, in that place,
+ * crashes. Which servers those are is read from the design when it runs, so moving a server to another zone
+ * takes it out of the outage.
+ */
+export const ZoneOutageSchema = z.object({
+  zone: z.enum(["a", "b", "c"]),
+  location: z.enum(LOCATIONS).default("none"),
+  atSeconds: z.number().min(0),
+  durationSeconds: z.number().min(0.1),
+});
+export type ZoneOutage = z.infer<typeof ZoneOutageSchema>;
+
+/** The servers a zone outage crashes: those in its zone whose place, often taken from their load balancer, is its location. */
+export function zoneOutageServers(design: Design, outage: ZoneOutage): string[] {
+  const places = nodePlaces(design);
+  return design.nodes
+    .filter(
+      (node) =>
+        node.type === "server" &&
+        node.zone === outage.zone &&
+        (places.get(node.id) ?? "none") === outage.location,
+    )
+    .map((node) => node.id);
+}
+
 /** Whether a scenario, or the user during a run, can take this node down: an external service, a server, or a database without shards. */
 export const canGoDown = (node: Node) =>
   node.type === "external_service" ||
@@ -60,6 +86,7 @@ export const ScenarioSchema = z
     warmupSeconds: z.number().min(0).default(0),
     events: z.array(TrafficEventSchema).default([]),
     outages: z.array(OutageSchema).default([]),
+    zoneOutages: z.array(ZoneOutageSchema).default([]),
   })
   .superRefine((scenario, ctx) => {
     if (scenario.warmupSeconds >= scenario.durationSeconds) {
@@ -92,6 +119,16 @@ export const ScenarioSchema = z
           code: "custom",
           path: ["outages", i, "atSeconds"],
           message: "Outages of the same component must not overlap",
+        });
+      }
+    });
+    scenario.zoneOutages.forEach((outage, i) => {
+      const left = scenario.durationSeconds - outage.atSeconds - outage.durationSeconds;
+      if (Math.round(left * 1e6) < AFTER_OUTAGE_SECONDS * 1e6) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["zoneOutages", i, "durationSeconds"],
+          message: `An outage must end at least ${AFTER_OUTAGE_SECONDS} seconds before the scenario does`,
         });
       }
     });

@@ -149,7 +149,14 @@ describe("background work through a queue", () => {
   });
 
   it("checks a target on how long jobs wait", () => {
-    const scenario = { name: "Steady", durationSeconds: 20, warmupSeconds: 5, events: [], outages: [] };
+    const scenario = {
+      name: "Steady",
+      durationSeconds: 20,
+      warmupSeconds: 5,
+      events: [],
+      outages: [],
+      zoneOutages: [],
+    };
     const targets = [{ metric: "jobWaitMs" as const, max: 1000 }];
     const pass = checkDesign(backgroundWork({ requestsPerSecond: 50 }), {
       scenarios: [scenario],
@@ -233,7 +240,9 @@ describe("jobs whose work fails", () => {
   it("checks a target on the share of failed jobs", () => {
     const overloaded = jobsWritingTo({ requestsPerSecond: 300, maxConnections: 2 });
     const check = checkDesign(overloaded, {
-      scenarios: [{ name: "Steady", durationSeconds: 20, warmupSeconds: 5, events: [], outages: [] }],
+      scenarios: [
+        { name: "Steady", durationSeconds: 20, warmupSeconds: 5, events: [], outages: [], zoneOutages: [] },
+      ],
       seeds: [1],
       targets: [{ metric: "jobErrorRate", max: 0.001 }],
     });

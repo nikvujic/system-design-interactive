@@ -95,5 +95,8 @@ export {
   ScenarioSchema,
   type TrafficEvent,
   TrafficEventSchema,
+  type ZoneOutage,
+  ZoneOutageSchema,
+  zoneOutageServers,
 } from "./scenario";
 export { type Target, type TargetMetric, TargetSchema } from "./targets";

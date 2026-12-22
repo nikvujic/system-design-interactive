@@ -1,7 +1,7 @@
 import { type Design, parseDesign } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
 import { LiveRun } from "./live-run";
-import { runDesign } from "./run-design";
+import { runDesign, runScenario } from "./run-design";
 import { seconds } from "./time";
 
 /** 1,000 requests a second through a load balancer to two roomy servers with a fixed 2 ms service time. */
@@ -109,5 +109,33 @@ describe("A crashed server behind a load balancer", () => {
     live.advance(seconds(3));
     expect(live.metrics(2).nodes.find((n) => n.id === "lb")!.outOfRotation).toEqual([]);
     expect(api1().utilization).toBeGreaterThan(0);
+  });
+});
+
+describe("A zone outage in a scenario", () => {
+  const zoned = (zone2: "a" | "b") =>
+    parseDesign({
+      ...twoServers({ healthCheckIntervalMs: 1000, unhealthyAfter: 2 }),
+      nodes: twoServers({ healthCheckIntervalMs: 1000, unhealthyAfter: 2 }).nodes.map((n) =>
+        n.id === "api-1" ? { ...n, zone: "a" } : n.id === "api-2" ? { ...n, zone: zone2 } : n,
+      ),
+    });
+  const scenario = {
+    name: "zone a fails",
+    durationSeconds: 60,
+    warmupSeconds: 0,
+    events: [],
+    outages: [],
+    zoneOutages: [{ zone: "a" as const, location: "none" as const, atSeconds: 20, durationSeconds: 20 }],
+  };
+
+  it("crashes every server in the zone at the time, so spreading servers over zones survives it", () => {
+    const both = zoned("a");
+    const spread = zoned("b");
+    if (!both.ok || !spread.ok) throw new Error("invalid design");
+    // Both in zone a: everything fails for 20 s of 60, a third, less the second before checks notice.
+    expect(runScenario(both.design, scenario, 3).errorRate * 3).toBeCloseTo(1, 1);
+    // api-2 in zone b carries everything once the checks take api-1 out.
+    expect(runScenario(spread.design, scenario, 3).errorRate).toBeLessThan(0.01);
   });
 });

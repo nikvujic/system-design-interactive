@@ -1,4 +1,11 @@
-import type { Design, Node, Outage, Scenario, TrafficEvent } from "@sdi/schema";
+import {
+  type Design,
+  type Node,
+  type Outage,
+  type Scenario,
+  type TrafficEvent,
+  zoneOutageServers,
+} from "@sdi/schema";
 import { buildDesign, edgeHitRate } from "./build-design";
 import type { ExternalService } from "./external-service";
 import { Histogram } from "./histogram";
@@ -152,7 +159,17 @@ export function runScenario(design: Design, scenario: Scenario, seed: number): R
     warmupSeconds: scenario.warmupSeconds,
     seed,
     traffic: scenario.events,
-    outages: scenario.outages,
+    // A zone outage crashes the servers in the zone as the design has them.
+    outages: [
+      ...scenario.outages,
+      ...scenario.zoneOutages.flatMap((outage) =>
+        zoneOutageServers(design, outage).map((node) => ({
+          node,
+          atSeconds: outage.atSeconds,
+          durationSeconds: outage.durationSeconds,
+        })),
+      ),
+    ],
   });
 }
 

@@ -19,13 +19,21 @@ const oneServer = (cores: number) =>
     edges: [{ from: "users", to: "api" }],
   });
 
-const steady: Scenario = { name: "Steady", durationSeconds: 20, warmupSeconds: 2, events: [], outages: [] };
+const steady: Scenario = {
+  name: "Steady",
+  durationSeconds: 20,
+  warmupSeconds: 2,
+  events: [],
+  outages: [],
+  zoneOutages: [],
+};
 const spike: Scenario = {
   name: "Spike",
   durationSeconds: 20,
   warmupSeconds: 2,
   events: [{ atSeconds: 10, requestsPerSecond: 6000, rampSeconds: 0 }],
   outages: [],
+  zoneOutages: [],
 };
 
 describe("checkDesign", () => {
@@ -125,6 +133,7 @@ describe("checkDesign", () => {
           warmupSeconds: 0,
           events: [{ atSeconds: 0, requestsPerSecond: 0, rampSeconds: 0 }],
           outages: [],
+          zoneOutages: [],
         },
       ],
       seeds: [1],

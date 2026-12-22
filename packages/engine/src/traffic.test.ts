@@ -94,6 +94,7 @@ describe("runScenario", () => {
         warmupSeconds: 0,
         events: [{ atSeconds: 20, requestsPerSecond: 3000, rampSeconds: 0 }],
         outages: [],
+        zoneOutages: [],
       },
       1,
     );
@@ -111,6 +112,7 @@ describe("runScenario", () => {
         warmupSeconds: 0,
         events: [{ atSeconds: 0, requestsPerSecond: 3000, rampSeconds: 30 }],
         outages: [],
+        zoneOutages: [],
       },
       2,
     );
@@ -122,7 +124,7 @@ describe("runScenario", () => {
   it("uses the scenario's duration and warm-up", () => {
     const run = runScenario(
       single,
-      { name: "Steady", durationSeconds: 12, warmupSeconds: 2, events: [], outages: [] },
+      { name: "Steady", durationSeconds: 12, warmupSeconds: 2, events: [], outages: [], zoneOutages: [] },
       3,
     );
     expect(run.durationSeconds).toBe(12);

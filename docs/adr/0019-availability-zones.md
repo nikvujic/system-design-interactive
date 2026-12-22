@@ -18,8 +18,9 @@ a learner needs to see is that copies in one zone fail together, and copies spre
   ([ADR 0009](0009-server-crashes-and-health-checks.md)). The region is a server's place, which it usually takes
   from its load balancer (`nodePlaces`); servers without a place share one unnamed region, as everything without a
   location is in the same place. The zone counts as down when all its servers are, and bringing it back
-  brings back every server in it at that moment, including one crashed on its own before. Scenarios list the servers of a
-  zone outage one by one, as they do for a region outage, so the engine and the scenario format are unchanged.
+  brings back every server in it at that moment, including one crashed on its own before. Scenarios have `zoneOutages` (a zone, a location, a start and a length), which a run turns
+  into crashes of the servers in that zone and place as the design has them, so moving a server to another zone
+  takes it out of the outage.
 - **Only servers have a zone for now.** Databases, caches and other components keep running in a zone outage.
 
 ## Consequences

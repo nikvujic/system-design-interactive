@@ -239,7 +239,9 @@ describe("a copy that takes over", () => {
     expect(result.lostWrites).toBeGreaterThan(0);
     expect(result.lostWrites).toBe(node(result, "db-eu").lostWrites);
     const check = checkDesign(americanDatabase(), {
-      scenarios: [{ name: "down", durationSeconds: 10, warmupSeconds: 0, events: [], outages }],
+      scenarios: [
+        { name: "down", durationSeconds: 10, warmupSeconds: 0, events: [], outages, zoneOutages: [] },
+      ],
       seeds: [1],
       targets: [{ metric: "lostWrites", max: 1 }],
     });
