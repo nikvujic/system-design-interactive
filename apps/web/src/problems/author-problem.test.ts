@@ -1,6 +1,14 @@
+import { PROBLEMS } from "@sdi/content";
 import { type Design, parseDesign } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
-import { emptyDraft, failureChoices, type ProblemDraft, problemFromDraft, provenBy } from "./author-problem";
+import {
+  draftFromProblem,
+  emptyDraft,
+  failureChoices,
+  type ProblemDraft,
+  problemFromDraft,
+  provenBy,
+} from "./author-problem";
 import { runCheck } from "./result";
 
 /** Users calling `servers` servers of one core, 5 ms a request: each has room for 200 requests a second. */
@@ -100,6 +108,40 @@ describe("problemFromDraft", () => {
 
   it("offers the components that can fail", () => {
     expect(failureChoices(shop(2))).toEqual(["api-1", "api-2"]);
+  });
+});
+
+describe("draftFromProblem", () => {
+  it("gives back what the author filled in", () => {
+    const full = draft({
+      hints: "Look at the server.\nAdd another.",
+      debrief: "Four servers share the peak.",
+      concepts: "load balancing, capacity",
+      difficulty: 5,
+      keep: ["api-1"],
+      extraTraffic: 25,
+      failure: { node: "api-1", slowerBy: 10 },
+    });
+    // Through JSON, as a problem file or the browser's storage holds it.
+    const problem = JSON.parse(JSON.stringify(built(full)));
+    expect(draftFromProblem(problem)).toEqual(full);
+  });
+
+  it("works for the plainest problem and for every component on offer", () => {
+    for (const changes of [
+      { peak: 1, extraTraffic: 0 },
+      { anyComponent: true, failure: { node: "api-1" } },
+    ]) {
+      const again = draftFromProblem(built(changes));
+      expect(again).toMatchObject({ ...changes, debrief: "" });
+    }
+  });
+
+  it("refuses a problem with parts the form would lose", () => {
+    const problem = built();
+    expect(draftFromProblem({ ...problem, guide: [{ title: "Look", body: "At it." }] })).toBeUndefined();
+    expect(draftFromProblem({ ...problem, seeds: [9] })).toBeUndefined();
+    expect(draftFromProblem(PROBLEMS[0]!)).toBeUndefined();
   });
 });
 

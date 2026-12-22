@@ -82,6 +82,15 @@ describe("making a problem", () => {
     cleanup();
     render(<ProblemList />);
     expect(button(/^Too small a server/)).toBeTruthy();
+    // Editing it fills the form again; a different unfinished problem there takes a second click.
+    useOwnProblems.getState().startOver();
+    useOwnProblems.getState().setDraft({ title: "Unfinished" });
+    fireEvent.click(button("Edit Too small a server"));
+    expect(useOwnProblems.getState().draft.title).toBe("Unfinished");
+    fireEvent.click(button("Edit Too small a server and lose the unfinished one"));
+    expect(useOwnProblems.getState()).toMatchObject({ making: true, draft: { id: problem!.id } });
+    expect(useWorkspaceStore.getState().open).toBe(SANDBOX);
+
     fireEvent.click(button("Remove Too small a server"));
     expect(useOwnProblems.getState().problems).toHaveLength(1);
     fireEvent.click(button("Remove Too small a server for good"));

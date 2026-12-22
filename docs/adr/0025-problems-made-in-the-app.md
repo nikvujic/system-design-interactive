@@ -33,5 +33,7 @@ a shared library.
   device.
 - Adding a new version of a problem forgets the learner's design and progress for the old one, because its locks and
   starting design may differ.
-- Only the problem being made can be edited. One already in the list is changed by making it again, as long as its form
-  has not been cleared. Guides, phases and more elaborate scenarios are still written in code.
+- A problem in the list can be edited: the form is filled from the problem itself, so no second copy of the form's
+  content has to be kept. This works only when the form would make exactly the same problem again. One written by hand
+  with a guide, phases or more elaborate scenarios has no Edit button, since the form would lose those parts; such
+  problems are still written in code.

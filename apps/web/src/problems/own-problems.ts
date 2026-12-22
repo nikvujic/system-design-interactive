@@ -9,6 +9,11 @@ interface OwnProblemsState {
   problems: Problem[];
   /** The problem being made in the Sandbox. */
   draft: ProblemDraft;
+  /** Whether the form for the draft is open over the Sandbox. */
+  making: boolean;
+  setMaking(making: boolean): void;
+  /** Fills the form with another draft, in place of the one there. */
+  edit(draft: ProblemDraft): void;
   setDraft(changes: Partial<ProblemDraft>): void;
   /** Empties the form for another problem. The ones added to the list stay. */
   startOver(): void;
@@ -28,6 +33,9 @@ export const useOwnProblems = create<OwnProblemsState>()(
     (set, get) => ({
       problems: [],
       draft: emptyDraft(newId()),
+      making: false,
+      setMaking: (making) => set({ making }),
+      edit: (draft) => set({ draft, making: true }),
       setDraft: (changes) => set({ draft: { ...get().draft, ...changes } }),
       startOver: () => set({ draft: emptyDraft(newId()) }),
       add: (problem) => {

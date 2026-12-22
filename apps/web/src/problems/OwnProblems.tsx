@@ -1,7 +1,8 @@
 import type { Problem } from "@sdi/schema";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ListGroup } from "../learn/ListGroup";
 import { Icon } from "../ui/Icon";
+import { draftFromProblem, hasContent, makes } from "./author-problem";
 import { useOwnProblems } from "./own-problems";
 import { ProblemRow } from "./ProblemRow";
 import { downloadProblem, readProblemFile } from "./problem-files";
@@ -36,6 +37,7 @@ export function OwnProblems() {
       {problems.map((problem) => (
         <li key={problem.id} className="own-problem">
           <ProblemRow problem={problem} />
+          <EditButton problem={problem} />
           <button
             type="button"
             className="icon-btn"
@@ -107,5 +109,37 @@ export function OwnProblems() {
         )}
       </li>
     </ListGroup>
+  );
+}
+
+/**
+ * Opens a problem in the Sandbox's form, for one the form can hold. When the form has another problem that is
+ * not in the list, it takes a second click, since that one is lost.
+ */
+function EditButton({ problem }: { problem: Problem }) {
+  const draft = useMemo(() => draftFromProblem(problem), [problem]);
+  const [asking, setAsking] = useState(false);
+  if (!draft) return null;
+  const edit = () => {
+    const { draft: current, problems, edit } = useOwnProblems.getState();
+    const loses = hasContent(current) && !problems.some((listed) => makes(current, listed));
+    if (loses && !asking) {
+      setAsking(true);
+      return;
+    }
+    useWorkspaceStore.getState().openSandbox();
+    edit(draft);
+  };
+  return (
+    <button
+      type="button"
+      className={asking ? "btn" : "icon-btn"}
+      aria-label={asking ? `Edit ${problem.title} and lose the unfinished one` : `Edit ${problem.title}`}
+      title={asking ? "The form holds a problem that is not in the list, which this replaces" : "Edit"}
+      onBlur={() => setAsking(false)}
+      onClick={edit}
+    >
+      {asking ? "Replace draft?" : <Icon name="edit" small />}
+    </button>
   );
 }

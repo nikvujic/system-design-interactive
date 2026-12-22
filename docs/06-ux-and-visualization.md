@@ -225,7 +225,8 @@ closed, the design is changed, or a lesson or problem is opened. The first lesso
 - **Problem list:** problems are grouped by difficulty (1 to 3, 4 and 5, 6 and up) in the same folding groups. Once a
   lesson is finished or a problem solved, "Try next" offers the easiest unsolved problem whose lessons are all
   finished, or else the easiest unsolved one. A last group, "Your problems", holds problems made in the Sandbox or
-  opened from a file, each with buttons to save it as a file and to remove it.
+  opened from a file, each with buttons to edit it in the Sandbox's form (when the form can hold it), to save it as a file and to
+  remove it.
 - **Search in both lists:** results come as one list, title matches first, then topics, then mentions in the text; a
   lesson found only by its text names the step. Below them are up to five matches from the other list, so searching
   lessons for "sharding" also finds the problems that practise it.

@@ -295,7 +295,8 @@ title, story, hints and closing notes, sets targets, ticks which components lear
 the check plays (a peak, a second run with more traffic, a component that goes down or slows). **Test the problem** runs
 Check solution on both designs, the same proof as rules 2 and 3 above; only then can it be added to the
 Problems list under "Your problems" or saved as a file. The file is a problem in the format of §5.2, which
-"Open a problem file" in the Problems list reads. Guides, phases and several solutions are still written in code.
+"Open a problem file" in the Problems list reads. A problem in the list can be edited in the same form, and needs a new
+test before it replaces the old version. Guides, phases and several solutions are still written in code.
 
 ## 5.7 Difficulty calibration
 

@@ -119,12 +119,74 @@ export function problemFromDraft(
     targets: draft.targets,
     hints: lines(draft.hints, "\n"),
     referenceSolutions: [withoutTargets(solved.design)],
-    debrief: draft.debrief.trim() || "The author of this problem left no notes about its solution.",
+    debrief: draft.debrief.trim() || NO_NOTES,
   });
   return result.success
     ? { ok: true, problem: result.data }
     : { ok: false, missing: result.error.issues.map((issue) => issue.message) };
 }
+
+const NO_NOTES = "The author of this problem left no notes about its solution.";
+
+/**
+ * The draft that makes this problem, to edit it, or `undefined` when the form cannot hold it exactly: one
+ * written by hand can have phases, a guide or another kind of check, which editing here would lose.
+ */
+export function draftFromProblem(problem: Problem): ProblemDraft | undefined {
+  const starting = problem.startingDesign;
+  const [solution] = problem.referenceSolutions;
+  const users = starting.nodes.filter((node) => node.type === "clients");
+  // The busiest users, whose rates lose the least to rounding.
+  const busiest = users.reduce<(typeof users)[number] | undefined>(
+    (best, node) => (best && best.requestsPerSecond >= node.requestsPerSecond ? best : node),
+    undefined,
+  );
+  if (!busiest) return undefined;
+  const timesAt = (events: readonly TrafficEvent[] | undefined, atSeconds: number) => {
+    const event = events?.find((e) => e.clients === busiest.id && e.atSeconds === atSeconds);
+    return event ? event.requestsPerSecond / busiest.requestsPerSecond : 1;
+  };
+  const [outage] = problem.visibleScenario.outages;
+  const fixed = problem.locks.filter((lock) => !lock.fields).map((lock) => lock.node);
+  const draft: ProblemDraft = {
+    id: problem.id,
+    title: problem.title,
+    story: problem.story,
+    hints: problem.hints.join("\n"),
+    debrief: problem.debrief === NO_NOTES ? "" : problem.debrief,
+    concepts: problem.concepts.join(", "),
+    difficulty: problem.difficulty,
+    starting,
+    solution,
+    targets: problem.targets,
+    keep: fixed.filter((id) => !users.some((node) => node.id === id)),
+    anyComponent: problem.unlockedComponents.length === Object.keys(NODE_KIND).length - 1,
+    peak: Math.round(timesAt(problem.visibleScenario.events, PEAK.from)),
+    extraTraffic: Math.round((timesAt(problem.hiddenScenarios[0]?.events, 0) - 1) * 100),
+    ...(outage && {
+      failure: { node: outage.node, ...(outage.slowerBy && { slowerBy: outage.slowerBy }) },
+    }),
+  };
+  return makes(draft, problem) ? draft : undefined;
+}
+
+/** Whether a draft makes exactly this problem. */
+export function makes(draft: ProblemDraft, problem: Problem): boolean {
+  const made = problemFromDraft(draft);
+  return made.ok && sorted(made.problem) === sorted(problem);
+}
+
+/** JSON with the fields of every object in order, so two equal values give the same text. */
+const sorted = (value: unknown) =>
+  JSON.stringify(value, (_key, part: unknown) =>
+    typeof part === "object" && part !== null && !Array.isArray(part)
+      ? Object.fromEntries(Object.entries(part).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : part,
+  );
+
+/** Whether anything was put into a draft that starting another would lose. */
+export const hasContent = (draft: ProblemDraft) =>
+  Boolean(draft.title.trim() || draft.story.trim() || draft.starting || draft.solution);
 
 const lines = (text: string, separator: string) =>
   text

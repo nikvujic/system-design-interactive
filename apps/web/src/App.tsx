@@ -23,6 +23,7 @@ import {
 import { useCurrentStep } from "./lessons/use-lesson-step";
 import { useGreeting, Welcome } from "./lessons/Welcome";
 import { keepsLocks, keepsName, nodeLock } from "./problems/locks";
+import { useOwnProblems } from "./problems/own-problems";
 import { OWN_TARGETS_ID, ownTargetsProblem } from "./problems/own-targets";
 import { ProblemMaker } from "./problems/ProblemMaker";
 import { ProblemList, ProblemPanel } from "./problems/ProblemPanel";
@@ -125,11 +126,12 @@ export function App() {
   useEffect(() => closeCheck(), [solvingId, openLesson?.id, choosing]);
   const position = PROBLEMS.findIndex((p) => p.id === solvingId);
   const nextProblem = position >= 0 ? PROBLEMS[position + 1] : undefined;
-  const [makingProblem, setMakingProblem] = useState(false);
+  const makingProblem = useOwnProblems((state) => state.making);
+  const { setMaking } = useOwnProblems.getState();
   /** The run when Share was pressed, shown in the sheet until it closes. */
   const [sharing, setSharing] = useState<{ design: Design; recording: SharedRun | undefined }>();
   const closeShare = useCallback(() => setSharing(undefined), []);
-  const closeMaker = useCallback(() => setMakingProblem(false), []);
+  const closeMaker = useCallback(() => setMaking(false), [setMaking]);
   const { leftWidth, rightWidth, rightCollapsed, sideTab, setSideTab } = useLayoutStore();
   // The simulation runs the design while it is valid, and restarts only when something it
   // simulates changes; moving a node or changing traffic does not restart it.
@@ -376,7 +378,7 @@ export function App() {
                     },
                     checking: check.state.status === "running",
                     canRun: runnable !== undefined,
-                    onMakeProblem: () => setMakingProblem(true),
+                    onMakeProblem: () => setMaking(true),
                   }
                 : undefined
             }

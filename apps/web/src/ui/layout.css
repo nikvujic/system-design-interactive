@@ -2615,14 +2615,20 @@ button.problem-number:hover {
   gap: 6px;
 }
 
+/* The buttons go below the text, in line with it, so they do not squeeze the title. */
 .own-problem {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  padding-bottom: var(--space-1);
 }
 
 .own-problem > .problem-item {
-  flex: 1;
-  min-width: 0;
+  flex: 1 0 100%;
+}
+
+.own-problem > .problem-item + * {
+  margin-left: 32px;
 }
 
 .own-problem > .icon-btn,
