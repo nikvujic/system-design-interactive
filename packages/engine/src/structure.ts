@@ -32,6 +32,7 @@ const TUNABLE: Record<Node["type"], readonly string[]> = {
   ],
   function: ["serviceTime", "maxConcurrency", "coldStartMs", "keepWarmSeconds", "alwaysWarm"],
   database: ["cores", "maxConnections", "readTime", "writeTime"],
+  nosql_database: ["cores", "maxConnections", "readTime", "writeTime", "readConsistency", "writeConsistency"],
   cache: ["capacityItems", "maxConnections", "lookupTime", "ttlSeconds", "onMiss"],
   queue: ["maxDepth", "retries", "retryDelayMs"],
   stream: [],

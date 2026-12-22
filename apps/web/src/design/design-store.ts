@@ -103,6 +103,19 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     replication: "asynchronous",
     takeOverAfterSeconds: 0,
   }),
+  nosql_database: (id) => ({
+    id,
+    type: "nosql_database",
+    machines: 3,
+    copies: 3,
+    cores: 2,
+    maxConnections: 200,
+    readConsistency: "quorum",
+    writeConsistency: "quorum",
+    readTime: { kind: "lognormal", medianMs: 1, p99Ms: 5 },
+    writeTime: { kind: "lognormal", medianMs: 1, p99Ms: 5 },
+    location: "none",
+  }),
   queue: (id) => ({ id, type: "queue", maxDepth: 100_000, retries: 0, retryDelayMs: 1000 }),
   worker: (id) => ({
     id,
@@ -253,6 +266,7 @@ const ID_PREFIX: Record<NodeKind, string> = {
   stream: "stream",
   dns: "dns",
   database: "db",
+  nosql_database: "nosql",
   cache: "cache",
   queue: "queue",
   worker: "worker",
@@ -562,9 +576,14 @@ export const useDesignStore = create<DesignState>()(
             // use at most one database, cache, queue, stream and external service: the other end already uses the
             // original, so it keeps that.
             if (other?.type === "clients") continue;
-            const oneEach = ["database", "cache", "queue", "stream", "external_service"].includes(
-              original.type,
-            );
+            const oneEach = [
+              "database",
+              "nosql_database",
+              "cache",
+              "queue",
+              "stream",
+              "external_service",
+            ].includes(original.type);
             const caller = ["server", "server_group", "function", "worker"].includes(other?.type ?? "");
             if (oneEach && caller) continue;
             // A copy of a database has one source, which stays the original.

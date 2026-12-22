@@ -61,7 +61,8 @@ export interface NodeResult {
   hitRate?: number;
   /**
    * Servers and databases only: requests or queries lost to an outage, inside when it went down or sent to
-   * it while down (a database's replicas included).
+   * it while down (a database's replicas included). NoSQL databases: reads and writes that failed because
+   * too few copies were up.
    */
   lost?: number;
   /**
@@ -89,7 +90,9 @@ export interface NodeResult {
   /**
    * Databases with more than one shard only: each shard's queries answered and refused, and its
    * share of busy cores. `completed` and `rejected` above add up all shards, and `utilization` is
-   * the busiest shard's, because that shard is the first to run out.
+   * the busiest shard's, because that shard is the first to run out. For a NoSQL database, its machines,
+   * each counting every copy of a read or write it worked on; `completed` and `rejected` above then count
+   * each read or write once.
    */
   shards?: { completed: number; rejected: number; utilization: number }[];
   /**
@@ -135,7 +138,7 @@ export interface RunResult {
   jobErrorRate: number;
   /**
    * Share of database reads answered after the warm-up that returned out-of-date data, from 0 to 1,
-   * over every database with read replicas. 0 without replicas, since a primary is always current.
+   * over every database with read replicas and every NoSQL database. 0 without them, since a primary is always current.
    */
   staleReadShare: number;
   /**
@@ -219,6 +222,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     databaseOutages,
     takeovers,
     shardings,
+    stores,
     queues,
     streams,
     sources,
@@ -226,6 +230,8 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
   } = buildDesign(sim, design, options.seed, record, {
     onJobResult: recordJob,
   });
+  /** Everything that answers reads which may be out of date. */
+  const readers = [...replications.values(), ...copies.values(), ...stores.values()];
   // Reads counted before the warm-up ends, subtracted at the end so only measured reads count.
   const readsAtWarmup = { reads: 0, staleReads: 0 };
   let optionalAtWarmup = optionalCalls(externals.values());
@@ -240,7 +246,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     }
     for (const queue of queues.values()) queue.resetLongestWait();
     for (const stream of streams.values()) stream.resetLongestWait();
-    for (const replication of [...replications.values(), ...copies.values()]) {
+    for (const replication of readers) {
       readsAtWarmup.reads += replication.totals.reads;
       readsAtWarmup.staleReads += replication.totals.staleReads;
     }
@@ -261,7 +267,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     if (on ? count !== 1 : count !== 0) return;
     if (slowerBy === undefined)
       (externals.get(node) ?? databaseOutages.get(node) ?? servers.get(node))?.setDown(on);
-    else (externals.get(node) ?? servers.get(node))?.setSlowerBy(on ? slowerBy : 1);
+    else (externals.get(node) ?? stores.get(node) ?? servers.get(node))?.setSlowerBy(on ? slowerBy : 1);
   };
   for (const { node, atSeconds, durationSeconds, slowerBy } of outages)
     sim.schedule(seconds(atSeconds + durationSeconds), () => affect(node, slowerBy, false));
@@ -277,7 +283,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
   const measuredSeconds = options.durationSeconds - warmupSeconds;
   let reads = -readsAtWarmup.reads;
   let staleReads = -readsAtWarmup.staleReads;
-  for (const replication of [...replications.values(), ...copies.values()]) {
+  for (const replication of readers) {
     reads += replication.totals.reads;
     staleReads += replication.totals.staleReads;
   }
@@ -339,6 +345,26 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
           utilization: Math.max(...shards.map((shard) => shard.utilization)),
           averageInFlight: sharding.shards.reduce((sum, shard) => sum + shard.stats.averageInFlight, 0),
           shards,
+        };
+      }
+      const store = stores.get(node.id);
+      if (store) {
+        const { completed, rejected, lost, reads, staleReads } = store.totals;
+        const machines = store.machineTotals;
+        return {
+          id: node.id,
+          type: node.type,
+          completed,
+          rejected,
+          lost,
+          utilization: Math.max(...machines.map((machine) => machine.utilization)),
+          averageInFlight: machines.reduce((sum, machine) => sum + machine.averageInFlight, 0),
+          staleReadShare: share(staleReads, reads),
+          shards: machines.map(({ completed, rejected, utilization }) => ({
+            completed,
+            rejected,
+            utilization,
+          })),
         };
       }
       const group = groups.get(node.id);

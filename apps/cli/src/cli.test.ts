@@ -52,6 +52,17 @@ describe("sim run", () => {
     for (const shard of [1, 2, 3, 4]) expect(result.stdout).toMatch(new RegExp(`db shard ${shard}\\s+shard`));
   });
 
+  it("lists every machine of a NoSQL database below it", () => {
+    const result = cli(["run", "carts.json", "--duration", "10"], {
+      "/work/carts.json": example("nosql-database.json"),
+    });
+    expect(result.code).toBe(EXIT_OK);
+    for (const machine of [1, 6]) {
+      expect(result.stdout).toMatch(new RegExp(`carts machine ${machine}\\s+machine`));
+    }
+    expect(result.stdout).toMatch(/0\.00% of reads returned out-of-date data/);
+  });
+
   it("prices a serverless function at what the run used, as a check does", () => {
     const { stdout } = cli(["run", "examples/serverless-api.json"], {
       "/work/examples/serverless-api.json": example("serverless-api.json"),

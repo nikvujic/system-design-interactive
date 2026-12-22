@@ -726,6 +726,123 @@ export const DatabaseNodeSchema = z
     path: ["readReplicas"],
   });
 
+/** How many of an item's copies must answer; `quorum` is more than half of them. */
+const CONSISTENCY = ["one", "quorum", "all"] as const;
+export type Consistency = (typeof CONSISTENCY)[number];
+const CONSISTENCY_LABELS: Record<Consistency, string> = {
+  one: "One copy",
+  quorum: "A quorum (more than half)",
+  all: "All copies",
+};
+
+/** How many copies must answer a read or write, of the `copies` there are of each item. */
+export function copiesNeeded(consistency: Consistency, copies: number): number {
+  return consistency === "one" ? 1 : consistency === "all" ? copies : Math.floor(copies / 2) + 1;
+}
+
+/**
+ * A NoSQL database (a partitioned, replicated store, like Cassandra or DynamoDB): several equal machines,
+ * with each item on a few of them. Reads and writes choose how many copies must answer.
+ */
+export const NosqlDatabaseNodeSchema = z
+  .object({
+    ...NodeBase,
+    type: z.literal("nosql_database"),
+    machines: z
+      .number()
+      .int()
+      .min(1)
+      .max(24)
+      .default(3)
+      .meta(
+        field({
+          title: "Machines",
+          description:
+            "Equal machines that share the data out. Each item belongs to a few of them, picked by its key, so more machines carry more reads and more writes. A very popular item still lands on the few that hold it.",
+        }),
+      ),
+    /** Machines that hold each item: the replication factor. */
+    copies: z
+      .number()
+      .int()
+      .min(1)
+      .max(5)
+      .default(3)
+      .meta(
+        field({
+          title: "Copies of each item",
+          description:
+            "How many machines hold each item. More copies survive more failures and share a popular item's reads, but every write is work for each of them.",
+        }),
+      ),
+    cores: z
+      .number()
+      .int()
+      .min(1)
+      .max(256)
+      .meta(
+        field({
+          title: "Cores",
+          description: "Reads and writes each machine processes at the same time, one per core.",
+        }),
+      ),
+    maxConnections: z
+      .number()
+      .int()
+      .min(1)
+      .max(1_000_000)
+      .meta(
+        field({
+          title: "Max connections",
+          description:
+            "Reads and writes that can be in one machine at once, running or waiting for a core. Beyond this, the machine refuses new ones.",
+        }),
+      ),
+    readConsistency: z
+      .enum(CONSISTENCY)
+      .default("quorum")
+      .meta(
+        field({
+          title: "Reads ask",
+          choices: CONSISTENCY_LABELS,
+          description:
+            "How many copies a read asks; it waits for all of them and takes the newest answer. One is the fastest and the least work, but that copy may not have the latest write yet. When reads and writes together ask more copies than there are, a read always meets the latest confirmed write.",
+        }),
+      ),
+    writeConsistency: z
+      .enum(CONSISTENCY)
+      .default("quorum")
+      .meta(
+        field({
+          title: "Writes wait for",
+          choices: CONSISTENCY_LABELS,
+          description:
+            "Every write goes to all copies; this is how many must have saved it before it is confirmed. Waiting for all makes a write as slow as the slowest copy, and makes it fail while any copy is down.",
+        }),
+      ),
+    readTime: ServiceTimeSchema.meta(
+      field({
+        title: "Read time",
+        description: "How long reading one item takes on one machine's core, not counting waiting.",
+      }),
+    ),
+    writeTime: ServiceTimeSchema.meta(
+      field({
+        title: "Write time",
+        description: "How long saving one item takes on one machine's core, not counting waiting.",
+      }),
+    ),
+    location: CalledLocation,
+  })
+  .refine((store) => store.maxConnections >= store.cores, {
+    message: "Max connections must be at least the number of cores",
+    path: ["maxConnections"],
+  })
+  .refine((store) => store.copies <= store.machines, {
+    message: "Each copy of an item needs a machine of its own, so copies cannot exceed machines",
+    path: ["copies"],
+  });
+
 export const CacheNodeSchema = z.object({
   ...NodeBase,
   type: z.literal("cache"),
@@ -792,10 +909,6 @@ export const CacheNodeSchema = z.object({
 });
 
 /**
- * A message queue: servers hand it work to do later, and workers take that work from it, oldest
- * first. Handing work over and taking it are instant; a full queue refuses new work.
- */
-/**
  * An event stream (a partitioned log, like Kafka): published events are kept in order in partitions,
  * chosen by each event's key, and the workers reading it share the partitions out among themselves.
  */
@@ -817,6 +930,10 @@ export const StreamNodeSchema = z.object({
     ),
 });
 
+/**
+ * A message queue: servers hand it work to do later, and workers take that work from it, oldest
+ * first. Handing work over and taking it are instant; a full queue refuses new work.
+ */
 export const QueueNodeSchema = z.object({
   ...NodeBase,
   type: z.literal("queue"),
@@ -1218,6 +1335,7 @@ export const NodeSchema = z.discriminatedUnion("type", [
   ExternalServiceNodeSchema,
   FunctionNodeSchema,
   StreamNodeSchema,
+  NosqlDatabaseNodeSchema,
 ]);
 
 /** Which node types each node type can send requests to. */
@@ -1234,14 +1352,15 @@ const SENDS_TO: Record<Node["type"], readonly Node["type"][]> = {
   ],
   dns: ["load_balancer", "server", "server_group", "api_gateway"],
   load_balancer: ["load_balancer", "server", "server_group", "function"],
-  server: ["cache", "database", "queue", "stream", "external_service"],
-  server_group: ["cache", "database", "queue", "stream", "external_service"],
-  function: ["cache", "database", "queue", "stream", "external_service"],
+  server: ["cache", "database", "nosql_database", "queue", "stream", "external_service"],
+  server_group: ["cache", "database", "nosql_database", "queue", "stream", "external_service"],
+  function: ["cache", "database", "nosql_database", "queue", "stream", "external_service"],
   database: ["database"],
+  nosql_database: [],
   cache: [],
   queue: ["worker"],
   stream: ["worker"],
-  worker: ["database", "external_service"],
+  worker: ["database", "nosql_database", "external_service"],
   cdn: ["load_balancer", "server", "server_group", "function", "object_storage", "api_gateway"],
   object_storage: [],
   api_gateway: ["load_balancer", "server", "server_group", "function"],
@@ -1261,6 +1380,7 @@ const TYPE_NAME: Record<Node["type"], string> = {
   function: "function",
   dns: "DNS",
   database: "database",
+  nosql_database: "NoSQL database",
   cache: "cache",
   queue: "queue",
   stream: "stream",
@@ -1450,6 +1570,8 @@ export const DesignSchema = z
     const outgoing = new Map<string, number>();
     const callsTo = (id: string, type: Node["type"]) =>
       design.edges.filter((edge) => edge.from === id && byId.get(edge.to)?.type === type).length;
+    /** Databases of either kind a component calls: it keeps its data in one of them. */
+    const databasesOf = (id: string) => callsTo(id, "database") + callsTo(id, "nosql_database");
     const seenEdges = new Set<string>();
     design.edges.forEach((edge, index) => {
       const path = ["edges", index];
@@ -1592,7 +1714,7 @@ export const DesignSchema = z
             path,
           });
         }
-        if (callsTo(node.id, "database") > 1) {
+        if (databasesOf(node.id) > 1) {
           ctx.addIssue({
             code: "custom",
             message: `Worker "${node.id}" can connect to only one database for now`,
@@ -1615,7 +1737,7 @@ export const DesignSchema = z
             path,
           });
         }
-        const databases = callsTo(node.id, "database");
+        const databases = databasesOf(node.id);
         const caches = callsTo(node.id, "cache");
         for (const [type, calls] of [
           ["database", databases],
@@ -1689,6 +1811,7 @@ export type ServerNode = z.infer<typeof ServerNodeSchema>;
 export type ServerGroupNode = z.infer<typeof ServerGroupNodeSchema>;
 export type DnsNode = z.infer<typeof DnsNodeSchema>;
 export type DatabaseNode = z.infer<typeof DatabaseNodeSchema>;
+export type NosqlDatabaseNode = z.infer<typeof NosqlDatabaseNodeSchema>;
 export type CacheNode = z.infer<typeof CacheNodeSchema>;
 export type QueueNode = z.infer<typeof QueueNodeSchema>;
 export type WorkerNode = z.infer<typeof WorkerNodeSchema>;
@@ -1751,6 +1874,7 @@ export function nodeJsonSchema(type: Node["type"]): JsonSchema {
     stream: StreamNodeSchema,
     dns: DnsNodeSchema,
     database: DatabaseNodeSchema,
+    nosql_database: NosqlDatabaseNodeSchema,
     cache: CacheNodeSchema,
     queue: QueueNodeSchema,
     worker: WorkerNodeSchema,

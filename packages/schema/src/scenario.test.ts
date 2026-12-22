@@ -139,7 +139,7 @@ describe("outages", () => {
     expect(errors([{ node: "payments", atSeconds: 20, durationSeconds: 20 }])).toEqual([]);
     expect(errors([{ node: "api", atSeconds: 20, durationSeconds: 20 }])).toEqual([]);
     expect(errors([{ node: "users", atSeconds: 20, durationSeconds: 20 }])).toEqual([
-      'outages[0].node: "users" is not an external service, server or unsharded database of the design',
+      'outages[0].node: "users" is not an external service, server, unsharded database or NoSQL database of the design',
     ]);
   });
 
@@ -179,7 +179,7 @@ describe("outages", () => {
     expect(errors([{ node: "api", atSeconds: 20, durationSeconds: 20, slowerBy: 10 }])).toEqual([]);
     expect(errors([{ node: "payments", atSeconds: 20, durationSeconds: 20, slowerBy: 10 }])).toEqual([]);
     expect(errors([{ node: "users", atSeconds: 20, durationSeconds: 20, slowerBy: 10 }])).toEqual([
-      'outages[0].node: "users" is not a server, unsharded database or external service of the design',
+      'outages[0].node: "users" is not a server, unsharded database, NoSQL database or external service of the design',
     ]);
   });
 

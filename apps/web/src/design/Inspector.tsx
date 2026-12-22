@@ -107,6 +107,18 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
         );
       return figures;
     }
+    case "nosql_database":
+      return [
+        ["Busiest machine", percent(m.utilization)],
+        ["Served", perSecond(m.completedPerSecond)],
+        ["Rejected", perSecond(m.rejectedPerSecond)],
+        ["Failed, copies down", perSecond(m.lostPerSecond)],
+        ["Stale reads", m.staleReadShare === undefined ? "–" : `${(m.staleReadShare * 100).toFixed(1)}%`],
+        ...(m.shardUtilization ?? []).map((value, i): [string, string] => [
+          `Machine ${i + 1}`,
+          i === 0 && m.down ? "down" : percent(value),
+        ]),
+      ];
     case "stream":
       return [
         ["Published", perSecond(m.completedPerSecond)],
@@ -401,7 +413,13 @@ export function Inspector({
       {node.type === "server" && node.zone !== "none" && onZoneOutage && (
         <ZoneOutageControl servers={zoneServers} zone={node.zone} onZoneOutage={onZoneOutage} />
       )}
-      {canSlowDown(node) && onSlow && <SlowControl nodeId={node.id} onSlow={onSlow} />}
+      {canSlowDown(node) && onSlow && (
+        <SlowControl
+          nodeId={node.id}
+          part={node.type === "nosql_database" ? "Machine 1" : undefined}
+          onSlow={onSlow}
+        />
+      )}
       <div className="section">
         <span className="caption">Settings</span>
         {editableFields(schema)
@@ -434,6 +452,12 @@ const OUTAGE_TEXT = {
     down: "The server is down: the requests inside it were lost, and requests sent to it fail until you bring it back.",
     action: "Crash it",
   },
+  nosql_database: {
+    caption: "Machine failure",
+    up: "With many machines, one failing is ordinary. Take machine 1 down to see whether the remaining copies are enough.",
+    down: "Machine 1 is down. Reads and writes that can do without it carry on; the writes it misses are kept for it, and it applies them once it is back.",
+    action: "Take machine 1 down",
+  },
   database: {
     caption: "Outage",
     up: "Databases go down too: a failed disk, a lost machine, a whole region gone. Take this one down to see how the design copes.",
@@ -450,7 +474,11 @@ function OutageControl({ node, onOutage }: { node: Node; onOutage: (down: boolea
   const metrics = useNodeMetrics(node.id);
   const down = metrics?.down === true;
   const text =
-    OUTAGE_TEXT[node.type === "server" || node.type === "database" ? node.type : "external_service"];
+    OUTAGE_TEXT[
+      node.type === "server" || node.type === "database" || node.type === "nosql_database"
+        ? node.type
+        : "external_service"
+    ];
   return (
     <div className="section">
       <span className="caption">{text.caption}</span>
@@ -511,7 +539,16 @@ const SLOWER_BY = 10;
  * Slows a component while the simulation runs, as a slow disk or a busy neighbour does: it keeps
  * answering, ten times more slowly, so health checks still pass.
  */
-function SlowControl({ nodeId, onSlow }: { nodeId: string; onSlow: (factor: number) => void }) {
+function SlowControl({
+  nodeId,
+  part,
+  onSlow,
+}: {
+  nodeId: string;
+  /** The part that is slowed, when it is not the whole component. */
+  part: string | undefined;
+  onSlow: (factor: number) => void;
+}) {
   const metrics = useNodeMetrics(nodeId);
   const slowed = (metrics?.slowerBy ?? 1) > 1;
   return (
@@ -519,8 +556,8 @@ function SlowControl({ nodeId, onSlow }: { nodeId: string; onSlow: (factor: numb
       <span className="caption">Slow-down</span>
       <p className="hint">
         {slowed
-          ? `Everything here takes ${SLOWER_BY} times as long until you set it back. It still answers, so health checks pass.`
-          : "Components also fail by getting slow rather than stopping. Slow this one down to see what notices."}
+          ? `${part ? `Everything on ${part.toLowerCase()}` : "Everything here"} takes ${SLOWER_BY} times as long until you set it back. It still answers, so health checks pass.`
+          : `Components also fail by getting slow rather than stopping. Slow ${part ? part.toLowerCase() : "this one"} down to see what notices.`}
       </p>
       <button
         type="button"
@@ -529,7 +566,7 @@ function SlowControl({ nodeId, onSlow }: { nodeId: string; onSlow: (factor: numb
         disabled={!metrics}
         onClick={() => onSlow(slowed ? 1 : SLOWER_BY)}
       >
-        {slowed ? "Back to normal speed" : `Slow it down (×${SLOWER_BY})`}
+        {slowed ? "Back to normal speed" : `Slow ${part ? part.toLowerCase() : "it"} down (×${SLOWER_BY})`}
       </button>
     </div>
   );

@@ -10,6 +10,7 @@ export const NODE_KIND: Record<Node["type"], { label: string; description: strin
   dns: { label: "DNS", description: "Sends users to a healthy region" },
   cache: { label: "Cache", description: "Fast memory for hot data" },
   database: { label: "Database", description: "Stores the data" },
+  nosql_database: { label: "NoSQL database", description: "Copies on many machines" },
   queue: { label: "Queue", description: "Holds jobs for later" },
   stream: { label: "Stream", description: "An ordered log of events, in partitions" },
   worker: { label: "Worker", description: "Does queued jobs or reads a stream" },

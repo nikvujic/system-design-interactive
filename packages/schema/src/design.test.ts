@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canSendTo,
+  copiesNeeded,
   DESIGN_SCHEMA_VERSION,
   nodeJsonSchema,
   nodePlaces,
@@ -25,6 +26,16 @@ const database = (id: string) => ({
   maxConnections: 200,
   readTime: { kind: "lognormal", medianMs: 0.5, p99Ms: 2.5 },
   writeTime: { kind: "lognormal", medianMs: 0.5, p99Ms: 2.5 },
+});
+
+const nosql = (id: string, settings: object = {}) => ({
+  id,
+  type: "nosql_database",
+  cores: 2,
+  maxConnections: 200,
+  readTime: { kind: "lognormal", medianMs: 1, p99Ms: 5 },
+  writeTime: { kind: "lognormal", medianMs: 1, p99Ms: 5 },
+  ...settings,
 });
 
 const cache = (id: string) => ({
@@ -206,6 +217,44 @@ describe("parseDesign", () => {
       );
       expect(canSendTo("server", "database")).toBe(true);
       expect(canSendTo("clients", "database")).toBe(false);
+    });
+
+    it("rejects a server connected to a database of each kind", () => {
+      const design = validDesign();
+      design.nodes.push(database("db") as never, nosql("carts") as never);
+      design.edges.push({ from: "api-1", to: "db" }, { from: "api-1", to: "carts" });
+      expect(errorsOf(design)).toEqual(['nodes[2]: Server "api-1" can connect to only one database for now']);
+    });
+
+    it("accepts a cache in front of a NoSQL database", () => {
+      const design = validDesign();
+      design.nodes.push(nosql("carts") as never, cache("cache") as never);
+      design.edges.push({ from: "api-1", to: "carts" }, { from: "api-1", to: "cache" });
+      expect(parseDesign(design).ok).toBe(true);
+    });
+
+    it("rejects a NoSQL database with more copies of an item than machines to hold them", () => {
+      const design = validDesign();
+      design.nodes.push(nosql("carts", { machines: 2, copies: 3 }) as never);
+      design.edges.push({ from: "api-1", to: "carts" });
+      expect(errorsOf(design)).toEqual([
+        expect.stringContaining(
+          "Each copy of an item needs a machine of its own, so copies cannot exceed machines",
+        ),
+      ]);
+    });
+
+    it("gives a NoSQL database three machines with three copies, read and written by quorum", () => {
+      const design = validDesign();
+      design.nodes.push(nosql("carts") as never);
+      design.edges.push({ from: "api-1", to: "carts" });
+      const parsed = parseDesign(design);
+      expect(parsed.ok && parsed.design.nodes.at(-1)).toMatchObject({
+        machines: 3,
+        copies: 3,
+        readConsistency: "quorum",
+        writeConsistency: "quorum",
+      });
     });
 
     it("rejects a server connected to two databases", () => {
@@ -931,5 +980,18 @@ describe("copies of a database", () => {
     expect(refused.ok ? [] : refused.errors).toEqual([
       expect.stringContaining('"main" has a copy that can take over'),
     ]);
+  });
+});
+
+describe("copies a read or write needs", () => {
+  it.each([
+    ["one", 3, 1],
+    ["quorum", 1, 1],
+    ["quorum", 2, 2],
+    ["quorum", 3, 2],
+    ["quorum", 5, 3],
+    ["all", 5, 5],
+  ] as const)("%s of %i copies is %i", (consistency, copies, needed) => {
+    expect(copiesNeeded(consistency, copies)).toBe(needed);
   });
 });

@@ -326,6 +326,18 @@ over has no other copies ([ADR 0016](adr/0016-database-outages-and-copies-that-t
 Partitioned by key, horizontally scalable, per-partition throughput limits (hot partitions!),
 tunable consistency (read your quorum: latency vs staleness).
 
+**Implemented so far:** 1 to 24 equal machines (default 3) and 1 to 5 copies of each item (default 3), with cores
+and max connections per machine. An item's key picks its first machine and the next ones hold its other copies.
+Every write goes to all copies and is confirmed once enough have saved it; a read asks as many copies as it needs
+and takes the newest answer. How many that is, one, a quorum (more than half) or all, is chosen separately for
+reads and writes and can change during a run. The card shows each machine's load, so a hot partition stands out.
+Taking the database down, or slowing it, affects its first machine: reads and writes that still have enough copies
+carry on, the others fail at once, and the machine catches up on the writes it missed when it returns. Servers,
+functions and workers use one database of either kind, and a cache works in front of both. It costs $60 per core a
+month for every machine, an initial estimate. Zones for machines, time between machines, queries without the key
+and per-partition throughput limits are not modeled
+([ADR 0023](adr/0023-nosql-database-with-copies-and-consistency.md)).
+
 ### Object Storage (S3-like)
 High latency (~20-100 ms first byte), effectively infinite throughput and capacity, cheap storage,
 **egress cost**. Usually paired with a CDN.
@@ -470,5 +482,5 @@ estimated.
 | 1 (MVP) | Clients, Server, Load Balancer, Database, Cache | Scaling, LB algorithms, caching, read replicas, connection pools |
 | 2 | Queue, Worker, CDN, Object Storage, API Gateway | Async processing, static content, rate limiting |
 | 3 | Regions/AZs, DNS, Server Group (autoscaling), chaos events | High availability, failover, autoscaling |
-| 4 | Sharding, NoSQL, Kafka-like stream, Serverless | Partitioning, hot keys, event-driven architectures (sharding, serverless functions and streams are built) |
+| 4 | Sharding, NoSQL, Kafka-like stream, Serverless | Partitioning, hot keys, event-driven architectures (all are built) |
 | 5 | Search, multi-region data replication | Global systems |

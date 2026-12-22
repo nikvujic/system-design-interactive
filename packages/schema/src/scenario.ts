@@ -18,7 +18,8 @@ export const TrafficEventSchema = z.object({
  * A time during which an external service answers no calls, or a server or database is down. Calls made
  * to a service meanwhile wait until it is back, or until their callers give up. A crashed server loses the
  * requests inside it and refuses new ones until it is back. A database without shards goes down with its
- * read replicas, the same way; changes it has not yet copied to another place wait until it is back.
+ * read replicas, the same way; changes it has not yet copied to another place wait until it is back. Of a
+ * NoSQL database, one machine goes down (or is slowed), and the others carry on.
  */
 export const OutageSchema = z.object({
   node: z.string().min(1),
@@ -61,10 +62,14 @@ export function zoneOutageServers(design: Design, outage: ZoneOutage): string[] 
     .map((node) => node.id);
 }
 
-/** Whether a scenario, or the user during a run, can take this node down: an external service, a server, or a database without shards. */
+/**
+ * Whether a scenario, or the user during a run, can take this node down: an external service, a server, a
+ * database without shards, or a NoSQL database, which loses one of its machines rather than going down whole.
+ */
 export const canGoDown = (node: Node) =>
   node.type === "external_service" ||
   node.type === "server" ||
+  node.type === "nosql_database" ||
   (node.type === "database" && node.shards === 1);
 
 /** Whether this node can be slowed instead: the same kinds as those that can go down. */
@@ -191,11 +196,11 @@ export function parseScenario(input: unknown, design: Design): ScenarioParseResu
     if (outage.slowerBy !== undefined) {
       if (!slowable.has(outage.node))
         errors.push(
-          `outages[${i}].node: "${outage.node}" is not a server, unsharded database or external service of the design`,
+          `outages[${i}].node: "${outage.node}" is not a server, unsharded database, NoSQL database or external service of the design`,
         );
     } else if (!downable.has(outage.node))
       errors.push(
-        `outages[${i}].node: "${outage.node}" is not an external service, server or unsharded database of the design`,
+        `outages[${i}].node: "${outage.node}" is not an external service, server, unsharded database or NoSQL database of the design`,
       );
   });
   // An empty zone is a real case (nothing runs there), but a place with no servers at all is a mistake,

@@ -51,6 +51,23 @@ describe("component cards", () => {
     expect(screen.getByText("40/s throttled")).toBeDefined();
   });
 
+  it("shows a NoSQL database's machines, which one is down, and its stale reads", () => {
+    card(startingNode("nosql_database", "carts"), {
+      shardUtilization: [0, 0.4, 0.5],
+      utilization: 0.5,
+      completedPerSecond: 900,
+      lostPerSecond: 30,
+      staleReadShare: 0.021,
+      down: true,
+    });
+    expect(screen.getByText("Machine down")).toBeDefined();
+    expect(screen.getByTitle("Machine 1: down")).toBeDefined();
+    expect(screen.getByTitle("Machine 3: 50% busy")).toBeDefined();
+    expect(screen.getByText("30/s failed")).toBeDefined();
+    expect(screen.getByText("2.1% stale")).toBeDefined();
+    expect(screen.getByText("R 2 · W 2 of 3")).toBeDefined();
+  });
+
   it("shows a stream's unread events per partition and how far it is behind", () => {
     card(
       { id: "events", type: "stream", partitions: 3 },

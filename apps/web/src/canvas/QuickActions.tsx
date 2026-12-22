@@ -43,6 +43,14 @@ export function quickSetting(node: Node): QuickSetting | undefined {
         down: node.cores - 1,
         up: node.cores + 1,
       };
+    case "nosql_database":
+      return {
+        field: "machines",
+        value: node.machines,
+        label: `${node.machines} ${node.machines === 1 ? "machine" : "machines"}`,
+        down: node.machines - 1,
+        up: node.machines + 1,
+      };
     case "cache":
     case "cdn":
       return {

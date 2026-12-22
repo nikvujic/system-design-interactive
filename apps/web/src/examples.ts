@@ -6,6 +6,7 @@ import databaseBottleneck from "../../../examples/database-bottleneck.json";
 import databaseWithCache from "../../../examples/database-with-cache.json";
 import eventStream from "../../../examples/event-stream.json";
 import externalPayments from "../../../examples/external-payments.json";
+import nosqlDatabase from "../../../examples/nosql-database.json";
 import oneServerOverloaded from "../../../examples/one-server-overloaded.json";
 import photoSharingPlan from "../../../examples/photo-sharing-plan.json";
 import readReplicas from "../../../examples/read-replicas.json";
@@ -37,6 +38,7 @@ export const EXAMPLES: readonly Example[] = [
   { file: "database-with-cache.json", title: "Database with a cache", json: databaseWithCache },
   { file: "read-replicas.json", title: "Database with read replicas", json: readReplicas },
   { file: "sharded-database.json", title: "Database split into shards", json: shardedDatabase },
+  { file: "nosql-database.json", title: "Shopping carts in a NoSQL database", json: nosqlDatabase },
   { file: "background-jobs.json", title: "Background jobs through a queue", json: backgroundJobs },
   { file: "cdn-images.json", title: "Images served through a CDN", json: cdnImages },
   { file: "external-payments.json", title: "Checkout with a payment provider", json: externalPayments },

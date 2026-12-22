@@ -42,7 +42,10 @@ export interface LiveNodeMetrics {
   /** External services only: calls per second not made because the breaker was open, and whether it is now. */
   skippedPerSecond?: number;
   breakerOpen?: boolean;
-  /** External services, servers and databases without shards: whether it is down now, answering no calls or crashed. */
+  /**
+   * External services, servers and databases without shards: whether it is down now, answering no calls or
+   * crashed. NoSQL databases: whether one of its machines is.
+   */
   down?: boolean;
   /**
    * Copies of a database that have taken over from it, and the writes lost doing so: confirmed to clients,
@@ -93,7 +96,8 @@ export interface LiveNodeMetrics {
   replicationLagMs?: number;
   /**
    * Databases with more than one shard only, over the window: each shard's share of busy cores.
-   * `utilization` is then the busiest shard's, and the per-second counts add up all shards.
+   * `utilization` is then the busiest shard's, and the per-second counts add up all shards. A NoSQL
+   * database's machines are listed the same way, with each read or write counted once.
    */
   shardUtilization?: number[];
   /** Caches only, over the window: share of lookups that found their item, or `undefined` without lookups. */
@@ -175,6 +179,8 @@ interface ServerReading {
   misses: number;
   /** Databases with read replicas only. */
   replicas?: ReplicaTotals;
+  /** NoSQL databases only: its reads and the stale ones among them. */
+  reads?: { reads: number; staleReads: number };
   /** Copies of another database only: its reads and the stale ones among them. */
   copied?: ReplicaTotals;
   /** CDNs only: requests passed to the origin without a lookup. */
@@ -237,6 +243,7 @@ export class LiveRun {
   private readonly databaseOutages: BuiltDesign["databaseOutages"];
   private readonly takeovers: BuiltDesign["takeovers"];
   private readonly shardings: Map<string, Sharding>;
+  private readonly stores: BuiltDesign["stores"];
   private readonly queues: Map<string, MessageQueue>;
   private readonly streams: BuiltDesign["streams"];
   private readonly sources: Map<string, PoissonSource>;
@@ -291,6 +298,7 @@ export class LiveRun {
     this.databaseOutages = built.databaseOutages;
     this.takeovers = built.takeovers;
     this.shardings = built.shardings;
+    this.stores = built.stores;
     this.queues = built.queues;
     this.streams = built.streams;
     this.sources = built.sources;
@@ -358,6 +366,7 @@ export class LiveRun {
     const type = this.design.nodes.find((node) => node.id === nodeId)?.type;
     const target =
       this.externals.get(nodeId) ??
+      this.stores.get(nodeId) ??
       (type === "server" || type === "database" ? this.servers.get(nodeId) : undefined);
     if (!target)
       throw new Error(`"${nodeId}" is not a server, unsharded database or external service in this design`);
@@ -553,6 +562,32 @@ export class LiveRun {
             shardUtilization,
           };
         }
+        const store = this.stores.get(node.id);
+        if (store) {
+          const now = store.totals;
+          const start = first.servers.get(node.id)!;
+          const readsNow = now.reads - start.reads!.reads;
+          const stale = now.staleReads - start.reads!.staleReads;
+          reads.all += readsNow;
+          reads.stale += stale;
+          const shardUtilization = store.machineTotals.map((machine, i) =>
+            covered === 0 ? 0 : busyShare(machine, first.servers.get(`${node.id}#machine-${i + 1}`)!),
+          );
+          return {
+            id: node.id,
+            type: node.type,
+            completedPerSecond: perSecond(now.completed - start.completed),
+            rejectedPerSecond: perSecond(now.rejected - start.rejected),
+            lostPerSecond: perSecond(now.lost - start.lost!),
+            utilization: Math.max(...shardUtilization),
+            inService: store.inService,
+            queueLength: store.queueLength,
+            shardUtilization,
+            staleReadShare: share(stale, readsNow),
+            down: store.isDown,
+            ...(store.slowdown > 1 && { slowerBy: store.slowdown }),
+          };
+        }
         const resolver = this.dns.get(node.id);
         if (resolver) return { id: node.id, type: node.type, dnsAnswer: resolver.answer() };
         const group = this.groups.get(node.id);
@@ -725,6 +760,23 @@ export class LiveRun {
     for (const [id, sharding] of this.shardings) {
       sharding.totals.forEach((shard, i) => {
         servers.set(`${id}#shard-${i + 1}`, { ...shard, failed: 0, hits: 0, misses: 0 });
+      });
+    }
+    for (const [id, store] of this.stores) {
+      const { completed, rejected, lost, reads, staleReads } = store.totals;
+      servers.set(id, {
+        completed,
+        rejected,
+        lost,
+        reads: { reads, staleReads },
+        failed: 0,
+        busyCoreMicros: 0,
+        capacityMicros: 0,
+        hits: 0,
+        misses: 0,
+      });
+      store.machineTotals.forEach((machine, i) => {
+        servers.set(`${id}#machine-${i + 1}`, { ...machine, failed: 0, hits: 0, misses: 0 });
       });
     }
     for (const [id, group] of this.groups) {

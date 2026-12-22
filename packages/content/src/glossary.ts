@@ -61,6 +61,11 @@ export const GLOSSARY = {
     definition:
       "The number of replicas that must take part for an operation to count: W replicas confirm a write, and a read asks R replicas and keeps the newest answer.",
   },
+  nosqlDatabase: {
+    term: "NoSQL database",
+    definition:
+      "A database that gives up joins and queries across items so it can spread them over many machines. The kind meant here is a key-value store: each item is read and written by its key and kept on several machines, so it grows by adding machines and survives losing one.",
+  },
   sharding: {
     term: "Sharding",
     definition:
@@ -567,7 +572,7 @@ export const GLOSSARY = {
   staleRead: {
     term: "Stale read",
     definition:
-      "A read that returns old data, because the replica it went to has not applied a recent change yet.",
+      "A read that returns old data, because the replica or copy it went to has not applied a recent change yet.",
   },
   warmup: {
     term: "Warm-up",

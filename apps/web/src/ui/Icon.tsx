@@ -37,6 +37,14 @@ const PATHS = {
       <path d="M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5" />
     </>
   ),
+  nosql: (
+    <>
+      <circle cx="12" cy="12" r="7.5" strokeDasharray="3 2.5" />
+      <circle cx="12" cy="4.5" r="2.5" />
+      <circle cx="5.5" cy="15.8" r="2.5" />
+      <circle cx="18.5" cy="15.8" r="2.5" />
+    </>
+  ),
   cache: (
     <>
       <rect x="6" y="6" width="12" height="12" rx="1.5" />
@@ -218,6 +226,7 @@ export const NODE_ICON: Record<Node["type"], IconName> = {
   function: "function",
   dns: "lb",
   database: "database",
+  nosql_database: "nosql",
   cache: "cache",
   queue: "queue",
   stream: "stream",

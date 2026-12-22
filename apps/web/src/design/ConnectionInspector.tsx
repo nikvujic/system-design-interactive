@@ -8,6 +8,8 @@ import { NODE_KIND } from "./node-kinds";
 export function connectionCarries(design: Design, edge: Edge): string {
   const to = design.nodes.find((node) => node.id === edge.to)?.type;
   if (to === "database") return "Queries: the server asks the database for data, or sends it a change.";
+  if (to === "nosql_database")
+    return "Reads and writes of one item each, sent to the machines that hold its copies.";
   if (to === "cache") return "Lookups: the server checks the cache before asking the database.";
   if (to === "external_service")
     return "Calls to a service run by someone else, whose answer the caller waits for.";

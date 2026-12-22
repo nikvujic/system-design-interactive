@@ -15,6 +15,7 @@ import { type Consumer, MessageQueue, type QueueSettings } from "./message-queue
 import type { ParticleSampler } from "./particles";
 import { zipfPicker } from "./popularity";
 import { createStream, type RandomStream } from "./random";
+import { ReplicatedStore } from "./replicated-store";
 import { Replication } from "./replication";
 import { type Outcome, Server, type ServerConfig, type SimRequest } from "./server";
 import { ServerGroup } from "./server-group";
@@ -61,6 +62,8 @@ export interface BuiltDesign {
   replications: Map<string, Replication>;
   /** The shards of each database that has more than one. Such a database is not in `servers`. */
   shardings: Map<string, Sharding>;
+  /** NoSQL databases, by node id. Their machines are not in `servers`. */
+  stores: Map<string, ReplicatedStore>;
   /** Each API gateway's counts: requests passed on and requests refused by its rate limit. */
   gateways: Map<string, { passed: number; refused: number }>;
   /** Services run by someone else, which servers and workers call. */
@@ -371,7 +374,7 @@ export function buildDesign(
   };
   /** The database and cache calls a server or worker makes, following cache-aside with a cache. */
   const dataCallFrom = (id: string): ServerConfig["call"] => {
-    const databaseEdge = edgeTo(id, "database");
+    const databaseEdge = edgeTo(id, "database") ?? edgeTo(id, "nosql_database");
     const cacheEdge = edgeTo(id, "cache");
     if (databaseEdge === undefined) return undefined;
     if (cacheEdge === undefined) return (request, reply) => ask(databaseEdge, request, reply);
@@ -419,6 +422,7 @@ export function buildDesign(
   const waitingToRetry = new Set<SimRequest>();
   const replications = new Map<string, Replication>();
   const shardings = new Map<string, Sharding>();
+  const stores = new Map<string, ReplicatedStore>();
   /** Each primary database's count of writes to each item, shared by its read replicas and copies. */
   const versions = new Map<string, Int32Array>();
   const versionsOf = (id: string) => {
@@ -447,14 +451,15 @@ export function buildDesign(
   const takeovers = new Map<string, Micros>();
   /** Each copy database's replication from the database it copies. */
   const copiesByNode = new Map<string, Replication>();
-  /** Each database without shards: how it goes down and comes back. */
+  /** Each database without shards, and each NoSQL database: how it, or one of its machines, goes down and comes back. */
   const databaseOutages = new Map<string, Outageable>();
   // Requests need a data item when a cache looks it up, replicas or copies track which items are out of
-  // date or shards decide where an item lives.
+  // date, or shards or a NoSQL database's machines decide where an item lives.
   const needsItems =
     caches.size > 0 ||
     cdns.size > 0 ||
     streams.size > 0 ||
+    design.nodes.some((node) => node.type === "nosql_database") ||
     design.nodes.some((node) => node.type === "database" && (node.readReplicas > 0 || node.shards > 1)) ||
     design.edges.some((edge) => typeOf.get(edge.from) === "database");
 
@@ -735,6 +740,39 @@ export function buildDesign(
         receivers.set(node.id, (request) =>
           replication && !request.write ? replication.read(request) : database.receive(request),
         );
+        break;
+      }
+      case "nosql_database": {
+        const machineConfig = (n: typeof node): ServerConfig => {
+          const read = toServiceTime(n.readTime);
+          const write = toServiceTime(n.writeTime);
+          return {
+            cores: n.cores,
+            queueCapacity: n.maxConnections - n.cores,
+            serviceTime: (rng, request) => (request.write ? write(rng) : read(rng)),
+          };
+        };
+        const store = new ReplicatedStore(sim, node.copies, itemCount, node);
+        const machines = Array.from(
+          { length: node.machines },
+          (_, i) =>
+            // "#" cannot appear in a node id, so a machine's stream never coincides with a node's.
+            new Server(
+              sim,
+              machineConfig(node),
+              createStream(seed, `${node.id}#machine-${i + 1}`),
+              (request, outcome) => store.finished(request, outcome),
+            ),
+        );
+        for (const machine of machines) store.addMachine(machine);
+        stores.set(node.id, store);
+        databaseOutages.set(node.id, store);
+        receivers.set(node.id, (request) => store.receive(request));
+        retune.set(node.id, (n) => {
+          if (n.type !== "nosql_database") return;
+          for (const machine of machines) machine.reconfigure(machineConfig(n));
+          store.retune(n);
+        });
         break;
       }
       case "queue": {
@@ -1263,7 +1301,7 @@ export function buildDesign(
         const items = createStream(seed, `${node.id}#items`);
         // Writes only make a difference with a database. Without writes nothing is drawn, so designs
         // without them give the same results as before writes existed.
-        const hasDatabase = design.nodes.some((n) => n.type === "database");
+        const hasDatabase = design.nodes.some((n) => n.type === "database" || n.type === "nosql_database");
         // The settings that can change while running; the random streams for them are created when
         // first needed, so designs that never use them draw nothing from them.
         let current = node;
@@ -1380,6 +1418,7 @@ export function buildDesign(
     databaseOutages,
     takeovers,
     shardings,
+    stores,
     queues,
     streams,
     sources,

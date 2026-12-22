@@ -117,6 +117,7 @@ const DESIGNS = [
   "background-jobs.json",
   "serverless-api.json",
   "event-stream.json",
+  "nosql-database.json",
   "two-regions.json",
 ];
 const examples = join(import.meta.dirname, "../../../examples");

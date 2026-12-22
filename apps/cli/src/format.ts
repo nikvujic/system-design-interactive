@@ -16,6 +16,9 @@ const decimal = (n: number, digits: number) =>
   n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const latency = (msValue: number) => `${decimal(msValue, 1)} ms`;
 
+/** What the parts of a database are called: machines in a NoSQL database, shards in the other kind. */
+const partOf = (node: { type: string }) => (node.type === "nosql_database" ? "machine" : "shard");
+
 /** Renders a run as a plain-text report for the terminal. */
 export function formatResult({ file, design, scenario, run, seed, wallMs }: Report): string {
   const lines: string[] = [];
@@ -83,10 +86,10 @@ export function formatResult({ file, design, scenario, run, seed, wallMs }: Repo
             ],
           ]
         : []),
-      // A sharded database's row shows its busiest shard; each shard gets a row below it.
+      // A database in parts (shards, or a NoSQL database's machines) shows its busiest part; each gets a row below.
       ...(node.shards ?? []).map((shard, i) => [
-        `${node.id} shard ${i + 1}`,
-        "shard",
+        `${node.id} ${partOf(node)} ${i + 1}`,
+        partOf(node),
         percent(shard.utilization),
         integer(shard.completed),
         integer(shard.rejected),
@@ -108,7 +111,7 @@ export function formatResult({ file, design, scenario, run, seed, wallMs }: Repo
     lines.push("");
     for (const node of stale) {
       lines.push(
-        `Stale reads ${node.id}: ${decimal(node.staleReadShare! * 100, 2)}% of replica reads returned out-of-date data`,
+        `Stale reads ${node.id}: ${decimal(node.staleReadShare! * 100, 2)}% of ${node.type === "nosql_database" ? "reads" : "replica reads"} returned out-of-date data`,
       );
     }
   }

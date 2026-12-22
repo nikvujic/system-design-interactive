@@ -82,8 +82,9 @@ export const METRICS = {
   staleReads: {
     term: "Stale reads",
     definition:
-      "The share of reads that returned old data because their replica had not applied a recent change.",
-    consequence: "More replicas share the reads, so each one keeps up better and fewer reads are stale.",
+      "The share of reads that returned old data because the copy they asked had not applied a recent change.",
+    consequence:
+      "More read replicas share the reads, so each one keeps up better and fewer reads are stale. In a NoSQL database, reads and writes that together ask more copies than there are never miss a confirmed write.",
   },
   wentWithout: {
     term: "Went without",

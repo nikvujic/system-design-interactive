@@ -1,5 +1,5 @@
 import type { LiveNodeMetrics } from "@sdi/engine";
-import { LOCATION_LABELS } from "@sdi/schema";
+import { copiesNeeded, LOCATION_LABELS } from "@sdi/schema";
 import { Handle, type NodeProps, type NodeTypes, Position } from "@xyflow/react";
 import type { ReactNode } from "react";
 import { optionLabel } from "../design/form";
@@ -348,24 +348,38 @@ function ServerGroupNode({ data, id }: Props) {
  * One small column per shard, filled to its share of busy cores and colored by its own load, so a
  * hot shard stands out next to idle ones. Drawn before a run too, empty, to show the data is split.
  */
-function ShardStrip({ shards, utilization }: { shards: number; utilization: number[] | undefined }) {
+function ShardStrip({
+  shards,
+  utilization,
+  part = "Shard",
+  down,
+}: {
+  shards: number;
+  utilization: number[] | undefined;
+  /** What each column is. */
+  part?: "Shard" | "Machine";
+  /** The column of a part that is down, from 0. */
+  down?: number;
+}) {
   return (
-    <ol className="node-shards" aria-label="Shards">
+    <ol className="node-shards" aria-label={`${part}s`}>
       {Array.from({ length: shards }, (_, i) => {
         const value = utilization?.[i];
         const percent = value === undefined ? undefined : Math.round(value * 100);
-        const name = `Shard ${i + 1}`;
+        const name = `${part} ${i + 1}`;
         return (
           <li
             // Shards are numbered and never reordered, so the number is a stable key.
             key={name}
-            className={`node-shard ${heat(value)}`}
-            title={percent === undefined ? name : `${name}: ${percent}% busy`}
+            className={`node-shard ${i === down ? "saturated" : heat(value)}`}
+            title={i === down ? `${name}: down` : percent === undefined ? name : `${name}: ${percent}% busy`}
           >
             <span className="node-shard-bar">
               <span className="node-shard-fill" style={{ height: `${Math.min(100, percent ?? 0)}%` }} />
             </span>
-            <span className="node-shard-label">{percent === undefined ? `S${i + 1}` : `${percent}%`}</span>
+            <span className="node-shard-label">
+              {i === down ? "down" : percent === undefined ? `${part[0]}${i + 1}` : `${percent}%`}
+            </span>
           </li>
         );
       })}
@@ -433,6 +447,50 @@ function DatabaseNode({ data, id }: Props) {
           }
         />
       )}
+    </Card>
+  );
+}
+
+/** A NoSQL database: its machines side by side, and what its choice of copies gives and costs. */
+function NosqlDatabaseNode({ data, id }: Props) {
+  const m = useNodeMetrics(id);
+  const { node } = data;
+  if (node.type !== "nosql_database") return null;
+  const load = heat(m?.utilization);
+  const failing = m?.lostPerSecond ?? 0;
+  const trouble = m?.down ? "Machine down" : m?.slowerBy ? "Machine slowed" : undefined;
+  return (
+    <Card
+      node={node}
+      place={data.place}
+      detail={`${node.machines} × ${cores(node.cores)}`}
+      heat={trouble ? atLeastBusy(failing > 0 ? "saturated" : load) : load}
+      trouble={trouble}
+      inputs
+      outputs="links"
+    >
+      <ShardStrip
+        part="Machine"
+        shards={node.machines}
+        utilization={m?.shardUtilization}
+        down={m?.down ? 0 : undefined}
+      />
+      <Figures
+        left={m?.completedPerSecond === undefined ? "– served" : `${perSecond(m.completedPerSecond)} served`}
+        right={
+          failing > 0
+            ? `${perSecond(failing)} failed`
+            : (m?.rejectedPerSecond ?? 0) > 0
+              ? `${perSecond(m?.rejectedPerSecond)} rej`
+              : undefined
+        }
+        rightBad
+      />
+      <Figures
+        // How many of an item's copies a read asks and a write waits for: "R 2 · W 2 of 3".
+        left={`R ${copiesNeeded(node.readConsistency, node.copies)} · W ${copiesNeeded(node.writeConsistency, node.copies)} of ${node.copies}`}
+        right={m?.staleReadShare === undefined ? undefined : `${(m.staleReadShare * 100).toFixed(1)}% stale`}
+      />
     </Card>
   );
 }
@@ -714,6 +772,7 @@ export const nodeTypes = {
   load_balancer: LoadBalancerNode,
   server: ServerNode,
   database: DatabaseNode,
+  nosql_database: NosqlDatabaseNode,
   cache: CacheNode,
   queue: QueueNode,
   worker: WorkerNode,

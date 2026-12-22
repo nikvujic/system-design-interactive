@@ -12,7 +12,7 @@ export const PRICES = {
   serverPerCore: 30,
   /** A hosted DNS zone with a few health checks. */
   dns: 5,
-  /** A managed database costs about twice a plain machine of the same size; replicas and shards each cost the same as the primary. */
+  /** A managed database costs about twice a plain machine of the same size; replicas, shards and a NoSQL database's machines each cost the same as one database. */
   databasePerCore: 60,
   /** A managed cache: a small fixed price per node plus its memory. */
   cacheBase: 25,
@@ -131,6 +131,12 @@ export function nodeCost(node: Node): NodeCost {
         explanation: node.readReplicas > 0 ? `(primary + ${replicas}) × ${perCopy}` : perCopy,
       };
     }
+    case "nosql_database":
+      return {
+        id,
+        monthly: node.machines * node.cores * PRICES.databasePerCore,
+        explanation: `${node.machines} machines × ${node.cores} cores × ${dollars(PRICES.databasePerCore)}`,
+      };
     case "cache": {
       const gb = (node.capacityItems * PRICES.cacheItemKb) / 1_000_000;
       const size = gb.toLocaleString("en-US", { maximumFractionDigits: 2 });
