@@ -742,7 +742,7 @@ export const DatabaseNodeSchema = z
     path: ["maxConnections"],
   })
   .refine((database) => database.shards === 1 || database.readReplicas === 0, {
-    message: "A sharded database cannot have read replicas yet",
+    message: "A sharded database cannot have read replicas",
     path: ["readReplicas"],
   });
 
@@ -1507,7 +1507,7 @@ export const EdgeSchema = z.object({ from: NodeId, to: NodeId });
 export const LinkSchema = EdgeSchema.extend({ label: z.string().max(40).optional() });
 
 /**
- * Components that can be drawn to plan a design but are not simulated (yet), shown with their own
+ * Components that can be drawn to plan a design but are not simulated, shown with their own
  * icon and name so a sketch reads like a real architecture.
  */
 export const SKETCH_COMPONENTS = [
@@ -1791,7 +1791,7 @@ export const DesignSchema = z
         if ((primaries > 0 || takers > 0) && callsTo(node.id, "search_index") > 0) {
           ctx.addIssue({
             code: "custom",
-            message: `Database "${node.id}" is a copy or has one that can take over, so it cannot feed a search index yet`,
+            message: `Database "${node.id}" is a copy or has one that can take over, so it cannot feed a search index`,
             path,
           });
         }
@@ -1807,7 +1807,7 @@ export const DesignSchema = z
         if (callsTo(node.id, "search_index") > 1) {
           ctx.addIssue({
             code: "custom",
-            message: `"${node.id}" can feed only one search index for now`,
+            message: `"${node.id}" can feed only one search index`,
             path,
           });
         }
@@ -1854,21 +1854,21 @@ export const DesignSchema = z
         if (sources > 1) {
           ctx.addIssue({
             code: "custom",
-            message: `Worker "${node.id}" can take work from only one queue or stream for now`,
+            message: `Worker "${node.id}" can take work from only one queue or stream`,
             path,
           });
         }
         if (databasesOf(node.id) > 1) {
           ctx.addIssue({
             code: "custom",
-            message: `Worker "${node.id}" can connect to only one database for now`,
+            message: `Worker "${node.id}" can connect to only one database`,
             path,
           });
         }
         if (callsTo(node.id, "external_service") > 1) {
           ctx.addIssue({
             code: "custom",
-            message: `Worker "${node.id}" can connect to only one external service for now`,
+            message: `Worker "${node.id}" can connect to only one external service`,
             path,
           });
         }
@@ -1877,7 +1877,7 @@ export const DesignSchema = z
         if (callsTo(node.id, "queue") > 0 && callsTo(node.id, "stream") > 0) {
           ctx.addIssue({
             code: "custom",
-            message: `"${node.id}" can hand its work to a queue or a stream, not both, for now`,
+            message: `"${node.id}" can hand its work to a queue or a stream, not both`,
             path,
           });
         }
@@ -1894,7 +1894,7 @@ export const DesignSchema = z
           if (calls > 1) {
             ctx.addIssue({
               code: "custom",
-              message: `${{ server: "Server", server_group: "Server group", function: "Function" }[node.type]} "${node.id}" can connect to only one ${type} for now`,
+              message: `${{ server: "Server", server_group: "Server group", function: "Function" }[node.type]} "${node.id}" can connect to only one ${type}`,
               path,
             });
           }

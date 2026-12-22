@@ -40,7 +40,7 @@ function startingPrice(kind: NodeKind): string {
 /**
  * The components that can be added, grouped by role, with their starting monthly price. Drag one onto
  * the canvas or click it. With `allowed`, only those kinds are listed (a problem's components);
- * without, every kind is, plus the ones arriving later.
+ * without, every kind is.
  */
 export function ComponentList({
   onAdd,

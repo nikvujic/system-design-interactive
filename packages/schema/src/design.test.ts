@@ -223,7 +223,7 @@ describe("parseDesign", () => {
       const design = validDesign();
       design.nodes.push(database("db") as never, nosql("carts") as never);
       design.edges.push({ from: "api-1", to: "db" }, { from: "api-1", to: "carts" });
-      expect(errorsOf(design)).toEqual(['nodes[2]: Server "api-1" can connect to only one database for now']);
+      expect(errorsOf(design)).toEqual(['nodes[2]: Server "api-1" can connect to only one database']);
     });
 
     it("accepts a cache in front of a NoSQL database", () => {
@@ -309,7 +309,7 @@ describe("parseDesign", () => {
             ["db", "search"],
           ],
         );
-        expect(errorsOf(design)).toEqual([expect.stringContaining("so it cannot feed a search index yet")]);
+        expect(errorsOf(design)).toEqual([expect.stringContaining("so it cannot feed a search index")]);
       });
     });
 
@@ -341,7 +341,7 @@ describe("parseDesign", () => {
       const design = validDesign();
       design.nodes.push(database("db-1") as never, database("db-2") as never);
       design.edges.push({ from: "api-1", to: "db-1" }, { from: "api-1", to: "db-2" });
-      expect(errorsOf(design)).toEqual(['nodes[2]: Server "api-1" can connect to only one database for now']);
+      expect(errorsOf(design)).toEqual(['nodes[2]: Server "api-1" can connect to only one database']);
     });
 
     it("accepts a server with a cache and a database, but not with a cache alone", () => {
@@ -404,7 +404,7 @@ describe("parseDesign with background work", () => {
     design.edges.push({ from: "api", to: "more" }, { from: "more", to: "worker-1" });
     expect(errorsOf(design)).toEqual(
       expect.arrayContaining([
-        expect.stringContaining('Server "api" can connect to only one queue for now'),
+        expect.stringContaining('Server "api" can connect to only one queue'),
         expect.stringContaining('Worker "worker-1" can take work from only one queue'),
       ]),
     );
@@ -428,8 +428,8 @@ describe("parseDesign with background work", () => {
     );
     expect(errorsOf(design)).toEqual(
       expect.arrayContaining([
-        expect.stringContaining('Server "api" can connect to only one external service for now'),
-        expect.stringContaining('Worker "worker-1" can connect to only one external service for now'),
+        expect.stringContaining('Server "api" can connect to only one external service'),
+        expect.stringContaining('Worker "worker-1" can connect to only one external service'),
         expect.stringContaining('External service "email" cannot connect to server "api"'),
       ]),
     );
@@ -502,7 +502,7 @@ describe("parseDesign with a server group", () => {
       },
     );
     expect(result.ok ? [] : result.errors).toEqual([
-      'nodes[2]: Server group "web" can connect to only one database for now',
+      'nodes[2]: Server group "web" can connect to only one database',
     ]);
   });
 });

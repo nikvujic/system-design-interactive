@@ -19,14 +19,15 @@ export const SKETCH_KIND: Record<SketchComponent, { label: string; description: 
 };
 
 /**
- * The planned components the palette offers. A CDN, object storage, an API gateway, a search index and
- * an external service are simulated components now; their planned versions still load and show in older designs,
+ * The planned components the palette offers. A CDN, object storage, an API gateway, DNS, a search index
+ * and an external service are simulated components now; their planned versions still load and show in older designs,
  * but are no longer offered.
  */
 const SIMULATED_NOW = new Set<SketchComponent>([
   "cdn",
   "objectStorage",
   "apiGateway",
+  "dns",
   "searchIndex",
   "externalService",
 ]);
