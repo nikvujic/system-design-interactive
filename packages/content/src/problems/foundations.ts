@@ -5811,7 +5811,7 @@ Real systems also put jobs whose retries ran out in a [[deadLetterQueue|dead-let
         body: `The provider needs to know that the event is safe with you, and nothing more. So the receiver puts it in a [[messageQueue|queue]] and answers, and a [[worker]] does the booking.`,
         task: {
           instruction:
-            "Remove the connection from receiver to warehouse. Connect receiver to a new queue, the queue to a new worker, and the worker to warehouse. Give the worker 60 cores, and watch for ten seconds.",
+            "Select warehouse and press **Bring it back**. Remove the connection from receiver to warehouse. Connect receiver to a new queue, the queue to a new worker, and the worker to warehouse. Give the worker 60 cores, and watch for ten seconds.",
           done: {
             kind: "all",
             conditions: [
