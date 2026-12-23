@@ -229,6 +229,7 @@ export const WIDGETS = [
   "rollout",
   "customerHistory",
   "consensus",
+  "httpCaching",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

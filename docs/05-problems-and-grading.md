@@ -283,13 +283,13 @@ and running the design the learner starts the step with must not. A task without
 concerns the run asks the learner to watch, so running the starting design must complete it. The numbers
 quoted in lesson text come from these runs.
 
-**The lessons:** eighty-three, in `packages/content/src/lessons/`, one file per level.
+**The lessons:** eighty-four, in `packages/content/src/lessons/`, one file per level.
 
 | Level | Lessons | What they cover |
 |---|---|---|
 | 1. First steps | 3 | A first design built on an empty canvas, capacity, latency and percentiles |
 | 2. Sharing the load | 4 | Load balancing, bottlenecks, autoscaling, serverless functions |
-| 3. Taking load off the database | 3 | Caching, read replicas, object storage and CDNs |
+| 3. Taking load off the database | 4 | Caching, read replicas, object storage and CDNs, caching in browsers |
 | 4. Limits and trade-offs | 4 | Cache hit rates, writes and expiry, queues that wait or fail, connection limits |
 | 5. Doing work later | 5 | Queues and workers, delivery guarantees, backpressure, event order, streams |
 | 6. Data across machines | 21 | Quorums, sharding, transactions, storage engines, replication, consistency, CAP, leader election, consensus, indexes, analytics, data pipelines, data modeling, NoSQL, search |

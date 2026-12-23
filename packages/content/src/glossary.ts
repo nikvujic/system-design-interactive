@@ -321,6 +321,16 @@ export const GLOSSARY = {
     definition:
       "A caching approach where writes go to the cache first and reach the database later, in the background. Writes are fast, but the cache can lose them if it fails first.",
   },
+  cacheControl: {
+    term: "Cache-Control",
+    definition:
+      "The header of an HTTP answer that says who may keep a copy and for how long, such as max-age=600 for ten minutes. Browsers and CDNs follow it.",
+  },
+  etag: {
+    term: "ETag",
+    definition:
+      "A label for one version of a file or page, sent along with it. A browser that sends the label back learns whether its copy is still good, without getting the contents again.",
+  },
   ttl: {
     term: "TTL",
     definition:

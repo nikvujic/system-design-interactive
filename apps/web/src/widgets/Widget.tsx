@@ -18,6 +18,7 @@ import { CustomerHistoryWidget } from "./CustomerHistoryWidget";
 import { ErrorBudgetWidget } from "./ErrorBudgetWidget";
 import { FanoutWidget } from "./FanoutWidget";
 import { HotKeyWidget } from "./HotKeyWidget";
+import { HttpCachingWidget } from "./HttpCachingWidget";
 import { HyperLogLogWidget } from "./HyperLogLogWidget";
 import { InvertedIndexWidget } from "./InvertedIndexWidget";
 import { JitterWidget } from "./JitterWidget";
@@ -131,6 +132,8 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <CustomerHistoryWidget />;
     case "hyperLogLog":
       return <HyperLogLogWidget />;
+    case "httpCaching":
+      return <HttpCachingWidget />;
     case "consensus":
       return <ConsensusWidget />;
   }

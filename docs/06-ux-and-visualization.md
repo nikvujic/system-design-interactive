@@ -223,13 +223,13 @@ by having the learner build a design on an empty canvas.
   that stays the same for each question, whatever order the lesson lists them in. Choosing an option shows
   why it is right or wrong; a wrong one can be followed by another try, and a right one completes the step.
 - **Interactive diagrams:** a step can show a widget for ideas that are better played with than simulated as traffic. Each
-  computes what it shows from a small tested model in `apps/web/src/widgets`. There are forty-three:
+  computes what it shows from a small tested model in `apps/web/src/widgets`. There are forty-four:
 
   | Subject | Diagrams |
   |---|---|
   | Copies and agreement | Quorums, replication modes, network partitions, version vectors, a log agreed on by five machines |
   | Splitting data | Consistent hashing, shard keys, hot keys, event order in partitions, consumer groups |
-  | Storage | LSM trees, Bloom filters, row and column layouts, inverted indexes, file chunking, map tiles, a customer table that keeps history |
+  | Storage | LSM trees, Bloom filters, row and column layouts, inverted indexes, file chunking, map tiles, copies in browsers and CDNs, a customer table that keeps history |
   | Changing data safely | Lost updates, booking the last seat, the outbox, schema migrations, auctions, collaborative editing |
   | Failures | Retries, circuit breakers, bulkheads, losing a region, tail latency, availability of a path, error budgets, rollouts |
   | Shaping traffic | Rate limits, jitter, fan-out of a feed, live comments, batching on a GPU, pagination |

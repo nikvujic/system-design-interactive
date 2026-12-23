@@ -54,6 +54,8 @@ definitions wherever a lesson or problem uses them.
   falls over.
 - **Zipf distribution**: popularity skew where a few items get most of the traffic. Real-world access patterns look
   like this.
+- **Row lock**: a row being changed belongs to one transaction until it is saved, and others wait. A row that many
+  requests change, such as a popular product's stock, is a bottleneck however large the database is.
 - **Hot key / hot partition**: one key (a celebrity's profile) gets so much traffic that the single node holding it is
   overloaded.
 - **Read replica**: a copy of the database that serves reads; the primary handles writes and streams changes to replicas.
