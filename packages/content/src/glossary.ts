@@ -933,6 +933,21 @@ export const GLOSSARY = {
     definition:
       "A standard way to let an app act for a user at another service without seeing the user's password. OpenID Connect builds on it to tell the app who the user is.",
   },
+  monolith: {
+    term: "Monolith",
+    definition:
+      "An application that is built and released as a whole. It can still run as many copies behind a load balancer.",
+  },
+  microservices: {
+    term: "Microservices",
+    definition:
+      "An application split into small services that are released separately, keep their own data and call each other over the network.",
+  },
+  serviceDiscovery: {
+    term: "Service discovery",
+    definition:
+      "How a service finds the current addresses of another one by its name, although copies come and go. Copies that fail their health checks are left out.",
+  },
   signedToken: {
     term: "Signed token",
     definition:
