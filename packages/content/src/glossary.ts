@@ -639,6 +639,11 @@ export const GLOSSARY = {
     definition:
       "A small table of counters that estimates how often each item appeared in a stream. Each item adds to one counter per row, picked by hashing; its estimate is the smallest of those counters, never too low and only sometimes too high.",
   },
+  embedding: {
+    term: "Embedding",
+    definition:
+      "A list of numbers a trained model makes from a text or picture, so that things with similar meanings get numbers that are close together. Finding similar things becomes finding close points.",
+  },
   token: {
     term: "Token",
     definition:

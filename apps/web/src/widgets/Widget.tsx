@@ -42,6 +42,7 @@ import { ShardKeysWidget } from "./ShardKeysWidget";
 import { StorageLayoutWidget } from "./StorageLayoutWidget";
 import { TailWidget } from "./TailWidget";
 import { TilesWidget } from "./TilesWidget";
+import { VectorSearchWidget } from "./VectorSearchWidget";
 import { VersionVectorWidget } from "./VersionVectorWidget";
 import { WindowsWidget } from "./WindowsWidget";
 
@@ -132,6 +133,8 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <CustomerHistoryWidget />;
     case "hyperLogLog":
       return <HyperLogLogWidget />;
+    case "vectorSearch":
+      return <VectorSearchWidget />;
     case "httpCaching":
       return <HttpCachingWidget />;
     case "consensus":

@@ -230,6 +230,7 @@ export const WIDGETS = [
   "customerHistory",
   "consensus",
   "httpCaching",
+  "vectorSearch",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 
