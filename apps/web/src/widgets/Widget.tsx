@@ -16,6 +16,7 @@ import { ConsumerGroupWidget } from "./ConsumerGroupWidget";
 import { CountMinWidget } from "./CountMinWidget";
 import { CustomerHistoryWidget } from "./CustomerHistoryWidget";
 import { ErrorBudgetWidget } from "./ErrorBudgetWidget";
+import { ExploringWidget } from "./ExploringWidget";
 import { FanoutWidget } from "./FanoutWidget";
 import { HotKeyWidget } from "./HotKeyWidget";
 import { HttpCachingWidget } from "./HttpCachingWidget";
@@ -135,6 +136,8 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <HyperLogLogWidget />;
     case "vectorSearch":
       return <VectorSearchWidget />;
+    case "exploring":
+      return <ExploringWidget />;
     case "httpCaching":
       return <HttpCachingWidget />;
     case "consensus":

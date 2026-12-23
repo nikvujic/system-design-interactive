@@ -223,7 +223,7 @@ by having the learner build a design on an empty canvas.
   that stays the same for each question, whatever order the lesson lists them in. Choosing an option shows
   why it is right or wrong; a wrong one can be followed by another try, and a right one completes the step.
 - **Interactive diagrams:** a step can show a widget for ideas that are better played with than simulated as traffic. Each
-  computes what it shows from a small tested model in `apps/web/src/widgets`. There are forty-five:
+  computes what it shows from a small tested model in `apps/web/src/widgets`. There are forty-six:
 
   | Subject | Diagrams |
   |---|---|
@@ -233,7 +233,7 @@ by having the learner build a design on an empty canvas.
   | Changing data safely | Lost updates, booking the last seat, the outbox, schema migrations, auctions, collaborative editing |
   | Failures | Retries, circuit breakers, bulkheads, losing a region, tail latency, availability of a path, error budgets, rollouts |
   | Shaping traffic | Rate limits, jitter, fan-out of a feed, live comments, batching on a GPU, pagination |
-  | Counting and matching | Time windows, count-min sketches, HyperLogLog, label cardinality, nearby drivers, order books |
+  | Counting and matching | Time windows, trying products against showing the best, count-min sketches, HyperLogLog, label cardinality, nearby drivers, order books |
 
 - **Figures:** a step can show a small line chart below its text. Pointing at a point shows its values, and
   "Show the numbers" lists them as a table for anyone who cannot use the chart.
