@@ -10,6 +10,7 @@ import { BulkheadWidget } from "./BulkheadWidget";
 import { CardinalityWidget } from "./CardinalityWidget";
 import { ChunkingWidget } from "./ChunkingWidget";
 import { CollabWidget } from "./CollabWidget";
+import { ConsensusWidget } from "./ConsensusWidget";
 import { ConsistentHashingWidget } from "./ConsistentHashingWidget";
 import { ConsumerGroupWidget } from "./ConsumerGroupWidget";
 import { CountMinWidget } from "./CountMinWidget";
@@ -130,5 +131,7 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <CustomerHistoryWidget />;
     case "hyperLogLog":
       return <HyperLogLogWidget />;
+    case "consensus":
+      return <ConsensusWidget />;
   }
 }

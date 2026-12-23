@@ -1885,7 +1885,7 @@ button.problem-number:hover {
   stroke-width: 2;
 }
 
-.lsm-actions {
+.widget-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -1978,6 +1978,50 @@ button.problem-number:hover {
   stroke: var(--learn);
   stroke-width: 1.5;
   stroke-dasharray: 3 2;
+}
+
+.consensus-machines {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  margin: var(--space-2) 0;
+  padding: 0;
+}
+
+.consensus-machines li {
+  display: grid;
+  grid-template-columns: 92px 1fr auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.consensus-name {
+  display: grid;
+  font-size: 12px;
+}
+
+.consensus-log {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.consensus-machines li.down .consensus-name,
+.consensus-machines li.down .consensus-log {
+  opacity: 0.5;
+}
+
+.consensus-entry {
+  width: 20px;
+  border: 1px dashed var(--text-faint);
+  border-radius: 3px;
+  text-align: center;
+  font: 500 11px / 18px var(--font-mono);
+}
+
+.consensus-entry.safe {
+  border: 1px solid var(--ok);
+  background: var(--ok-soft);
 }
 
 /* A lesson step's diagram, shown large on a canvas the lesson does not otherwise use. */

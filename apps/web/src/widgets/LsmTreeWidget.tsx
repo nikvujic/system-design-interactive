@@ -37,7 +37,7 @@ export function LsmTreeWidget() {
   const filesChecked = result.checked.length - 1;
   return (
     <div className="widget">
-      <div className="lsm-actions">
+      <div className="widget-buttons">
         <button type="button" className="btn" onClick={() => setTree(writeNext(tree))}>
           Write
         </button>

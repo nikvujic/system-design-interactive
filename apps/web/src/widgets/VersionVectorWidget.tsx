@@ -51,7 +51,7 @@ export function VersionVectorWidget() {
 
   return (
     <div className="widget">
-      <div className="lsm-actions">
+      <div className="widget-buttons">
         <button type="button" className="btn" onClick={() => add("A")}>
           Add on A
         </button>

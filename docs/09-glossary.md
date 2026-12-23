@@ -68,6 +68,8 @@ definitions wherever a lesson or problem uses them.
   adding machines; gives up joins and queries without the key.
 - **Quorum**: more than half of an item's copies. When reads and writes each involve a quorum, a read always meets the
   latest confirmed write.
+- **Consensus**: several machines agreeing on the same writes in the same order despite crashes. A write is confirmed
+  once a majority has it.
 - **Search index (inverted index)**: for every word, the list of items that contain it, so a search reads a few lists
   instead of every row.
 - **Search lag (indexing lag)**: how long a change saved in the database stays invisible to searches, until the index

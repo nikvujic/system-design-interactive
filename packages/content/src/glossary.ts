@@ -221,6 +221,16 @@ export const GLOSSARY = {
     definition:
       "More than half of a cluster's nodes, such as 3 of 5. Any two majorities share a node, which is why decisions that need one cannot be made twice on opposite sides of a partition.",
   },
+  consensus: {
+    term: "Consensus",
+    definition:
+      "Several machines agreeing on the same writes in the same order, even when some of them crash. A write counts once a majority has it, so any later leader is sure to know it.",
+  },
+  heartbeat: {
+    term: "Heartbeat",
+    definition:
+      "A short message sent at regular intervals to show that a machine is still running. When several in a row are missing, the others assume that it has stopped.",
+  },
   fencingToken: {
     term: "Fencing token",
     definition:

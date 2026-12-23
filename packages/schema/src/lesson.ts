@@ -226,6 +226,7 @@ export const WIDGETS = [
   "hotKey",
   "rollout",
   "customerHistory",
+  "consensus",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 
