@@ -16,6 +16,7 @@ import { ConsumerGroupWidget } from "./ConsumerGroupWidget";
 import { CountMinWidget } from "./CountMinWidget";
 import { CustomerHistoryWidget } from "./CustomerHistoryWidget";
 import { ErrorBudgetWidget } from "./ErrorBudgetWidget";
+import { EventSourcingWidget } from "./EventSourcingWidget";
 import { ExploringWidget } from "./ExploringWidget";
 import { FanoutWidget } from "./FanoutWidget";
 import { HotKeyWidget } from "./HotKeyWidget";
@@ -136,6 +137,8 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <HyperLogLogWidget />;
     case "vectorSearch":
       return <VectorSearchWidget />;
+    case "eventSourcing":
+      return <EventSourcingWidget />;
     case "exploring":
       return <ExploringWidget />;
     case "httpCaching":

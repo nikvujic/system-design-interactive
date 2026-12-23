@@ -361,6 +361,16 @@ export const GLOSSARY = {
     definition:
       "A message store that keeps events in the order they were written, so consumers read them in sequence and can read them again later, as in Kafka. Unlike a queue, reading does not remove an event.",
   },
+  eventSourcing: {
+    term: "Event sourcing",
+    definition:
+      "Storing everything that happened to a thing as a list of events that is only added to, and working out its current state from them. The history is the data, not a by-product.",
+  },
+  cqrs: {
+    term: "CQRS",
+    definition:
+      "Command query responsibility segregation: changing data and reading it use separate models, each shaped for its job. The one for reading follows the other and can be slightly behind.",
+  },
   logPartition: {
     term: "Partition (of a log)",
     definition:

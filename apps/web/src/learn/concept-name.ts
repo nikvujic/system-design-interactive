@@ -5,6 +5,7 @@ const SPELLINGS: Record<string, string> = {
   bloom: "Bloom",
   cap: "CAP",
   cdn: "CDN",
+  cqrs: "CQRS",
   crdt: "CRDT",
   dns: "DNS",
   etl: "ETL",

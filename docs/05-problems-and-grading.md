@@ -283,7 +283,7 @@ and running the design the learner starts the step with must not. A task without
 concerns the run asks the learner to watch, so running the starting design must complete it. The numbers
 quoted in lesson text come from these runs.
 
-**The lessons:** eighty-seven, in `packages/content/src/lessons/`, one file per level.
+**The lessons:** eighty-eight, in `packages/content/src/lessons/`, one file per level.
 
 | Level | Lessons | What they cover |
 |---|---|---|
@@ -292,7 +292,7 @@ quoted in lesson text come from these runs.
 | 3. Taking load off the database | 4 | Caching, read replicas, object storage and CDNs, caching in browsers |
 | 4. Limits and trade-offs | 4 | Cache hit rates, writes and expiry, queues that wait or fail, connection limits |
 | 5. Doing work later | 5 | Queues and workers, delivery guarantees, backpressure, event order, streams |
-| 6. Data across machines | 21 | Quorums, sharding, transactions, storage engines, replication, consistency, CAP, leader election, consensus, indexes, analytics, data pipelines, data modeling, NoSQL, search |
+| 6. Data across machines | 22 | Quorums, sharding, transactions, storage engines, replication, consistency, CAP, leader election, consensus, indexes, event sourcing, analytics, data pipelines, data modeling, NoSQL, search |
 | 7. When things fail | 9 | Availability and error budgets, crashes, retries, rate limits, circuit breakers, schema changes, bulkheads, tail latency, losing a region |
 | 8. Putting it together | 7 | Estimates, approaching an interview, API design, how clients and services talk, webhooks, signing in and permissions, one application or many services |
 | 9. Case studies | 30 | From a URL shortener and a news feed to a stock exchange, a language model service, searching by meaning and recommendations |

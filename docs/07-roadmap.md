@@ -50,7 +50,7 @@ in under 2 seconds of wall time.
 - The problem format, Check solution with visible and hidden scenarios over three seeds, and a report that names the
   bottleneck.
 - Forty-four Foundations problems, each with hints and a step-by-step guide.
-- Eighty-seven lessons with tasks the app detects on the canvas, thirty of them case studies.
+- Eighty-eight lessons with tasks the app detects on the canvas, thirty of them case studies.
 - A glossary whose definitions appear wherever a term is used.
 - Components the content needed: queues, workers, CDNs, object storage, API gateways, external services, sharding, client
   retries, cache expiry and a network round trip.
