@@ -172,10 +172,14 @@ export function App() {
   // A lesson's steps, or the open problem's guide once the learner asks for it.
   const walkthrough = learning ?? (solving && { ...solving, steps: solving.guide });
   const current = useCurrentStep(walkthrough, design, simulation.metrics);
-  const scene = walkthrough !== undefined && isScene(walkthrough, design);
   const guideLabel = learning ? "Lesson" : "Guide";
   // Lessons taught without components have the canvas free, so their diagrams get the room there.
   const stageWidget = learning?.unlockedComponents?.length === 0 ? current?.step.widget : undefined;
+  // Whether the canvas shows what a step brought, which matters under a diagram and for drawings.
+  const scene =
+    walkthrough !== undefined &&
+    (stageWidget !== undefined || design.nodes.length === 0) &&
+    isScene(walkthrough, design);
   // The right panel follows what the learner does: clicking a node or connection shows it in Inspect
   // (see `editing`), and a new step or a finished task brings the steps back into view.
   const stepKey = current ? `${current.walkthrough.id}:${current.index}:${current.done}` : undefined;

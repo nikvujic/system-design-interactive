@@ -1,6 +1,6 @@
 import { LESSON_LEVELS, LESSONS, PROBLEMS } from "@sdi/content";
 import type { Design, Lesson, Widget } from "@sdi/schema";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { type NodeKind, useDesignStore } from "../design/design-store";
 import { ComponentList, PriceNote } from "../design/Palette";
 import { conceptList } from "../learn/concept-name";
@@ -14,7 +14,7 @@ import { RichText } from "../ui/RichText";
 import { StepWidget } from "../widgets/Widget";
 import { FigureChart } from "./FigureChart";
 import { QuestionCard } from "./QuestionCard";
-import { type CurrentStep, sceneFor } from "./use-lesson-step";
+import { type CurrentStep, drawingOf, isEmpty, same, sceneFor } from "./use-lesson-step";
 
 /** The levels that have lessons, in order. */
 const LEVELS = [...new Set(LESSONS.map((lesson) => lesson.level))];
@@ -243,6 +243,14 @@ export function StepGuide({
   const { walkthrough, index, step, done } = current;
   const last = index === walkthrough.steps.length - 1;
 
+  const drawing = drawingOf(walkthrough, index);
+  const drawingShown = useDesignStore(({ design }) => drawing !== undefined && same(drawing, design));
+  // A canvas left empty at this step, such as before the step had a drawing, gets it when the lesson is opened.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only on opening, so a canvas cleared later stays clear
+  useEffect(() => {
+    if (drawing && isEmpty(useDesignStore.getState().design)) onLoad(drawing, true);
+  }, [walkthrough.id]);
+
   const goTo = (target: number) => {
     const reached = useWorkspaceStore.getState().progress[walkthrough.id]?.reached ?? 0;
     const scene = sceneFor(walkthrough, target, reached, useDesignStore.getState().design);
@@ -296,13 +304,28 @@ export function StepGuide({
           </button>
         )}
         <h2 className="brief-title">{step.title}</h2>
-        {step.design && (
+        {drawing ? (
           <p className="hint lesson-phase">
             <Icon name="fit" small />{" "}
-            {step.design.nodes.length > 0
-              ? "This step shows its own design on the canvas."
-              : "The drawing on the canvas goes with this step."}
+            {drawingShown ? (
+              "The drawing on the canvas goes with this step."
+            ) : (
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => onLoad(drawing, true)}
+                title="Replace what is on the canvas (can be undone)"
+              >
+                Show this step's drawing
+              </button>
+            )}
           </p>
+        ) : (
+          step.design && (
+            <p className="hint lesson-phase">
+              <Icon name="fit" small /> This step shows its own design on the canvas.
+            </p>
+          )
         )}
         <RichText text={step.body} />
         {step.figure && <FigureChart figure={step.figure} />}

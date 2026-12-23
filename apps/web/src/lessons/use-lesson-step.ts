@@ -45,31 +45,45 @@ export function currentStep(
 
 /**
  * What going to a step puts on the canvas: its own design the first time it is reached, and nothing when the canvas
- * can stay as it is. Going back and forth among reached steps brings back the design each was shown with, unless the
- * learner has changed the one on the canvas, which is their work.
+ * can stay as it is. Going back and forth among reached steps brings back what each is about, with the tasks up to
+ * there solved, unless the learner has changed the design on the canvas, which is their work.
  */
 export function sceneFor(
-  { steps, startingDesign }: Walkthrough,
+  walkthrough: Walkthrough,
   target: number,
   reached: number,
   canvas: Design,
 ): Design | undefined {
+  const { steps, startingDesign } = walkthrough;
   if (target > reached) return steps[target]?.design;
-  const empty = canvas.nodes.length === 0 && canvas.annotations.length === 0;
-  if (!empty && !isScene({ steps, startingDesign }, canvas)) return undefined;
-  const scene =
-    steps
-      .slice(0, target + 1)
-      .flatMap((step) => step.design ?? [])
-      .at(-1) ?? startingDesign;
+  if (!isEmpty(canvas) && !isScene(walkthrough, canvas)) return undefined;
+  let scene = startingDesign;
+  steps.slice(0, target + 1).forEach((step, i) => {
+    scene = step.design ?? scene;
+    if (i < reached) scene = step.task?.example ?? scene;
+  });
   return same(scene, canvas) ? undefined : scene;
 }
 
-const same = (a: Design, b: Design) => JSON.stringify(a) === JSON.stringify(b);
+/** The picture a step comes with, which only explains it and has nothing to run. */
+export function drawingOf({ steps, startingDesign }: Walkthrough, index: number): Design | undefined {
+  const own = steps[index]?.design ?? (index === 0 ? startingDesign : undefined);
+  return own && own.nodes.length === 0 && !isEmpty(own) ? own : undefined;
+}
+
+export const isEmpty = (design: Design) => design.nodes.length === 0 && design.annotations.length === 0;
+
+export const same = (a: Design, b: Design) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 /** Whether the canvas holds a design just as the walkthrough showed it, without changes by the learner. */
-export function isScene({ steps, startingDesign }: Omit<Walkthrough, "id">, canvas: Design): boolean {
-  return [startingDesign, ...steps.flatMap((step) => step.design ?? [])].some((scene) => same(scene, canvas));
+export function isScene({ steps, startingDesign }: Walkthrough, canvas: Design): boolean {
+  return (
+    same(startingDesign, canvas) ||
+    steps.some(
+      ({ design, task }) =>
+        (design && same(design, canvas)) || (task?.example !== undefined && same(task.example, canvas)),
+    )
+  );
 }
 
 /**

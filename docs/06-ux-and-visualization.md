@@ -203,8 +203,8 @@ by having the learner build a design on an empty canvas.
   canvas, so it stays in view while the panel shows something else. The panel follows the learner: selecting a node or
   connection switches to Inspect, and a new step or a completed task switches back to Lesson. A step can bring its own
   design (a "phase", such as a system with a flaw to fix) or drawing, loaded the first time the learner reaches it. Going
-  back or forth later brings each step's own design or drawing back, unless the learner has changed the canvas: their
-  work is never replaced. In a lesson's drawing the boxes leave out the "not simulated" mark, since nothing there runs,
+  back or forth later brings back what each step is about, with the tasks up to there solved, unless the learner has
+  changed the canvas: their work is never replaced, and the step then offers its drawing with a button. In a lesson's drawing the boxes leave out the "not simulated" mark, since nothing there runs,
   and three kinds of box exist only for drawings: a user, a service and a data store. Each lesson
   keeps its own design and progress on the device, and can be started over. Lessons taught through questions and
   diagrams alone (no components unlocked) say so in the left panel, which then offers only notes and boundaries. The

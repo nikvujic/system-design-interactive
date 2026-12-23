@@ -2,7 +2,7 @@ import type { LessonMetrics } from "@sdi/content";
 import type { Design, Step } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
 import { twoServers } from "../examples";
-import { currentStep, sceneFor } from "./use-lesson-step";
+import { currentStep, drawingOf, sceneFor } from "./use-lesson-step";
 
 const ran: LessonMetrics = {
   timeSeconds: 10,
@@ -98,7 +98,40 @@ describe("sceneFor", () => {
     expect(sceneFor(lesson, 0, 2, picture("their own note"))).toBeUndefined();
   });
 
+  it("brings back a finished task as it was solved, and the solution it was built on", () => {
+    const solved = { ...twoServers, nodes: twoServers.nodes.slice(0, 1), edges: [] };
+    const build = { ...read, title: "Build", task: { ...walkthrough.steps[0]!.task!, example: solved } };
+    const steps = [build, { ...read, title: "Look" }, { ...read, title: "New", design: second }];
+    const building = { id: "building", startingDesign: first, steps };
+    expect(sceneFor(building, 1, 2, second)).toBe(solved);
+    expect(sceneFor(building, 0, 2, second)).toBe(solved);
+    expect(sceneFor(building, 2, 2, solved)).toBe(second);
+  });
+
   it("fills an empty canvas", () => {
     expect(sceneFor(lesson, 0, 2, { ...first, annotations: [] })).toBe(first);
+  });
+});
+
+describe("drawingOf", () => {
+  const drawn: Design = {
+    ...twoServers,
+    nodes: [],
+    edges: [],
+    annotations: [{ id: "note", kind: "note", text: "Look here", position: { x: 0, y: 0 } }],
+  };
+
+  it("is the picture a step comes with, for the first step the one the lesson starts with", () => {
+    const steps = [read, { ...read, design: drawn }, read];
+    expect(drawingOf({ id: "lesson", startingDesign: drawn, steps }, 0)).toBe(drawn);
+    expect(drawingOf({ id: "lesson", startingDesign: twoServers, steps }, 1)).toBe(drawn);
+    expect(drawingOf({ id: "lesson", startingDesign: drawn, steps }, 2)).toBeUndefined();
+  });
+
+  it("is nothing for a design that runs or an empty canvas", () => {
+    const steps = [read, { ...read, design: twoServers }];
+    const empty = { ...drawn, annotations: [] };
+    expect(drawingOf({ id: "lesson", startingDesign: empty, steps }, 0)).toBeUndefined();
+    expect(drawingOf({ id: "lesson", startingDesign: empty, steps }, 1)).toBeUndefined();
   });
 });

@@ -1640,6 +1640,8 @@ button.problem-number:hover {
 
 .annotation-label {
   field-sizing: content;
+  /* Without its text, there is still something to click. */
+  min-width: 80px;
   margin: 6px 10px;
   max-width: calc(100% - 20px);
   border: 0;
