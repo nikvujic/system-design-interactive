@@ -1074,6 +1074,152 @@ const saleMinute = (name: string, buyers: number) => ({
   events: [{ atSeconds: 0, clients: "buyers", requestsPerSecond: buyers }],
 });
 
+/**
+ * A payment provider that reports 50 payments a second, waits a second for each answer and sends what was not
+ * answered in time again. Every payment is booked in a warehouse system that takes most of a second, refuses more
+ * than 100 calls a second and fails one in fifty: by the receiver while the provider waits, or by a worker.
+ */
+const paymentNews = (booker?: { cores: number; retries?: number; retryDelayMs?: number }) => {
+  const { cores = 0, ...retries } = booker ?? {};
+  return design(
+    [
+      {
+        ...clients(50),
+        id: "provider",
+        writeShare: 0,
+        timeoutMs: 1000,
+        retries: 3,
+        retryDelayMs: 1000,
+        retryBackoff: "exponential" as const,
+      },
+      server("receiver", 2),
+      ...(booker
+        ? [
+            { id: "events", type: "queue" as const, maxDepth: 100_000, ...retries },
+            {
+              id: "booker",
+              type: "worker" as const,
+              cores,
+              serviceTime: { kind: "lognormal" as const, medianMs: 2, p99Ms: 8 },
+            },
+          ]
+        : []),
+      {
+        id: "warehouse",
+        type: "external_service" as const,
+        responseTime: { kind: "lognormal" as const, medianMs: 800, p99Ms: 3000 },
+        rateLimitPerSecond: 100,
+        failureShare: 0.02,
+      },
+    ],
+    [
+      edge("provider", "receiver"),
+      ...(booker
+        ? [edge("receiver", "events"), edge("events", "booker"), edge("booker", "warehouse")]
+        : [edge("receiver", "warehouse")]),
+    ],
+  );
+};
+
+/** Four minutes of payments during which the warehouse system is down for half a minute. */
+const warehouseOutage = (name: string, requestsPerSecond: number) => ({
+  name,
+  durationSeconds: 240,
+  warmupSeconds: 10,
+  events: [{ atSeconds: 0, requestsPerSecond }],
+  outages: [{ node: "warehouse", atSeconds: 40, durationSeconds: 30 }],
+});
+
+/**
+ * A shop to run failure drills on: shoppers -> lb -> two servers -> database and reviews, and buyers -> checkout ->
+ * database and mailer. With `senders`, a worker with that many cores sends the mails from a queue.
+ */
+const drillShop = (
+  options: { checks?: object; reviews?: object; senders?: number; mails?: object; mailer?: object } = {},
+) => {
+  const { senders } = options;
+  const shop = (id: string, cores: number) => ({
+    ...server(id, cores),
+    queueCapacity: 50,
+    maxInProgress: 100,
+    serviceTime: { kind: "lognormal" as const, medianMs: 3, p99Ms: 12 },
+  });
+  return design(
+    [
+      { ...clients(600), id: "shoppers", writeShare: 0 },
+      { ...clients(20), id: "buyers", writeShare: 1 },
+      { ...loadBalancer(), ...options.checks },
+      shop("shop-1", 4),
+      shop("shop-2", 4),
+      shop("checkout", 2),
+      { ...database(2), maxConnections: 200 },
+      {
+        id: "reviews",
+        type: "external_service" as const,
+        responseTime: { kind: "lognormal" as const, medianMs: 50, p99Ms: 150 },
+        ...options.reviews,
+      },
+      ...(senders
+        ? [
+            { id: "mails", type: "queue" as const, maxDepth: 10_000, ...options.mails },
+            {
+              id: "sender",
+              type: "worker" as const,
+              cores: senders,
+              serviceTime: { kind: "lognormal" as const, medianMs: 2, p99Ms: 8 },
+            },
+          ]
+        : []),
+      {
+        id: "mailer",
+        type: "external_service" as const,
+        responseTime: { kind: "lognormal" as const, medianMs: 200, p99Ms: 800 },
+        ...options.mailer,
+      },
+    ],
+    [
+      edge("shoppers", "lb"),
+      edge("lb", "shop-1"),
+      edge("lb", "shop-2"),
+      edge("shop-1", "db"),
+      edge("shop-2", "db"),
+      edge("shop-1", "reviews"),
+      edge("shop-2", "reviews"),
+      edge("buyers", "checkout"),
+      edge("checkout", "db"),
+      ...(senders
+        ? [edge("checkout", "mails"), edge("mails", "sender"), edge("sender", "mailer")]
+        : [edge("checkout", "mailer")]),
+    ],
+  );
+};
+
+/** Health checks every second, and reviews that pages wait 200 ms for, go without, and stop asking for. */
+const CHECKED = { healthCheckIntervalMs: 1000, unhealthyAfter: 2 };
+const SPARED = { timeoutMs: 200, onFailure: "go_without" as const, breakerFailures: 20 };
+
+/** Three drills in turn, half a minute each: a server crashes, the reviews answer slowly, the mailer is down. */
+const drillsInTurn = {
+  name: "Three drills in turn",
+  durationSeconds: 200,
+  warmupSeconds: 10,
+  outages: [
+    { node: "shop-1", atSeconds: 30.5, durationSeconds: 30 },
+    { node: "reviews", atSeconds: 80, durationSeconds: 30, slowerBy: 30 },
+    { node: "mailer", atSeconds: 130, durationSeconds: 30 },
+  ],
+};
+
+const twoAtOnce = {
+  name: "A crash while reviews are slow",
+  durationSeconds: 200,
+  warmupSeconds: 10,
+  outages: [
+    { node: "reviews", atSeconds: 60, durationSeconds: 30, slowerBy: 30 },
+    { node: "shop-1", atSeconds: 65.5, durationSeconds: 20 },
+  ],
+};
+
 /** The votes of a quiz show, counted per round of 10 seconds after this wait. */
 const voteCount = (options: { wait?: number; partitions?: number; cores?: number; workers?: number } = {}) =>
   countedInWindows({ ...options, users: "viewers", stream: "votes" });
@@ -5594,6 +5740,384 @@ Two other ways are common. Orders can go into a queue that one worker takes in b
                 "Two orders can each see the same last pair in the total and both take it. A sale is only safe if the row an order changes has a pair to give.",
             },
           ],
+        },
+      },
+    ],
+  },
+  {
+    id: "found-45-told-more-than-once",
+    version: 1,
+    title: "Told more than once",
+    track: "foundations",
+    difficulty: 6,
+    concepts: ["webhooks", "background-work", "retries", "external-services", "rate-limiting"],
+    lessons: ["lesson-85-webhooks", "lesson-14-retries"],
+    unlockedComponents: ["queue", "worker"],
+    story: `A payment provider tells your shop about every payment by sending a request to **receiver**. It waits one second for an answer, and sends the same event again when none comes. For each event the receiver books the parcel in a warehouse system, which takes most of a second. So the provider often gives up on events that were in fact booked, and the warehouse gets them twice.
+
+The warehouse system belongs to another company, and you cannot make it better. It accepts 100 calls a second, fails one call in fifty, and is down now and then.
+
+Answer the provider with a p99 under 500 ms and fewer than 1% errors. At most 0.5% of the bookings may be lost, and none may wait longer than 90 seconds to be started, not even in the check, which takes the warehouse down for half a minute. It does so again with 60 payments a second instead of 50.`,
+    startingDesign: paymentNews(),
+    locks: [
+      { node: "provider" },
+      { node: "receiver" },
+      { node: "warehouse", fields: ["rateLimitPerSecond", "failureShare", "onFailure"] },
+    ],
+    visibleScenario: warehouseOutage("The warehouse is down for half a minute", 50),
+    hiddenScenarios: [warehouseOutage("The same with 60 payments a second", 60)],
+    targets: [
+      { metric: "errorRate", max: 0.01 },
+      { metric: "latencyP99Ms", max: 500 },
+      { metric: "jobErrorRate", max: 0.005 },
+      { metric: "jobWaitMs", max: 90_000 },
+    ],
+    hints: [
+      "The provider only wants to hear that the event has arrived. Which part of the work does it have to wait for?",
+      "Two in a hundred bookings fail for no reason of yours. What should happen to such a job?",
+      "A booking keeps a worker core for almost a second. After half a minute of outage 1,500 events are waiting while new ones keep coming. How many bookings a second does it take to catch up, and how many does the warehouse accept?",
+    ],
+    referenceSolutions: [
+      paymentNews({ cores: 80, retries: 3 }),
+      paymentNews({ cores: 70, retries: 2 }),
+      paymentNews({ cores: 90, retries: 3, retryDelayMs: 200 }),
+    ],
+    debrief: `The provider asks "did you get this?", and the receiver used to answer "it is done". Storing the event in a [[messageQueue|queue]] and answering at once takes milliseconds, whatever the warehouse does. The slow work happens later, where nobody is waiting for it.
+
+A queue moves the trouble, though, and the design has to deal with it there. A failed job is lost unless it is tried again, so the queue needs retries. And an outage leaves a pile of work behind. A worker sized for the average never gets through it, and one with too much room sends more than the warehouse accepts, so that jobs are refused until their retries run out. The right size lies between the rate of new events and the limit of the service behind them.
+
+What the simulation does not show is the double booking. Both sides here try again when they hear nothing: the provider sends an event twice, and your own worker repeats a booking whose answer was lost. So the receiver keeps the ids of the events it has handled, and the worker sends the same id with each try of a booking, so that the warehouse can recognise it. That makes the work [[idempotency|idempotent]].
+
+Real systems also put jobs whose retries ran out in a [[deadLetterQueue|dead-letter queue]] for a person to look at, and compare their own list of payments with the provider's once a day.`,
+    guide: [
+      {
+        title: "Whose problem is the outage?",
+        body: `The receiver answers the provider only when the warehouse has answered. See what that means when the warehouse is down.`,
+        task: {
+          instruction:
+            "Press play. Then select warehouse and, in the Inspect tab, press **Take it down**. Watch the provider's retries.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "outage", node: "warehouse" },
+              { kind: "nodeMetric", type: "clients", metric: "retriesPerSecond", above: 40 },
+            ],
+          },
+          feedback: `The provider gets no answers and sends every event again and again, up to three more times. The events that run out of tries are gone, although your own server has nothing to do.`,
+        },
+      },
+      {
+        title: "Say thanks, then work",
+        body: `The provider needs to know that the event is safe with you, and nothing more. So the receiver puts it in a [[messageQueue|queue]] and answers, and a [[worker]] does the booking.`,
+        task: {
+          instruction:
+            "Remove the connection from receiver to warehouse. Connect receiver to a new queue, the queue to a new worker, and the worker to warehouse. Give the worker 60 cores, and watch for ten seconds.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "connection", from: "server", to: "queue" },
+              { kind: "connection", from: "queue", to: "worker" },
+              { kind: "connection", from: "worker", to: "external_service" },
+              { kind: "connectionBetween", from: "receiver", to: "warehouse", exists: false },
+              { kind: "runs" },
+              { kind: "runFor", seconds: 10 },
+              { kind: "nodeMetric", type: "clients", metric: "retriesPerSecond", below: 1 },
+              { kind: "nodeMetric", type: "queue", metric: "oldestJobAgeMs", below: 2000 },
+            ],
+          },
+          feedback: `The provider has its answer after a few milliseconds and repeats nothing. But look at the failed jobs: the warehouse still fails one booking in fifty, and now nobody hears about it.`,
+          example: paymentNews({ cores: 60 }),
+        },
+      },
+      {
+        title: "A failed job is not lost",
+        body: `Before, a failed booking meant that the provider tried again. That duty has moved to your side together with the work.`,
+        task: {
+          instruction: "Select the queue, set **Retries** to 3, and watch until the failed jobs are gone.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "queue", field: "retries", atLeast: 1 },
+              { kind: "connection", from: "worker", to: "external_service" },
+              { kind: "runs" },
+              { kind: "runFor", seconds: 10 },
+              { kind: "metric", metric: "jobErrorRate", below: 0.005 },
+            ],
+          },
+          feedback: `One booking in fifty fails, and one in fifty of those fails again. After three more tries, practically none are left.`,
+          example: paymentNews({ cores: 60, retries: 3 }),
+        },
+      },
+      {
+        title: "After the outage",
+        body: `Each core has one booking open at a time, for almost a second, so 60 cores book about 63 events a second. That is enough for the 50 that arrive. Then the warehouse is down for 30 seconds, and 1,500 events wait.`,
+        question: {
+          prompt: "The warehouse is back. How long do 60 cores need to catch up, and would 200 do better?",
+          options: [
+            {
+              text: "About two minutes. With 200 cores, the warehouse would refuse half of the calls.",
+              correct: true,
+              explanation:
+                "New events keep coming, so only 13 of the 63 bookings a second go to the pile, and 1,500 / 13 is about 115 seconds. 200 cores could make about 210 calls a second, and the warehouse accepts 100. The refused jobs are tried again into the same crowd, and many run out of tries.",
+            },
+            {
+              text: "About 24 seconds, and with 200 cores about 7.",
+              correct: false,
+              explanation:
+                "That would be true if no new events came while the worker catches up, and if the warehouse accepted any number of calls. It gets 50 new ones a second and accepts 100.",
+            },
+            {
+              text: "They never catch up, with 60 cores or with 200.",
+              correct: false,
+              explanation:
+                "63 bookings a second are more than the 50 new events, so the pile shrinks, only slowly.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Between too slow and too fast",
+        body: `The worker has to be clearly faster than the 60 events a second of a busy day, and stay under the 100 calls a second that the warehouse accepts. One core makes a little more than one call a second.`,
+        task: {
+          instruction: "Set the worker's cores to 80 and watch for ten seconds.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "worker", field: "cores", atLeast: 65, atMost: 95 },
+              { kind: "setting", type: "queue", field: "retries", atLeast: 1 },
+              { kind: "connection", from: "worker", to: "external_service" },
+              { kind: "connectionBetween", from: "receiver", to: "warehouse", exists: false },
+              { kind: "runs" },
+              { kind: "runFor", seconds: 10 },
+              { kind: "nodeMetric", type: "queue", metric: "oldestJobAgeMs", below: 1000 },
+            ],
+          },
+          feedback: `Now try it: take the warehouse down for half a minute, bring it back, and watch the queue empty at about 35 events a second. The provider notices nothing.`,
+          example: paymentNews({ cores: 80, retries: 3 }),
+        },
+      },
+      {
+        title: "Your own repeats",
+        body: `The worker calls the warehouse. The parcel is booked, but the answer is lost on the way. The worker sees a failure and tries again.`,
+        question: {
+          prompt: "How do you keep the parcel from being booked twice?",
+          options: [
+            {
+              text: "Send the event's id with every try, so that the warehouse can see that it is the same booking.",
+              correct: true,
+              explanation:
+                "The warehouse remembers the ids it has booked and answers a repeat with the first result. Many services accept such a key for this reason. Now both directions are safe: the receiver skips events it has seen, and the warehouse skips bookings it has made. Press **Check solution**.",
+            },
+            {
+              text: "Turn the retries off.",
+              correct: false,
+              explanation:
+                "Then no parcel is booked twice, and one in fifty is never booked. The worker cannot tell a lost answer from a lost call.",
+            },
+            {
+              text: "Skip events that the receiver has seen before.",
+              correct: false,
+              explanation:
+                "That catches what the provider repeats. This repeat starts behind the receiver, with a single event.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: "found-46-three-drills",
+    version: 1,
+    title: "Three drills and an open shop",
+    track: "foundations",
+    difficulty: 8,
+    concepts: [
+      "failure-drills",
+      "health-checks",
+      "circuit-breakers",
+      "graceful-degradation",
+      "background-work",
+    ],
+    lessons: ["lesson-89-load-tests-and-drills", "lesson-25-timeouts-and-breakers", "lesson-45-bulkheads"],
+    unlockedComponents: ["queue", "worker"],
+    story: `Your shop has never had a real outage, so nobody knows what one would do. Next week there will be drills, half a minute each: the server **shop-1** crashes, the **reviews** service answers 30 times slower, and the **mailer**, which sends the order confirmations, goes down. The shop stays open meanwhile.
+
+Over the whole run, keep errors under 0.7% and the p99 under 250 ms. At most 25% of the pages may go without reviews. Every buyer gets a confirmation: it may come late, by no more than a minute, but fewer than 1% may be lost.
+
+The check plays the three drills in turn. Then it plays the harder case, in which shop-1 crashes while the reviews are slow.
+
+The servers and the database stay as they are. You can change the load balancer, how the shop treats its calls, and the way to the mailer. Each component's Inspect tab lets you hold a drill of your own.`,
+    startingDesign: drillShop(),
+    locks: [
+      { node: "shoppers" },
+      { node: "buyers" },
+      { node: "shop-1" },
+      { node: "shop-2" },
+      { node: "checkout" },
+      { node: "db" },
+      { node: "reviews", fields: ["rateLimitPerSecond", "failureShare"] },
+      { node: "mailer", fields: ["rateLimitPerSecond", "failureShare", "onFailure"] },
+    ],
+    visibleScenario: drillsInTurn,
+    hiddenScenarios: [twoAtOnce],
+    targets: [
+      { metric: "errorRate", max: 0.007 },
+      { metric: "latencyP99Ms", max: 250 },
+      { metric: "wentWithoutShare", max: 0.25 },
+      { metric: "jobErrorRate", max: 0.01 },
+      { metric: "jobWaitMs", max: 60_000 },
+    ],
+    hints: [
+      "Hold one drill at a time and fix what it shows before you go on to the next. Who fails when shop-1 is down, and how would the load balancer know?",
+      "The three parts matter differently. A page can do without reviews. A confirmation cannot be left out, but it can wait. What does each of the two allow?",
+      "With both servers up, a short wait for the reviews is affordable. With one server left, 600 pages a second that wait 200 ms each need 120 places, and it has 100. How can pages avoid the wait?",
+    ],
+    referenceSolutions: [
+      drillShop({ checks: CHECKED, reviews: SPARED, senders: 10 }),
+      drillShop({
+        checks: { ejectAfterErrors: 5, ejectForSeconds: 10 },
+        reviews: { ...SPARED, timeoutMs: 300 },
+        senders: 10,
+      }),
+      drillShop({ checks: CHECKED, reviews: { ...SPARED, timeoutMs: 150, breakerFailures: 10 }, senders: 8 }),
+    ],
+    debrief: `Three failures, and each needed another answer, because the parts are needed in different ways.
+
+A **server** can be replaced by its twin, so the load balancer has to notice the crash and send everyone to the other one. How fast it notices decides how many requests fail. **Reviews** are nice to have, so pages stop waiting for them and go without. A **confirmation** must arrive, but not at once, so it waits in a [[messageQueue|queue]] until the mailer is back. For every part of a system, ask which of these it is: replaceable, optional, or able to wait. A part that is none of them, like the database here, is where the next money should go.
+
+The harder case shows why passing each drill alone is not enough. A timeout of 200 ms is fine with two servers. With one, the same wait fills all of its places, and only a [[circuitBreaker|circuit breaker]] saves the pages. Real outages rarely come one at a time either, since one failure pushes load onto the parts that are left.
+
+In a real [[failureDrill|failure drill]] you write down beforehand what you expect, start small, and have a way to stop at once. The most useful result is a wrong expectation.`,
+    guide: [
+      {
+        title: "The first drill",
+        body: `Start with the plainest failure. There are two servers, so losing one should not matter much.`,
+        task: {
+          instruction:
+            "Press play and wait a few seconds. Then select shop-1 and, in the Inspect tab, press **Crash it**. Watch the errors.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "outage", node: "shop-1" },
+              { kind: "metric", metric: "errorRate", above: 0.3 },
+            ],
+          },
+          feedback: `Nearly half of all requests fail for as long as the server is down. The load balancer keeps sending every second page to a server that is not there, because nobody told it to look.`,
+        },
+      },
+      {
+        title: "Notice the crash",
+        body: `With a [[healthCheck|health check]], the load balancer asks each server regularly whether it is well, and leaves out one that fails several times in a row.`,
+        task: {
+          instruction:
+            "Select lb. Set **Health check every** to 1000 ms and **Out after failed checks** to 2. Then crash shop-1 again, if it is not down now, and wait until the errors are gone.",
+          done: {
+            kind: "all",
+            conditions: [
+              {
+                kind: "setting",
+                type: "load_balancer",
+                field: "healthCheckIntervalMs",
+                atLeast: 1,
+                atMost: 1000,
+              },
+              { kind: "outage", node: "shop-1" },
+              { kind: "metric", metric: "errorRate", below: 0.007 },
+            ],
+          },
+          feedback: `For about two seconds pages still fail, and then shop-2 takes them all. That is most of what this drill costs, and rarer checks would make it more.`,
+          example: drillShop({ checks: CHECKED }),
+        },
+      },
+      {
+        title: "Slow is worse than down",
+        body: `Bring shop-1 back. The reviews service will not go down in the second drill. It will answer, only much too late, and every page waits for it.
+
+A page without reviews is still a page. So give up on them early, and after a run of failures stop asking for a while, with a [[circuitBreaker|circuit breaker]].`,
+        task: {
+          instruction:
+            'Select reviews. Set **Callers give up after** to 200 ms, **When a call fails** to "Go without", and **Circuit breaker after** to 20 failures. Then press **Slow it down** in its Inspect tab, and see that the shop stays up.',
+          done: {
+            kind: "all",
+            conditions: [
+              {
+                kind: "setting",
+                type: "external_service",
+                node: "reviews",
+                field: "timeoutMs",
+                atLeast: 100,
+                atMost: 500,
+              },
+              {
+                kind: "setting",
+                type: "external_service",
+                node: "reviews",
+                field: "onFailure",
+                equals: "go_without",
+              },
+              {
+                kind: "setting",
+                type: "external_service",
+                node: "reviews",
+                field: "breakerFailures",
+                atLeast: 3,
+                atMost: 100,
+              },
+              { kind: "outage", node: "reviews", slow: true },
+              { kind: "metric", metric: "errorRate", below: 0.007 },
+              { kind: "metric", metric: "latencyP99Ms", below: 1200 },
+            ],
+          },
+          feedback: `Pages lose their reviews and nothing else. After 20 failures in a row the servers stop asking, and try a single call every five seconds to see whether it is worth asking again.`,
+          example: drillShop({ checks: CHECKED, reviews: SPARED }),
+        },
+      },
+      {
+        title: "Two at once",
+        body: `Take the breaker away for a moment. 600 pages a second each wait 200 ms before they give up on the reviews, and each server has room for 100 open pages.`,
+        question: {
+          prompt: "Is the timeout enough on its own?",
+          options: [
+            {
+              text: "With two servers yes. When one crashes at the same time, no.",
+              correct: true,
+              explanation:
+                "600 × 0.2 = 120 pages are open at any time ([[littlesLaw|Little's law]]). Two servers have 200 places, one has 100. With the breaker, most pages do not wait at all, so one server is enough even then.",
+            },
+            {
+              text: "Yes, since the timeout limits every wait.",
+              correct: false,
+              explanation:
+                "It limits how long a page is open, not how many are. 120 open pages do not fit in the one server that is left after a crash.",
+            },
+            {
+              text: "No, not even with two servers.",
+              correct: false,
+              explanation: "The two servers have 200 places together, and 120 pages are open at any time.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Late, but not lost",
+        body: `The third drill takes the mailer down. Now the checkout waits for the mail before it tells the buyer that the order went through. Going without is no answer here, since everyone should get a confirmation. But nobody has to wait for it.`,
+        task: {
+          instruction:
+            "Remove the connection from checkout to mailer. Connect checkout to a new queue, the queue to a new worker with 10 cores, and the worker to mailer. Then select mailer and press **Take it down**.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "connection", from: "server", to: "queue", nodes: ["checkout"] },
+              { kind: "connection", from: "queue", to: "worker" },
+              { kind: "connection", from: "worker", to: "external_service" },
+              { kind: "connectionBetween", from: "checkout", to: "mailer", exists: false },
+              { kind: "runs" },
+              { kind: "outage", node: "mailer" },
+              { kind: "metric", metric: "errorRate", below: 0.007 },
+            ],
+          },
+          feedback: `Buyers finish their orders as if nothing had happened, and the mails pile up in the queue. Bring the mailer back and they go out within seconds. Press **Check solution** to play all the drills.`,
+          example: drillShop({ checks: CHECKED, reviews: SPARED, senders: 10 }),
         },
       },
     ],

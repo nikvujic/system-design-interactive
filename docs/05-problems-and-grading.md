@@ -185,6 +185,8 @@ The case-study lesson puts them back together in the order an interview would.
 | 42 | Votes on air | 5 | event log, windows, late events, partitions |
 | 43 | Fresh or cheap (2 phases) | 4 | batch and stream processing, cost, background work |
 | 44 | Thousands want the last pair | 5 | row locks, overselling, hot keys, connection limits |
+| 45 | Told more than once | 6 | webhooks, background work, retries, external services, rate limiting |
+| 46 | Three drills and an open shop | 8 | failure drills, health checks, circuit breakers, graceful degradation, background work |
 
 Most problems start from a working design with a flaw to fix. Problems 6 and 25 are built from scratch: problem 6 starts
 with only the users and a database, so it cannot run until the learner builds the rest. Components a problem sets (its
