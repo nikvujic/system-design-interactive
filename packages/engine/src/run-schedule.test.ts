@@ -296,6 +296,57 @@ describe("why a check fails with a worker on a schedule", () => {
     expect(cause(worker(design.design, { cores: 16 }), 65)).toEqual({ nodeId: "events", kind: "behind" });
   });
 
+  /** The design with a one-core database that every worker writes to, 59 events a second at most. */
+  const savingTo = (design: Design): Design => {
+    const workers = design.nodes.filter((node) => node.type === "worker");
+    const result = parseDesign({
+      ...design,
+      nodes: [
+        ...design.nodes,
+        {
+          id: "db",
+          type: "database",
+          cores: 1,
+          maxConnections: 100,
+          readReplicas: 0,
+          readTime: { kind: "constant", ms: 1 },
+          writeTime: { kind: "constant", ms: 17 },
+        },
+      ],
+      edges: [...design.edges, ...workers.map(({ id }) => ({ from: id, to: "db" }))],
+    });
+    if (!result.ok) throw new Error(result.errors.join("\n"));
+    return result.design;
+  };
+
+  it("is a database that two workers fill together, although it rests between their runs", () => {
+    // A minute of events takes the database 51 seconds. With 10 to start, every other run is left out, and it and
+    // both workers work 102 seconds of every 120.
+    expect(cause(savingTo(withHelper(loading(60), {})), 65)).toEqual({ nodeId: "db", kind: "saturated" });
+  });
+
+  it("is a full database behind late window counts, when several workers of the stream share it", () => {
+    const counting = worker(loading(60, { type: "stream", partitions: 8 }), { windowSeconds: 60 });
+    const { bottleneck } = checkDesign(savingTo(withHelper(counting, {})), {
+      scenarios: [minutes(420)],
+      seeds: [1],
+      targets: [{ metric: "resultDelayMs", max: 20_000 }],
+    }).scenarios[0]!;
+    expect(bottleneck).toMatchObject({ nodeId: "db", kind: "saturated" });
+  });
+
+  it("is not the schedule for a window whose count would come out only after the check has ended", () => {
+    // Work begins at 310 and 610: the windows ending at 240 and 480 wait 70 and 130 seconds for it, and reading
+    // takes longer than the 20 left. The one ending at 720 would wait for 910, but the check ends at 720.
+    const counting = worker(loading(300, { type: "stream", partitions: 4 }), { windowSeconds: 240 });
+    const { bottleneck } = checkDesign(counting, {
+      scenarios: [minutes(720)],
+      seeds: [1],
+      targets: [{ metric: "resultDelayMs", max: 150_000 }],
+    }).scenarios[0]!;
+    expect(bottleneck).toMatchObject({ nodeId: "events", kind: "behind" });
+  });
+
   it("has no cost to compare, and does not pass, without a whole period to measure it over", () => {
     const [cost] = checkDesign(loading(600), {
       scenarios: [minutes(420)],

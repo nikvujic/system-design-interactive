@@ -121,7 +121,10 @@ function wrongWait(design: Design, run: RunResult, targets: readonly TargetResul
     const source = design.nodes.find(({ id }) =>
       design.edges.some((edge) => edge.from === id && edge.to === slowest.id),
     );
-    return source && slowRuns(design, run, source, [slowest]);
+    if (!source) return undefined;
+    // All of them, as something they share may be full only because of the others.
+    const scheduled = workersOf(design, source).filter((worker) => worker.runEverySeconds > 0);
+    return slowRuns(design, run, source, scheduled);
   }
   if (!missed.has("lateDroppedShare")) return undefined;
   const dropped = (node: RunResult["nodes"][number]) => node.lateDroppedShare ?? 0;
@@ -179,15 +182,25 @@ function slowRuns(design: Design, run: RunResult, source: Node, workers: WorkerN
   );
   const held = findBottleneck({ nodes: called });
   if (held && held.kind !== "busy") return held;
-  // Workers may run at different times, so together they worked at most this much.
-  const working = run.nodes.reduce((sum, node) => sum + (ids.has(node.id) ? (node.workingShare ?? 0) : 0), 0);
+  const working = coveredShare(run.nodes.flatMap((node) => (ids.has(node.id) ? (node.worked ?? []) : [])));
   const full = called.find(
     (node) =>
       working > 0 &&
-      (node.utilization ?? 0) >= 0.9 * Math.min(1, working) &&
+      (node.utilization ?? 0) >= 0.9 * working &&
       design.edges.every((edge) => edge.to !== node.id || ids.has(edge.from)),
   );
   return full ? { ...cause(full.id, "saturated"), utilization: 1 } : cause(source.id, "behind");
+}
+
+/** How much of a run these spans cover together, counting where they overlap once. */
+function coveredShare(spans: { from: number; to: number }[]): number {
+  let covered = 0;
+  let upTo = 0;
+  for (const { from, to } of [...spans].sort((a, b) => a.from - b.from)) {
+    covered += Math.max(0, to - Math.max(from, upTo));
+    upTo = Math.max(upTo, to);
+  }
+  return covered;
 }
 
 /**
@@ -201,7 +214,7 @@ function periodSeconds({ runEverySeconds: every, startupSeconds }: WorkerNode): 
 /**
  * The longest after its window ended that a count comes out because of the schedule, however fast the worker reads,
  * over the windows that end in the measured part of a run. A count is due once the wait for late events is over,
- * and comes out when the next run begins its work.
+ * and comes out when the next run begins its work; one still waiting when the run ends has waited until then.
  */
 function scheduledDelaySeconds(worker: WorkerNode, run: RunResult): number {
   const { windowSeconds, waitForLateSeconds, runEverySeconds, startupSeconds } = worker;
@@ -211,7 +224,7 @@ function scheduledDelaySeconds(worker: WorkerNode, run: RunResult): number {
   const first = Math.max(1, Math.ceil(run.warmupSeconds / windowSeconds)) * windowSeconds;
   for (let end = first; end + waitForLateSeconds <= run.durationSeconds; end += windowSeconds) {
     while (begins < end + waitForLateSeconds) begins += period;
-    longest = Math.max(longest, begins - end);
+    longest = Math.max(longest, Math.min(begins, run.durationSeconds) - end);
   }
   return longest;
 }
