@@ -150,11 +150,11 @@ Going from 1,000 to 10,000 items adds over 25 points of hit rate; going from 10,
           service two 0,1.5 Server 2: price 12
           data db 1.5,0.2 Database
           data cache 1.5,1.3 Cache
-          one > db : first
-          two > db : second, so 12 stays
-          two > cache : first
-          one > cache : second, so 10 stays
-          note 2.4,0.6 This is what can happen when both servers write the new price into the cache.
+          one > db : sets 10
+          two > db : sets 12
+          two > cache : sets 12
+          one > cache : sets 10
+          note 2.4,0.6 Both change the same price at nearly the same moment, each in both places.
         `),
         question: {
           prompt: "Why delete the cached item rather than update it?",
@@ -188,8 +188,8 @@ Going from 1,000 to 10,000 items adds over 25 points of hit rate; going from 10,
           data db 1,-0.6 Database: $12
           data cache 1,0.7 Cache: $10
           api > db : 1 saves the new price
-          api > cache : 2 crashes before this
-          note 2,0.5 The old price is still here. Nothing will tell the cache that it is old.
+          api > cache : 2 should delete it
+          note 2,0.5 Readers get whatever is in here, right or wrong.
         `),
         question: {
           prompt:
@@ -435,7 +435,7 @@ In the diagram, choose "Only the CDN keeps it", publish a version, and clear the
           b > cdn : /sale?ref=8842
           c > cdn : /sale?ref=8843
           cdn > shop : ?
-          note 1.2,0.9 The key of a copy is the whole address, including what follows the question mark.
+          note 1.2,0.9 One campaign, and a link of its own for each person who got the email.
         `),
         question: {
           prompt:

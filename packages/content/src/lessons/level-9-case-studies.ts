@@ -3128,8 +3128,8 @@ In the diagram every listener plays the song twice; pick the number of listeners
       service r 2.4,0 Runs the job
       j > s : what is due?
       s > r : export the orders
-      note 1.2,0.8 Takes a millisecond, and must be on time.
-      note 2.4,0.8 Takes from a second to an hour.
+      note 1.2,0.8 Looks for due jobs all the time.
+      note 2.4,0.8 One export can take an hour.
     `),
     steps: [
       {

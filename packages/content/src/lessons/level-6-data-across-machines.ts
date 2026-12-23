@@ -395,7 +395,7 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
           data replica 2.4,0.7 Replica
           ana > api
           api > primary : 1 saves
-          primary > replica : 3 copies
+          primary > replica : copies
           api > replica : 2 reads the comments
           note 0,0.9 She posts a comment (1) and reloads the page right away (2).
         `),
@@ -501,7 +501,7 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
           data lus 1.3,1.4 Leader in America
           eu > leu : name it "Budget 2027"
           us > lus : name it "Plans"
-          note 2.1,0.3 Both leaders said "saved" at 12:00:00. Now each hears about the other's change.
+          note 2.1,0.3 Both changes arrive at 12:00:00. Each takes about 100 ms to reach the other side.
         `),
         question: {
           prompt:
@@ -539,7 +539,7 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
           api > primary : writes
           api > r1 : reads
           api > r2 : reads
-          note 2,-0.8 It takes a while to notice this, and to choose a replica that takes over.
+          note 2,-0.8 It stopped answering a second ago.
         `),
         question: {
           prompt: "A team's single primary database fails. What happens until failover finishes?",
@@ -794,8 +794,8 @@ So quorums make old reads unlikely and give a clear dial between consistency and
           data r2 1.4,1.4 Replica 2
           bob > r1 : 1 sees the new comment
           bob > r2 : 2 the comment is gone
-          note 2.2,-0.1 1 second behind.
-          note 2.2,1.3 20 seconds behind.
+          note 2.2,-0.1 One copy of the comments.
+          note 2.2,1.3 Another copy of the comments.
         `),
         question: {
           prompt: "What happened, and what guarantee prevents it?",
@@ -2103,10 +2103,10 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
           user b3 0,1.8 Order 3
           data row 1.2,0.9 Stock of one shoe
           external pay 2.3,0.9 Payment provider
-          b1 > row : has the row
-          b2 > row : waits
-          b3 > row : waits
-          row > pay : 300 ms, still locked
+          b1 > row : wants the row
+          b2 > row : wants the row
+          b3 > row : wants the row
+          row > pay : 300 ms
         `),
         question: {
           prompt:
@@ -2225,7 +2225,7 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
           data p2 1.4,0.4 Page 2
           data p3 1.4,1.2 Page 3
           data p4 1.4,2 Page 4, last
-          new2 > p2 : anywhere
+          new2 > p2 : ?
           new1 > p4 : always at the end
           note 2.2,0.6 An index keeps its keys sorted, in pages. Only the pages used lately are in memory.
         `),
@@ -2462,14 +2462,14 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
         title: "Some steps cannot be undone",
         body: `A refund is not the same as never charging: the customer sees both on their statement. A confirmation email cannot be unsent at all. So the order of a saga's steps matters.`,
         design: drawing(`
-          service seat 0,0 Reserve the seat
-          service room 1,0 Reserve the room
+          service mail 0,0 Send the email
+          service seat 1,0 Reserve the seat
           service card 0,1.4 Charge the card
-          service mail 1,1.4 Send the email
-          note 0,0.6 Undone by cancelling it. Nobody notices.
-          note 1,0.6 Undone by releasing it. Nobody notices.
+          service room 1,1.4 Reserve the room
+          note 0,0.6 Cannot be undone.
+          note 1,0.6 Undone by cancelling it. Nobody notices.
           note 0,2 Undone by a refund, which the customer sees.
-          note 1,2 Cannot be undone.
+          note 1,2 Undone by releasing it. Nobody notices.
         `),
         question: {
           prompt: "In which order should the trip's steps run?",
