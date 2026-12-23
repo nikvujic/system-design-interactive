@@ -122,7 +122,7 @@ Quorums also decide what happens when replicas fail: a write needs W replicas up
         title: "What the rule does not promise",
         body: `R + W > N promises that a read reaches a replica holding the latest confirmed write. It does not settle everything. Two clients writing the same item at the same moment can leave replicas disagreeing about which value is newest, and many systems then keep the one with the later timestamp, silently dropping the other. A write that failed on some replicas may still be on others. And some systems, under failures, write to stand-in replicas outside the usual N, which weakens the overlap.
 
-So quorums make old reads unlikely and give a clear dial between consistency and availability, but systems that cannot lose an update still need more, such as transactions.`,
+So quorums make old reads unlikely and give a clear dial between consistency and [[availability]], but systems that cannot lose an update still need more, such as transactions.`,
       },
     ],
   },
@@ -496,7 +496,7 @@ The strictest level, **serializable**, makes transactions behave as if they ran 
               text: "Lock the row, read it, write it.",
               correct: false,
               explanation:
-                "It is correct, but every increment waits for the one before, so thousands a second queue up behind a single row lock.",
+                "It is correct, but every increment waits for the one before, so thousands a second queue up behind a single [[rowLock|row lock]].",
             },
             {
               text: "A version check, retrying when the row changed.",
@@ -885,7 +885,7 @@ It is an array of bits, all 0 at first, and a few hash functions. Adding an item
         title: "Three ways to keep copies",
         body: `Replication keeps copies of the same data on several machines. The designs differ in who may accept writes:
 
-**Single leader:** one primary takes all writes and passes them to [[readReplica|read replicas]], as in the earlier lessons. **Multi-leader:** several replicas accept writes, for example one per region, and pass changes to each other ([[multiLeaderReplication|multi-leader replication]]). **Leaderless:** clients write to several replicas directly and use [[quorum|quorums]], as in the quorum lesson.`,
+**Single leader:** one primary takes all writes and passes them to [[readReplica|read replicas]], as in the earlier lessons. **Multi-leader:** several replicas accept writes, for example one per [[region]], and pass changes to each other ([[multiLeaderReplication|multi-leader replication]]). **Leaderless:** clients write to several replicas directly and use [[quorum|quorums]], as in the quorum lesson.`,
       },
       {
         title: "Where's my comment?",
@@ -981,7 +981,7 @@ It is an array of bits, all 0 at first, and a few hash functions. Adding an item
               text: "Both leaders accept their rename, and the system has to resolve the conflict, often by keeping the later one and dropping the other.",
               correct: true,
               explanation:
-                "Neither leader knew about the other's write when it accepted its own. Systems resolve such conflicts by last-write-wins (losing one rename), by merging, or by keeping both and asking a user.",
+                "Neither leader knew about the other's write when it accepted its own. Systems resolve such conflicts by [[lastWriteWins|last-write-wins]] (losing one rename), by merging, or by keeping both and asking a user.",
             },
             {
               text: "The second rename is refused, just as with one leader.",
@@ -1020,7 +1020,7 @@ It is an array of bits, all 0 at first, and a few hash functions. Adding an item
               text: "All data written since the last backup is lost.",
               correct: false,
               explanation:
-                "Replicas have nearly everything. With asynchronous replication, the last writes the failed primary had not yet passed on can be lost, which is the price of not waiting for replicas on every write.",
+                "Replicas have nearly everything. With [[asyncReplication|asynchronous replication]], the last writes the failed primary had not yet passed on can be lost, which is the price of not waiting for replicas on every write.",
             },
           ],
         },
@@ -1155,7 +1155,7 @@ It is an array of bits, all 0 at first, and a few hash functions. Adding an item
               text: "Claiming a username, so that two people can never both get it.",
               correct: true,
               explanation:
-                'Two replicas that each say "free" would hand the same name to two people. Uniqueness needs one authority that every claim goes through, such as a single leader or a consensus-backed store.',
+                'Two replicas that each say "free" would hand the same name to two people. Uniqueness needs one authority that every claim goes through, such as a single leader or a store backed by [[consensus]].',
             },
             {
               text: "Showing how many likes a post has.",

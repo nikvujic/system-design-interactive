@@ -1006,11 +1006,12 @@ export type GlossaryId = keyof typeof GLOSSARY;
 export type RichTextPart =
   | { kind: "text"; text: string }
   | { kind: "strong"; text: string }
-  | { kind: "term"; text: string; id: string };
+  | { kind: "term"; text: string; id: string; strong?: true };
 
 /**
  * Splits content text into plain text, `**emphasis**` and `[[term]]` or `[[term|shown words]]`
- * references. Term ids are not checked here; the content tests check that every id exists.
+ * references. A term may stand inside emphasis. Term ids are not checked here; the content tests check that
+ * every id exists.
  */
 export function parseRichText(text: string): RichTextPart[] {
   const parts: RichTextPart[] = [];
@@ -1019,7 +1020,8 @@ export function parseRichText(text: string): RichTextPart[] {
   for (const match of text.matchAll(pattern)) {
     if (match.index > last) parts.push({ kind: "text", text: text.slice(last, match.index) });
     if (match[3] !== undefined) {
-      parts.push({ kind: "strong", text: match[3] });
+      for (const part of parseRichText(match[3]))
+        parts.push(part.kind === "term" ? { ...part, strong: true } : { kind: "strong", text: part.text });
     } else {
       const id = match[1]!;
       const entry = (GLOSSARY as Record<string, GlossaryEntry>)[id];

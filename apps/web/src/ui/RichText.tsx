@@ -37,6 +37,11 @@ function Marked({ text }: { text: string }) {
     ) : part.kind === "strong" ? (
       // biome-ignore lint/suspicious/noArrayIndexKey: parts of one fixed paragraph never reorder.
       <strong key={i}>{part.text}</strong>
+    ) : part.strong ? (
+      // biome-ignore lint/suspicious/noArrayIndexKey: parts of one fixed paragraph never reorder.
+      <strong key={i}>
+        <Term id={part.id} text={part.text} />
+      </strong>
     ) : (
       // biome-ignore lint/suspicious/noArrayIndexKey: parts of one fixed paragraph never reorder.
       <Term key={i} id={part.id} text={part.text} />

@@ -315,7 +315,7 @@ The usual answer is to count delivery attempts, and after a few, say five, move 
       },
       {
         title: "Retry the right failures",
-        body: `Failures come in two kinds. A **transient** failure, such as a timeout or a briefly unavailable database, may succeed on the next try, so it is worth retrying with backoff. A **permanent** failure, such as invalid input or a missing record, will fail the same way every time, so retrying only wastes work. Good workers tell them apart: retry the first kind a few times, and send the second kind to the dead-letter queue at once.`,
+        body: `Failures come in two kinds. A **transient** failure, such as a [[timeout]] or a briefly unavailable database, may succeed on the next try, so it is worth retrying with backoff. A **permanent** failure, such as invalid input or a missing record, will fail the same way every time, so retrying only wastes work. Good workers tell them apart: retry the first kind a few times, and send the second kind to the dead-letter queue at once.`,
         question: {
           prompt: "A job fails because the photo's file format is not supported. What should the worker do?",
           options: [

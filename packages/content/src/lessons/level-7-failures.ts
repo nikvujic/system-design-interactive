@@ -327,7 +327,7 @@ The budget turns reliability into a decision. While budget is left, the team shi
               { kind: "metric", metric: "errorRate", below: 0.01 },
             ],
           },
-          feedback: `No errors. api-1's requests stay open ten times longer, so it always has more in progress, and least connections sends it only what it can finish, about 150 a second; api-2 takes the rest. The counting that made a crashed server look free makes a slow one look busy. Real load balancers add outlier detection for this: taking out servers whose answers are slow or failing, not only the ones that stop answering.`,
+          feedback: `No errors. api-1's requests stay open ten times longer, so it always has more in progress, and least connections sends it only what it can finish, about 150 a second; api-2 takes the rest. The counting that made a crashed server look free makes a slow one look busy. Real load balancers add [[outlierDetection|outlier detection]] for this: taking out servers whose answers are slow or failing, not only the ones that stop answering.`,
           example: crashPair("least_connections", 1000),
         },
       },
@@ -909,7 +909,7 @@ On the diagram, a service is called 10 times a second and hangs for 10 seconds. 
       },
       {
         title: "Separate compartments",
-        body: `Ships are divided into watertight compartments, or bulkheads, so one leak does not sink the ship. Services do the same with their resources.`,
+        body: `Ships are divided into watertight compartments, or [[bulkhead|bulkheads]], so one leak does not sink the ship. Services do the same with their resources.`,
         question: {
           prompt: "Why give calls to each dependency their own limited pool of connections or threads?",
           options: [
@@ -1500,7 +1500,7 @@ Pick the asynchronous standby, then try both lags.`,
               text: "Two users can change the same record in different regions at once, and the regions must resolve the conflict.",
               correct: true,
               explanation:
-                "With writes in both places and asynchronous replication, conflicting changes are possible. Systems avoid them by giving each record a home region, or resolve them with rules such as last write wins or version vectors.",
+                "With writes in both places and asynchronous replication, conflicting changes are possible. Systems avoid them by giving each record a home region, or resolve them with rules such as last write wins or [[versionVector|version vectors]].",
             },
             {
               text: "It cannot use replication.",

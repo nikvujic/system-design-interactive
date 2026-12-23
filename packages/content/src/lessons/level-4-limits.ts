@@ -1,5 +1,13 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
-import { cachedDatabase, design, HIT_RATE_BY_CACHE_SIZE, limitedDatabase, queued, single } from "./designs";
+import {
+  cachedDatabase,
+  design,
+  functionApi,
+  HIT_RATE_BY_CACHE_SIZE,
+  limitedDatabase,
+  queued,
+  single,
+} from "./designs";
 
 /** Level 4: Limits and trade-offs. */
 export const LIMITS: Lesson[] = [
@@ -202,6 +210,220 @@ Going from 1,000 to 10,000 items adds over 25 points of hit rate; going from 10,
     ],
   },
   {
+    id: "lesson-84-http-caching",
+    title: "Caching in browsers and CDNs",
+    level: 4,
+    summary:
+      "The copies a website does not control: how long browsers and CDNs may keep a file, how they ask whether it changed, and how to publish a new version without anyone seeing the old one.",
+    concepts: ["http", "caching", "cdn", "ttl", "deployment"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Copies outside your servers",
+        body: `The fastest request is the one that is never sent. A browser keeps copies of what it has loaded, and so does a [[cdn|CDN]] on the way. Every answer can say how long, in its [[cacheControl|Cache-Control]] header: **max-age=600** lets both use a copy for ten minutes without asking.
+
+In the diagram, open the page twice. Then publish a version and open it again.`,
+        widget: "httpCaching",
+        question: {
+          prompt:
+            "The page was loaded a minute ago and may be kept for ten. A new version comes out. What does the visitor get when they open the page again?",
+          options: [
+            {
+              text: "The old version, from their own browser.",
+              correct: true,
+              explanation:
+                "The browser was told that its copy is good for ten minutes, so it does not ask, and nobody can tell it otherwise. It is the same trade as with any cache: fewer requests, and data that may be old for a while.",
+            },
+            {
+              text: "The new version, since the site has changed.",
+              correct: false,
+              explanation:
+                "The browser would have to ask to find that out, and it was told that it need not.",
+            },
+            {
+              text: "An error, because the versions do not match.",
+              correct: false,
+              explanation: "Nothing compares them. The browser shows its copy as if nothing had happened.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Has it changed?",
+        body: `A copy that is too old is not useless. The origin can send a label with each version, an [[etag|ETag]]. When the browser asks again it sends the label back, and if the version is still the same, the origin answers **304 Not Modified** with no contents.
+
+With **no-cache** a browser does this before every use. Despite the name, it does keep a copy. Try "Keep it, but ask before every use" in the diagram.`,
+        widget: "httpCaching",
+        question: {
+          prompt: "A 300 KB file has not changed, and the server is 100 ms away. What does a 304 save?",
+          options: [
+            {
+              text: "Sending the 300 KB, but not the 100 ms for asking.",
+              correct: true,
+              explanation:
+                "The question still travels there and back. That is worth a lot for large files and slow connections, and little for a small file: there the trip is most of the wait.",
+            },
+            {
+              text: "The whole request.",
+              correct: false,
+              explanation: "Only a copy that may be used without asking saves the request.",
+            },
+            {
+              text: "Nothing, since the server has to look at the file anyway.",
+              correct: false,
+              explanation:
+                "It has to know the version, which is often cheap, but 300 KB that need not travel is a real saving.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Kept for long, and never old",
+        body: `Asking every time is safe but costs a trip. Keeping is fast but can be old. Files that belong to a release, such as scripts, styles and images, can have both: put a fingerprint of the contents in the name, as in **app.3f9a1c.js**, and let everyone keep it for a year.
+
+A new version is then a new name, and no copy of it exists anywhere. Try the last choice in the diagram.`,
+        widget: "httpCaching",
+        question: {
+          prompt: "The HTML page is what names the script. How should the page itself be cached?",
+          options: [
+            {
+              text: "Kept, but checked before every use (no-cache).",
+              correct: true,
+              explanation:
+                "The page is small and must be current, because it leads to everything else. One short question per visit, and all the large files come from the visitor's own disk.",
+            },
+            {
+              text: "For a year too, so that the whole site is fast.",
+              correct: false,
+              explanation:
+                "Then visitors keep a page that names the old script, for up to a year, and a release never reaches them. The page has a fixed address, so its name cannot change.",
+            },
+            {
+              text: "Not at all, on any page.",
+              correct: false,
+              explanation:
+                "That works, but sends the whole page every time, even when a 304 with no contents would do.",
+            },
+          ],
+        },
+      },
+      {
+        title: "The copy you can clear",
+        body: `You cannot reach into a visitor's browser, but a CDN lets you remove a copy, called a **purge**. So the two can get different rules: **s-maxage** is for shared caches such as a CDN, and with it **max-age** only counts for browsers. A **max-age** of 0 makes a browser ask before every use, while **no-cache** would make the CDN ask every time too.
+
+In the diagram, choose "Only the CDN keeps it", publish a version, and clear the CDN.`,
+        widget: "httpCaching",
+        question: {
+          prompt: "A news article is read by thousands a minute and corrected now and then. Which rule fits?",
+          options: [
+            {
+              text: "The CDN keeps it for long, browsers ask the CDN each time, and a correction purges it.",
+              correct: true,
+              explanation:
+                "Readers ask an edge nearby, which costs little, and the origin sees almost none of them. When the article is corrected, one purge makes the new text visible to everyone.",
+            },
+            {
+              text: "Browsers keep it for a day, and a correction purges the CDN.",
+              correct: false,
+              explanation:
+                "The purge does not reach browsers. Whoever has read the article keeps the uncorrected text for the rest of the day.",
+            },
+            {
+              text: "Nobody keeps it, since it can change at any time.",
+              correct: false,
+              explanation:
+                "Then every reader goes all the way to the origin, for a text that is the same for all and changes a few times a day.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Pages that belong to one person",
+        body: `A CDN gives everyone who asks for an address the same copy. That is the point of it, and also its danger: a page such as **/account** has one address and different contents for each person.`,
+        question: {
+          prompt:
+            "By mistake, /account is sent with max-age=600 for everyone, and the CDN keeps it. What happens?",
+          options: [
+            {
+              text: "Someone else opens /account within ten minutes and sees the first person's page.",
+              correct: true,
+              explanation:
+                "The CDN looks at the address, not at who asks. Mark such answers private, so that only the person's own browser may keep them, or no-store, so that nobody does, which suits bank statements and the like. Many CDNs keep nothing with a login cookie, but that is a setting to check, not a law.",
+            },
+            {
+              text: "The page is slow, since it is different for each person.",
+              correct: false,
+              explanation:
+                "It is fast, and that is the trouble: the copy is handed out without asking whose it is.",
+            },
+            {
+              text: "Nothing, because the connection is encrypted.",
+              correct: false,
+              explanation:
+                "Encryption protects the page on its way. The CDN is one end of that connection and sees everything it passes on.",
+            },
+          ],
+        },
+      },
+      {
+        title: "What counts as the same",
+        body: `A cache finds copies by a **key**, normally the full address with everything after the question mark. Sometimes the answer depends on more, such as the reader's language, and a **Vary** header adds that to the key. And sometimes the address holds things that change nothing, such as **?from=newsletter**.`,
+        question: {
+          prompt:
+            "A shop's campaign adds a different tracking code to every link: /sale?ref=8841, /sale?ref=8842, and so on. What happens at the CDN?",
+          options: [
+            {
+              text: "Every visitor misses, because each address is a new key, and the origin gets the whole campaign.",
+              correct: true,
+              explanation:
+                "The page is the same, but the cache cannot know that. Tell the CDN to leave such codes out of the key. The opposite mistake is worse: leaving out something that does matter, such as the language, shows people the wrong page.",
+            },
+            {
+              text: "Nothing changes, since the page is the same.",
+              correct: false,
+              explanation: "The cache compares addresses, not pages. Two different addresses are two copies.",
+            },
+            {
+              text: "The CDN refuses addresses with a question mark.",
+              correct: false,
+              explanation:
+                "Some do not keep them unless told to, but they pass them on. Either way the origin does the work.",
+            },
+          ],
+        },
+      },
+      {
+        title: "When the copy runs out",
+        body: `Two more directions help at the moment a popular copy gets too old. **stale-while-revalidate=60** lets a cache hand out the old copy for up to 60 seconds more while it fetches a new one behind the scenes. **stale-if-error** lets it do so when the origin is failing.`,
+        question: {
+          prompt:
+            "The front page is kept for a minute, and 2,000 people a second ask for it. The origin needs 500 ms to build it. What does stale-while-revalidate change?",
+          options: [
+            {
+              text: "Nobody waits for the new page: all get the old copy for the half second it takes to build.",
+              correct: true,
+              explanation:
+                "Without it, everyone who comes in that half second waits, or all of them go to the origin at once: a [[cacheStampede|cache stampede]]. The price is a page that is a moment older than promised, which a front page can bear and an account balance cannot.",
+            },
+            {
+              text: "The origin builds the page less often.",
+              correct: false,
+              explanation:
+                "It is still fetched about once a minute. What changes is that nobody has to wait for it.",
+            },
+            {
+              text: "Visitors never see an old page.",
+              correct: false,
+              explanation:
+                "It is the other way round: it allows a slightly old page on purpose, for a limited time.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
     id: "lesson-08-queues",
     title: "Queues: waiting or failing",
     level: 4,
@@ -232,7 +454,7 @@ Going from 1,000 to 10,000 items adds over 25 points of hit rate; going from 10,
               { kind: "runFor", seconds: 8 },
             ],
           },
-          feedback: `Just as many requests fail, and the rest now take about 600 ms. Requests still arrive faster than the server finishes them, so any queue fills up; a bigger one only makes everyone wait longer before the same failures. Real users would give up and retry, adding even more load.`,
+          feedback: `Just as many requests fail, and the rest now take about 600 ms. Requests still arrive faster than the server finishes them, so any queue fills up; a bigger one only makes everyone wait longer before the same failures. Real users would give up and [[retry]], adding even more load.`,
           example: queued(2500, 1000),
         },
       },
@@ -323,6 +545,135 @@ The cap has to fit the traffic, though. Too low, and the database turns work awa
           },
           feedback: `The errors are gone, and the database is no busier than before: it simply stopped refusing work it could do. When something fails, check every limit along the way, not only how busy it is. The [[bottleneck]] is whatever runs out first.`,
           example: limitedDatabase(20),
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-73-serverless",
+    title: "Serverless functions",
+    level: 4,
+    summary:
+      "How a serverless function runs one instance per request and bills by use, what a cold start costs at a sudden rise, what instances kept always warm buy, and where its limit and its price stop it.",
+    concepts: ["serverless", "cold-starts", "cost"],
+    unlockedComponents: [],
+    startingDesign: functionApi(20),
+    steps: [
+      {
+        title: "Paid per request",
+        body: `A [[serverless|serverless function]] is code the provider runs for you. There are no servers to size: each request gets an instance of its own, and the bill counts requests and the seconds instances run, not machines. Here a quiet internal tool sends 20 requests a second to a function whose work takes about 20 ms.`,
+        task: {
+          instruction: "Press play and let it run for ten seconds. Look at the cost.",
+          done: { kind: "runFor", seconds: 10 },
+          feedback: `About $35 a month. Two of the smallest servers, enough to survive one failing, would cost $240 and sit almost idle all day. For light or uneven traffic, paying by use is hard to beat.`,
+        },
+      },
+      {
+        title: "Busy all day",
+        body: `The same function at 2,000 requests a second costs about $3,500 a month: $0.20 for every million requests, plus every second an instance runs.`,
+        question: {
+          prompt: "What would servers cost for the same steady 2,000 requests a second?",
+          options: [
+            {
+              text: "Less: about 17 servers of 4 cores, some $2,000 a month, run the same work at a comfortable load.",
+              correct: true,
+              explanation:
+                "2,000 requests a second at about 24 ms each keep about 48 cores busy. At 70% busy that is 17 servers of 4 cores at $120. At high, steady traffic, paying per request costs more than machines kept busy.",
+            },
+            {
+              text: "More: servers always cost more than functions.",
+              correct: false,
+              explanation:
+                "Only when they sit idle. A function's price per second of work is higher than a busy server's.",
+            },
+            {
+              text: "The same, since the work is the same.",
+              correct: false,
+              explanation:
+                "The work is the same, but it is priced differently: per machine-month or per request and second.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A sudden rise",
+        body: `An instance that finishes stays warm for a while and takes the next request at once. A request that finds no idle warm instance starts a new one first: a [[coldStart|cold start]], here 500 ms. This function gets 50 requests a second.`,
+        design: functionApi(50),
+        task: {
+          instruction: "Press play. After a few seconds, drag the traffic up to 1,000 requests a second.",
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "clients", field: "requestsPerSecond", atLeast: 900 },
+              { kind: "nodeMetric", type: "function", metric: "instancesWarm", above: 60 },
+            ],
+          },
+          feedback: `For a moment the p99 jumps past half a second: every request that arrived before enough instances were warm waited for one to start, about 60 of them each second. A second or two later the new instances are warm and the p99 is back under 100 ms, and the card shows far more instances idle and warm than the traffic needs, each started by one waiting request. Servers that scale are slower to react, but a function's users pay the start-up one request at a time.`,
+          example: functionApi(1000),
+        },
+      },
+      {
+        title: "Kept warm",
+        body: `[[provisionedConcurrency|Always-warm instances]] are kept running whether used or not, so a rise starts on them.`,
+        design: functionApi(50),
+        task: {
+          instruction:
+            'Select the function and set "Always warm" to 40. Press play, then drag the traffic up to 1,000 requests a second.',
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "function", field: "alwaysWarm", atLeast: 40 },
+              { kind: "setting", type: "clients", field: "requestsPerSecond", atLeast: 900 },
+              { kind: "runFor", seconds: 3 },
+              { kind: "metric", metric: "latencyP99Ms", below: 150 },
+            ],
+          },
+          feedback: `No spike: about 24 instances are busy on average at 1,000 requests a second, and 40 warm ones cover the rise. They cost about $11 each a month, $440 in all, at night too. Always-warm instances are a way to pay for being ready, like the spare servers of a group with a low target.`,
+          example: functionApi(1000, { alwaysWarm: 40 }),
+        },
+      },
+      {
+        title: "The limit",
+        body: `Every function has a limit on instances at once, and so does every account. A request that finds them all busy is refused at once: it is [[throttling|throttled]], not queued. Here the limit is 10.`,
+        design: functionApi(1000, { maxConcurrency: 10 }),
+        task: {
+          instruction:
+            'Press play. Then select the function and raise "Most at once" until nothing is throttled.',
+          done: {
+            kind: "all",
+            conditions: [
+              { kind: "setting", type: "function", field: "maxConcurrency", atLeast: 40 },
+              { kind: "runFor", seconds: 3 },
+              { kind: "metric", metric: "errorRate", below: 0.01 },
+            ],
+          },
+          feedback: `With 10, six requests in ten were refused. 1,000 requests a second at about 24 ms each keep 24 instances busy on average ([[littlesLaw|Little's law]]), and moments busier than that need more, so 40 is enough. On a real account the limit is shared by every function, so one busy function can throttle another.`,
+          example: functionApi(1000, { maxConcurrency: 40 }),
+        },
+      },
+      {
+        title: "Many instances, many connections",
+        body: `A function that reads from a database usually opens its own connection in each instance.`,
+        question: {
+          prompt: "Why do functions often overwhelm a database that a few servers used without trouble?",
+          options: [
+            {
+              text: "At a rise, hundreds of new instances each open a connection, far more than a few servers sharing small connection pools ever did.",
+              correct: true,
+              explanation:
+                "A database accepts only so many connections, and setting each one up costs it work too. Common fixes are a connection proxy shared by the instances, or a concurrency limit low enough for the database.",
+            },
+            {
+              text: "Functions send larger queries than servers.",
+              correct: false,
+              explanation: "The queries are the same; the number of connections is what changes.",
+            },
+            {
+              text: "Functions cannot use databases.",
+              correct: false,
+              explanation: "They can, and often do. The connections are what need care.",
+            },
+          ],
         },
       },
     ],

@@ -20,6 +20,15 @@ describe("parseRichText", () => {
     ]);
   });
 
+  it("finds a term inside emphasis", () => {
+    expect(parseRichText("**A [[cache|copy]]** helps.")).toEqual([
+      { kind: "strong", text: "A " },
+      { kind: "term", id: "cache", text: "copy", strong: true },
+      { kind: "text", text: " helps." },
+    ]);
+    expect(termsIn("**[[cache]]**")).toEqual(["cache"]);
+  });
+
   it("leaves text without marks as it is", () => {
     expect(parseRichText("Plain words.")).toEqual([{ kind: "text", text: "Plain words." }]);
     expect(parseRichText("")).toEqual([]);

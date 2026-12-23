@@ -1585,7 +1585,7 @@ Right now a campaign is going out at 1,500 emails a second, while password-reset
               text: "Use a queue that delivers exactly once.",
               correct: false,
               explanation:
-                "Between a queue and an outside provider, exactly-once delivery cannot be guaranteed; the sender can always crash between sending and recording it. Deduplication makes repeats harmless instead.",
+                "Between a queue and an outside provider, exactly-once delivery cannot be guaranteed; the sender can always crash between sending and recording it. [[deduplication|Deduplication]] makes repeats harmless instead.",
             },
             {
               text: "Never retry failed sends.",
@@ -1965,7 +1965,7 @@ The diagram counts twelve clicks; the letters are the clicks, in the minute they
               text: "More clicks are counted in the wrong minute.",
               correct: false,
               explanation:
-                "By event time, every click counted is in the minute it happened; waiting only decides whether late ones are counted at all.",
+                "By [[eventTime|event time]], every click counted is in the minute it happened; waiting only decides whether late ones are counted at all.",
             },
             {
               text: "Nothing: the counts are the same either way.",
