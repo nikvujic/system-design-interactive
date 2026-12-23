@@ -20,7 +20,8 @@ const EMPTY_DESIGN: Design = {
 /**
  * The app's top bar: the switch between the sandbox, the lessons and the problems, where you are, undo
  * and redo, and the design's file actions. In the sandbox those are a new design, an example and
- * importing a file; in a problem, going back to its starting design. Exporting works everywhere. The design is also
+ * importing a file; in a problem, going back to its starting design. Exporting works in all of them. While a lesson or
+ * problem is being chosen there is no design to act on, so none of these show. The design is also
  * saved in the browser automatically; files are for keeping or sharing designs, and can be run with
  * `pnpm sim run`. Loading replaces the design as one edit, so it can be undone.
  */
@@ -86,7 +87,7 @@ export function TopBar({
         ) : (
           <b>Sandbox</b>
         )}
-        <span className="faint crumb-saved">· saved on this device</span>
+        {!choosing && <span className="faint crumb-saved">· saved on this device</span>}
       </span>
       <span className="spacer" />
       <button
@@ -100,105 +101,109 @@ export function TopBar({
         <span className="btn-text">Glossary</span>
       </button>
       {glossaryOpen && <GlossarySheet onClose={() => setGlossaryOpen(false)} />}
-      <button
-        type="button"
-        className="icon-btn"
-        onClick={undo}
-        disabled={!canUndo}
-        aria-label="Undo"
-        title="Undo (Ctrl+Z)"
-      >
-        <Icon name="undo" />
-      </button>
-      <button
-        type="button"
-        className="icon-btn"
-        onClick={redo}
-        disabled={!canRedo}
-        aria-label="Redo"
-        title="Redo (Ctrl+Shift+Z)"
-      >
-        <Icon name="redo" />
-      </button>
-      <span className="divider-v" />
-      {lesson ? null : problem ? (
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={() => load(problem.startingDesign)}
-          title={
-            problem.phaseIndex > 0
-              ? "Go back to the design this phase started from (can be undone)"
-              : "Go back to the problem's starting design (can be undone)"
-          }
-          aria-label="Starting design"
-        >
-          <Icon name="reset" small />
-          <span className="btn-text">Starting design</span>
-        </button>
-      ) : (
+      {!choosing && (
         <>
           <button
             type="button"
-            className="btn btn-ghost"
-            onClick={() => load(EMPTY_DESIGN)}
-            title="Start an empty design"
-            aria-label="New"
+            className="icon-btn"
+            onClick={undo}
+            disabled={!canUndo}
+            aria-label="Undo"
+            title="Undo (Ctrl+Z)"
           >
-            <Icon name="file" small />
-            <span className="btn-text">New</span>
+            <Icon name="undo" />
           </button>
-          <select
-            className="select"
-            aria-label="Load example"
-            value=""
-            onChange={(event) => {
-              const example = EXAMPLES.find((e) => e.file === event.target.value);
-              if (example) load(example.design);
-            }}
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={redo}
+            disabled={!canRedo}
+            aria-label="Redo"
+            title="Redo (Ctrl+Shift+Z)"
           >
-            <option value="" disabled>
-              Load example…
-            </option>
-            {EXAMPLES.map((example) => (
-              <option key={example.file} value={example.file}>
-                {example.title}
-              </option>
-            ))}
-          </select>
+            <Icon name="redo" />
+          </button>
+          <span className="divider-v" />
+          {lesson ? null : problem ? (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => load(problem.startingDesign)}
+              title={
+                problem.phaseIndex > 0
+                  ? "Go back to the design this phase started from (can be undone)"
+                  : "Go back to the problem's starting design (can be undone)"
+              }
+              aria-label="Starting design"
+            >
+              <Icon name="reset" small />
+              <span className="btn-text">Starting design</span>
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => load(EMPTY_DESIGN)}
+                title="Start an empty design"
+                aria-label="New"
+              >
+                <Icon name="file" small />
+                <span className="btn-text">New</span>
+              </button>
+              <select
+                className="select"
+                aria-label="Load example"
+                value=""
+                onChange={(event) => {
+                  const example = EXAMPLES.find((e) => e.file === event.target.value);
+                  if (example) load(example.design);
+                }}
+              >
+                <option value="" disabled>
+                  Load example…
+                </option>
+                {EXAMPLES.map((example) => (
+                  <option key={example.file} value={example.file}>
+                    {example.title}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => input.current?.click()}
+                title="Open a design file"
+                aria-label="Import"
+              >
+                <Icon name="upload" small />
+                <span className="btn-text">Import</span>
+              </button>
+            </>
+          )}
           <button
             type="button"
             className="btn"
-            onClick={() => input.current?.click()}
-            title="Open a design file"
-            aria-label="Import"
+            onClick={() => downloadDesign(design)}
+            title="Save the design as a JSON file"
+            aria-label="Export"
           >
-            <Icon name="upload" small />
-            <span className="btn-text">Import</span>
+            <Icon name="download" small />
+            <span className="btn-text">Export</span>
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={onShare}
+            disabled={!onShare}
+            title={onShare ? "Get a link to this design or run" : "A design can be shared once it can run"}
+            aria-label="Share"
+          >
+            <Icon name="external" small />
+            <span className="btn-text">Share</span>
           </button>
         </>
       )}
-      <button
-        type="button"
-        className="btn"
-        onClick={() => downloadDesign(design)}
-        title="Save the design as a JSON file"
-        aria-label="Export"
-      >
-        <Icon name="download" small />
-        <span className="btn-text">Export</span>
-      </button>
-      <button
-        type="button"
-        className="btn"
-        onClick={onShare}
-        disabled={!onShare}
-        title={onShare ? "Get a link to this design or run" : "A design can be shared once it can run"}
-        aria-label="Share"
-      >
-        <Icon name="external" small />
-        <span className="btn-text">Share</span>
-      </button>
       {children}
       <input
         ref={input}

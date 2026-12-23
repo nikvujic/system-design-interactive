@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useWorkspaceStore } from "../problems/workspace-store";
 import { useDesignStore } from "./design-store";
 
 type KeyPress = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">;
@@ -28,7 +29,8 @@ export function useHistoryShortcuts(): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const action = historyShortcut(event);
-      if (!action || isTyping(event.target)) return;
+      // While a list is open, the design behind it stays as it is.
+      if (!action || isTyping(event.target) || useWorkspaceStore.getState().choosing) return;
       event.preventDefault();
       useDesignStore.getState()[action]();
     };

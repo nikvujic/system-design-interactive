@@ -10,10 +10,6 @@ import type { Column, MetricsHistory } from "./metrics-history";
 const SPARK_SAMPLES = 30;
 
 /**
- * The SVG path of a small line chart for the latest values of a column, scaled to fit a 72 × 22 box
- * with 0 at the bottom. Gaps (no value) break the line. Returns an empty string with fewer than two values.
- */
-/**
  * What the design costs per month right now: server groups count the servers they pay for at this
  * moment, starting ones included, and before a run their fewest; workers on a schedule count the cores they
  * paid for over their latest whole period. Check solution counts them on average.
@@ -40,6 +36,10 @@ function maxConcurrencyOf(design: Design, id: string): number {
   return node?.type === "function" ? node.maxConcurrency : 0;
 }
 
+/**
+ * The SVG path of a small line chart for the latest values of a column, scaled to fit a 72 × 22 box
+ * with 0 at the bottom. Gaps (no value) break the line. Returns an empty string with fewer than two values.
+ */
 export function sparkPath(column: Column): string {
   const values = column.slice(-SPARK_SAMPLES);
   if (values.filter((v) => v !== null).length < 2) return "";
@@ -119,7 +119,7 @@ function Tile({
  */
 export function MetricTiles({
   design,
-  metrics,
+  metrics: latest,
   history,
   targets = [],
 }: {
@@ -129,6 +129,8 @@ export function MetricTiles({
   /** In a problem: its targets, shown on the matching tiles with whether the run meets them now. */
   targets?: readonly Target[];
 }) {
+  // A run that has not moved yet has measured nothing; its zeros would read as results.
+  const metrics = latest && latest.windowSeconds > 0 ? latest : undefined;
   /** The tile view of a problem's target for a metric, if the problem has one. */
   const targetFor = (metric: TargetMetric, value: number | undefined) => {
     const target = targets.find((t) => t.metric === metric);
@@ -138,10 +140,9 @@ export function MetricTiles({
   };
   const columns = history.current();
   const sent = metrics?.nodes.reduce((sum, node) => sum + (node.requestsPerSecond ?? 0), 0) ?? 0;
-  const rejectedPerSecond =
-    metrics && metrics.windowSeconds > 0 ? metrics.requests.rejected / metrics.windowSeconds : 0;
+  const rejectedPerSecond = metrics ? metrics.requests.rejected / metrics.windowSeconds : 0;
   const latency = metrics?.latency;
-  const cost = liveCost(design, metrics);
+  const cost = liveCost(design, latest);
   // Right now rather than the longest so far: whether the workers are keeping up is what playing shows.
   const jobAges = metrics?.nodes.flatMap((node) =>
     node.oldestJobAgeMs === undefined ? [] : [node.oldestJobAgeMs],

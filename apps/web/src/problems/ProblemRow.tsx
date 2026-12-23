@@ -1,5 +1,6 @@
 import { PROBLEMS } from "@sdi/content";
 import type { Problem } from "@sdi/schema";
+import { conceptList } from "../learn/concept-name";
 import { Icon } from "../ui/Icon";
 import { useWorkspaceStore } from "./workspace-store";
 
@@ -30,7 +31,7 @@ export function ProblemRow({ problem }: { problem: Problem }) {
           Difficulty {problem.difficulty} of 10 ·{" "}
           {problem.phases.length > 0 &&
             `${problem.phases.length + 1} phases${phase > 0 ? `, on phase ${phase + 1}` : ""} · `}
-          {problem.concepts.map((c) => c.replaceAll("-", " ")).join(" · ")}
+          {conceptList(problem.concepts)}
         </span>
       </span>
     </button>

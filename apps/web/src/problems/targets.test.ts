@@ -18,8 +18,9 @@ describe("formatTargetValue", () => {
 
 describe("checkDescription", () => {
   it("names every scenario the check runs and the number of seeds", () => {
-    expect(checkDescription(PROBLEMS[0]!)).toBe(
-      "Check solution runs today's traffic and 10% more traffic, each with 3 different random seeds. A design passes only if every run meets every target.",
-    );
+    expect(checkDescription(PROBLEMS[0]!)).toEqual({
+      scenarios: ["Today's traffic", "10% more traffic"],
+      rule: "Each runs with 3 different random seeds. A design passes only if every run meets every target.",
+    });
   });
 });

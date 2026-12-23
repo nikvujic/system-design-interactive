@@ -44,7 +44,8 @@ tile for the share of jobs whose work failed in the latest window, such as write
 
 **Sandbox:**
 
-- **Top bar:** undo and redo, New, an example list, Import, Export and Share.
+- **Top bar:** undo and redo, New, an example list, Import, Export and Share. They are hidden while a list of lessons or
+  problems is open, since the design behind it cannot be seen.
 - **Left panel:** the component palette, grouped by role (traffic, edge, compute, data), with each
   component's monthly price at its starting size. A component is dragged onto the canvas and placed where
   it is dropped; clicking one adds it to the right of the design.

@@ -42,10 +42,13 @@ export function formatLimit(target: Target): string {
   return `< ${formatTargetValue(target.metric, target.max)}`;
 }
 
-/** In plain words, what Check solution runs for a problem. */
-export function checkDescription(problem: Problem): string {
-  const names = [problem.visibleScenario, ...problem.hiddenScenarios].map((s) => s.name.toLowerCase());
-  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+/** What Check solution runs for a problem: the traffic it plays, by name, and the rule for passing, in plain words. */
+export function checkDescription(problem: Problem): { scenarios: string[]; rule: string } {
+  const scenarios = [problem.visibleScenario, ...problem.hiddenScenarios].map((scenario) => scenario.name);
   const seeds = problem.seeds.length;
-  return `Check solution runs ${list}, each with ${seeds} different random ${seeds === 1 ? "seed" : "seeds"}. A design passes only if every run meets every target.`;
+  const times = `${seeds} different random ${seeds === 1 ? "seed" : "seeds"}`;
+  return {
+    scenarios,
+    rule: `${scenarios.length === 1 ? "It runs" : "Each runs"} with ${times}. A design passes only if every run meets every target.`,
+  };
 }

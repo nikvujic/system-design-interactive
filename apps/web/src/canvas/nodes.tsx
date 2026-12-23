@@ -712,9 +712,7 @@ function WorkerNode({ data, id }: Props) {
     >
       <Bar value={m?.utilization ?? 0} label={percentOrDash(m?.utilization)} className="load" />
       <Figures
-        left={
-          m?.completedPerSecond === undefined ? "– jobs done" : `${perSecond(m.completedPerSecond)} jobs done`
-        }
+        left={m?.completedPerSecond === undefined ? "– done" : `${perSecond(m.completedPerSecond)} done`}
         right={(m?.failedPerSecond ?? 0) > 0 ? `${perSecond(m?.failedPerSecond)} failed` : undefined}
         rightBad
       />

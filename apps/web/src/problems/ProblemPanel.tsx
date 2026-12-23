@@ -3,6 +3,7 @@ import { type PhasedProblem, phaseTitle } from "@sdi/schema";
 import { useState } from "react";
 import type { NodeKind } from "../design/design-store";
 import { ComponentList, PriceNote } from "../design/Palette";
+import { conceptName } from "../learn/concept-name";
 import { ListGroup } from "../learn/ListGroup";
 import { searchLessons, searchProblems } from "../learn/lesson-search";
 import { nextProblem } from "../learn/next-problem";
@@ -196,6 +197,7 @@ function Brief({
   onGuide: () => void;
 }) {
   const number = PROBLEMS.findIndex((p) => p.id === problem.id) + 1;
+  const check = checkDescription(problem);
   return (
     <>
       <div className="section">
@@ -234,7 +236,12 @@ function Brief({
       </div>
       <div className="section">
         <span className="caption">What the check runs</span>
-        <p className="hint">{checkDescription(problem)}</p>
+        <ul className="hint" style={{ paddingLeft: 16 }}>
+          {check.scenarios.map((name) => (
+            <li key={name}>{name}</li>
+          ))}
+        </ul>
+        <p className="hint">{check.rule}</p>
       </div>
       <div className="section" style={{ borderBottom: 0 }}>
         {problem.guide.length > 0 && <GuideButton problemId={problem.id} onOpen={onGuide} />}
@@ -253,7 +260,7 @@ function Brief({
           </button>
         )}
         <p className="hint" style={{ marginTop: 8 }}>
-          Concepts: {problem.concepts.map((c) => c.replaceAll("-", " ")).join(", ")}
+          Concepts: {problem.concepts.map(conceptName).join(", ")}
         </p>
         <HelpfulLessons ids={problem.lessons} />
       </div>

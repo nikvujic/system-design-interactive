@@ -3,6 +3,7 @@ import type { Design, Lesson, Widget } from "@sdi/schema";
 import { useState } from "react";
 import type { NodeKind } from "../design/design-store";
 import { ComponentList, PriceNote } from "../design/Palette";
+import { conceptList } from "../learn/concept-name";
 import { ListGroup } from "../learn/ListGroup";
 import { searchLessons, searchProblems } from "../learn/lesson-search";
 import { nextLesson } from "../learn/next-lesson";
@@ -14,8 +15,6 @@ import { StepWidget } from "../widgets/Widget";
 import { FigureChart } from "./FigureChart";
 import { QuestionCard } from "./QuestionCard";
 import type { CurrentStep } from "./use-lesson-step";
-
-const conceptList = (lesson: Lesson) => lesson.concepts.map((c) => c.replaceAll("-", " ")).join(" · ");
 
 /** The levels that have lessons, in order. */
 const LEVELS = [...new Set(LESSONS.map((lesson) => lesson.level))];
@@ -131,7 +130,7 @@ function LessonRow({ lesson, foundInStep }: { lesson: Lesson; foundInStep?: stri
           {!done && started && started.step > 0
             ? `Step ${started.step + 1} of ${lesson.steps.length} · `
             : ""}
-          {foundInStep ? `Mentioned in the step “${foundInStep}”` : conceptList(lesson)}
+          {foundInStep ? `Mentioned in the step “${foundInStep}”` : conceptList(lesson.concepts)}
         </span>
       </button>
     </li>

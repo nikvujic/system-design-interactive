@@ -34,6 +34,18 @@ const withQueue = (oldestJobAgeMs: number): LiveMetrics => ({
 const tiles = (metrics: LiveMetrics | undefined, targets: Target[] = [{ metric: "jobWaitMs", max: 2000 }]) =>
   render(<MetricTiles design={design} metrics={metrics} history={new MetricsHistory()} targets={targets} />);
 
+describe("MetricTiles before a run", () => {
+  it("shows no numbers until simulated time has passed", () => {
+    const start = { ...withQueue(0), timeSeconds: 0, windowSeconds: 0, throughputPerSecond: 0, nodes: [] };
+    tiles({ ...start, requests: { completed: 0, rejected: 0 } }, [{ metric: "lostWrites", max: 1 }]);
+    for (const name of ["Latency p99", "Error rate", "Throughput"])
+      expect(screen.getByText(name).closest(".tile")?.textContent).toContain("no requests yet");
+    const lost = screen.getByText("Writes lost").closest(".tile");
+    expect(lost?.textContent).toContain("–");
+    expect(lost?.className).not.toContain("met");
+  });
+});
+
 describe("MetricTiles with a job wait target", () => {
   it("shows how long the oldest job has waited, against the target", () => {
     tiles(withQueue(3500));
