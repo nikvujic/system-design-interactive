@@ -29,6 +29,12 @@ describe("an account kept as its events", () => {
     expect(account.events).toHaveLength(2);
   });
 
+  it("forgets a refused withdrawal once something else is done", () => {
+    const refused = play(put(100), take(80), take(80));
+    expect(updateView(refused).refused).toBe(false);
+    expect(emptyView(refused).refused).toBe(false);
+  });
+
   it("updates the view with the events it has not seen", () => {
     const account = play(put(100), take(30), updateView, take(20), updateView);
     expect(account.view).toEqual({ balance: 50, withdrawn: 50, seen: 3 });

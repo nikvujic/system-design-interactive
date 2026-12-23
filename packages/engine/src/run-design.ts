@@ -76,6 +76,8 @@ export interface NodeResult {
   busyInstances?: number;
   /** Databases whose writes lock rows only: writes waiting for a locked row, on average over the run. */
   waitingForRow?: number;
+  /** The same for the one row that the most waited for. */
+  longestRowLine?: number;
   /** Server groups only: servers paid for on average over the run (starting ones included), and the most at once. */
   servers?: { average: number; most: number };
   /**
@@ -397,6 +399,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
                 (sum, shard) => sum + shard.stats.averageWaitingForRow,
                 0,
               ),
+              longestRowLine: Math.max(...sharding.shards.map((shard) => shard.stats.longestRowLine)),
             }),
           shards,
         };
@@ -499,7 +502,10 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
         ...(node.type === "server" && { lost: stats.lost }),
         ...(node.type === "database" && {
           lost: stats.lost + (replicas?.lost ?? 0),
-          ...(node.rowLockMs > 0 && { waitingForRow: stats.averageWaitingForRow }),
+          ...(node.rowLockMs > 0 && {
+            waitingForRow: stats.averageWaitingForRow,
+            longestRowLine: stats.longestRowLine,
+          }),
         }),
         ...(node.type === "function" && functionBilling(node.id, stats)),
         ...(windows.has(node.id) && windowResults([windows.get(node.id)!])),

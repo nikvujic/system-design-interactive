@@ -30,6 +30,7 @@ export interface LessonMetrics {
     instancesWarm?: number;
     down?: boolean;
     slowerBy?: number;
+    troubledForSeconds?: number;
   }[];
 }
 
@@ -41,15 +42,24 @@ function within(value: number | undefined, bounds: { above?: number; below?: num
   return true;
 }
 
+/** The seconds of the run that live metrics cover. */
+const METRICS_WINDOW_SECONDS = 5;
+
+/** Whether a condition asks for something to stay low, such as errors. */
+const staysLow = (condition: Condition) =>
+  (condition.kind === "metric" || condition.kind === "nodeMetric") && condition.below !== undefined;
+
 /**
  * Whether a lesson task's condition holds for the design being edited and, for conditions about the
  * run, the latest metrics (`undefined` while nothing has run). Conditions about the run never hold
- * without metrics.
+ * without metrics. Something that has to stay low in an outage is judged only once the metrics cover nothing but
+ * the outage: at its first moment they still show how things were before.
  */
 export function conditionMet(
   condition: Condition,
   design: Design,
   metrics: LessonMetrics | undefined,
+  outageSeconds = 0,
 ): boolean {
   switch (condition.kind) {
     case "node": {
@@ -113,12 +123,20 @@ export function conditionMet(
       return (
         metrics?.nodes.some(
           (node) =>
+            (node.troubledForSeconds ?? 0) >= outageSeconds &&
             (condition.slow ? (node.slowerBy ?? 1) > 1 : node.down === true) &&
             (condition.type === undefined || node.type === condition.type) &&
             (condition.node === undefined || node.id === condition.node),
         ) ?? false
       );
     case "all":
-      return condition.conditions.every((inner) => conditionMet(inner, design, metrics));
+      return condition.conditions.every((inner) =>
+        conditionMet(
+          inner,
+          design,
+          metrics,
+          condition.conditions.some(staysLow) ? METRICS_WINDOW_SECONDS : outageSeconds,
+        ),
+      );
   }
 }

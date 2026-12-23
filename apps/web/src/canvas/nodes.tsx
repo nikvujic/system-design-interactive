@@ -397,9 +397,10 @@ function DatabaseNode({ data, id }: Props) {
   if (node.type !== "database") return null;
   const replicas = node.readReplicas;
   const sharded = node.shards > 1;
-  // Connections are counted per shard, and a full shard is also a busy one, so the busiest shard's
-  // load decides a sharded database's state.
-  const connections = sharded ? 0 : (m?.inService ?? 0) + (m?.queueLength ?? 0);
+  // Connections are counted per shard. One can be full while hardly busy, when its writes wait for a locked row.
+  const connections = sharded
+    ? (m?.fullestShardConnections ?? 0)
+    : (m?.inService ?? 0) + (m?.queueLength ?? 0);
   // The state shows the busiest part: the primary or the replicas.
   const busiest =
     m?.utilization === undefined ? undefined : Math.max(m.utilization, m.replicaUtilization ?? 0);

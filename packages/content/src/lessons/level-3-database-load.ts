@@ -400,7 +400,7 @@ A new version is then a new name, and no copy of it exists anywhere. Try the las
       },
       {
         title: "The copy you can clear",
-        body: `You cannot reach into a visitor's browser, but a CDN lets you remove a copy, called a **purge**. So the two can get different rules: **s-maxage** is for shared caches such as a CDN, and **max-age** or **no-cache** for browsers.
+        body: `You cannot reach into a visitor's browser, but a CDN lets you remove a copy, called a **purge**. So the two can get different rules: **s-maxage** is for shared caches such as a CDN, and with it **max-age** only counts for browsers. A **max-age** of 0 makes a browser ask before every use, while **no-cache** would make the CDN ask every time too.
 
 In the diagram, choose "Only the CDN keeps it", publish a version, and clear the CDN.`,
         widget: "httpCaching",

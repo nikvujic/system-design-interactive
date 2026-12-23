@@ -2052,7 +2052,6 @@ How long to wait is worth working out. With 400 pages a second, a wait of 0.3 se
             conditions: [
               { kind: "setting", type: "external_service", field: "timeoutMs", atLeast: 100 },
               { kind: "outage", node: "reviews" },
-              { kind: "runFor", seconds: 15 },
               { kind: "metric", metric: "errorRate", below: 0.01 },
             ],
           },

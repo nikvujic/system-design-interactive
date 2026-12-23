@@ -4,7 +4,7 @@ import { clearEdge, newJourney, open, publish, type Rule, type Visit, wait } fro
 const RULES: { id: Rule; label: string; header: string }[] = [
   { id: "keep", label: "Keep it for ten minutes", header: "max-age=600" },
   { id: "ask", label: "Keep it, but ask before every use", header: "no-cache" },
-  { id: "edgeOnly", label: "Only the CDN keeps it for ten minutes", header: "no-cache, s-maxage=600" },
+  { id: "edgeOnly", label: "Only the CDN keeps it for ten minutes", header: "max-age=0, s-maxage=600" },
   {
     id: "newName",
     label: "Keep it for a year, with a new name per version",

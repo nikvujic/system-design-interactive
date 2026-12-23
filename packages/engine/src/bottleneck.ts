@@ -25,8 +25,8 @@ export interface NodeLoad {
   longestJobWaitMs?: number;
   /** How much of that wait is more than its workers' schedules plan for: only this is being behind. */
   overdueMs?: number;
-  /** A database's writes waiting for a row that another write has locked, on average or now. */
-  waitingForRow?: number;
+  /** For a database whose writes lock rows: how many waited on average for the row that the most waited for. */
+  longestRowLine?: number;
   /** Set for a worker that runs on a schedule. It is meant to be fully busy while it runs. */
   scheduled?: true;
   /**
@@ -70,7 +70,7 @@ export interface Bottleneck {
 /** Load from which a component counts as saturated, and as busy (see the canvas's node states). */
 const SATURATED = 0.9;
 const BUSY = 0.7;
-/** How many writes wait for a locked row, on average, for it to count: a row that is busy 73% of the time has one. */
+/** How many writes wait for one locked row, on average, for it to count: a row that is busy 73% of the time has one. */
 const LOCKED = 1;
 /**
  * How long a job must have waited for its queue or stream to count as behind: from a second when nothing is
@@ -81,15 +81,22 @@ const LONG_BEHIND_MS = 5000;
 
 /**
  * Finds the component holding the design back. The one where the most requests failed comes first,
- * turned away or lost to a crash, for its locked rows if they took its connections; without such failures, the busiest component at 90% or more, then an
- * database whose writes wait for the same row (before a worker they keep waiting), then an external service whose calls fail, then a queue or stream where a job waited five seconds or more or a search
- * index a second behind, then the
- * busiest at 70% or more, and then a queue or stream where a job waited a second or more. A design with room everywhere has no bottleneck.
+ * turned away or lost to a crash, for its locked rows if they took its connections. Without such failures it is
+ * the busiest component at 90% or more, then a database whose writes wait for the same row (before a worker they
+ * keep waiting), then an external service whose calls fail, then a queue or stream where a job waited five
+ * seconds or more or a search index a second behind, then the busiest at 70% or more, and then a queue or stream
+ * where a job waited a second or more. A design with room everywhere has no bottleneck.
  *
  * This looks at totals for the whole run or window. It does not yet say when a component saturated,
  * or follow a slow database back to the servers waiting on it.
+ *
+ * `edges` are the design's connections. Only they tell whether a full worker or function was waiting for a
+ * locked row; without them it counts as full by itself.
  */
-export function findBottleneck(run: { nodes: readonly NodeLoad[] }): Bottleneck | undefined {
+export function findBottleneck(
+  run: { nodes: readonly NodeLoad[] },
+  edges: readonly { from: string; to: string }[] = [],
+): Bottleneck | undefined {
   const needed = run.nodes.filter((node) => !node.optional);
   const loads = needed
     // A node with no cores to be busy, such as an API gateway, still counts when it refuses requests.
@@ -103,9 +110,9 @@ export function findBottleneck(run: { nodes: readonly NodeLoad[] }): Bottleneck 
     }));
   // With busy cores too, a row is held longer because its write waits for one, so the cores come first.
   const locked = needed
-    .filter((node) => (node.waitingForRow ?? 0) >= LOCKED && (node.utilization ?? 0) < SATURATED)
+    .filter((node) => (node.longestRowLine ?? 0) >= LOCKED && (node.utilization ?? 0) < SATURATED)
     .reduce<NodeLoad | undefined>(
-      (worst, node) => (worst && worst.waitingForRow! >= node.waitingForRow! ? worst : node),
+      (worst, node) => (worst && worst.longestRowLine! >= node.longestRowLine! ? worst : node),
       undefined,
     );
 
@@ -115,7 +122,9 @@ export function findBottleneck(run: { nodes: readonly NodeLoad[] }): Bottleneck 
   );
   // Workers and functions keep a core or an instance while their write waits, so locked rows fill them up.
   const filledByRows = (load: (typeof loads)[number]) =>
-    locked !== undefined && (load.type === "worker" || load.type === "function");
+    locked !== undefined &&
+    (load.type === "worker" || load.type === "function") &&
+    edges.some((edge) => edge.from === load.nodeId && edge.to === locked.id);
   const byRows = (rejected: number): Bottleneck => ({
     nodeId: locked!.id,
     kind: "locked",

@@ -21,9 +21,9 @@ is read a lot was already covered by caches and copies; one that is written a lo
 - **Reads do not wait**, as in databases that keep older versions of a row for readers.
 - **The rows of an item are picked at random**, from a random stream of their own, so splitting an item does not change
   how long any query takes.
-- **A check names the locked row** (`locked`) when, on average, at least one write waited for a row and the database's
-  cores were less than 90% busy. It also comes before a worker or function that looks full, because those keep a core
-  or an instance while their write waits.
+- **A check names the locked row** (`locked`) when, on average, at least one write waited for the same row and the
+  database's cores were less than 90% busy. Many rows with a short line each do not count. It also comes before a full
+  worker or function that calls this database, because those keep a core or an instance while their write waits.
 - **Problems fix the lock time**, as they fix how long work takes. The number of rows is the design's choice.
 
 ## Consequences

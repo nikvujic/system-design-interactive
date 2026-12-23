@@ -69,6 +69,8 @@ export interface LiveNodeMetrics {
   serversStarting?: number;
   /** Servers, databases and external services that are slowed now: how many times as long each request takes. */
   slowerBy?: number;
+  /** While a node is down or slowed: for how many seconds it has been so. */
+  troubledForSeconds?: number;
   /**
    * Servers and databases without shards, over the window: requests or queries per second lost to an
    * outage, inside it or sent to it while down.
@@ -84,6 +86,8 @@ export interface LiveNodeMetrics {
   /** Servers, databases and caches, right now: requests on a core and requests waiting for one. */
   inService?: number;
   queueLength?: number;
+  /** Databases with shards only, right now: the requests inside the shard with the most, each on a connection. */
+  fullestShardConnections?: number;
   /** Databases whose writes lock rows only, right now: writes waiting for a locked row, part of `queueLength`. */
   waitingForRow?: number;
   /** Servers only, right now: requests waiting for the cache's or database's answer. */
@@ -281,6 +285,8 @@ export class LiveRun {
   private readonly replications: Map<string, Replication>;
   private readonly copies: Map<string, Replication>;
   private readonly databaseOutages: BuiltDesign["databaseOutages"];
+  /** Since when each node that is down or slowed now has been so. */
+  private readonly troubledSince = new Map<string, Micros>();
   private readonly takeovers: BuiltDesign["takeovers"];
   private readonly shardings: Map<string, Sharding>;
   private readonly stores: BuiltDesign["stores"];
@@ -402,6 +408,7 @@ export class LiveRun {
     if (!node)
       throw new Error(`"${nodeId}" is not an external service, server or unsharded database in this design`);
     node.setDown(down);
+    this.noteTrouble(nodeId, down);
   }
 
   /**
@@ -417,6 +424,13 @@ export class LiveRun {
     if (!target)
       throw new Error(`"${nodeId}" is not a server, unsharded database or external service in this design`);
     target.setSlowerBy(factor);
+    this.noteTrouble(nodeId, factor > 1);
+  }
+
+  /** Remembers since when a node has been down or slowed. */
+  private noteTrouble(nodeId: string, troubled: boolean): void {
+    if (troubled) this.troubledSince.set(nodeId, this.sim.now);
+    else this.troubledSince.delete(nodeId);
   }
 
   private isServer(nodeId: string): boolean {
@@ -608,6 +622,11 @@ export class LiveRun {
             utilization: Math.max(...shardUtilization),
             inService: sharding.shards.reduce((total, shard) => total + shard.inService, 0),
             queueLength: sharding.shards.reduce((total, shard) => total + shard.queueLength, 0),
+            ...(node.type === "database" && {
+              fullestShardConnections: Math.max(
+                ...sharding.shards.map((shard) => shard.inService + shard.queueLength),
+              ),
+            }),
             ...(node.type === "database" &&
               node.rowLockMs > 0 && {
                 waitingForRow: sharding.shards.reduce((total, shard) => total + shard.waitingForRow, 0),
@@ -792,6 +811,10 @@ export class LiveRun {
       lostWrites: 0,
       searchLagMs: 0,
     };
+    for (const node of result.nodes) {
+      const since = this.troubledSince.get(node.id);
+      if (since !== undefined) node.troubledForSeconds = (this.sim.now - since) / MICROS_PER_SECOND;
+    }
     for (const index of this.searchIndexes.values())
       result.searchLagMs = Math.max(result.searchLagMs, index.lag / MICROS_PER_MS);
     for (const copying of this.copies.values()) result.lostWrites += copying.lostWrites;

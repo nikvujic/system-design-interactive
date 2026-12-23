@@ -141,6 +141,29 @@ export class Fifo<T> {
   }
 }
 
+/** The requests waiting for one locked row, and the time they waited for it, summed over all of them. */
+class RowLine {
+  private readonly waiting = new Fifo<SimRequest>();
+  private waitedMicros = 0;
+  private lastChange: Micros = 0;
+
+  push(request: SimRequest, now: Micros): void {
+    this.waitedMicros = this.waitedUntil(now);
+    this.lastChange = now;
+    this.waiting.push(request);
+  }
+
+  shift(now: Micros): SimRequest | undefined {
+    this.waitedMicros = this.waitedUntil(now);
+    this.lastChange = now;
+    return this.waiting.shift();
+  }
+
+  waitedUntil(now: Micros): number {
+    return this.waitedMicros + this.waiting.length * (now - this.lastChange);
+  }
+}
+
 /** Counters a server keeps about everything it has done so far. */
 export interface ServerStats {
   /** Requests answered successfully. */
@@ -157,6 +180,8 @@ export interface ServerStats {
   averageInFlight: number;
   /** Average number of requests waiting for a row that another has locked, since time 0. */
   averageWaitingForRow: number;
+  /** The same for the one row that the most waited for. */
+  longestRowLine: number;
   /** Average share of cores that were busy since time 0, from 0 to 1. */
   utilization: number;
   /**
@@ -177,9 +202,11 @@ export interface ServerStats {
 export class Server {
   private busyCores = 0;
   private readonly waiting = new Fifo<SimRequest>();
-  /** With row locks: the row of each request that has one locked, and who waits for each locked row. */
+  /** With row locks: the row of each request that has one locked, and who waits or has waited for each row. */
   private readonly rowHeldBy = new Map<SimRequest, number>();
-  private readonly lockedRows = new Map<number, Fifo<SimRequest>>();
+  private readonly lockedRows = new Set<number>();
+  /** Kept once a row has had anyone waiting, for the time spent waiting for it. */
+  private readonly rowLines = new Map<number, RowLine>();
   private rowWaiters = 0;
   /** Requests whose work is done and that keep their row locked a while longer. */
   private holding = 0;
@@ -265,11 +292,18 @@ export class Server {
       averageInFlight: now === 0 ? 0 : inFlightArea / now,
       averageWaitingForRow:
         now === 0 ? 0 : (this.rowWaiterArea + this.rowWaiters * (now - this.lastChange)) / now,
+      longestRowLine: now === 0 ? 0 : this.longestRowWait(now) / now,
       utilization: capacityArea === 0 ? 0 : busyCoreArea / capacityArea,
       busyCoreMicros: busyCoreArea,
       inFlightMicros: inFlightArea,
       capacityMicros: capacityArea,
     };
+  }
+
+  private longestRowWait(now: Micros): number {
+    let longest = 0;
+    for (const line of this.rowLines.values()) longest = Math.max(longest, line.waitedUntil(now));
+    return longest;
   }
 
   /**
@@ -319,8 +353,10 @@ export class Server {
     this.crashes++;
     const lost = this.slots.filter((request) => request !== undefined);
     for (let next = this.waiting.shift(); next !== undefined; next = this.waiting.shift()) lost.push(next);
-    for (const line of this.lockedRows.values())
-      for (let next = line.shift(); next !== undefined; next = line.shift()) lost.push(next);
+    for (const line of this.rowLines.values()) {
+      const now = this.sim.now;
+      for (let next = line.shift(now); next !== undefined; next = line.shift(now)) lost.push(next);
+    }
     this.lockedRows.clear();
     this.rowHeldBy.clear();
     this.rowWaiters = 0;
@@ -380,13 +416,14 @@ export class Server {
     if (request.background || this.rowHeldBy.has(request)) return true;
     const row = this.config.rowLocks!.rowOf(request);
     if (row === undefined) return true;
-    const line = this.lockedRows.get(row);
-    if (line) {
-      line.push(request);
+    if (this.lockedRows.has(row)) {
+      const line = this.rowLines.get(row) ?? new RowLine();
+      this.rowLines.set(row, line);
+      line.push(request, this.sim.now);
       this.rowWaiters++;
       return false;
     }
-    this.lockedRows.set(row, new Fifo());
+    this.lockedRows.add(row);
     this.rowHeldBy.set(request, row);
     return true;
   }
@@ -396,7 +433,7 @@ export class Server {
     const row = this.rowHeldBy.get(request);
     if (row === undefined) return;
     this.rowHeldBy.delete(request);
-    const next = this.lockedRows.get(row)!.shift();
+    const next = this.rowLines.get(row)?.shift(this.sim.now);
     if (next === undefined) {
       this.lockedRows.delete(row);
       return;

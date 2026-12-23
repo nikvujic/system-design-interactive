@@ -335,6 +335,31 @@ describe("why a check fails with a worker on a schedule", () => {
     expect(bottleneck).toMatchObject({ nodeId: "db", kind: "saturated" });
   });
 
+  it("is not a database that only another worker of the stream calls", () => {
+    // Each worker reads half of the 50 events a second. The counter needs 31 seconds on its one core for a minute
+    // of them; the helper, which counts nothing, writes them to a database that saves 20 a second.
+    const slow = { cores: 1, serviceTime: { kind: "constant", ms: 21 }, windowSeconds: 60 };
+    const both = savingTo(
+      withHelper(worker(loading(60, { type: "stream", partitions: 8 }), slow), {
+        windowSeconds: 0,
+        cores: 4,
+      }),
+    );
+    const design: Design = {
+      ...both,
+      nodes: both.nodes.map((node) =>
+        node.type === "database" ? { ...node, writeTime: { kind: "constant", ms: 50 } } : node,
+      ),
+      edges: both.edges.filter(({ from, to }) => !(from === "loader" && to === "db")),
+    };
+    const { bottleneck } = checkDesign(design, {
+      scenarios: [minutes(420)],
+      seeds: [1],
+      targets: [{ metric: "resultDelayMs", max: 20_000 }],
+    }).scenarios[0]!;
+    expect(bottleneck).toMatchObject({ nodeId: "events", kind: "behind" });
+  });
+
   it("is not the schedule for a window whose count would come out only after the check has ended", () => {
     // Work begins at 310 and 610: the windows ending at 240 and 480 wait 70 and 130 seconds for it, and reading
     // takes longer than the 20 left. The one ending at 720 would wait for 910, but the check ends at 720.

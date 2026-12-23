@@ -274,7 +274,8 @@ Done conditions are data, combined with `all`:
 | `nodeMetric` | some node of a kind has a utilization, hit rate, stale-read share, queue length, oldest-job age, retries, requests or calls answered per second, or a server group's running or starting servers above or below a value |
 
 Each step starts with a fresh practice run, so conditions about the run only hold for what happens during
-that step.
+that step. A task that asks for an outage and for a value to stay below a limit is judged once the outage has lasted
+the five seconds that the metrics cover; before that they still include the time when everything worked.
 
 **Quality gates.** Tests in `packages/content` run each task in the simulator with a fixed seed (a design still
 being built, which cannot run yet, is judged on the design alone). No task may already hold before anything

@@ -122,6 +122,22 @@ describe("rows locked by writes", () => {
     expect(db.completedPerSecond).toBeCloseTo(100, -1);
   });
 
+  it("tells for how long a database has been down or slowed, until it is well again", () => {
+    const live = new LiveRun(shop(50), { seed: 1 });
+    const troubled = () => live.metrics().nodes.find((node) => node.id === "db")!.troubledForSeconds;
+    live.advance(seconds(5));
+    expect(troubled()).toBeUndefined();
+    live.setOutage("db", true);
+    expect(troubled()).toBe(0);
+    live.advance(seconds(3));
+    expect(troubled()).toBe(3);
+    live.setOutage("db", false);
+    expect(troubled()).toBeUndefined();
+    live.setSlowerBy("db", 10);
+    live.advance(seconds(2));
+    expect(troubled()).toBe(2);
+  });
+
   it("fails the writes waiting for a row in an outage and frees the row", () => {
     const result = runDesign(shop(80), {
       durationSeconds: 30,
@@ -161,6 +177,37 @@ describe("rows locked by writes", () => {
       ],
     });
     if (!parsed.ok) throw new Error(parsed.errors.join("\n"));
-    expect(findBottleneck(run(parsed.design, 40))).toMatchObject({ nodeId: "db", kind: "locked" });
+    expect(findBottleneck(run(parsed.design, 40), parsed.design.edges)).toMatchObject({
+      nodeId: "db",
+      kind: "locked",
+    });
+  });
+
+  it("does not excuse a full worker that never calls the database with the locked row", () => {
+    const nodes = [
+      { id: "orders", type: "database" as const, utilization: 0.2, longestRowLine: 5 },
+      { id: "thumbnails", type: "worker" as const, utilization: 1 },
+    ];
+    expect(findBottleneck({ nodes }, [])).toMatchObject({ nodeId: "thumbnails", kind: "saturated" });
+    const saving = [{ from: "thumbnails", to: "orders" }];
+    expect(findBottleneck({ nodes }, saving)).toMatchObject({ nodeId: "orders", kind: "locked" });
+  });
+
+  it("is not held back by many rows with a short line each", () => {
+    // Six rows, 47% busy each: M/D/1 has 0.47 x 0.47 / (2 x 0.53) = 0.21 waiting for each, 1.25 for all.
+    const result = run(shop(282, { rowsPerItem: 6 }), 400);
+    expect(databaseOf(result).waitingForRow).toBeGreaterThan(1);
+    expect(databaseOf(result).longestRowLine).toBeLessThan(0.35);
+    expect(findBottleneck(result)).toBeUndefined();
+  });
+
+  it("shows the connections in use on the fullest shard", () => {
+    const live = new LiveRun(shop(300, { maxConnections: 100, shards: 4 }), { seed: 1 });
+    live.advance(seconds(5));
+    const db = live.metrics(3).nodes.find((node) => node.id === "db")!;
+    // The one item is on one shard, whose connections its waiting writes take.
+    expect(db.fullestShardConnections).toBeGreaterThan(90);
+    expect(db.fullestShardConnections).toBeLessThanOrEqual(100);
+    expect(db.utilization).toBeLessThan(0.1);
   });
 });

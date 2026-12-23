@@ -88,7 +88,9 @@ export function checkDesign(design: Design, spec: CheckSpec): CheckResult {
     if (passed) return { name: scenario.name, passed, targets };
     const worst = runs.reduce((a, b) => (worse(b, a) ? b : a));
     const bottleneck =
-      lateRuns(design, worst, targets) ?? wrongWait(design, worst, targets) ?? findBottleneck(worst);
+      lateRuns(design, worst, targets) ??
+      wrongWait(design, worst, targets) ??
+      findBottleneck(worst, design.edges);
     return { name: scenario.name, passed, targets, ...(bottleneck && { bottleneck }) };
   });
   return { passed: scenarios.every((s) => s.passed), scenarios };
@@ -122,9 +124,9 @@ function wrongWait(design: Design, run: RunResult, targets: readonly TargetResul
       design.edges.some((edge) => edge.from === id && edge.to === slowest.id),
     );
     if (!source) return undefined;
-    // All of them, as something they share may be full only because of the others.
+    // Something the slowest calls may be full only because of the others, so they all count as using it.
     const scheduled = workersOf(design, source).filter((worker) => worker.runEverySeconds > 0);
-    return slowRuns(design, run, source, scheduled);
+    return slowRuns(design, run, source, scheduled, [slowest]);
   }
   if (!missed.has("lateDroppedShare")) return undefined;
   const dropped = (node: RunResult["nodes"][number]) => node.lateDroppedShare ?? 0;
@@ -174,13 +176,20 @@ function workersOf(design: Design, source: Node): WorkerNode[] {
  * What makes the runs of these scheduled workers take too long: something they call that fails or is full, or
  * else there is more work in their queue or stream than they get through. Between runs nothing uses what only they
  * call, so over the whole run it looks half idle: it was full if it was busy nearly all the time they worked.
+ * Only what the `late` ones among them call can be the cause.
  */
-function slowRuns(design: Design, run: RunResult, source: Node, workers: WorkerNode[]): Bottleneck {
+function slowRuns(
+  design: Design,
+  run: RunResult,
+  source: Node,
+  workers: WorkerNode[],
+  late: WorkerNode[] = workers,
+): Bottleneck {
   const ids = new Set(workers.map((worker) => worker.id));
   const called = run.nodes.filter((node) =>
-    design.edges.some((edge) => ids.has(edge.from) && edge.to === node.id),
+    design.edges.some((edge) => edge.to === node.id && late.some(({ id }) => id === edge.from)),
   );
-  const held = findBottleneck({ nodes: called });
+  const held = findBottleneck({ nodes: called }, design.edges);
   if (held && held.kind !== "busy") return held;
   const working = coveredShare(run.nodes.flatMap((node) => (ids.has(node.id) ? (node.worked ?? []) : [])));
   const full = called.find(

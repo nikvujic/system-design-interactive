@@ -69,6 +69,32 @@ describe("conditionMet", () => {
     expect(conditionMet({ kind: "outage", node: "api-1" }, balanced, slowed)).toBe(false);
   });
 
+  it("judges what has to stay low in an outage only once the metrics cover nothing but the outage", () => {
+    const survives: Condition = {
+      kind: "all",
+      conditions: [
+        { kind: "outage", node: "api-1" },
+        { kind: "metric", metric: "errorRate", below: 0.01 },
+      ],
+    };
+    const down = (troubledForSeconds: number) =>
+      metrics({
+        errorRate: 0,
+        nodes: [{ id: "api-1", type: "server", down: true, troubledForSeconds }],
+      });
+    expect(conditionMet(survives, balanced, down(0.25))).toBe(false);
+    expect(conditionMet(survives, balanced, down(5))).toBe(true);
+    // Errors that appear are there to see at once.
+    const fails: Condition = {
+      kind: "all",
+      conditions: [
+        { kind: "outage", node: "api-1" },
+        { kind: "metric", metric: "errorRate", above: 0.01 },
+      ],
+    };
+    expect(conditionMet(fails, balanced, { ...down(0.25), errorRate: 0.2 })).toBe(true);
+  });
+
   it("counts nodes of a kind", () => {
     expect(conditionMet({ kind: "node", type: "server", min: 2 }, balanced, undefined)).toBe(true);
     expect(conditionMet({ kind: "node", type: "server", min: 3 }, balanced, undefined)).toBe(false);

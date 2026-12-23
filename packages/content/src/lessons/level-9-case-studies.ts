@@ -5131,7 +5131,7 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
               text: "By scoring all products on more machines.",
               correct: false,
               explanation:
-                "One page would need 5,000 cores for a tenth of a second. A hundred visitors a second would need half a million.",
+                "One page would need 5,000 cores for a tenth of a second. A hundred visitors a second would need 50,000.",
             },
             {
               text: "By scoring 500 products chosen at random.",

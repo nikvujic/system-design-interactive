@@ -54,8 +54,9 @@ export function updateView(account: Account): Account {
       withdrawn: view.withdrawn + withdrawn,
       seen: events.length,
     },
+    refused: false,
   };
 }
 
 /** Empties the view, so that the next update makes it from the first event on. */
-export const emptyView = (account: Account): Account => ({ ...account, view: EMPTY });
+export const emptyView = (account: Account): Account => ({ ...account, view: EMPTY, refused: false });
