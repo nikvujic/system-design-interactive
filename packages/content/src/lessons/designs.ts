@@ -511,6 +511,61 @@ export const busyDatabaseFarUsers = () =>
     [edge("users", "api"), edge("api", "db")],
   );
 
+/**
+ * A shop's product pages in a load test: testers -> two servers -> cache and database. `dataItems` is how many
+ * different products the test asks for.
+ */
+export const loadTest = (requestsPerSecond: number, dataItems: number) =>
+  design(
+    [
+      {
+        ...clients(requestsPerSecond),
+        id: "testers",
+        dataItems,
+        popularitySkew: 0.8,
+        writeShare: 0,
+      },
+      loadBalancer(),
+      server("shop-1", 4),
+      server("shop-2", 4),
+      cache(10_000),
+      {
+        ...database(2),
+        maxConnections: 200,
+        readTime: { kind: "lognormal", medianMs: 1.5, p99Ms: 6 },
+      },
+    ],
+    [
+      edge("testers", "lb"),
+      edge("lb", "shop-1"),
+      edge("lb", "shop-2"),
+      edge("shop-1", "cache"),
+      edge("shop-2", "cache"),
+      edge("shop-1", "db"),
+      edge("shop-2", "db"),
+    ],
+  );
+
+/**
+ * Product pages that show reviews from another service and are meant to do without them when it fails. The server
+ * waits `timeoutMs` for the reviews; 0 waits as long as it takes.
+ */
+export const optionalReviews = (timeoutMs: number) =>
+  design(
+    [
+      { ...clients(400), writeShare: 0 },
+      { ...server("shop", 4), queueCapacity: 50, maxInProgress: 100 },
+      {
+        id: "reviews",
+        type: "external_service" as const,
+        responseTime: { kind: "lognormal" as const, medianMs: 50, p99Ms: 150 },
+        timeoutMs,
+        onFailure: "go_without" as const,
+      },
+    ],
+    [edge("users", "shop"), edge("shop", "reviews")],
+  );
+
 /** Viewers posting and loading comments through a server group whose servers take a minute to start. */
 export const commentServers = (requestsPerSecond: number, minServers: number) =>
   design(

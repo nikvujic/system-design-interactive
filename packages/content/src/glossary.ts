@@ -445,6 +445,16 @@ export const GLOSSARY = {
     term: "Timeout",
     definition: "A limit on how long to wait for an answer, after which the call is treated as failed.",
   },
+  loadTest: {
+    term: "Load test",
+    definition:
+      "Sending made-up traffic to a system, usually more and more of it, to find out how much it can take and which part runs out first.",
+  },
+  failureDrill: {
+    term: "Failure drill",
+    definition:
+      "Breaking a part of a system on purpose, in a controlled way, to check that the rest behaves as expected. Also called chaos engineering.",
+  },
   circuitBreaker: {
     term: "Circuit breaker",
     definition:
