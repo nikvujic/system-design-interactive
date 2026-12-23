@@ -1,4 +1,4 @@
-import type { Design, Scenario, Target, TargetMetric, WorkerNode } from "@sdi/schema";
+import type { Design, Node, Scenario, Target, TargetMetric, WorkerNode } from "@sdi/schema";
 import { type Bottleneck, findBottleneck } from "./bottleneck";
 import { runCost } from "./cost";
 import { type RunResult, runScenario } from "./run-design";
@@ -105,7 +105,6 @@ function wrongWait(design: Design, run: RunResult, targets: readonly TargetResul
     (metric) => !["lateDroppedShare", "resultDelayMs", "monthlyCost"].includes(metric),
   );
   if (others.length > 0) return undefined;
-  const cause = (nodeId: string, kind: Bottleneck["kind"]) => ({ nodeId, kind, utilization: 0, rejected: 0 });
   const late = missed.get("resultDelayMs");
   if (late) {
     const waits = design.nodes.find(
@@ -113,11 +112,16 @@ function wrongWait(design: Design, run: RunResult, targets: readonly TargetResul
         node.type === "worker" && node.windowSeconds > 0 && node.waitForLateSeconds * 1000 >= late.max,
     );
     if (waits) return cause(waits.id, "closes_late");
-    const rare = design.nodes.find(
-      (node) =>
-        node.type === "worker" && node.windowSeconds > 0 && scheduledDelaySeconds(node) * 1000 >= late.max,
+    const delay = (node: { id: string }) => run.nodes.find(({ id }) => id === node.id)?.resultDelayMs ?? 0;
+    const slowest = design.nodes
+      .filter((node): node is WorkerNode => node.type === "worker" && node.windowSeconds > 0)
+      .reduce<WorkerNode | undefined>((a, b) => (a && delay(a) >= delay(b) ? a : b), undefined);
+    if (!slowest || slowest.runEverySeconds === 0) return undefined;
+    if (scheduledDelaySeconds(slowest, run) * 1000 >= late.max) return cause(slowest.id, "starts_rarely");
+    const source = design.nodes.find(({ id }) =>
+      design.edges.some((edge) => edge.from === id && edge.to === slowest.id),
     );
-    return rare && cause(rare.id, "starts_rarely");
+    return source && slowRuns(design, run, source, [slowest]);
   }
   if (!missed.has("lateDroppedShare")) return undefined;
   const dropped = (node: RunResult["nodes"][number]) => node.lateDroppedShare ?? 0;
@@ -127,9 +131,8 @@ function wrongWait(design: Design, run: RunResult, targets: readonly TargetResul
 
 /**
  * Why work waited longer than it may, when only targets on that wait (and cost) are missed and the workers that
- * should have taken it run on a schedule. A schedule that alone makes work wait that long is the cause; if it
- * would do, its runs take too long. Then the cause is what slows them, such as a full database, or else the queue
- * or stream is behind.
+ * should have taken it run on a schedule: a schedule that alone makes work wait that long, or else runs that take
+ * too long.
  */
 function lateRuns(design: Design, run: RunResult, targets: readonly TargetResult[]): Bottleneck | undefined {
   const missed = targets.filter((target) => !target.met);
@@ -137,73 +140,84 @@ function lateRuns(design: Design, run: RunResult, targets: readonly TargetResult
   if (late?.value === undefined) return undefined;
   if (missed.some(({ metric }) => !["jobWaitMs", "monthlyCost"].includes(metric))) return undefined;
   const waited = (node: RunResult["nodes"][number]) => node.longestJobWaitMs ?? 0;
-  const source = run.nodes.reduce((a, b) => (waited(b) > waited(a) ? b : a));
-  const sourceNode = design.nodes.find((node) => node.id === source.id);
-  const connected = design.nodes.filter(
-    (node): node is WorkerNode =>
-      node.type === "worker" && design.edges.some((edge) => edge.from === source.id && edge.to === node.id),
-  );
-  // Workers of a stream beyond its partitions read nothing.
-  const workers = sourceNode?.type === "stream" ? connected.slice(0, sourceNode.partitions) : connected;
+  const { id } = run.nodes.reduce((a, b) => (waited(b) > waited(a) ? b : a));
+  const source = design.nodes.find((node) => node.id === id)!;
+  const workers = workersOf(design, source);
   if (workers.length === 0) return undefined;
   const tooRare = (worker: WorkerNode) => periodSeconds(worker) * 1000 >= late.max;
   // Any worker can take a queue's job, so the most frequent one decides; a stream's event has only its own.
   const rare =
-    sourceNode?.type === "stream"
+    source.type === "stream"
       ? workers.find(tooRare)
       : workers.every(tooRare)
         ? workers.reduce((a, b) => (periodSeconds(b) < periodSeconds(a) ? b : a))
         : undefined;
-  if (rare) return { nodeId: rare.id, kind: "starts_rarely", utilization: 0, rejected: 0 };
-  if (workers.some((worker) => worker.runEverySeconds === 0)) return undefined;
-  const held = findBottleneck({ nodes: run.nodes.filter((node) => node.id !== source.id) });
-  if (held && held.kind !== "busy") return held;
-  const full = fullDuringRuns(design, run, workers);
-  if (full) return full;
-  return { nodeId: source.id, kind: "behind", utilization: 0, rejected: 0 };
+  if (rare) return cause(rare.id, "starts_rarely");
+  return workers.every((worker) => worker.runEverySeconds > 0)
+    ? slowRuns(design, run, source, workers)
+    : undefined;
+}
+
+/** The workers that take work from a queue or stream; those of a stream beyond its partitions get none. */
+function workersOf(design: Design, source: Node): WorkerNode[] {
+  const workers = design.nodes.filter(
+    (node): node is WorkerNode =>
+      node.type === "worker" && design.edges.some((edge) => edge.from === source.id && edge.to === node.id),
+  );
+  return source.type === "stream" ? workers.slice(0, source.partitions) : workers;
 }
 
 /**
- * The component that was full while these workers ran, such as the database they write to. Between runs nothing
- * calls on it, so over the whole run it looks half idle: it was full if it was busy for as long as the workers
- * were, who keep a core while they wait for it. Only told for a component that nothing else calls.
+ * What makes the runs of these scheduled workers take too long: something they call that fails or is full, or
+ * else there is more work in their queue or stream than they get through. Between runs nothing uses what only they
+ * call, so over the whole run it looks half idle: it was full if it was busy nearly all the time they worked.
  */
-function fullDuringRuns(design: Design, run: RunResult, workers: WorkerNode[]): Bottleneck | undefined {
+function slowRuns(design: Design, run: RunResult, source: Node, workers: WorkerNode[]): Bottleneck {
   const ids = new Set(workers.map((worker) => worker.id));
-  const busy = (id: string) => run.nodes.find((node) => node.id === id)?.utilization ?? 0;
-  const running = Math.max(...workers.map((worker) => busy(worker.id)));
-  const full = design.nodes.find((node) => {
-    const callers = design.edges.filter((edge) => edge.to === node.id);
-    const onlyTheirs = callers.length > 0 && callers.every((edge) => ids.has(edge.from));
-    return onlyTheirs && running > 0 && busy(node.id) >= 0.9 * running;
-  });
-  return full && { nodeId: full.id, kind: "saturated", utilization: 1, rejected: 0 };
+  const called = run.nodes.filter((node) =>
+    design.edges.some((edge) => ids.has(edge.from) && edge.to === node.id),
+  );
+  const held = findBottleneck({ nodes: called });
+  if (held && held.kind !== "busy") return held;
+  // Workers may run at different times, so together they worked at most this much.
+  const working = run.nodes.reduce((sum, node) => sum + (ids.has(node.id) ? (node.workingShare ?? 0) : 0), 0);
+  const full = called.find(
+    (node) =>
+      working > 0 &&
+      (node.utilization ?? 0) >= 0.9 * Math.min(1, working) &&
+      design.edges.every((edge) => edge.to !== node.id || ids.has(edge.from)),
+  );
+  return full ? { ...cause(full.id, "saturated"), utilization: 1 } : cause(source.id, "behind");
 }
 
 /**
- * How far apart a worker's runs begin at least, which is how long work that just misses one waits: a run due
- * during another one's startup is left out. 0 for a worker that is always on.
+ * How far apart a worker's runs begin at least, which is how long work that just misses one waits: runs due before
+ * another has started are left out. 0 for a worker that is always on.
  */
 function periodSeconds({ runEverySeconds: every, startupSeconds }: WorkerNode): number {
-  return every === 0 ? 0 : every * Math.max(1, Math.ceil(startupSeconds / every));
+  return every === 0 ? 0 : every * (Math.floor(startupSeconds / every) + 1);
 }
 
 /**
- * How long after its window ended a count comes out because of the schedule, however fast the worker reads. A count
- * is due once the wait for late events is over, and comes out when the next run begins its work. Windows end at
- * every multiple of their length, so against the period they fall at multiples of the greatest common divisor
- * of the two, and the one that just misses a run waits longest. 0 for a worker that is always on.
+ * The longest after its window ended that a count comes out because of the schedule, however fast the worker reads,
+ * over the windows that end in the measured part of a run. A count is due once the wait for late events is over,
+ * and comes out when the next run begins its work.
  */
-function scheduledDelaySeconds(worker: WorkerNode): number {
+function scheduledDelaySeconds(worker: WorkerNode, run: RunResult): number {
+  const { windowSeconds, waitForLateSeconds, runEverySeconds, startupSeconds } = worker;
   const period = periodSeconds(worker);
-  if (period === 0) return 0;
-  const step = greatestCommonDivisor(worker.windowSeconds, period);
-  const ahead = (worker.startupSeconds - worker.waitForLateSeconds) % step;
-  return worker.waitForLateSeconds + period - step + (ahead < 0 ? ahead + step : ahead);
+  let begins = runEverySeconds + startupSeconds;
+  let longest = 0;
+  const first = Math.max(1, Math.ceil(run.warmupSeconds / windowSeconds)) * windowSeconds;
+  for (let end = first; end + waitForLateSeconds <= run.durationSeconds; end += windowSeconds) {
+    while (begins < end + waitForLateSeconds) begins += period;
+    longest = Math.max(longest, begins - end);
+  }
+  return longest;
 }
 
-function greatestCommonDivisor(a: number, b: number): number {
-  return b === 0 ? a : greatestCommonDivisor(b, a % b);
+function cause(nodeId: string, kind: Bottleneck["kind"]): Bottleneck {
+  return { nodeId, kind, utilization: 0, rejected: 0 };
 }
 
 /** Whether run `a` went worse than run `b`: more errors, or as many and a slower p99. */

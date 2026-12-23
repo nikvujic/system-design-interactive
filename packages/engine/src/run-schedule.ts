@@ -29,6 +29,8 @@ export class RunSchedule {
   /** Core-microseconds paid for so far, up to `lastChange`. */
   private paid = 0;
   private lastChange: Micros = 0;
+  /** Time spent working, up to `lastChange`. */
+  private workedSoFar: Micros = 0;
   /** What had been paid when the first run since measuring began was due, and at the latest two runs due. */
   private firstDue: Reading | undefined;
   private previousDue: Reading | undefined;
@@ -78,9 +80,15 @@ export class RunSchedule {
     if (this.current === "on" && this.worker.inService === 0) this.change("off");
   }
 
+  /** How long its runs have been working so far, not counting their starts. */
+  get worked(): Micros {
+    return this.workedSoFar + (this.current === "on" ? this.sim.now - this.lastChange : 0);
+  }
+
   /** Adds up what was paid so far. Call before the worker's cores change. */
   settle(): void {
     this.paid = this.paidNow;
+    this.workedSoFar = this.worked;
     this.lastChange = this.sim.now;
   }
 

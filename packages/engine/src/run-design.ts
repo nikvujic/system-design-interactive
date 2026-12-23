@@ -112,6 +112,8 @@ export interface NodeResult {
    */
   paidCores?: number;
   scheduled?: true;
+  /** Workers on a schedule only: the share of the whole run in which one was working, starts not counted. */
+  workingShare?: number;
   /**
    * Search indexes only: changes the database saved that searches could still miss at the end of the run, and
    * the longest one took to show up in searches after the warm-up, counting those, in milliseconds.
@@ -491,6 +493,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
         ...(windows.has(node.id) && windowResults([windows.get(node.id)!])),
         ...(schedules.has(node.id) && {
           scheduled: true,
+          workingShare: schedules.get(node.id)!.worked / sim.now,
           paidCores: schedules.get(node.id)!.averagePaidCores,
         }),
         ...(cache && { hitRate: hitRate(cache.hits, cache.misses) }),

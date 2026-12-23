@@ -234,10 +234,66 @@ describe("why a check fails with a worker on a schedule", () => {
     expect(countCause(120, { windowSeconds: 10, waitForLateSeconds: 5 }, 9)).toEqual(rarely);
   });
 
-  it("is not the schedule when each window ends just as a run is due, and reading takes too long", () => {
+  it("is the stream when each window ends just as a run is due, and reading takes too long", () => {
     // The schedule alone delays a count by the 10 seconds of a start; reading a minute of events adds 15.
-    expect(countCause(60, { windowSeconds: 60 }, 20)).not.toEqual(rarely);
+    expect(countCause(60, { windowSeconds: 60 }, 20)).toEqual({ nodeId: "events", kind: "behind" });
     expect(countCause(60, { windowSeconds: 60 }, 9)).toEqual(rarely);
+  });
+
+  it("counts every start that is left out when starting takes as long as the time between runs, or longer", () => {
+    // Starting takes 60 seconds, so every other run is left out: work begins at 120, 240 and so on.
+    expect(countCause(60, { windowSeconds: 60, startupSeconds: 60 }, 55)).toEqual(rarely);
+    expect(cause(worker(loading(60), { startupSeconds: 60 }), 90)).toEqual(rarely);
+    // Work begins at 150, 270 and so on. With 40 seconds of waiting, the window ending at 120 comes out at 270.
+    const longStart = { windowSeconds: 120, startupSeconds: 90 };
+    expect(countCause(60, { ...longStart, waitForLateSeconds: 40 }, 120)).toEqual(rarely);
+    // Without it the same count comes out 30 seconds after its window, plus the reading.
+    expect(countCause(60, longStart, 35)).toEqual({ nodeId: "events", kind: "behind" });
+  });
+
+  it("is not a counter without a partition, whatever its schedule", () => {
+    // One partition is read at 50 events a second of 21 ms each, a little less than comes.
+    const slow = { serviceTime: { kind: "constant", ms: 21 }, windowSeconds: 10 };
+    const design = withHelper(worker(loading(0, { type: "stream", partitions: 1 }), slow), {
+      runEverySeconds: 300,
+    });
+    const { bottleneck } = checkDesign(design, {
+      scenarios: [minutes(420)],
+      seeds: [1],
+      targets: [{ metric: "resultDelayMs", max: 2000 }],
+    }).scenarios[0]!;
+    expect(bottleneck).toMatchObject({ nodeId: "events", kind: "behind" });
+  });
+
+  it("is not a busy server that the late work never goes through", () => {
+    const slow = worker(loading(60), { cores: 1, serviceTime: { kind: "constant", ms: 18 } });
+    const nodes = slow.nodes.map((node) =>
+      node.type === "server" ? { ...node, serviceTime: { kind: "constant" as const, ms: 18.6 } } : node,
+    );
+    expect(cause({ ...slow, nodes }, 65)).toEqual({ nodeId: "events", kind: "behind" });
+  });
+
+  it("is not a database with room when the partitions keep the loader's cores idle", () => {
+    // Two partitions are read one event at a time: two of 16 cores work, and one of the database's four.
+    const base = loading(60, { type: "stream", partitions: 2 });
+    const design = parseDesign({
+      ...base,
+      nodes: [
+        ...base.nodes,
+        {
+          id: "db",
+          type: "database",
+          cores: 4,
+          maxConnections: 100,
+          readReplicas: 0,
+          readTime: { kind: "constant", ms: 1 },
+          writeTime: { kind: "constant", ms: 20 },
+        },
+      ],
+      edges: [...base.edges, { from: "loader", to: "db" }],
+    });
+    if (!design.ok) throw new Error(design.errors.join("\n"));
+    expect(cause(worker(design.design, { cores: 16 }), 65)).toEqual({ nodeId: "events", kind: "behind" });
   });
 
   it("has no cost to compare, and does not pass, without a whole period to measure it over", () => {
