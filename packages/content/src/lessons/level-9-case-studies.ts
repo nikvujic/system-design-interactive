@@ -22,6 +22,7 @@ import {
   transcoding,
   urlShortener,
 } from "./designs";
+import { drawing } from "./drawing";
 
 /** Level 9: Case studies, each a whole system from requirements to its hardest parts. */
 export const CASE_STUDIES: Lesson[] = [
@@ -33,7 +34,15 @@ export const CASE_STUDIES: Lesson[] = [
       "A classic interview question worked end to end: requirements, estimates, short codes, caching and analytics.",
     concepts: ["case-study", "estimation", "caching", "interviews"],
     unlockedComponents: ["clients", "server", "load_balancer", "database", "cache", "queue", "worker"],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      user a 0,0 Someone sharing a link
+      user b 0,1.4 Millions of readers
+      service s 1.4,0.7 URL shortener
+      data d 2.4,0.7 10 years of links
+      a > s : 100 million a month
+      b > s : 10 billion a month
+      s > d
+    `),
     steps: [
       {
         title: "The question and its scale",
@@ -65,6 +74,13 @@ A month has about 2.6 million seconds.`,
       {
         title: "How short can the code be?",
         body: `Each link needs a unique code. Using letters and digits (a–z, A–Z, 0–9) gives 62 choices per character, so 6 characters allow 62⁶, about 57 billion codes.`,
+        design: drawing(`
+          service long 0,0 A long address
+          service code 1.4,0 a b 3 X 9 ?
+          long > code : gets a short code
+          note 1.4,0.8 One character: 62 choices. Two: 62 × 62 = 3,844. Three: 238,328. And so on.
+          note 0,0.8 100 million new links a month, for 10 years.
+        `),
         question: {
           prompt: "Over 10 years at 100 million links a month, how many characters does the code need?",
           options: [
@@ -266,6 +282,15 @@ The first approach precomputes feeds: when someone posts, the post is copied int
       {
         title: "Where feeds live",
         body: `Precomputed feeds are read constantly, so where they are stored matters.`,
+        design: drawing(`
+          app u 0,0.7 Someone opens the app
+          service s 1,0.7 Feed service
+          data f 2.2,0 Ready-made feeds: ?
+          data p 2.2,1.4 Posts database
+          u > s
+          s > f : a list of post ids
+          s > p : the posts themselves
+        `),
         question: {
           prompt: "Where should each user's precomputed feed be kept?",
           options: [
@@ -293,6 +318,17 @@ The first approach precomputes feeds: when someone posts, the post is copied int
       {
         title: "In the interview",
         body: `A strong answer to this question walks the same path: estimate posts and loads per second, show that loads dominate, propose fan-out on write, spot the celebrity problem, and move to the hybrid. Follow-ups often cover ranking (ordering by relevance rather than time), pagination, and what happens to a feed when someone unfollows an account.`,
+        design: drawing(`
+          service post 0,0 Someone posts
+          data feeds 1.33,0 Followers' feeds
+          app read 2.49,0 A follower reads
+          post > feeds : copied on write
+          feeds > read : ready to show
+          service star 0,1.4 A celebrity posts
+          data one 1.33,1.4 Stored once
+          star > one : not copied
+          one > read : added on read
+        `),
       },
     ],
   },
@@ -303,7 +339,14 @@ The first approach precomputes feeds: when someone posts, the post is copied int
     summary: "Delivering messages instantly, across servers, in order, and to people who are offline.",
     concepts: ["case-study", "websockets", "ordering", "sharding", "interviews"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      app a 0,0 Alice's app
+      service s 1.2,0 Messaging service
+      app b 2.4,0 Bob's app
+      a > s : "Lunch?"
+      note 2,0.8 Bob's app is open. It has asked for nothing, so how does it find out?
+      note 0,0.8 23,000 messages a second on average.
+    `),
     steps: [
       {
         title: "Instant delivery",
@@ -337,6 +380,15 @@ The first question is how a message reaches the recipient's app the moment it is
       {
         title: "Across servers",
         body: `One chat server holds perhaps tens of thousands of connections, so millions of users are spread over many servers. The sender and the recipient are usually connected to different ones.`,
+        design: drawing(`
+          app a 0,0 Alice's app
+          service s1 1.2,0 Connection server 1
+          app b 0,1.6 Bob's app
+          service s7 1.2,1.6 Connection server 7
+          a > s1 : open connection
+          b > s7 : open connection
+          note 2,0.5 Server 1 has the message, and hundreds of servers could be the one that Bob is on.
+        `),
         question: {
           prompt:
             "Alice's app is connected to chat server 1 and Bob's to server 7. How does Alice's message reach Bob?",
@@ -365,6 +417,18 @@ The first question is how a message reaches the recipient's app the moment it is
       {
         title: "In order",
         body: `In a group chat, everyone should see messages in the same order, even when several people send at once.`,
+        design: drawing(`
+          app a 0,0 Ana: Pizza or sushi?
+          app b 0,1 Ben: Pizza!
+          app c 0,2 Cleo: Not again
+          service s1 1.2,0 Server 1
+          service s2 1.2,1 Server 2
+          service s3 1.2,2 Server 3
+          a > s1 : 12:00:00.120
+          b > s2 : 12:00:00.115
+          c > s3 : 12:00:00.121
+          note 2,0.8 Each server has its own clock, and clocks differ by a few milliseconds.
+        `),
         question: {
           prompt: "How should the order of a group's messages be decided?",
           options: [
@@ -392,6 +456,13 @@ The first question is how a message reaches the recipient's app the moment it is
       {
         title: "When the recipient is offline",
         body: `Many recipients are not connected when a message is sent.`,
+        design: drawing(`
+          app a 0,0 Alice's app
+          service s 1.2,0 Messaging service
+          app b 2.4,0 Bob's phone: off
+          a > s : "See you at 8"
+          note 1.2,0.8 There is no connection to Bob. What now?
+        `),
         question: {
           prompt: "What happens to a message for someone who is offline?",
           options: [
@@ -419,6 +490,16 @@ The first question is how a message reaches the recipient's app the moment it is
       {
         title: "Storing billions of messages",
         body: `At 2 billion messages a day, history outgrows one database quickly.`,
+        design: drawing(`
+          service s 0,1 Messaging service
+          data d1 1.4,0 Shard 1
+          data d2 1.4,1 Shard 2
+          data d3 1.4,2 Shard 3
+          s > d1 : 2 billion a day
+          s > d2 : split by what?
+          s > d3
+          note 2.2,0.7 Almost every read is: the latest messages of one conversation.
+        `),
         question: {
           prompt: "What is a good shard key for messages?",
           options: [
@@ -453,7 +534,13 @@ The first question is how a message reaches the recipient's app the moment it is
       "Tracking a million moving drivers, finding the nearest ones fast, and never giving one driver two riders.",
     concepts: ["case-study", "geospatial", "sharding", "transactions", "interviews"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      app d 0,0 1 million drivers
+      app r 0,1.4 Riders
+      service s 1.5,0.7 Ride service
+      d > s : where I am, every 4 seconds
+      r > s : 20 million rides a day
+    `),
     steps: [
       {
         title: "Where the load really is",
@@ -485,6 +572,14 @@ The first question is how a message reaches the recipient's app the moment it is
       {
         title: "Keeping locations",
         body: `For matching, only each driver's latest position matters, and a position older than a few seconds is already wrong.`,
+        design: drawing(`
+          app d 0,0 Driver 17
+          service s 1,0 Location service
+          data p 2.2,0 Position of driver 17
+          d > s : every 4 seconds
+          s > p : ?
+          note 2.2,0.8 12:00:00 Main Street. 12:00:04 Bridge. 12:00:08 Station. Only the last one is of use.
+        `),
         question: {
           prompt: "Where should the latest driver positions live?",
           options: [
@@ -539,6 +634,17 @@ The first question is how a message reaches the recipient's app the moment it is
       {
         title: "Busy and empty places",
         body: `A downtown cell at rush hour may hold hundreds of drivers, while a cell in the countryside has none for kilometres around.`,
+        design: drawing(`
+          app a 0,0 Rider in the center
+          data c1 0.9,0 Cell: 400 drivers
+          app b 0,1.4 Rider in a village
+          data c2 0.9,1.4 Cell: no driver
+          data c3 1.6,1.4 Next cell: none
+          data c4 2.3,1.4 Third cell: 2 drivers
+          a > c1
+          b > c2
+          note 1.6,-0.1 All cells have the same size.
+        `),
         question: {
           prompt: "How can one design serve both a dense city center and an empty rural area?",
           options: [
@@ -565,6 +671,18 @@ The first question is how a message reaches the recipient's app the moment it is
       {
         title: "One driver, one rider",
         body: `Two riders a block apart request at the same moment, and both are matched to the same nearest driver. Matching servers each read "available", then each assign the driver: a [[lostUpdate|lost update]] with real people waiting on the street.`,
+        design: drawing(`
+          app a 0,0 Rider 1
+          app b 0,1.4 Rider 2
+          service m1 1,0 Matching server 1
+          service m2 1,1.4 Matching server 2
+          data d 2.4,0.7 Driver 17: available
+          a > m1
+          b > m2
+          m1 > d : 1 available? yes
+          m2 > d : 1 available? yes
+          note 2.4,1.4 2 Both are about to write: driver 17 is mine.
+        `),
         question: {
           prompt: "How should a matcher claim a driver so that only one rider gets them?",
           options: [
@@ -592,6 +710,15 @@ The first question is how a message reaches the recipient's app the moment it is
       {
         title: "Splitting by place",
         body: `Matching is local: a rider in Paris never needs a driver in Tokyo. So locations and matching are [[sharding|sharded]] by region, each city or part of a city on its own machines.`,
+        design: drawing(`
+          app r 0,1 Riders
+          data p1 1.4,0 Paris: calm
+          data p2 1.4,1 Stadium: 40,000 rides
+          data p3 1.4,2 Tokyo: calm
+          r > p1
+          r > p2 : nearly all requests
+          r > p3
+        `),
         question: {
           prompt:
             "A stadium empties after a concert and 40,000 people request rides in the same few cells. What is this, in sharding terms?",
@@ -660,7 +787,14 @@ The first question is how a message reaches the recipient's app the moment it is
       "Charging a card exactly once when networks time out, requests repeat and servers crash halfway.",
     concepts: ["case-study", "idempotency", "transactions", "delivery-guarantees", "interviews"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      user c 0,0 Customer
+      service p 1,0 Payment service
+      external x 2.4,0 Card processor
+      c > p : pays
+      p > x : charge $80
+      note 1.7,0.8 10 seconds later, no answer has come back.
+    `),
     steps: [
       {
         title: "The timeout that matters most",
@@ -692,6 +826,15 @@ The first question is how a message reaches the recipient's app the moment it is
       {
         title: "Making a repeat harmless",
         body: `The usual answer is an **idempotency key**: a unique value sent with the charge request. The processor remembers each key it has seen with its result, and a request repeating a known key gets the stored result back instead of a second charge. That makes the request [[idempotency|idempotent]], so the payment service can safely [[retry]] after a timeout.`,
+        design: drawing(`
+          service p 0,0 Payment service
+          external x 1.36,0 Card processor
+          data k 2.41,0 Keys it has seen
+          p > x : charge $80, key 7f3a
+          x > k : 7f3a: is it new?
+          note 0,0.8 No answer. Sends the same charge again, with the same key.
+          note 2.41,0.8 Key 7f3a: paid, receipt 5512.
+        `),
         question: {
           prompt: "When should the idempotency key for a payment be created?",
           options: [
@@ -719,6 +862,16 @@ The first question is how a message reaches the recipient's app the moment it is
       {
         title: "Two copies at the same moment",
         body: `The shop's own API accepts idempotency keys from its apps too, because phones retry when a network drops. A customer taps "Pay" and the app, unsure whether the first tap went through, sends the same request again 50 ms later. Two servers receive the two copies at almost the same time.`,
+        design: drawing(`
+          app a 0,0.7 The app, one payment
+          service s1 1.2,0 Server 1
+          service s2 1.2,1.4 Server 2
+          data k 2.4,0.7 Keys seen: none yet
+          a > s1 : Pay, key 7f3a
+          a > s2 : the same, 50 ms later
+          s1 > k : seen 7f3a? no
+          s2 > k : seen 7f3a? no
+        `),
         question: {
           prompt:
             'Both servers check "have we seen this key?", both find no, and both charge. How is this prevented?',
@@ -747,6 +900,15 @@ The first question is how a message reaches the recipient's app the moment it is
       {
         title: "Recording money",
         body: `Payment systems usually keep a **ledger**: an append-only list of entries, each moving an amount from one account to another. A customer's payment is one entry debiting the customer and crediting the shop. A refund is a new entry going the other way, never an edit of the old one. A balance is the sum of an account's entries.`,
+        design: drawing(`
+          data e1 0,0 Entry 1: $80
+          data e2 1,0 Entry 2: $80
+          data e3 2,0 Entry 3: $25
+          note 0,1 From the customer to the shop: a purchase.
+          note 1,1 From the shop to the customer: a refund.
+          note 2,1 From the customer to the shop: another purchase.
+          area Ledger: entries are only added : e1 e2 e3
+        `),
         question: {
           prompt: "Why add entries instead of updating a balance column in place?",
           options: [
@@ -773,6 +935,16 @@ The first question is how a message reaches the recipient's app the moment it is
       {
         title: "Telling the rest of the system",
         body: `Once a payment succeeds, the warehouse must hear about it through a [[messageQueue|message queue]]. The payment service records the payment in its database and publishes a "paid" message. A crash can happen between those two steps.`,
+        design: drawing(`
+          service p 0,0.7 Payment service
+          data d 1.4,0 Payments database
+          data q 1.4,1.4 Message queue
+          service w 2.4,1.4 Warehouse
+          p > d : 1 saves the payment
+          p > q : 2 publishes "paid"
+          q > w : pack the order
+          note 0,1.5 A crash between 1 and 2: paid for, and never packed.
+        `),
         question: {
           prompt:
             "How can the record and the message never disagree, even if the service crashes between them?",
@@ -801,6 +973,15 @@ The first question is how a message reaches the recipient's app the moment it is
       {
         title: "Checking against the outside world",
         body: `Even with all of this, the shop's records and the processor's can drift apart: a bug, a manual refund made in the processor's dashboard, a charge that was never confirmed. So payment systems run **reconciliation**: regularly comparing their ledger with the processor's settlement reports and flagging every difference for a fix. In an interview, mentioning reconciliation shows you expect failures that no single mechanism prevents.`,
+        design: drawing(`
+          data l 0,0 The shop's ledger
+          data r 0,1.4 Processor's report
+          service c 1.2,0.7 Compares every night
+          service h 2.4,0.7 Someone looks into it
+          l > c : 10,412 payments
+          r > c : 10,413 payments
+          c > h : one difference
+        `),
       },
       {
         title: "Giving up, and trying again",
@@ -885,7 +1066,17 @@ The first question is how a message reaches the recipient's app the moment it is
       "Putting partitioning, replication, quorums, conflict handling and repair together into one always-writable store.",
     concepts: ["case-study", "consistent-hashing", "quorums", "conflicts", "interviews"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      service s 0,1.2 put(cart:42, ...)
+      data a 1.4,0 Machine A
+      data b 1.4,0.8 Machine B
+      data c 1.4,1.6 Machine C
+      data d 1.4,2.4 Machine D, new today
+      s > a : ?
+      s > b : ?
+      s > c : ?
+      s > d : ?
+    `),
     steps: [
       {
         title: "Spreading the keys",
@@ -917,6 +1108,17 @@ The first question is how a message reaches the recipient's app the moment it is
       {
         title: "Copies",
         body: `Each key is stored on N = 3 machines: the first three distinct machines found walking clockwise from the key's position on the ring.`,
+        design: drawing(`
+          data a1 0,0 Machine A
+          data a2 0.8,0 Machine A again
+          data b 1.6,0 Machine B
+          data c 2.4,0 Machine C
+          a1 > a2
+          a2 > b
+          b > c
+          note 0,-1 The key cart:42 falls just before this position on the ring.
+          note 1.2,0.8 The next positions, clockwise. Each machine has many of them.
+        `),
         question: {
           prompt:
             "Why walk on to the next **distinct** machine, skipping virtual positions of a machine already chosen?",
@@ -944,6 +1146,16 @@ The first question is how a message reaches the recipient's app the moment it is
       {
         title: "Always writable",
         body: `With N = 3, a write waits for W copies to confirm it and a read asks R copies. The [[quorum]] lesson showed that R + W > N makes every read meet the latest write.`,
+        design: drawing(`
+          app p 0,1 Puts shoes in the cart
+          data a 1.4,0 Machine A
+          data b 1.4,1 Machine B: no answer
+          data c 1.4,2 Machine C: no answer
+          p > a : saved
+          p > b
+          p > c
+          note 2.2,0.8 N = 3. How many must confirm before the shop says "added to your cart"?
+        `),
         question: {
           prompt:
             "Shopping-cart writes should succeed even when two of the three machines for a key are unreachable. Which setting allows that?",
@@ -1000,6 +1212,16 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
       {
         title: "A machine is down",
         body: `One of a key's three machines is down for ten minutes. Writes for its keys keep arriving.`,
+        design: drawing(`
+          service s 0,1 Writes for cart:42
+          data a 1.4,0 Machine A
+          data b 1.4,1 Machine B
+          data c 1.4,2 Machine C: down
+          data d 2.4,2 Machine D
+          s > a : saved
+          s > b : saved
+          s > c : ten minutes, no answer
+        `),
         question: {
           prompt: "What does hinted handoff do?",
           options: [
@@ -1026,6 +1248,14 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
       {
         title: "Finding what differs",
         body: `Copies drift apart: a handoff that never happened, a write that reached only one copy. Comparing two machines' data key by key would mean sending all of it across the network.`,
+        design: drawing(`
+          data a 0,0 Machine A: 1 billion
+          data b 1.6,0 Machine B: 1 billion
+          a > b : the same keys, or nearly
+          note 0,0.8 cart:42 holds shoes and a hat.
+          note 1.6,0.8 cart:42 holds only shoes.
+          note 0.8,1.6 Perhaps a few hundred keys differ. Which ones?
+        `),
         question: {
           prompt: "How can two machines find the few keys where they differ without sending everything?",
           options: [
@@ -1059,7 +1289,13 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
       "Suggesting completions on every keystroke within tens of milliseconds, from counts computed offline.",
     concepts: ["case-study", "tries", "precomputation", "caching", "sharding", "interviews"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      app p 0,0.8 Someone types "pizza"
+      service s 1.6,0.8 Suggestions
+      p > s : p, pi, piz, pizz, pizza
+      note 2.4,0.4 After each key: the five most popular searches that begin this way.
+      note 0,1.6 10 million people, 10 searches a day each, about 6 characters a search.
+    `),
     steps: [
       {
         title: "A request per keystroke",
@@ -1089,6 +1325,20 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
       {
         title: "Answering from a prefix tree",
         body: `Suggestions come from a **trie**, a tree where each step down adds one character, so the node for "pi" leads to "piz", "pic" and so on. Finding a prefix's node takes one step per character typed.`,
+        design: drawing(`
+          data p 0,1 p
+          data pi 1,0.5 pi
+          data pa 1,1.6 pa
+          data piz 2,0 piz
+          data pic 2,1 pic
+          data par 2,2 par
+          p > pi : + i
+          p > pa : + a
+          pi > piz : + z
+          pi > pic : + c
+          pa > par : + r
+          note 0.95,-0.5 Top five here: pizza, pizza near me, picnic, pizzeria, pilates.
+        `),
         question: {
           prompt:
             "Why store the top five completions in every node, instead of searching below the node on each request?",
@@ -1115,6 +1365,14 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
       {
         title: "Keeping popularity up to date",
         body: `Every search is logged. Popularity is the number of times each search was made recently.`,
+        design: drawing(`
+          user u 0,0 Searches
+          logs l 1.06,0 Log of searches
+          data t 2.41,0 The trie being used
+          u > l : 1,200 a second
+          l > t : how, and how often?
+          note 2.41,0.8 7,000 suggestions a second are read from here.
+        `),
         question: {
           prompt: "How should the trie learn about new searches?",
           options: [
@@ -1141,6 +1399,14 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
       {
         title: "Caching the short prefixes",
         body: `Answers change only when a new trie is built, so they can be cached, in the browser and on a [[cdn|CDN]], until the next build.`,
+        design: drawing(`
+          app b 0,0 Browser
+          cdn c 1,0 CDN
+          service s 2,0 Suggestions
+          b > c : "p"? "pi"? "piz"?
+          c > s : only if not kept
+          note 0,0.8 There are 26 prefixes of one letter, 676 of two, and 17,576 of three.
+        `),
         question: {
           prompt: "Which requests gain most from caching?",
           options: [
@@ -1168,6 +1434,16 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
       {
         title: "Splitting the trie",
         body: `The trie outgrows one machine, so it is [[sharding|sharded]] by prefix.`,
+        design: drawing(`
+          service s 0,1 Suggestions
+          data a 1.4,0 Shard for "a"
+          data d 1.4,1 Shard for "s"
+          data x 1.4,2 Shard for "x"
+          s > a
+          s > d : shoes, sofa, sushi, ...
+          s > x : xylophone
+          note 2.2,0.7 One shard for each first letter.
+        `),
         question: {
           prompt: "What goes wrong with one shard per first letter?",
           options: [
@@ -1724,7 +2000,15 @@ Here segments arrive at 100 a second, and converting one into every quality take
       "Keeping everyone's files on every device: metadata apart from the bytes, files cut into chunks that upload once, uploads that bypass the app servers, and changes pushed to other devices.",
     concepts: ["file-sync", "object-storage", "chunking", "deduplication", "notifications"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      app l 0,0.7 Laptop
+      service s 1,0.7 Sync service
+      data a 2.4,0 ?
+      data b 2.4,1.4 ?
+      l > s : holiday.mp4
+      s > a : name, folder, version
+      s > b : 1 GB of bytes
+    `),
     steps: [
       {
         title: "Two kinds of data",
@@ -1787,6 +2071,15 @@ The diagram cuts a short note into chunks; highlighted ones are new and get uplo
       {
         title: "The same chunk, stored once",
         body: `Since a chunk is named by its contents, two identical chunks have the same name. The service can keep just one copy: [[deduplication|deduplication]]. A thousand people saving the same installer, or one person copying a folder, adds almost nothing to storage.`,
+        design: drawing(`
+          app a 0,0 Ana: holiday.mp4
+          app b 0,1.4 Ben: the same video
+          service s 1.2,0.7 Sync service
+          files f 2.4,0.7 Chunks 9a, 4c, e1, 07
+          a > s : 1 uploads it all
+          b > s : 2 what to send?
+          s > f : named by contents
+        `),
         question: {
           prompt: "Two users upload the same 1 GB video. What does the second upload send?",
           options: [
@@ -1892,7 +2185,14 @@ The diagram cuts a short note into chunks; highlighted ones are new and get uplo
       "Counting billions of clicks per ad per minute: a stream instead of database updates, windows with late events, counting each click once, and checking the totals afterwards.",
     concepts: ["stream-processing", "windows", "late-events", "idempotency", "hot-keys", "estimates"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      user u 0,0 People clicking
+      service s 1,0 Servers
+      data d 2.4,0 Ad 42, 12:07: 8,113
+      u > s : 12,000 a second
+      s > d : add 1. Add 1. Add 1.
+      note 2.4,0.8 One row for each ad and minute. A popular ad has thousands of clicks in one.
+    `),
     steps: [
       {
         title: "How many clicks",
@@ -1923,6 +2223,25 @@ The diagram cuts a short note into chunks; highlighted ones are new and get uplo
       {
         title: "A stream of clicks",
         body: `Instead, each click is written once to a log, such as a partitioned [[eventLog|event log]], which takes appends very fast. Counters read the log, keep running totals in memory for each ad and minute, and write one row per ad per minute when the minute is done. This is [[streamProcessing|stream processing]]. The log also keeps every raw click for a few days.`,
+        design: drawing(`
+          service s 0,1 Clicks
+          logs p1 0.9,0 Partition 1: ads 1, 4
+          logs p2 0.9,1 Partition 2: ads 2, 5
+          logs p3 0.9,2 Partition 3: ads 3, 6
+          service c1 1.65,0 Counter 1
+          service c2 1.65,1 Counter 2
+          service c3 1.65,2 Counter 3
+          data d 2.4,1 A row per ad, minute
+          s > p1 : by ad id
+          s > p2 : by ad id
+          s > p3 : by ad id
+          p1 > c1
+          p2 > c2
+          p3 > c3
+          c1 > d
+          c2 > d
+          c3 > d
+        `),
         question: {
           prompt: "Why partition the log by ad id?",
           options: [
@@ -1979,6 +2298,15 @@ The diagram counts twelve clicks; the letters are the clicks, in the minute they
       {
         title: "Counting each click once",
         body: `Delivery between services is usually at least once: if a counter crashes after counting some clicks but before recording how far it read, it reads them again after restarting. A user's app may also send the same click twice when a request times out.`,
+        design: drawing(`
+          logs l 0,0 Log of clicks
+          service c 1.35,0 Counter: restarted
+          data t 2.49,0 Totals
+          l > c : clicks 1 to 500, again?
+          c > t
+          note 0,0.8 The counter last noted that it had read as far as click 300.
+          note 1.35,0.8 It had counted up to click 500 when it crashed.
+        `),
         question: {
           prompt: "How can the counts stay right?",
           options: [
@@ -2005,6 +2333,18 @@ The diagram counts twelve clicks; the letters are the clicks, in the minute they
       {
         title: "One ad goes viral",
         body: `Partitioning by ad id sends all of one ad's clicks to one counter. A single ad in a huge campaign can draw more clicks than one counter can handle: a [[hotKey|hot key]].`,
+        design: drawing(`
+          logs a 0,0 Ad 7: 40 a second
+          logs b 0,1 Ad 42: 90,000 a second
+          logs c 0,2 Ad 99: 15 a second
+          service c1 1.4,0 Counter 1: idle
+          service c2 1.4,1 Counter 2: far behind
+          service c3 1.4,2 Counter 3: idle
+          a > c1
+          b > c2
+          c > c3
+          note 2.2,0.7 One counter can handle about 20,000 clicks a second.
+        `),
         question: {
           prompt: "How can the hot ad's clicks be spread out?",
           options: [
@@ -2030,6 +2370,16 @@ The diagram counts twelve clicks; the letters are the clicks, in the minute they
       {
         title: "Checking the totals",
         body: `Streams are fast but complicated: a bug, a late spike beyond the waiting time or a replayed partition can leave a minute's count slightly off.`,
+        design: drawing(`
+          logs l 0,0 Log of raw clicks
+          service s 0.78,0 Counters
+          data r 1.7,0 Ad 42, 12:07: 8,113
+          external b 2.49,0 Bill
+          l > s
+          s > r : within a minute
+          r > b
+          note 1.7,0.8 The true number is 8,120. A click or two came too late, and a counter restarted.
+        `),
         question: {
           prompt: "How do ad systems usually make sure the billed numbers are right?",
           options: [
@@ -2107,7 +2457,14 @@ The diagram counts twelve clicks; the letters are the clicks, in the minute they
       "Ranking millions of players and finding the most played songs in a huge stream: sorted sets, top lists merged from shards, and counting approximately to save memory.",
     concepts: ["leaderboards", "top-k", "sorted-sets", "count-min-sketch", "hyperloglog", "sharding"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      user p 0,0 Player: 5,210 points
+      service s 1.2,0 Game service
+      data d 2.4,0 50 million scores
+      p > s : what is my rank?
+      s > d : count the higher ones
+      note 2.4,0.8 9,981 points, 9,980, 9,978, 9,978, 9,975, and 1.2 million more before this player.
+    `),
     steps: [
       {
         title: "Your rank among millions",
@@ -2138,6 +2495,16 @@ The diagram counts twelve clicks; the letters are the clicks, in the minute they
       {
         title: "Splitting the leaderboard",
         body: `One sorted set in memory holds tens of millions of players, but a bigger game may split them over 10 shards by player id, each with its own sorted set.`,
+        design: drawing(`
+          service s 0,1 Overall top 10?
+          data a 1.4,0 Shard 1: 5 million
+          data b 1.4,1 Shard 2: 5 million
+          data c 1.4,2 Shard 10: 5 million
+          s > a
+          s > b
+          s > c
+          note 2.2,0.7 Players are split by id, so the best ones can be on any shard.
+        `),
         question: {
           prompt: "How do you get the overall top 10?",
           options: [
@@ -2225,6 +2592,15 @@ In the diagram every listener plays the song twice; pick the number of listeners
       {
         title: "The last hour, every minute",
         body: `"Top songs of the last hour" changes every minute, as new plays come in and old ones drop out of the hour.`,
+        design: drawing(`
+          data m0 0,0 12:00: 81,000 plays
+          data m1 0.8,0 12:01: 79,500 plays
+          data m59 1.6,0 12:59: 84,100 plays
+          data m60 2.4,0 13:00: 85,000 plays
+          note 0,0.8 At 13:01 this minute is no longer part of the last hour.
+          note 1.15,0.8 And 57 more minutes in between.
+          note 2.4,0.8 This one has just been added.
+        `),
         question: {
           prompt: "How can the service keep it up to date cheaply?",
           options: [
@@ -2313,7 +2689,15 @@ In the diagram every listener plays the song twice; pick the number of listeners
       "Several people typing in one document at once: sending edits instead of documents, merging edits made at the same moment, one server per document, and an edit log with snapshots.",
     concepts: ["collaborative-editing", "operational-transformation", "crdt", "websockets", "event-log"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      user a 0,0 Ana, typing
+      user b 0,1 Ben, typing
+      user c 0,2 Cleo, typing
+      data d 1.4,1 One document
+      a > d : adds a title
+      b > d : fixes a word
+      c > d : deletes a line
+    `),
     steps: [
       {
         title: "Everyone in one document",
@@ -2344,6 +2728,14 @@ In the diagram every listener plays the song twice; pick the number of listeners
       {
         title: "Edits, not documents",
         body: `Each keystroke becomes a small edit, such as "insert 's' at position 3" or "delete 6 characters at position 4". The editor applies it right away, so typing never waits for the network, and sends it to the server over a [[webSocket|WebSocket]]. The server puts every document's edits in one order and passes each on to the other editors.`,
+        design: drawing(`
+          app a 0,0 Ana: "cats"
+          service s 1.35,0 Server: "cat"
+          app b 2.49,0 Ben: "cat"
+          a > s : insert "s" at position 3
+          s > b : on its way
+          note 0,0.8 Ana sees her letter at once. The server has not heard of it yet.
+        `),
         question: {
           prompt:
             "What does applying your own edit at once, before the server confirms it, mean for other people's edits?",
@@ -2400,6 +2792,13 @@ In the diagram every listener plays the song twice; pick the number of listeners
       {
         title: "Without a central order",
         body: `Transformation relies on the server putting all edits of a document in one order. Some editors work offline or peer to peer, with no server in the middle.`,
+        design: drawing(`
+          app a 0,0 Ana, on a plane
+          app b 1.5,0 Ben, on a train
+          a > b : edits, some time later
+          note 0,0.8 c1 a1 t1, and Ana adds: "s" after t1.
+          note 1.5,0.8 c1 a1 t1, and Ben adds: "h" after c1.
+        `),
         question: {
           prompt: "How do they merge edits?",
           options: [
@@ -2425,6 +2824,21 @@ In the diagram every listener plays the song twice; pick the number of listeners
       {
         title: "One server per document",
         body: `Each open document has an ordered stream of edits and a list of who is connected, with their cursors.`,
+        design: drawing(`
+          app a 0,0 Ana
+          app b 0,1 Ben
+          app c 0,2 Cleo
+          gateway r 1,1 Router
+          service s1 2.2,0 Server 1
+          service s2 2.2,1 Server 2: document 9
+          service s3 2.2,2 Server 3
+          a > r : document 9
+          b > r : document 9
+          c > r : document 9
+          r > s2 : all of document 9
+          r > s1
+          r > s3
+        `),
         question: {
           prompt: "Why route everyone editing one document to the same server?",
           options: [
@@ -2452,6 +2866,14 @@ In the diagram every listener plays the song twice; pick the number of listeners
       {
         title: "Storing a document",
         body: `The server writes every edit to the document's [[eventLog|edit log]] before passing it on, which also gives the history to undo, show versions and see who changed what.`,
+        design: drawing(`
+          service s 0,0 Server
+          logs l 1.15,0 Log of edits
+          app o 2.49,0 Someone opens it
+          s > l : every edit
+          l > o : a million edits?
+          note 1.15,0.8 insert "D", insert "e", insert "a", insert "r", delete 1, and so on.
+        `),
         question: {
           prompt: "A document has a million edits in its log. How does it open quickly?",
           options: [
@@ -2485,7 +2907,16 @@ In the diagram every listener plays the song twice; pick the number of listeners
       "Collecting measurements from thousands of machines: storage built for time series, pushing or pulling, labels that multiply into millions of series, keeping years of history, and alerts worth waking up for.",
     concepts: ["monitoring", "time-series", "cardinality", "downsampling", "alerting", "observability"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      service m 0,0 10,000 machines
+      service c 0.8,0 Collectors
+      data s 1.65,0 Storage: ?
+      user e 2.45,0 Engineer
+      m > c
+      c > s : 500,000/s
+      s > e : last hour
+      note 0,0.8 Each sends 500 numbers every 10 seconds.
+    `),
     steps: [
       {
         title: "Half a million samples a second",
@@ -2517,6 +2948,16 @@ In the diagram every listener plays the song twice; pick the number of listeners
       {
         title: "Push or pull",
         body: `Machines can send their measurements to the collectors (push), or collectors can fetch them from every machine on a schedule (pull, sometimes called scraping).`,
+        design: drawing(`
+          service a 0,0 Machine
+          service b 1.4,0 Collector
+          a > b : here are my numbers
+          note 2.2,-0.2 Push: the machine decides when.
+          service c 0,1.4 Collector
+          service d 1.4,1.4 Machine
+          c > d : what are your numbers?
+          note 2.2,1.2 Pull: the collector decides when.
+        `),
         question: {
           prompt: "What does pulling give the monitoring system?",
           options: [
@@ -2572,6 +3013,14 @@ In the diagram every listener plays the song twice; pick the number of listeners
       {
         title: "Months and years of history",
         body: `Ten-second samples are vital for debugging this morning's incident, but nobody needs them to see how traffic grew over two years.`,
+        design: drawing(`
+          data a 0,0 Today: every 10 s
+          data b 1.2,0 Last month: every 10 s
+          data c 2.4,0 2 years ago: every 10 s
+          note 0,0.8 Read all day, to find out what is wrong now.
+          note 2.4,0.8 Read twice a year, to see how traffic has grown.
+          note 1.2,1.8 43 billion samples are added every day.
+        `),
         question: {
           prompt: "How do metrics systems keep long history affordable?",
           options: [
@@ -2598,6 +3047,14 @@ In the diagram every listener plays the song twice; pick the number of listeners
       {
         title: "Alerts worth waking up for",
         body: `An alert pages an engineer, possibly at night. One that fires when CPU briefly passes 90% will fire many times a week for nothing, and soon people stop reacting to alerts at all.`,
+        design: drawing(`
+          data m 0,0 Metrics
+          service r 1,0 Alert rule
+          user e 2.2,0 Engineer, asleep
+          m > r
+          r > e : 03:12: CPU at 91%
+          note 2.2,0.8 The seventh time this week. The first six were nothing.
+        `),
         question: {
           prompt: "Which alert is most useful?",
           options: [
@@ -2623,6 +3080,15 @@ In the diagram every listener plays the song twice; pick the number of listeners
       {
         title: "Who watches the watcher",
         body: `During a big outage, the monitoring system is what engineers rely on most.`,
+        design: drawing(`
+          service a 0,0 Shop
+          service b 0,0.8 Payments
+          service m 0,1.6 Monitoring
+          area No power : a b m
+          user e 1.4,1.6 Engineer
+          m > e : silence
+          note 1.4,0.2 All three run in the same data centre.
+        `),
         question: {
           prompt: "What should not happen?",
           options: [
@@ -2656,7 +3122,15 @@ In the diagram every listener plays the song twice; pick the number of listeners
       "Running millions of scheduled jobs on time: finding the due ones, spreading the top of the hour, making sure each run happens once, and what to do after an outage.",
     concepts: ["job-scheduling", "queues", "jitter", "leases", "idempotency"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      data j 0,0 Jobs and their times
+      service s 1.2,0 Scheduler
+      service r 2.4,0 Runs the job
+      j > s : what is due?
+      s > r : export the orders
+      note 1.2,0.8 Takes a millisecond, and must be on time.
+      note 2.4,0.8 Takes from a second to an hour.
+    `),
     steps: [
       {
         title: "What a scheduler does",
@@ -2688,6 +3162,12 @@ In the diagram every listener plays the song twice; pick the number of listeners
       {
         title: "Finding the due jobs",
         body: `There are 50 million scheduled jobs, and every second some of them are due.`,
+        design: drawing(`
+          service s 0,0 Scheduler
+          data d 1.4,0 50 million jobs
+          s > d : which are due by 02:00:00?
+          note 2.2,-0.2 Every day at 02:00. Every 5 minutes. Mondays at 09:00. The first of each month.
+        `),
         question: {
           prompt: "How does the scheduler find them without reading all 50 million each second?",
           options: [
@@ -2742,6 +3222,15 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
       {
         title: "Two schedulers, one run",
         body: `One scheduler is a single point of failure, so two run at once. Now both may see the same job as due.`,
+        design: drawing(`
+          service a 0,0 Scheduler 1
+          service b 0,1.4 Scheduler 2
+          data j 1.33,0.7 Job 88: next at 2:00
+          data q 2.49,0.7 Queue
+          a > j : due? yes
+          b > j : due? yes
+          j > q : once, or twice?
+        `),
         question: {
           prompt: "How do you keep a job from running twice?",
           options: [
@@ -2768,6 +3257,14 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
       {
         title: "A worker crashes mid-job",
         body: `A worker takes the 2:00 export, works on it for three minutes and crashes.`,
+        design: drawing(`
+          data q 0,0 Queue: empty
+          service w 1.2,0 Worker 1: crashed
+          files f 2.4,0 Export: half written
+          q > w : took the 2:00 export
+          w > f : for three minutes
+          service w2 1.2,1.2 Worker 2: idle
+        `),
         question: {
           prompt: "How does the job still get done?",
           options: [
@@ -2794,6 +3291,15 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
       {
         title: "After an outage",
         body: `The service was down from 1:00 to 4:00. An hourly job missed three runs, and a daily 2:00 report missed one.`,
+        design: drawing(`
+          data a 0,0 0:00 ran
+          data b 0,1.1 1:00 missed
+          data c 0,1.9 2:00 missed
+          data d 0,2.7 3:00 missed
+          area Out of service : b c d
+          data e 0,3.6 4:00 back again
+          note 1,1.8 The daily report was due at 2:00 as well.
+        `),
         question: {
           prompt: "What should happen when it comes back?",
           options: [
@@ -2827,7 +3333,14 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
       "Finding posts by their words among billions: inverted indexes, splitting an index over machines, making new posts searchable in seconds, and ranking what comes back.",
     concepts: ["search", "inverted-index", "sharding", "indexing-lag", "ranking"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      user u 0,0 "coffee"
+      service s 1,0 Search
+      data d 2.4,0 50 billion posts
+      u > s
+      s > d : read all of them?
+      note 2.4,0.8 "Good morning!" No. "New shoes" No. "Coffee, finally" Yes. "My cat again" No.
+    `),
     steps: [
       {
         title: "Why not scan",
@@ -2884,6 +3397,17 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
       {
         title: "Too big for one machine",
         body: `The index for 50 billion posts takes many machines. It can be split by post (each shard indexes its own share of the posts) or by word (each word's whole list lives on one shard).`,
+        design: drawing(`
+          data p1 0,0 Posts 1 to 1,000
+          data p2 1,0 Posts 1,001 to 2,000
+          data p3 2,0 Posts 2,001 to 3,000
+          area Split by post : p1 p2 p3
+          data w1 0,1.8 Words a to h
+          data w2 1,1.8 Words i to p
+          data w3 2,1.8 Words q to z
+          area Split by word : w1 w2 w3
+          note 0,2.8 Someone searches for "coffee shop".
+        `),
         question: {
           prompt: "Why do most search systems split by post?",
           options: [
@@ -2910,6 +3434,14 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
       {
         title: "Searchable within seconds",
         body: `People expect a post to be findable moments after it is published, but rewriting huge sorted lists for every new post would be slow.`,
+        design: drawing(`
+          user u 0,0 Someone posts
+          data p 1.12,0 Posts
+          search i 2.41,0 Index: huge
+          u > p : "New café in town"
+          p > i : searchable in seconds?
+          note 2.41,0.8 The list for "in" has 9 billion entries, in sorted order.
+        `),
         question: {
           prompt: "How do search systems add new posts quickly?",
           options: [
@@ -2935,6 +3467,16 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
       {
         title: "The best results first",
         body: `A search for "coffee" matches millions of posts, and people look at the first ten.`,
+        design: drawing(`
+          service s 0,1 Search: coffee
+          search a 1.4,0 Shard 1
+          search b 1.4,1 Shard 2
+          search c 1.4,2 Shard 3
+          s > a : 1.1 million matches
+          s > b : 1.3 million matches
+          s > c : 0.9 million matches
+          note 2.2,0.7 The person looks at the first ten.
+        `),
         question: {
           prompt: "How does a search split by post find the best ten overall?",
           options: [
@@ -2960,6 +3502,15 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
       {
         title: "The index is a copy",
         body: `Posts are stored in a database; the search index is built from them.`,
+        design: drawing(`
+          service w 0,0 New posts
+          data p 0.75,0 Posts database
+          search i 1.74,0 Search index: damaged
+          user u 2.49,0 People searching
+          w > p
+          p > i : built from the posts
+          i > u
+        `),
         question: {
           prompt: "What should happen if the index is lost or a bug corrupts it?",
           options: [
@@ -3045,7 +3596,17 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
       "A log that keeps messages for days and lets many services read it at their own pace: partitions, consumer groups, offsets, replication and retention.",
     concepts: ["event-log", "partitions", "consumer-groups", "offsets", "replication", "retention"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      service o 0,1 Orders
+      logs l 1.16,1 Log: orders 1 to 900
+      service b 2.49,0 Billing
+      service s 2.49,1 Search indexer
+      service a 2.49,2 Analytics
+      o > l : adds at the end
+      l > b : read up to 900
+      l > s : read up to 870
+      l > a : read up to 200
+    `),
     steps: [
       {
         title: "A log, not a queue",
@@ -3076,6 +3637,17 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
       {
         title: "Partitions",
         body: `One log on one machine can only take so many writes. So a topic, such as "orders", is split into [[logPartition|partitions]], spread over several machines (brokers). Each message goes to a partition picked from its key, such as the order id, so all messages about one order stay in one partition, in order.`,
+        design: drawing(`
+          service o 0,1 Orders
+          logs p1 1.4,0 Partition 1, broker A
+          logs p2 1.4,1 Partition 2, broker B
+          logs p3 1.4,2 Partition 3, broker C
+          o > p1 : orders 3, 6, 9
+          o > p2 : orders 1, 4, 7
+          o > p3 : orders 2, 5, 8
+          note 2.2,-0.2 Order 6: created, paid, sent. All three are here, in this order.
+          area Topic: orders : p1 p2 p3
+        `),
         question: {
           prompt: "What do partitions give besides room for more writes?",
           options: [
@@ -3129,6 +3701,14 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
       {
         title: "When to record progress",
         body: `A consumer reads a batch of messages, processes them, and records its new offset. It may crash at any point in between.`,
+        design: drawing(`
+          logs l 0,0 Messages 1 to 500
+          service c 1.2,0 Consumer
+          data r 2.4,0 Offset: 100
+          l > c : 1 reads 101 to 200
+          c > r : 3 notes how far
+          note 1.2,0.8 2 Processes the messages, and crashes somewhere on the way.
+        `),
         question: {
           prompt: "It records the offset only after processing. What happens after a crash?",
           options: [
@@ -3155,6 +3735,16 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
       {
         title: "Losing a broker",
         body: `Each partition has a leader broker that takes its writes, and copies on two other brokers that follow it.`,
+        design: drawing(`
+          service p 0,1 Producer
+          logs l 1.15,1 Broker A: leader
+          logs f1 2.49,0.3 Broker B: follows
+          logs f2 2.49,1.7 Broker C: follows
+          p > l : order 512
+          l > f1 : a few ms later
+          l > f2 : a few ms later
+          note 1.15,1.8 When should the producer hear "saved"?
+        `),
         question: {
           prompt: "How can a producer make sure a confirmed message survives the leader's machine dying?",
           options: [
@@ -3182,6 +3772,15 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
       {
         title: "How long to keep messages",
         body: `Keeping everything forever would fill the brokers. Most topics delete messages older than a set time, say 7 days.`,
+        design: drawing(`
+          logs a 0,0 Ana: Main Street 5
+          logs b 0.84,0 Ben: Hill Road 2
+          logs c 1.67,0 Ana: River Street 12
+          logs d 2.49,0 Cleo: Park Lane 9
+          area Topic: customer addresses, oldest first : a b c d
+          note 0,1 Written two years ago.
+          note 0.84,1 Written two years ago. Ben has not moved since.
+        `),
         question: {
           prompt: "A topic holds each customer's latest address, updated now and then. Which retention fits?",
           options: [
@@ -3427,7 +4026,16 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
       "Matching buy and sell orders fairly in microseconds: one matching engine per stock, an order book with price-time priority, a sequenced log that makes everything replayable, and market data for everyone watching.",
     concepts: ["matching-engine", "order-book", "event-log", "determinism", "fan-out"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      user a 0,0 Buy 100 at $20.00
+      user b 0,1 Buy 100 at $20.00
+      user c 0,2 Sell 100 at $20.00
+      service e 1.4,1 Matching, one stock
+      a > e : first
+      b > e : 2 µs later
+      c > e : 5 µs later
+      note 2.2,0.7 Only 100 are for sale. Who gets them?
+    `),
     steps: [
       {
         title: "One engine per stock",
@@ -3488,6 +4096,17 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
       {
         title: "A log in front of the engine",
         body: `Before matching, every order passes a sequencer that stamps it with the next number and writes it to a log. The engine reads the log in that order.`,
+        design: drawing(`
+          user o 0,0.7 Orders
+          service s 0.75,0.7 Sequencer
+          logs l 1.61,0.7 Log: 1, 2, 3, 4, ...
+          service e 2.49,0 Matching engine
+          service e2 2.49,1.4 Another reader
+          o > s
+          s > l : gives numbers
+          l > e : in that order
+          l > e2 : in that order
+        `),
         question: {
           prompt:
             "What does that log, together with matching that always gives the same result for the same orders, make possible?",
@@ -3514,6 +4133,15 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
       {
         title: "Not a database per order",
         body: `A matching step takes a few microseconds in memory. Writing each order to a database and committing it would take a millisecond or more.`,
+        design: drawing(`
+          user o 0,0.7 Orders
+          service e 1.15,0.7 Matching: 5 µs each
+          data m 2.49,0 Book in memory
+          data d 2.49,1.4 Database
+          o > e : 100,000 a second
+          e > m : under 1 µs
+          e > d : 1 ms for each commit
+        `),
         question: {
           prompt: "How do exchanges stay that fast without losing orders?",
           options: [
@@ -3539,6 +4167,16 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
       {
         title: "Telling everyone what traded",
         body: `Thousands of trading firms want every trade and every change to the book the moment it happens.`,
+        design: drawing(`
+          service e 0,1 Exchange
+          user a 1.6,0 Firm 1
+          user b 1.6,1 Firm 2
+          user c 1.6,2 Firm 3,000
+          e > a : sent first?
+          e > b : sent second?
+          e > c : sent last?
+          note 0,1.8 Trade: 100 at $20.00. Whoever knows it first can act on it first.
+        `),
         question: {
           prompt: "How does an exchange publish market data fairly to all of them?",
           options: [
@@ -3781,7 +4419,15 @@ During this contest 150 submissions arrive a second. Each takes about 2 seconds 
       "Answering chat requests with a large language model: streaming, batching many answers on one GPU, working out how many GPUs, reusing earlier work, and limits counted in tokens.",
     concepts: ["llm-serving", "batching", "streaming", "littles-law", "rate-limiting"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      user u 0,0 Someone with a question
+      service s 1.2,0 Backend
+      service g 2.4,0 Model on a GPU
+      u > s : a question
+      s > g : the conversation
+      note 2.4,0.8 Writes 50 tokens a second. An answer of 300 tokens takes 6 seconds.
+      note 0,0.8 Looks at an empty screen.
+    `),
     steps: [
       {
         title: "An answer that takes seconds",
@@ -3842,6 +4488,17 @@ The diagram has 12 requests waiting. Watch the gaps, then turn on [[continuousBa
       {
         title: "How many GPUs?",
         body: `Suppose 40 messages arrive a second at the busiest time, an answer takes 5 seconds on average, and one GPU writes 32 answers at once.`,
+        design: drawing(`
+          user u 0,0.7 40 messages a second
+          gateway b 1.2,0.7 Load balancer
+          service g1 2.4,0 GPU 1: 32 answers
+          service g2 2.4,0.7 GPU 2: 32 answers
+          service g3 2.4,1.4 How many more?
+          u > b
+          b > g1 : 5 seconds each
+          b > g2 : 5 seconds each
+          b > g3
+        `),
         question: {
           prompt: "How many GPUs does the service need?",
           options: [
@@ -3868,6 +4525,18 @@ The diagram has 12 requests waiting. Watch the gaps, then turn on [[continuousBa
       {
         title: "The same conversation again",
         body: `The model must read everything said so far before it writes. What it works out while reading can be kept in the GPU's memory, so the next message in a conversation only needs its new part read. That memory holds a limited number of conversations.`,
+        design: drawing(`
+          user u 0,1 Ana's 9th message
+          gateway b 0.75,1 Load balancer
+          service g1 1.6,0 GPU server 1
+          service g2 1.6,1 GPU server 2
+          service g3 1.6,2 GPU server 3
+          u > b
+          b > g1 : ?
+          b > g2 : ?
+          b > g3 : ?
+          note 2.35,0.8 Answered the 8th. It still has the whole conversation in its memory.
+        `),
         question: {
           prompt:
             "Several GPU servers sit behind a load balancer. How should it pick one for the next message of a conversation?",
@@ -3896,6 +4565,15 @@ The diagram has 12 requests waiting. Watch the gaps, then turn on [[continuousBa
       {
         title: "Fair limits",
         body: `GPUs cannot be added in seconds, so demand above the plan has to be turned down fairly. One person asks for the capital of France; another pastes a whole book and asks for a summary.`,
+        design: drawing(`
+          user a 0,0 "Capital of France?"
+          user b 0,1.4 A book: "Summarize"
+          service l 1.39,0.7 Limit for each user
+          service g 2.49,0.7 GPUs
+          a > l : 10 tokens
+          b > l : 150,000 tokens
+          l > g
+        `),
         question: {
           prompt: "What should each user's limit count?",
           options: [
@@ -3959,7 +4637,13 @@ The diagram has 12 requests waiting. Watch the gaps, then turn on [[continuousBa
       "Showing a stream's comments to a million viewers within a second: open connections, fan-out through connection servers, batching and sampling, catching up after a gap, and what gives way in a rush.",
     concepts: ["live-comments", "fan-out", "server-push", "batching", "graceful-degradation"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      user w 0,0 A few people writing
+      service s 1.23,0 Live comments
+      user v 2.49,0 A million watching
+      w > s : 500 a second
+      s > v : within 2 seconds
+    `),
     steps: [
       {
         title: "A room with a million people",
@@ -4020,6 +4704,18 @@ The diagram counts what that takes. Try both options, one at a time and together
       {
         title: "Which server knows which stream?",
         body: `A hundred thousand streams are live, most of them tiny, and there are dozens of connection servers. If every server received every stream's comments, each would spend its time throwing most of them away.`,
+        design: drawing(`
+          service c 0,1 A comment, stream 7
+          service s1 1.4,0 Connection server 1
+          service s2 1.4,1 Connection server 2
+          service s3 1.4,2 Connection server 3
+          c > s1 : ?
+          c > s2 : ?
+          c > s3 : ?
+          note 2.2,-0.2 Viewers of streams 3 and 12.
+          note 2.2,0.8 Viewers of streams 7 and 12.
+          note 2.2,1.8 Viewers of stream 5.
+        `),
         question: {
           prompt: "How should a comment find the right connection servers?",
           options: [
@@ -4046,6 +4742,14 @@ The diagram counts what that takes. Try both options, one at a time and together
       {
         title: "Joining late, and coming back",
         body: `Someone opens the stream halfway through, or loses their connection in a tunnel for ten seconds. Comments pushed in the meantime never reached them.`,
+        design: drawing(`
+          service s 0,0 Connection server
+          app p 1.6,0 Phone, in a tunnel
+          data d 1.6,1.4 Saved comments
+          s > p : comments 101 to 105
+          s > d : every comment
+          note 2.4,-0.2 Has seen comments up to 100, and is back after ten seconds.
+        `),
         question: {
           prompt: "How do they get what they missed?",
           options: [
@@ -4072,6 +4776,15 @@ The diagram counts what that takes. Try both options, one at a time and together
       {
         title: "When something happens on stage",
         body: `A goal is scored, and for ten seconds 20,000 people a second press send, while the video itself must keep playing.`,
+        design: drawing(`
+          user u 0,0.7 Goal!
+          service c 1.32,0.7 Comment service
+          data d 2.49,0 Saved comments
+          user v 2.49,1.4 A million screens
+          u > c : 20,000 a second
+          c > d
+          c > v : 20,000 lines a second?
+        `),
         question: {
           prompt: "What should give way first?",
           options: [
@@ -4143,7 +4856,17 @@ The diagram counts what that takes. Try both options, one at a time and together
       "Taking bids that arrive at the same moment, bidding automatically up to a maximum, one item that everyone wants, showing a price to thousands of watchers, and closing fairly.",
     concepts: ["auctions", "lost-updates", "ordering", "hot-keys", "event-log"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      user a 0,0 Ana bids $60
+      user b 0,1.4 Ben bids $65
+      service s1 1,0 Server 1
+      service s2 1,1.4 Server 2
+      data d 2.4,0.7 Highest bid: $50
+      a > s1
+      b > s2
+      s1 > d : reads $50, writes $60
+      s2 > d : reads $50, writes $65
+    `),
     steps: [
       {
         title: "Two bids at the same moment",
@@ -4205,6 +4928,16 @@ Place some bids in the diagram. Try the same maximum from two people, in both or
       {
         title: "One item everyone wants",
         body: `Millions of auctions run at a time, and most get a bid now and then. One, a signed guitar, gets 3,000 bids a second in its last minute, while a row in the database can be locked and changed perhaps a few hundred times a second.`,
+        design: drawing(`
+          user o 0,0 Other auctions
+          user g 0,1.4 A signed guitar
+          service s 1.13,0.7 Servers
+          data d 2.41,0.7 A row for each item
+          o > s : a bid now and then
+          g > s : 3,000 bids a second
+          s > d : one lock for each row
+          note 2.41,1.5 The guitar's row can change perhaps 300 times a second.
+        `),
         question: {
           prompt: "How does the site keep up with the guitar?",
           options: [
@@ -4232,6 +4965,13 @@ Place some bids in the diagram. Try the same maximum from two people, in both or
       {
         title: "The price everyone sees",
         body: `Fifty thousand people have the guitar's page open. The price changes many times a second.`,
+        design: drawing(`
+          data p 0,0 The guitar's price
+          service s 1.16,0 Servers
+          user v 2.49,0 50,000 open pages
+          p > s : many times a second
+          s > v : what, and how often?
+        `),
         question: {
           prompt: "What should their pages show, and how exact must it be?",
           options: [
@@ -4259,6 +4999,16 @@ Place some bids in the diagram. Try the same maximum from two people, in both or
       {
         title: "Closing time",
         body: `The auction ends at 20:00:00. Millions of auctions end each day, at times known in advance, and many bids arrive in the last second.`,
+        design: drawing(`
+          user a 0,0 Bid at 19:59:59.990
+          user b 0,1.4 Bid at 20:00:00.010
+          logs l 1.33,0.7 Log of this item
+          service w 2.49,0.7 Decides the bids
+          a > l : arrives late
+          b > l : arrives late
+          l > w : one after another
+          note 1.33,1.5 The auction ends at 20:00:00.
+        `),
         question: {
           prompt: "How should an auction be closed?",
           options: [
@@ -4293,7 +5043,13 @@ Place some bids in the diagram. Try the same maximum from two people, in both or
       "A cache too large for one machine: sizing it, finding a key's machine, a key that everybody wants, losing a machine without losing the database, and how long an old value may live.",
     concepts: ["distributed-cache", "consistent-hashing", "hot-keys", "replication", "ttl"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      service a 0,0 App servers
+      data c 1.4,0 Cache: 2 TB
+      a > c : 500,000 a second
+      data m 1.4,1.2 One machine
+      note 2.2,1 128 GB of memory for data, 100,000 lookups a second.
+    `),
     steps: [
       {
         title: "More than one machine can hold",
@@ -4325,6 +5081,16 @@ Place some bids in the diagram. Try the same maximum from two people, in both or
       {
         title: "Finding the right machine",
         body: `Each key lives on one machine. The app servers need to know which, without asking around on every lookup, and machines come and go.`,
+        design: drawing(`
+          service a 0,1 App server
+          data m1 1.4,0 Cache machine 1
+          data m2 1.4,1 Cache machine 2
+          data m3 1.4,2 Cache machine 16
+          a > m1 : product:8812?
+          a > m2 : product:8812?
+          a > m3 : product:8812?
+          note 2.2,0.7 It is on one of the 16, and there is a millisecond for the whole lookup.
+        `),
         question: {
           prompt: "How should an app server find the machine for a key?",
           options: [
@@ -4381,6 +5147,16 @@ Try adding cache nodes in the diagram first, then the other two controls.`,
       {
         title: "A machine dies",
         body: `One of the machines stops. Its keys, a sixteenth or so of the cache, are gone. Every lookup for them now misses and goes to the database.`,
+        design: drawing(`
+          service a 0,1 App servers
+          data m1 1.4,0 15 machines: fine
+          data m2 1.4,1 Machine 16: stopped
+          data d 1.4,2 Database
+          a > m1 : most lookups
+          a > m2 : 31,000 a second
+          a > d : and now?
+          note 2.2,1.8 Usually answers only a few thousand lookups a second.
+        `),
         question: {
           prompt: "What protects the database in that moment?",
           options: [
@@ -4408,6 +5184,16 @@ Try adding cache nodes in the diagram first, then the other two controls.`,
       {
         title: "Old values",
         body: `Someone changes a product's price. The database has the new one; the cache, and perhaps some app servers, still have the old one.`,
+        design: drawing(`
+          user e 0,0.7 New price: $45
+          service a 1,0.7 App server
+          data d 2.4,0 Database: $45
+          data c 2.4,1.4 Cache: $50
+          e > a
+          a > d : saves it
+          a > c : ?
+          note 0,1.5 Some app servers also keep $50 in their own memory.
+        `),
         question: {
           prompt: "What should the cache promise about old values?",
           options: [
@@ -4482,7 +5268,17 @@ Try adding cache nodes in the diagram first, then the other two controls.`,
       "Getting a change onto thousands of servers: one package built once, copying it quickly, trying it on a few servers first, going back automatically, and servers that correct themselves.",
     concepts: ["deployment", "canary-release", "rollback", "desired-state", "idempotency"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      user e 0,0.8 A merged change
+      service b 1,0.8 Build and test: 10 min
+      service t 2.4,0 Test environment
+      service p1 2.4,0.8 Data center 1
+      service p2 2.4,1.6 Data center 2
+      e > b
+      b > t : ?
+      b > p1 : ?
+      b > p2 : ?
+    `),
     steps: [
       {
         title: "Build once",
@@ -4514,6 +5310,16 @@ Try adding cache nodes in the diagram first, then the other two controls.`,
       {
         title: "One file, thousands of servers",
         body: `The package is 500 MB, and 5,000 servers need it: 2,500 GB in all. The storage it lies in can send 10 GB a second.`,
+        design: drawing(`
+          files f 0,1 Package: 500 MB
+          service a 1.4,0 Server 1
+          service b 1.4,1 Server 2
+          service c 1.4,2 Server 5,000
+          f > a : 500 MB
+          f > b : 500 MB
+          f > c : 500 MB
+          note 0,1.8 Can send 10 GB a second in all. 2,500 GB would take over 4 minutes.
+        `),
         question: {
           prompt: "How do all servers get it within a minute or two?",
           options: [
@@ -4568,6 +5374,16 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
       {
         title: "Going back",
         body: `The new version fails more requests than the old one. The deployment system can see it in the metrics.`,
+        design: drawing(`
+          service d 0,0.7 Deployment system
+          service n 1.32,0 100 servers: new
+          service o 1.32,1.4 4,900 servers: old
+          data m 2.49,0.7 Metrics
+          d > n
+          d > o
+          n > m : 4% of requests fail
+          o > m : 0.1% fail
+        `),
         question: {
           prompt: "What should happen next?",
           options: [
@@ -4595,6 +5411,17 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
       {
         title: "What should be running where?",
         body: `A deployment touches thousands of machines. Some are restarting, some lose the network halfway, and the deployment system itself can crash in the middle.`,
+        design: drawing(`
+          service d 0,1 Deployment system
+          service a 1.4,0 Server 1: version 8
+          service b 1.4,1 Server 2: restarting
+          service c 1.4,2 Server 3: version 7
+          d > a : install version 8
+          d > b : install version 8
+          d > c : install version 8
+          note 2.2,1.8 Lost the network halfway through.
+          note 0,1.8 Crashed as well, and starts again now.
+        `),
         question: {
           prompt: "How does it make sure every server ends up right?",
           options: [
@@ -4667,7 +5494,12 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
       "privacy",
     ],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      app r 0,0 5 million readers
+      service c 1.4,0 News app's servers
+      r > c : 40 events each a day
+      note 2.2,-0.2 view, reader 81, article 5512, 12:07:31. About 500 bytes.
+    `),
     steps: [
       {
         title: "How much data",
@@ -4697,6 +5529,17 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
       {
         title: "Take them in",
         body: `The app sends events in small groups to a collector, which checks them, writes them to a partitioned [[eventLog|event stream]] and answers. Everything else reads from the stream, at its own pace.`,
+        design: drawing(`
+          app a 0,0.7 News app
+          service c 0.84,0.7 Collector
+          logs s 1.72,0.7 Event stream
+          warehouse w 2.49,0 Warehouse
+          service o 2.49,1.4 Other readers
+          a > c : small groups
+          c > s : checked events
+          s > w
+          s > o
+        `),
         question: {
           prompt: "Why not let the collector write straight into the warehouse?",
           options: [
@@ -4723,6 +5566,13 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
       {
         title: "One stream, two paths",
         body: `Editors want to see what is being read right now. Analysts want exact numbers for the month.`,
+        design: drawing(`
+          logs s 0,0.7 Event stream
+          user e 1.6,0 Editors
+          user a 1.6,1.4 Analysts
+          s > e : what is read right now?
+          s > a : exact numbers for a month
+        `),
         question: {
           prompt: "How can one pipeline serve both?",
           options: [
@@ -4750,6 +5600,21 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
       {
         title: "Small files, slow queries",
         body: `The second reader writes a file per partition every few seconds, so that the data is fresh. After a month, the table is made of millions of tiny files, and queries take minutes although they read little.`,
+        design: drawing(`
+          logs s 0,0.8 Event stream
+          service l 0.76,0.8 Writes files
+          files a 1.56,0 12:00:00, 40 KB
+          files b 1.56,0.8 12:00:05, 38 KB
+          files c 1.56,1.6 12:00:10, 41 KB
+          service q 2.49,0.8 Query: a month
+          s > l
+          l > a
+          l > b
+          l > c
+          a > q : opens each file
+          b > q : opens each file
+          c > q : opens each file
+        `),
         question: {
           prompt: "What helps?",
           options: [
@@ -4777,6 +5642,15 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
       {
         title: "Catching up",
         body: `The warehouse loader was down for an hour. Events arrive at 3,000 a second, and the loader can handle 4,000 a second.`,
+        design: drawing(`
+          service c 0,0 Collector
+          logs s 0.85,0 Stream: 1 hour waiting
+          service l 1.7,0 Loader: back again
+          warehouse w 2.4,0 Warehouse
+          c > s : 3,000/s
+          s > l : 4,000/s
+          l > w
+        `),
         question: {
           prompt: "How long until it has caught up?",
           options: [
@@ -4823,7 +5697,15 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
       {
         title: "When the events change",
         body: `The app team renames the field article to content_id. The new version of the app is installed over several weeks, so both kinds of event arrive for a long time.`,
-        design: design([], []),
+        design: drawing(`
+          app a 0,0 Old app: article
+          app b 0,1.4 New app: content_id
+          service c 1.17,0.7 Collector
+          warehouse t 2.49,0.7 Table: article
+          a > c : 70% of the readers
+          b > c : 30% of the readers
+          c > t : ?
+        `),
         question: {
           prompt: "What keeps the pipeline from breaking?",
           options: [
@@ -4850,6 +5732,17 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
       {
         title: "Forgetting a reader",
         body: `A reader asks for their data to be deleted, as the law in many countries allows. Their events are spread over 700 days of files that cannot be changed in place.`,
+        design: drawing(`
+          user r 0,0.8 "Delete my data"
+          service s 1.14,0.8 News app
+          files a 2.49,0 Files of day 1
+          files b 2.49,0.8 Files of day 2
+          files c 2.49,1.6 Files of day 700
+          r > s
+          s > a : somewhere in here
+          s > b : somewhere in here
+          s > c : somewhere in here
+        `),
         question: {
           prompt: "What makes this affordable?",
           options: [
@@ -4883,7 +5776,15 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
       "Finding products and answers that mean the same in other words: items as points, an index that trades a little accuracy for a lot of work, memory, filters, and changing the model behind it all.",
     concepts: ["vector-search", "search", "estimates", "indexes", "sharding", "llm"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      user u 0,0.7 A shopper
+      search w 1.64,0 Index of words
+      data v 1.64,1.4 Embeddings
+      u > w : something to put my feet on
+      u > v : 0.12, -0.80, 0.33, ...
+      note 2.41,-0.2 No product has these words.
+      note 2.41,1.2 Footstool: 0.14, -0.77, 0.30. Close to the search.
+    `),
     steps: [
       {
         title: "No word in common",
@@ -4917,6 +5818,13 @@ A trained model can turn any text or picture into a list of numbers, an [[embedd
       {
         title: "Comparing with everything",
         body: `Say each embedding has 768 numbers of 4 bytes. The simple way to find the closest is to compare the search with all 20 million. On one core, comparing a million of them takes about 100 ms, a rough figure that depends on the machine.`,
+        design: drawing(`
+          service s 0,0 One search
+          data d 1.5,0 20 million embeddings
+          s > d : compared with each of them
+          note 1.5,0.8 768 numbers of 4 bytes for each product.
+          note 0,0.8 A core compares a million of them in about 100 ms.
+        `),
         question: {
           prompt: "What does the simple way cost?",
           options: [
@@ -4973,6 +5881,14 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
       {
         title: "Good enough?",
         body: `With 20 million items in 4,000 groups, looking into 40 of them means about 200,000 comparisons instead of 20 million: 20 ms instead of 2 seconds. Say that this finds 95% of the true top ten.`,
+        design: drawing(`
+          service s 0,0.7 One search
+          data a 1.5,0 40 groups: 200,000
+          data b 1.5,1.4 3,960 other groups
+          s > a : compared, in 20 ms
+          note 2.3,-0.2 19 of 20 of the best matches are in here.
+          note 2.3,1.2 1 of 20 is somewhere in here, and is not found.
+        `),
         question: {
           prompt: "Is it a problem that one in twenty of the best matches is missing?",
           options: [
@@ -5000,6 +5916,16 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
       {
         title: "Only what is in stock",
         body: `Shoppers also filter: in stock, under $50, delivered by Friday. The simple way is to find the 100 closest products and then drop those that do not fit.`,
+        design: drawing(`
+          service s 0,0 One search
+          data a 0.83,0 The 100 closest
+          service f 1.66,0 Filter
+          user u 2.49,0 The shopper sees: ?
+          s > a
+          a > f
+          f > u
+          note 1.66,0.8 In stock, under $50, by Friday. 1 product in 200 fits.
+        `),
         question: {
           prompt: "Only 1 in 200 products fits a shopper's filters. What do they see?",
           options: [
@@ -5026,6 +5952,16 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
       {
         title: "Too large for one machine",
         body: `The products grow to 200 million, 610 GB of embeddings. Two things help. Storing each number in 1 byte instead of 4 loses little and makes them four times smaller, about 150 GB. And they can be split over several machines.`,
+        design: drawing(`
+          service s 0,1 One search
+          data a 1.5,0 Machine 1: 25 million
+          data b 1.5,1 Machine 2: 25 million
+          data c 1.5,2 Machine 8: 25 million
+          s > a
+          s > b
+          s > c
+          note 2.3,0.7 Each product was put on a machine at random.
+        `),
         question: {
           prompt:
             "The embeddings are split over 8 machines at random. How many must one search ask, and what follows?",
@@ -5053,6 +5989,14 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
       {
         title: "A better model",
         body: `A year later there is a better model. Its numbers mean something else than the old one's, so an embedding from one cannot be compared with an embedding from the other.`,
+        design: drawing(`
+          service q 0,0.7 A search, new model
+          data o 1.5,0 Embeddings, old model
+          data n 1.5,1.4 Embeddings, new model
+          q > o : cannot be compared
+          q > n : none computed yet
+          note 2.3,-0.2 200 million products, and people are searching right now.
+        `),
         question: {
           prompt: "How does the shop move to the new model without breaking its search?",
           options: [
@@ -5080,6 +6024,16 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
       {
         title: "Answers instead of results",
         body: `The same search can feed a language model: find the passages of the shop's manuals closest to a question, and ask the model to answer from them. Manuals are long, so they are cut into passages of a few paragraphs, each with an embedding of its own.`,
+        design: drawing(`
+          user u 0,0 A customer's question
+          service s 0.74,0 Search
+          data p 1.57,0 Passages of manuals
+          service m 2.49,0 Language model
+          u > s
+          s > p : the closest
+          p > m : answer from these
+          note 1.57,0.8 Some of these passages are only for employees.
+        `),
         question: {
           prompt: "Some manuals are only for employees. Where must that be enforced?",
           options: [
@@ -5113,7 +6067,13 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
       "Choosing twenty products out of millions while a page loads: narrowing down before ranking, what to compute ahead, new people and products, a system that learns from its own choices, and finding out whether it helps.",
     concepts: ["recommendations", "ranking", "estimates", "caching", "graceful-degradation", "experiments"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      data p 0,0 5 million products
+      service m 1.25,0 Trained model
+      user u 2.49,0 20 for this visitor
+      p > m : 0.1 ms for each
+      m > u : within 100 ms
+    `),
     steps: [
       {
         title: "Millions into twenty",
@@ -5145,6 +6105,17 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
       {
         title: "Where candidates come from",
         body: `Several cheap sources are used side by side: products often bought together with what the visitor looked at, products whose [[embedding|embeddings]] are close to those they liked, and the best sellers of the week in their country. Each gives a hundred or so.`,
+        design: drawing(`
+          data a 0,0 Bought together
+          data b 0,1 Similar embeddings
+          data c 0,2 Best sellers
+          service m 1.34,1 Model scores them
+          user u 2.49,1 20 products
+          a > m : about 100
+          b > m : about 100
+          c > m : about 100
+          m > u
+        `),
         question: {
           prompt:
             "Someone visits for the first time, and a product was added this morning. Which sources know them?",
@@ -5201,6 +6172,15 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
       {
         title: "Ahead of time, or when asked",
         body: `Everything could be computed at night: 20 products for each of 50 million accounts, stored by account and read in a millisecond. At 50 ms of a core per account, that is about 29 cores busy for 24 hours. About 5 million of the accounts visit on a given day.`,
+        design: drawing(`
+          service n 0,0 Every night
+          data s 1.24,0 50 million lists
+          user u 2.49,0 5 million visitors
+          n > s : 29 cores, all day
+          s > u : read in 1 ms
+          service w 1.24,1.4 When the page is asked
+          w > u : 50 ms of a core each
+        `),
         question: {
           prompt: "What speaks against computing all pages at night?",
           options: [
@@ -5227,6 +6207,15 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
       {
         title: "The same number twice",
         body: `The model is trained on last month's data from the [[dataWarehouse|warehouse]]. One of its inputs is how many products a person viewed in the last hour. The warehouse computes it in SQL. The website computes it in its own code, while the page loads, and leaves out views on the phone app by mistake.`,
+        design: drawing(`
+          warehouse w 0,0 Warehouse: 14 views
+          service t 1.4,0 Training and tests
+          w > t : views in the last hour
+          service s 0,1.4 Website's code: 5 views
+          service l 1.4,1.4 The model, live
+          s > l : views in the last hour
+          note 2.2,0.4 The same person, at the same moment. The other 9 views were on the phone.
+        `),
         question: {
           prompt: "What does this do?",
           options: [
@@ -5254,6 +6243,15 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
       {
         title: "When the ranking is slow",
         body: `The product page can live without recommendations; the shop cannot live without the product page. On the busiest day of the year, the ranking takes 2 seconds instead of 50 ms.`,
+        design: drawing(`
+          user u 0,0.7 Shopper
+          service p 1,0.7 Product page
+          data d 2.2,0 Product: 5 ms
+          service r 2.2,1.4 Ranking: 2 seconds
+          u > p : the busiest day
+          p > d
+          p > r
+        `),
         question: {
           prompt: "What should visitors see?",
           options: [
@@ -5281,6 +6279,13 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
       {
         title: "Does it help?",
         body: `A new model scored better on last month's data. The team released it on Monday, and sales went up 4% that week. There was also a holiday.`,
+        design: drawing(`
+          data a 0,0 Last week: 100
+          data b 1.4,0 This week: 104
+          a > b : sales, up 4%
+          note 0.35,0.8 Monday: the new model is released.
+          note 1.4,0.8 Wednesday: a public holiday.
+        `),
         question: {
           prompt: "How could they know what the model contributed?",
           options: [

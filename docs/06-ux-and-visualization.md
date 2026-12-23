@@ -202,10 +202,13 @@ by having the learner build a design on an empty canvas.
   live run; the step's comment then appears below the task. The current task also shows in a banner at the top of the
   canvas, so it stays in view while the panel shows something else. The panel follows the learner: selecting a node or
   connection switches to Inspect, and a new step or a completed task switches back to Lesson. A step can bring its own
-  design (a "phase", such as a system with a flaw to fix), loaded the first time the learner reaches it. Each lesson
+  design (a "phase", such as a system with a flaw to fix) or drawing, loaded the first time the learner reaches it. Going
+  back or forth later brings each step's own design or drawing back, unless the learner has changed the canvas: their
+  work is never replaced. In a lesson's drawing the boxes leave out the "not simulated" mark, since nothing there runs,
+  and three kinds of box exist only for drawings: a user, a service and a data store. Each lesson
   keeps its own design and progress on the device, and can be started over. Lessons taught through questions and
   diagrams alone (no components unlocked) say so in the left panel, which then offers only notes and boundaries. The
-  canvas, which they do not otherwise use, shows the current step's diagram at full size below any banners, with a
+  canvas shows the drawing of a step that has one, and otherwise the current step's diagram at full size below any banners, with a
   pointer to it in the step; it can be hidden to reach notes underneath, and each step starts its diagram with fresh
   settings. Steps without a diagram show the lesson's title.
 - **Lesson list:** lessons are grouped by level, and each level folds under its heading with how many of its lessons

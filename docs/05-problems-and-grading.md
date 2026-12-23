@@ -301,6 +301,12 @@ quoted in lesson text come from these runs.
 | 9. Case studies | 30 | From a URL shortener and a news feed to a stock exchange, a language model service, searching by meaning and recommendations |
 
 Lessons whose idea the engine can show have tasks in the simulation. The others use questions and interactive diagrams.
+The canvas helps in both: a step without a task or a diagram shows a design or a **drawing** of what it describes, such
+as two servers reading the same price before both write it. A drawing is made of planned components, links, notes and
+boundaries, so nothing in it is simulated. It shows the situation a question asks about, never the answer. Drawings are
+written as a few lines of text (`packages/content/src/lessons/drawing.ts`), and tests check that no step has an empty
+canvas unless the learner builds from nothing, and that names, labels and cards fit at a readable size.
+
 Two steps carry figures: latency against utilization, and hit rate against cache size.
 
 A learner's place in a lesson is saved by step number, so new steps of an existing lesson go at its end.

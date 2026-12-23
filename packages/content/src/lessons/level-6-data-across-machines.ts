@@ -8,6 +8,7 @@ import {
   shardedShop,
   shopWithReports,
 } from "./designs";
+import { drawing } from "./drawing";
 
 /** Level 6: Data across machines. */
 export const DATA_ACROSS_MACHINES: Lesson[] = [
@@ -208,6 +209,16 @@ Start with **user id**: 100,000 users, some much more active than others, as on 
         body: `A good shard key has many values with no single value carrying a large part of the traffic, and it matches how the data is read. Queries that include the key go to one shard; queries that do not have to ask every shard and combine the answers, which gets slower as shards are added.
 
 So a chat app might shard messages by conversation id: there are many conversations, and showing one needs only its own shard. Sharding the same messages by date would put all of today's writes on one shard.`,
+        design: drawing(`
+          service app 0,0.6 Messaging app
+          data s1 1.3,-0.6 Shard 1
+          data s2 1.3,0.6 Shard 2
+          data s3 1.3,1.8 Shard 3
+          app > s2 : show conversation 42: one shard
+          note 2.1,-0.7 By conversation id: showing one conversation needs only its own shard.
+          note 2.1,0.5 A search over all conversations has no key, so it has to ask every shard.
+          note 2.1,1.7 By date: every message of today would go to a single shard.
+        `),
       },
     ],
   },
@@ -218,7 +229,15 @@ So a chat app might shard messages by conversation id: there are many conversati
     summary: "Splitting data across machines by key, and adding a machine without moving most of the data.",
     concepts: ["sharding", "consistent-hashing", "virtual-nodes", "rebalancing"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      service app 0,0.9 Server
+      data s0 1.5,-0.6 Shard 0
+      data s1 1.5,0.4 Shard 1
+      data s2 1.5,1.4 Shard 2
+      data s3 1.5,2.4 Shard 3
+      app > s3 : user 42: 4,000,007 mod 4 = 3
+      note 0,-0.6 hash(user 42) = 4,000,007. It looks random, and it is the same every time.
+    `),
     steps: [
       {
         title: "Too much for one database",
@@ -316,6 +335,17 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
       {
         title: "Where this is used",
         body: `Many distributed databases and caches place data with a hash ring and virtual nodes, so machines can be added or replaced while most data stays put. Even so, adding a machine still copies its fair share of data over the network, and the busiest single key still lives on one shard however the ring is drawn. Choosing the shard key well matters as much as the placement scheme.`,
+        design: drawing(`
+          data m1 0,0 Machine 1
+          data m2 0,1 Machine 2
+          data m3 0,2 Machine 3
+          data m4 1.4,1 New machine 4
+          m1 > m4 : about a quarter of its keys
+          m2 > m4 : about a quarter of its keys
+          m3 > m4 : about a quarter of its keys
+          note 2.2,0.7 With virtual nodes, the new machine takes a little from each. Everything else stays where it is.
+          note 1.4,2 One very popular key still lives on one machine.
+        `),
       },
     ],
   },
@@ -327,7 +357,27 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
       "Single-leader, multi-leader and leaderless replication, what each gives up, and why users miss their own changes.",
     concepts: ["replication", "replication-lag", "read-your-writes", "multi-leader", "failover"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      service c1 0,0 Single leader: app
+      data p 1,0 Primary
+      data r1 2,-0.5 Replica 1
+      data r2 2,0.5 Replica 2
+      c1 > p : all writes
+      p > r1 : copies
+      p > r2 : copies
+      service c2 0,1.6 Multi-leader: app
+      data l1 1,1.6 Leader in Europe
+      data l2 2,1.6 Leader in America
+      c2 > l1 : writes nearby
+      l1 > l2 : both ways
+      service c3 0,3.2 Leaderless: app
+      data n1 1.4,2.6 Replica 1
+      data n2 1.4,3.2 Replica 2
+      data n3 1.4,3.8 Replica 3
+      c3 > n1 : writes
+      c3 > n2 : writes
+      c3 > n3 : writes
+    `),
     steps: [
       {
         title: "Three ways to keep copies",
@@ -338,6 +388,17 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
       {
         title: "Where's my comment?",
         body: `With a single leader, writes reach the replicas a moment later ([[replicationLag|replication lag]]). Usually that is a fraction of a second, but under load it can grow to seconds.`,
+        design: drawing(`
+          user ana 0,0 Ana
+          service api 0.75,0 Server
+          data primary 1.6,-0.9 Primary
+          data replica 2.4,0.7 Replica
+          ana > api
+          api > primary : 1 saves
+          primary > replica : 3 copies
+          api > replica : 2 reads the comments
+          note 0,0.9 She posts a comment (1) and reloads the page right away (2).
+        `),
         question: {
           prompt:
             "A user posts a comment, the page reloads, and their comment is not there. A second reload shows it. What happened?",
@@ -366,6 +427,18 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
       {
         title: "Reading your own writes",
         body: `Other users seeing the comment a moment late is usually fine. The author not seeing it is not. The guarantee to give them is [[readYourWrites|read-your-writes]].`,
+        design: drawing(`
+          user ana 0,-0.7 Ana, who wrote
+          user others 0,0.7 Everyone else
+          service api 1,0 Server
+          data primary 2,-0.7 Primary: newest
+          data replica 2,0.7 Replica: 1 s behind
+          ana > api
+          others > api
+          api > primary : ?
+          api > replica : ?
+          note 2,-0.05 The primary could not answer everybody's reads.
+        `),
         question: {
           prompt: "Which fix gives the author read-your-writes without slowing the whole system down?",
           options: [
@@ -421,6 +494,15 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
       {
         title: "More than one leader",
         body: `A company with users in Europe and America can run a leader in each region, so every user writes to one nearby. Each leader passes its changes to the other.`,
+        design: drawing(`
+          user eu 0,0 User in Europe
+          user us 0,1.4 User in America
+          data leu 1.3,0 Leader in Europe
+          data lus 1.3,1.4 Leader in America
+          eu > leu : name it "Budget 2027"
+          us > lus : name it "Plans"
+          note 2.1,0.3 Both leaders said "saved" at 12:00:00. Now each hears about the other's change.
+        `),
         question: {
           prompt:
             "A user in Europe and one in America rename the same shared document at the same moment. What happens?",
@@ -449,6 +531,16 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
       {
         title: "What each gives up",
         body: `A single leader gives the simplest reasoning, since one place decides the order of writes, but every write goes to that one machine, possibly far away, and when it fails a replica must be promoted ([[failover]]), during which writes stop. Multi-leader keeps writes fast and available in every region, and gives up a single order: conflicts must be resolved. Leaderless keeps working with some replicas down, and needs quorums and conflict handling of its own.`,
+        design: drawing(`
+          service api 0,0 Server
+          data primary 1.2,-0.7 Primary: down
+          data r1 1.2,0.4 Replica 1
+          data r2 1.2,1.4 Replica 2
+          api > primary : writes
+          api > r1 : reads
+          api > r2 : reads
+          note 2,-0.8 It takes a while to notice this, and to choose a replica that takes over.
+        `),
         question: {
           prompt: "A team's single primary database fails. What happens until failover finishes?",
           options: [
@@ -483,7 +575,16 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
       "How databases without a primary decide how many copies a write and a read need, and why R + W > N.",
     concepts: ["leaderless-replication", "quorums", "consistency", "availability"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      service client 0,1 Client
+      data a 1.3,0 Replica A
+      data b 1.3,1 Replica B
+      data c 1.3,2 Replica C
+      client > a : write
+      client > b : write
+      client > c : write
+      note 2.1,0.6 N = 3 copies. None of them is in charge, and any of them can be slow or down.
+    `),
     steps: [
       {
         title: "Copies without a primary",
@@ -587,6 +688,18 @@ Quorums also decide what happens when replicas fail: a write needs W replicas up
         body: `R + W > N promises that a read reaches a replica holding the latest confirmed write. It does not settle everything. Two clients writing the same item at the same moment can leave replicas disagreeing about which value is newest, and many systems then keep the one with the later timestamp, silently dropping the other. A write that failed on some replicas may still be on others. And some systems, under failures, write to stand-in replicas outside the usual N, which weakens the overlap.
 
 So quorums make old reads unlikely and give a clear dial between consistency and [[availability]], but systems that cannot lose an update still need more, such as transactions.`,
+        design: drawing(`
+          service one 0,0 Client 1: blue
+          service two 0,1.5 Client 2: red
+          data a 1.4,-0.4 Replica A
+          data b 1.4,0.7 Replica B
+          data c 1.4,1.8 Replica C
+          one > a : 12:00:00.001
+          one > b : 12:00:00.001
+          two > b : 12:00:00.002
+          two > c : 12:00:00.002
+          note 2.2,0.5 Both writes reached two of three, so both were confirmed. A holds blue, C holds red.
+        `),
       },
     ],
   },
@@ -598,7 +711,15 @@ So quorums make old reads unlikely and give a clear dial between consistency and
       "What a read is allowed to return when data has copies: strong, eventual, and the guarantees in between.",
     concepts: ["consistency", "linearizability", "eventual-consistency", "replication", "interviews"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      user alice 0,0 Alice, 12:00:00
+      data r1 1.2,0 Replica in Europe
+      data r2 1.2,1.4 Replica in Asia
+      user bob 0,1.4 Bob, 12:00:01
+      alice > r1 : new name: Ali
+      bob > r2 : who is this?
+      note 2,0.5 The write has finished. There are two copies, but the system should look as if there were one.
+    `),
     steps: [
       {
         title: "As if there were one copy",
@@ -630,6 +751,16 @@ So quorums make old reads unlikely and give a clear dial between consistency and
       {
         title: "Eventually",
         body: `At the other end is [[eventualConsistency|eventual consistency]]: if writes stop, all replicas end up with the same data. Many systems with asynchronous [[readReplica|replicas]] or [[leaderlessReplication|leaderless replication]] offer this by default, because replicas can accept and serve requests without waiting for each other.`,
+        design: drawing(`
+          user alice 0,0 Alice
+          data r1 1,0 Replica 1: new
+          data r2 2,-0.6 Replica 2: old
+          data r3 2,0.6 Replica 3: old
+          alice > r1 : saves
+          r1 > r2 : on its way
+          r1 > r3 : on its way
+          note 1,0.9 When nobody writes for a while, all three end up the same.
+        `),
         question: {
           prompt: "What does eventual consistency promise about a read made right after a write?",
           options: [
@@ -657,6 +788,15 @@ So quorums make old reads unlikely and give a clear dial between consistency and
       {
         title: "Going back in time",
         body: `Between the two are guarantees that fix the most confusing effects of lag without the cost of a single copy. [[readYourWrites|Read-your-writes]] is one. Here is another situation it does not cover: Bob refreshes a thread and sees a new comment, refreshes again, and the comment is gone.`,
+        design: drawing(`
+          user bob 0,0.7 Bob
+          data r1 1.4,0 Replica 1
+          data r2 1.4,1.4 Replica 2
+          bob > r1 : 1 sees the new comment
+          bob > r2 : 2 the comment is gone
+          note 2.2,-0.1 1 second behind.
+          note 2.2,1.3 20 seconds behind.
+        `),
         question: {
           prompt: "What happened, and what guarantee prevents it?",
           options: [
@@ -684,6 +824,15 @@ So quorums make old reads unlikely and give a clear dial between consistency and
       {
         title: "Answers before questions",
         body: `Carol posts a question and Dave replies. Through replicas with different lag, Erin sees Dave's reply but not yet Carol's question.`,
+        design: drawing(`
+          user carol 0,0 Carol: Dinner?
+          user dave 0,1.4 Dave: Yes, at 8!
+          data r 1.4,0.7 Erin's replica
+          user erin 2.4,0.7 Erin
+          carol > r : still on its way
+          dave > r : has arrived
+          r > erin : Yes, at 8!
+        `),
         question: {
           prompt: "Which guarantee makes sure everyone sees the question before the reply?",
           options: [
@@ -711,6 +860,14 @@ So quorums make old reads unlikely and give a clear dial between consistency and
       {
         title: "Paying for strength",
         body: `Stronger guarantees need replicas to coordinate: reading from a leader, or waiting for a [[quorum]]. That adds latency to every request, and during a [[networkPartition|network partition]] a linearizable system must refuse some requests rather than risk answering from a stale side. So real systems choose per feature, not once for everything.`,
+        design: drawing(`
+          service api 0,0.7 Server
+          data leader 1.3,0 Leader
+          data near 1.3,1.4 Replica nearby
+          api > leader : always right: 90 ms
+          api > near : maybe old: 1 ms
+          note 2.1,-0.1 A profile picture, a like counter, a username, a news feed: which of them need this?
+        `),
         question: {
           prompt: "Which feature most needs a linearizable answer?",
           options: [
@@ -744,7 +901,15 @@ So quorums make old reads unlikely and give a clear dial between consistency and
     summary: "What a replicated system must give up when its machines cannot reach each other.",
     concepts: ["network-partitions", "cap", "consistency", "availability"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      user u1 0,0 Ana in Paris
+      data d1 1,0 Copy in Paris
+      data d2 2.2,0 Copy in New York
+      user u2 1.2,1.4 Ana's bank card, NY
+      u1 > d1 : take out 80
+      u2 > d2 : take out 80
+      note 1.62,-1.1 The line between them is cut. Both copies are running, and both show a balance of 100.
+    `),
     steps: [
       {
         title: "When the network splits",
@@ -807,6 +972,15 @@ Try both choices on the diagram, with a customer on each side of the partition b
       {
         title: "Not two out of three",
         body: `CAP is often summed up as "choose two of consistency, availability and partition tolerance". That framing misleads.`,
+        design: drawing(`
+          data d1 0,0 Copy 1
+          data d2 1.4,0 Copy 2
+          d1 > d2 : fine on 364 days of the year
+          data d3 0,1.4 Copy 1
+          data d4 1.4,1.4 Copy 2
+          note 0.66,1.2 Cut for ten minutes.
+          note 2.2,-0.2 Nothing has to be given up here.
+        `),
         question: {
           prompt: "What does the choice in CAP actually apply to?",
           options: [
@@ -841,7 +1015,17 @@ Try both choices on the diagram, with a customer on each side of the partition b
       "How a cluster agrees on one leader, why majorities and odd sizes matter, and how to stop an old leader.",
     concepts: ["leader-election", "majorities", "split-brain", "fencing"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      service c1 0,0 Clients
+      data old 1,0 Leader
+      service c2 0,1.6 Other clients
+      data f1 1,1.4 Follower 1
+      data f2 1,2.4 Follower 2
+      c1 > old : writes
+      c2 > f1 : who leads now?
+      note 2,-0.1 Cut off from the others, but running. It does not know that anything is wrong.
+      note 2,1.6 They hear nothing from the leader. Is it down?
+    `),
     steps: [
       {
         title: "Exactly one leader",
@@ -874,6 +1058,16 @@ Try both choices on the diagram, with a customer on each side of the partition b
       {
         title: "Majorities",
         body: `Clusters avoid split brain by requiring a [[majority]] for every election: a candidate becomes leader only with votes from more than half of the nodes. Any two majorities share at least one node, and a node votes for one candidate per term, so two leaders cannot both win.`,
+        design: drawing(`
+          data a 0,0 Node 1
+          data b 0,1 Node 2
+          data c 1.5,0 Node 3
+          data d 1.5,1 Node 4
+          data e 2.4,0.5 Node 5
+          area Group of 2 : a b
+          area Group of 3 : c d e
+          note 0,2 The network between the groups is cut. More than half of 5 is 3.
+        `),
         question: {
           prompt:
             "A 5-node cluster splits into a group of 2 and a group of 3. Which side can elect a leader and keep accepting writes?",
@@ -902,6 +1096,18 @@ Try both choices on the diagram, with a customer on each side of the partition b
       {
         title: "Odd sizes",
         body: `Clusters that elect leaders usually have 3, 5 or 7 nodes, rarely 4 or 6.`,
+        design: drawing(`
+          data a 0,0 Node 1
+          data b 0,0.8 Node 2
+          data c 0,1.6 Node 3
+          area Cluster of 3 : a b c
+          data d 1.4,0 Node 1
+          data e 1.4,0.8 Node 2
+          data f 2.2,0 Node 3
+          data g 2.2,0.8 Node 4
+          area Cluster of 4 : d e f g
+          note 1.4,1.9 A decision needs more than half of the nodes: 2 of 3, or 3 of 4.
+        `),
         question: {
           prompt: "Why is a 4-node cluster no better than a 3-node one at surviving failures?",
           options: [
@@ -929,6 +1135,14 @@ Try both choices on the diagram, with a customer on each side of the partition b
       {
         title: "Stopping the old leader",
         body: `An old leader can be paused instead of dead, for example by a long garbage-collection pause, then wake up still believing it leads and send writes. Each election therefore gets a number that only grows, and the leader includes it with every write: a [[fencingToken|fencing token]].`,
+        design: drawing(`
+          service old 0,0 Old leader, term 5
+          service new 0,1.3 New leader, term 6
+          data store 1.4,0.6 Storage
+          new > store : write, token 6
+          old > store : write, token 5
+          note 0,-1.1 Paused for 30 seconds. It wakes up, believes that it still leads, and goes on.
+        `),
         question: {
           prompt: "How does a fencing token protect the data from an old leader that wakes up?",
           options: [
@@ -956,6 +1170,17 @@ Try both choices on the diagram, with a customer on each side of the partition b
       {
         title: "In practice",
         body: `Getting this right is subtle, so few teams build it themselves. Consensus algorithms such as Raft and Paxos implement elections and agreement correctly, and coordination services built on them offer leader election and locks that applications can use.`,
+        design: drawing(`
+          service app1 0,0 Scheduler 1
+          service app2 0,1.2 Scheduler 2
+          data n1 1.4,-0.3 Node 1
+          data n2 1.4,0.6 Node 2
+          data n3 1.4,1.5 Node 3
+          area Coordination service : n1 n2 n3
+          app1 > n2 : may I lead?
+          app2 > n2 : may I lead?
+          note 2.3,0.4 Three machines agree on one answer, with an algorithm such as Raft.
+        `),
       },
     ],
   },
@@ -967,7 +1192,16 @@ Try both choices on the diagram, with a customer on each side of the partition b
       "How a cluster keeps the same writes in the same order through crashes, which writes can be lost, and what the agreement costs.",
     concepts: ["consensus", "replicated-log", "majorities", "heartbeats"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      service leader 0,1 Leader
+      data a 1.2,0 Machine A
+      data b 1.2,1 Machine B
+      data c 1.2,2 Machine C
+      leader > a : price = 10, = 12
+      leader > b : price = 10, = 12
+      leader > c : price = 12, = 10
+      note 2,1.8 The same two writes, applied in the opposite order.
+    `),
     steps: [
       {
         title: "One log, several machines",
@@ -1089,6 +1323,15 @@ Machine 1 still had B, which nobody else ever received. The leader's log replace
       {
         title: "Noticing that the leader stopped",
         body: `The leader sends a short message, a [[heartbeat]], to every machine many times a second. A machine that hears nothing for a while assumes that the leader has stopped and asks for votes. Each machine waits a slightly different, random time, so that they rarely ask at the same moment and split the votes.`,
+        design: drawing(`
+          service leader 0,0.6 Leader
+          data a 1.2,0 Machine A
+          data b 1.2,1.2 Machine B
+          leader > a : I am here
+          leader > b : I am here
+          note 2,-0.1 Waits for a random time without a message, then asks for votes.
+          note 2,1.1 Waits for another random time.
+        `),
         question: {
           prompt:
             "The wait is lowered from 1 second to 20 ms, so that a crash is noticed sooner. Messages between the machines sometimes take 50 ms. What happens?",
@@ -1117,6 +1360,19 @@ Machine 1 still had B, which nobody else ever received. The leader's log replace
       {
         title: "What a write costs",
         body: `Every write waits for a majority. The leader sends it to all the followers at once and needs only the quickest of them.`,
+        design: drawing(`
+          service client 0,1.2 Client
+          service leader 1,1.2 Leader
+          data a 2.2,-0.3 Follower 1
+          data b 2.2,0.7 Follower 2
+          data c 2.2,1.7 Follower 3
+          data d 2.2,2.7 Follower 4
+          client > leader : x = 5
+          leader > a : answers after 1 ms
+          leader > b : after 2 ms
+          leader > c : after 30 ms
+          leader > d : after 80 ms
+        `),
         question: {
           prompt:
             "A leader has four followers, which answer after 1, 2, 30 and 80 ms. How long does it wait before it can confirm a write?",
@@ -1149,6 +1405,17 @@ Machine 1 still had B, which nobody else ever received. The leader's log replace
 So consensus usually guards small, important data: who the leader is, which machine holds which shard, configuration, locks. Databases that use it for all their data split the data into shards and run a separate group of three or five machines for each.
 
 Raft and Paxos are the best-known algorithms. In an interview it is enough to say what needs agreement, that a majority confirms each write, and what happens when the majority is lost.`,
+        design: drawing(`
+          service app 0,0.8 Servers
+          data c1 1.2,-0.4 Machine 1
+          data c2 1.2,0.4 Machine 2
+          data c3 1.2,1.2 Machine 3
+          area Consensus group : c1 c2 c3
+          app > c2 : a few a second
+          data big 1.2,2.5 All the other data
+          app > big : thousands a second
+          note 2,0 Every write here waits for two of three machines.
+        `),
         question: {
           prompt: "Which of these is the best fit for a consensus cluster?",
           options: [
@@ -1183,7 +1450,12 @@ Raft and Paxos are the best-known algorithms. In an interview it is enough to sa
       "What indexes cost, when a key-value or document store fits better than a relational database, and why large systems copy data.",
     concepts: ["indexes", "relational-databases", "key-value-stores", "denormalization"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      service api 0,0 Server
+      data orders 1.6,0 orders: 50M rows
+      api > orders : orders of customer 42?
+      note 1.6,0.8 Row 1: customer 9. Row 2: customer 871. Row 3: customer 42. Row 4: customer 5. And so on.
+    `),
     steps: [
       {
         title: "A slow query",
@@ -1216,6 +1488,19 @@ Raft and Paxos are the best-known algorithms. In an interview it is enough to sa
       {
         title: "Not every column",
         body: `If indexes make reads fast, why not index everything?`,
+        design: drawing(`
+          service api 0,1 Server
+          data t 1,1 orders
+          data i1 2.2,-0.4 Index: customer
+          data i2 2.2,0.5 Index: date
+          data i3 2.2,1.4 Index: status
+          data i4 2.2,2.3 Index: country
+          api > t : one new order
+          t > i1 : one more entry
+          t > i2 : one more entry
+          t > i3 : one more entry
+          t > i4 : one more entry
+        `),
         question: {
           prompt: "Why not add an index on every column?",
           options: [
@@ -1242,6 +1527,18 @@ Raft and Paxos are the best-known algorithms. In an interview it is enough to sa
       {
         title: "Choosing a model",
         body: `Relational databases store data in tables with relationships, support joins, flexible queries and transactions across tables. Key-value and document stores keep each item, such as a user's profile, together under one key, and spread easily across many machines, but offer fewer ways to query and combine data.`,
+        design: drawing(`
+          data u 0,0 users
+          data o 1,0 orders
+          data p 2,0 products
+          u > o : one has many
+          o > p : contain
+          area Relational: tables that point to each other : u o p
+          data k1 0,1.8 user:41
+          data k2 1,1.8 user:42
+          data k3 2,1.8 user:43
+          area Key-value: everything about one user together : k1 k2 k3
+        `),
         question: {
           prompt:
             "An app keeps user profiles that are always read and written whole, by user id, at very large scale, with no queries across users. Which fits best?",
@@ -1270,6 +1567,15 @@ Raft and Paxos are the best-known algorithms. In an interview it is enough to sa
       {
         title: "Copying on purpose",
         body: `Showing a post with its author's name means combining two records. On one database that is a join; once posts and users live on different shards, it means a second request for every post.`,
+        design: drawing(`
+          service api 0,0.7 Server
+          data posts 1.4,0 Shard 1: posts
+          data users 1.4,1.4 Shard 7: users
+          api > posts : 1 the 20 newest posts
+          api > users : 2 to 21, one per author
+          note 2.2,-0.1 Post 88: "Sunny today", by user 42.
+          note 2.2,1.3 User 42: Ana. She changes her name about once in five years.
+        `),
         question: {
           prompt: "How do large systems usually show each post's author name cheaply?",
           options: [
@@ -1303,7 +1609,14 @@ Raft and Paxos are the best-known algorithms. In an interview it is enough to sa
       "How databases lay data out on disk, and why one design favours reads and another favours writes.",
     concepts: ["storage-engines", "b-trees", "lsm-trees", "write-amplification"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      service query 0,0 Find order 7,212,004
+      data index 1,0.9 Index
+      data table 2.2,0 Table: 50M rows
+      query > table : without an index: reads every row
+      query > index : a few steps
+      index > table : straight to the row
+    `),
     steps: [
       {
         title: "Finding a row without reading everything",
@@ -1312,6 +1625,20 @@ Raft and Paxos are the best-known algorithms. In an interview it is enough to sa
       {
         title: "B-trees",
         body: `A B-tree keeps keys sorted in fixed-size pages, often 4 to 16 KB, arranged as a tree. Each page points to hundreds of pages below it, so even a billion keys are only about four levels deep. A lookup reads one page per level. An update finds the key's page and rewrites that page in place, after first noting the change in a log so a crash cannot leave the page half-written.`,
+        design: drawing(`
+          data root 0,1 Root page
+          data a 1,0 A to F
+          data b 1,1 G to P
+          data c 1,2 Q to Z
+          data l1 2,0.5 Ga to Gz
+          data l2 2,1.5 Ha to Hz
+          root > b : Hana?
+          b > l1
+          b > l2 : Hana?
+          root > a
+          root > c
+          note 0,2 Each page points to hundreds of others. Here are only three.
+        `),
         question: {
           prompt: "Why does a B-tree lookup stay fast even with a billion keys?",
           options: [
@@ -1338,6 +1665,18 @@ Raft and Paxos are the best-known algorithms. In an interview it is enough to sa
       {
         title: "LSM trees",
         body: `An LSM tree never changes data in place. Writes go to a sorted table in memory and to an append-only log for safety. When the memory table fills up, it is written to disk in one go as a sorted file that is never modified again. Over time there are many such files, and background [[compaction]] merges them, keeping only the newest value of each key.`,
+        design: drawing(`
+          service w 0,0.5 Writes
+          data mem 1,0 Sorted, in memory
+          data log 1,1 Log on disk
+          data f1 2.2,-0.6 File 3, newest
+          data f2 2.2,0.1 File 2
+          data f3 2.2,0.8 File 1, oldest
+          w > mem : 1 into memory
+          w > log : 1 and at the end
+          mem > f1 : 2 when full, all at once
+          note 2.2,1.5 In the background, files are merged and old values dropped.
+        `),
         question: {
           prompt: "Why are writes cheap on an LSM tree?",
           options: [
@@ -1422,6 +1761,14 @@ Try it: press **Write 4** a few times, then read a key that was written early, a
       {
         title: "Choosing",
         body: `Neither is better in general. B-trees give predictable reads and are what most relational databases use. LSM trees take very high write rates, which is why many stores built for heavy writes use them, but compaction rewrites data several times in the background and can compete with requests for disk.`,
+        design: drawing(`
+          service sensors 0,0 100,000 sensors
+          data store 1.2,0 Measurements
+          user team 2.2,0 On-call engineer
+          sensors > store : 3 million a second
+          store > team : the last hour
+          note 1.2,0.9 Nearly everything that happens here is a write, and nothing is ever changed.
+        `),
         question: {
           prompt:
             "A monitoring system stores millions of measurements per second and reads them back occasionally, mostly the recent ones. Which storage engine fits?",
@@ -1545,6 +1892,14 @@ It is an array of bits, all 0 at first, and a few hash functions. Adding an item
       {
         title: "What it cannot do",
         body: `A Bloom filter only answers "maybe" or "no". It cannot list what it holds, and it cannot forget.`,
+        design: drawing(`
+          data ana 0,0 Ana
+          data ben 0,1.4 Ben
+          data bits 1.4,0.7 0 1 0 1 1 0 0 1
+          ana > bits : bits 2, 4 and 8
+          ben > bits : bits 4, 5 and 8
+          note 2.2,0.5 To remove Ana, somebody sets her three bits back to 0. Is Ben still there?
+        `),
         question: {
           prompt: "Why can't a name be removed by setting its bits back to 0?",
           options: [
@@ -1570,6 +1925,16 @@ It is an array of bits, all 0 at first, and a few hash functions. Adding an item
       {
         title: "Where they pay off",
         body: `A service looks up products by ID through a [[cache]] in front of its database. A scraper starts requesting millions of random IDs that do not exist. Every request misses the cache and reaches the database.`,
+        design: drawing(`
+          user bot 0,0 Scraper
+          service api 1,0 Product pages
+          data cache 2,-0.7 Cache
+          data db 2,0.7 Database
+          bot > api : /product/x9f3...
+          api > cache : not here
+          api > db : not here either
+          note 0,0.9 Millions of ids that were never given to a product. Each costs a query.
+        `),
         question: {
           prompt: "How can a Bloom filter help here?",
           options: [
@@ -1639,6 +2004,15 @@ In the diagram, transaction A adds 50 to a balance of 100 and B adds 20, at the 
         body: `Databases offer [[isolationLevel|isolation levels]] that decide how much transactions running at once can see of each other. Many use **read committed** by default: a transaction only sees committed data, but that does not stop a read-then-write like the one above from losing an update. Some databases detect lost updates at stricter levels and abort one of the transactions; others do not, so it is worth checking what yours does.
 
 The strictest level, **serializable**, makes transactions behave as if they ran one after another. It prevents this and subtler problems, at the cost of transactions waiting for each other or being aborted and retried.`,
+        design: drawing(`
+          service t1 0,0 Transaction 1
+          service t2 0,1.3 Transaction 2
+          data row 1.4,0.6 Stock: 5
+          t1 > row : reads 5, writes 4
+          t2 > row : reads 5, writes 4
+          note 2.2,-0.1 Read committed: each saw only saved data. Two were sold, and the stock is 4.
+          note 2.2,1.2 Serializable: as if one had finished before the other began.
+        `),
       },
       {
         title: "Ways to keep both updates",
@@ -1671,6 +2045,16 @@ The strictest level, **serializable**, makes transactions behave as if they ran 
       {
         title: "Holding a seat",
         body: `Locks and version checks suit different situations. A lock is held while a transaction works; a version check holds nothing and catches conflicts at the end.`,
+        design: drawing(`
+          user ana 0,0 Ana
+          user ben 0,1.4 Ben
+          service site 1.2,0.7 Ticket site
+          data seat 2.2,0.7 Seat 14C: free
+          ana > site : filling in the form
+          ben > site : filling in the form
+          site > seat
+          note 2.2,1.5 Both see the seat as free, and both will press Confirm in about two minutes.
+        `),
         question: {
           prompt:
             "A ticket site shows a seat as free; the user spends two minutes filling in a form, then confirms. How should the site make sure two users cannot both get the seat?",
@@ -1699,12 +2083,31 @@ The strictest level, **serializable**, makes transactions behave as if they ran 
       {
         title: "Across machines",
         body: `All of this assumed one database. Once data is spread over [[sharding|shards]] or replicas, keeping concurrent updates safe gets harder: a transaction touching two shards needs both to agree, and replicas that accept writes independently can each take a conflicting update. Many large systems therefore keep the data that must change together on one shard, and use atomic or conditional writes wherever they can.`,
+        design: drawing(`
+          service t 0,0.7 One transaction
+          data s1 1.4,0 Shard 1: account A
+          data s2 1.4,1.4 Shard 2: account B
+          t > s1 : takes 50
+          t > s2 : adds 50
+          note 2.2,0.4 Each shard can save or refuse its own half. Who makes sure that both do the same?
+        `),
       },
       {
         title: "One row that everyone changes",
         body: `Whichever way a database keeps updates safe, it changes one row for one transaction at a time. An atomic update takes a [[rowLock|row lock]] too, only a short one, and it keeps the lock until its transaction is saved.
 
 For most rows nobody notices. But when a shop sells a single popular product, every order lowers the same stock. If each keeps the row for 5 ms, that row takes at most 200 orders a second, on a database of any size.`,
+        design: drawing(`
+          user b1 0,0 Order 1
+          user b2 0,0.9 Order 2
+          user b3 0,1.8 Order 3
+          data row 1.2,0.9 Stock of one shoe
+          external pay 2.3,0.9 Payment provider
+          b1 > row : has the row
+          b2 > row : waits
+          b3 > row : waits
+          row > pay : 300 ms, still locked
+        `),
         question: {
           prompt:
             "An order's transaction lowers the stock, calls the payment provider for 300 ms, and then commits. What happens in a rush?",
@@ -1740,7 +2143,16 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
       "Giving every new row an ID that no other machine will ever hand out, without asking a central counter each time.",
     concepts: ["unique-ids", "sharding", "clocks", "interviews"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      service a 0,0 Server 1
+      service b 0,1.4 Server 2
+      data s1 1.2,0 Shard 1
+      data s2 1.2,1.4 Shard 2
+      a > s1 : a new order
+      b > s2 : a new order
+      note 2,-0.1 Orders here: 1, 2, 3
+      note 2,1.3 Orders here: 1, 2, 3
+    `),
     steps: [
       {
         title: "One counter, many machines",
@@ -1772,6 +2184,14 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
       {
         title: "Ask a central counter",
         body: `The simplest fix keeps one counter that every machine asks. Asking it for every single ID puts a network round trip and a [[singlePointOfFailure|single point of failure]] in front of every insert. A common refinement hands out **ranges** instead: a server asks for the next 1,000 numbers once, then uses them locally.`,
+        design: drawing(`
+          service a 0,0 Server 1
+          service b 0,1.4 Server 2
+          data counter 1.4,0.7 Counter: 3,000
+          a > counter : gets 1,000 to 1,999
+          b > counter : gets 2,000 to 2,999
+          note 2.2,0.5 Each uses up its numbers at its own speed before it asks again.
+        `),
         question: {
           prompt: "What does handing out ranges of 1,000 IDs give up, compared with asking for every ID?",
           options: [
@@ -1798,6 +2218,17 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
       {
         title: "Random IDs",
         body: `A [[uuid|UUID]] needs no coordination at all: 122 random bits make a collision so unlikely that every machine can pick IDs on its own. The usual complaint is not collisions but where random IDs land in an [[index]].`,
+        design: drawing(`
+          data new2 0,0 Random id: 7c1e...
+          data new1 0,1.7 Next number: 5,001
+          data p1 1.4,-0.4 Page 1
+          data p2 1.4,0.4 Page 2
+          data p3 1.4,1.2 Page 3
+          data p4 1.4,2 Page 4, last
+          new2 > p2 : anywhere
+          new1 > p4 : always at the end
+          note 2.2,0.6 An index keeps its keys sorted, in pages. Only the pages used lately are in memory.
+        `),
         question: {
           prompt: "Why can random UUIDs as the primary key make inserts slower in a B-tree index?",
           options: [
@@ -1824,6 +2255,16 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
       {
         title: "IDs that start with the time",
         body: `A popular middle way packs three parts into one 64-bit number: about 41 bits of milliseconds since a chosen start date (enough for roughly 69 years), 10 bits for the machine's number (up to 1,024 machines), and 12 bits for a counter within the millisecond (4,096 IDs per millisecond per machine). IDs sort by creation time, need no coordination per ID, and fit in an ordinary 64-bit column. Newer UUID versions use the same idea, putting the time in the first bits.`,
+        design: drawing(`
+          data clock 0,0 41 bits: the time
+          data machine 1,0 10 bits: the machine
+          data count 2,0 12 bits: a counter
+          area One id of 64 bits, with one bit left over : clock machine count
+          service m 0,1.6 Machine 7
+          note 1,1.4 Last id: 12:00:00.105, machine 7, number 3.
+          note 2,1.4 Its clock now says 12:00:00.100.
+          m > machine : its own number
+        `),
         question: {
           prompt:
             "Time synchronization moves a machine's clock back by 5 milliseconds. What must its ID generator do?",
@@ -1852,6 +2293,16 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
       {
         title: "Choosing",
         body: `In an interview, say which properties the IDs need before picking a scheme. Must they be sortable by time? Fit in 64 bits? Hide how many orders exist? Be created while offline, as on a phone?`,
+        design: drawing(`
+          app phone 0,0.6 Phone, offline
+          data n1 1.2,0 Note 1: id ?
+          data n2 1.2,1.2 Note 2: id ?
+          service api 2.4,0.6 Server
+          phone > n1 : writes a note
+          phone > n2 : writes a note
+          n1 > api : tomorrow, when online
+          n2 > api : tomorrow, when online
+        `),
         question: {
           prompt:
             "A mobile app lets users write notes while offline and syncs them later. Which IDs fit best?",
@@ -1887,7 +2338,21 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
       "Keeping several services consistent when no single database transaction covers them all: two-phase commit and sagas.",
     concepts: ["transactions", "two-phase-commit", "sagas", "microservices"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      service site 0,1 Travel site
+      service f 1.2,0 Flights
+      service h 1.2,1 Hotels
+      service p 1.2,2 Payments
+      data df 2.2,0 Seat reserved
+      data dh 2.2,1 No room left
+      data dp 2.2,2 Not charged yet
+      site > f : 1 a seat
+      site > h : 2 a room
+      site > p : 3 charge the card
+      f > df
+      h > dh
+      p > dp
+    `),
     steps: [
       {
         title: "One booking, three databases",
@@ -1919,6 +2384,17 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
       {
         title: "Two-phase commit",
         body: `[[twoPhaseCommit|Two-phase commit]] makes several databases commit together. A coordinator first asks every participant to **prepare**: do the work, lock what it touched, and promise it can commit. Only if every participant says yes does the coordinator tell them all to **commit**; if any says no, all of them roll back.`,
+        design: drawing(`
+          service c 0,1 Coordinator
+          data f 1.4,0 Flights
+          data h 1.4,1 Hotels
+          data p 1.4,2 Payments
+          c > f : 1 prepare? yes
+          c > h : 1 prepare? yes
+          c > p : 1 prepare? yes
+          note 2.1,0.6 All three did the work, locked what it touched, and promised that they can commit.
+          note 0,1.9 2 Now it should tell them the decision.
+        `),
         question: {
           prompt:
             "Every participant has prepared, and then the coordinator crashes before sending its decision. What happens?",
@@ -1947,6 +2423,17 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
       {
         title: "Sagas",
         body: `A [[saga]] gives up on committing everything at once. It runs each step as an ordinary local transaction, and gives each step a **compensating action** that undoes it in business terms: cancel the seat, release the room, refund the charge. If a step fails, the saga runs the compensations for the steps already done, newest first.`,
+        design: drawing(`
+          service s1 0,0 1 Reserve the seat
+          service s2 1,0 2 Reserve the room
+          service s3 2,0 3 Charge: declined
+          s1 > s2 : done
+          s2 > s3 : done
+          service c1 0,1.4 Cancel the seat
+          service c2 1,1.4 Release the room
+          note 2,1.2 The room is released first, then the seat: the newest step is undone first.
+          area Compensating actions : c1 c2
+        `),
         question: {
           prompt: "What does a saga give up compared with a single transaction?",
           options: [
@@ -1974,6 +2461,16 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
       {
         title: "Some steps cannot be undone",
         body: `A refund is not the same as never charging: the customer sees both on their statement. A confirmation email cannot be unsent at all. So the order of a saga's steps matters.`,
+        design: drawing(`
+          service seat 0,0 Reserve the seat
+          service room 1,0 Reserve the room
+          service card 0,1.4 Charge the card
+          service mail 1,1.4 Send the email
+          note 0,0.6 Undone by cancelling it. Nobody notices.
+          note 1,0.6 Undone by releasing it. Nobody notices.
+          note 0,2 Undone by a refund, which the customer sees.
+          note 1,2 Cannot be undone.
+        `),
         question: {
           prompt: "In which order should the trip's steps run?",
           options: [
@@ -2001,6 +2498,22 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
       {
         title: "Who runs the saga?",
         body: `With **orchestration**, one service holds the saga's state and tells each service what to do next. With **choreography**, there is no central service: each service listens for events (seat reserved, room reserved) and reacts with its own step. Either way, the messages between them are delivered [[atLeastOnce|at least once]], so every step and compensation must be [[idempotency|idempotent]].`,
+        design: drawing(`
+          service o 0,1 Orchestrator
+          service of 1.2,0 Flights
+          service oh 1.2,1 Hotels
+          service op 1.2,2 Payments
+          o > of : 1 reserve
+          o > oh : 2 reserve
+          o > op : 3 charge
+          area Orchestration : o of oh op
+          service cf 0,3.6 Flights
+          service ch 1.1,3.6 Hotels
+          service cp 2.2,3.6 Payments
+          cf > ch : event: seat reserved
+          ch > cp : event: room reserved
+          area Choreography : cf ch cp
+        `),
         question: {
           prompt: "Which is a fair reason to prefer orchestration?",
           options: [
@@ -2160,6 +2673,16 @@ The fix is on the receiving side. Each event carries a unique id, and each consu
         body: `Instead of polling an outbox table, some systems read the database's write-ahead log, the record every database keeps of each committed change, and turn each change into an event. This is called [[changeDataCapture|change data capture]]. It needs no extra table and catches every change, including ones made outside the service, but it ties the events to the database's internal format and needs a tool that understands that log.
 
 In an interview, whenever a design writes to a database and also publishes, sends an email or calls another service, ask what happens if it crashes in between. An outbox, or change data capture, is the usual answer.`,
+        design: drawing(`
+          data db 0,0 Database
+          logs log 0.8,0 Write-ahead log
+          service reader 1.6,0 Change data capture
+          data events 2.4,0 Event stream
+          db > log : commits
+          log > reader : new ones
+          reader > events : events
+          note 0,0.8 The service only writes to its own tables, as usual.
+        `),
       },
     ],
   },
@@ -2264,6 +2787,15 @@ In the diagram, withdraw some money and look at the page's view before you updat
       {
         title: "Long histories",
         body: `Most accounts have a few hundred events, which add up in a millisecond. A large company's account gets 20,000 a day. Say reading and adding up a million events takes a second.`,
+        design: drawing(`
+          data events 0,0 20,000 events a day
+          service sum 1.2,0 Adds them all up
+          data balance 2.2,0 Balance
+          events > sum : from the very first
+          sum > balance
+          note 0,0.9 Day 1: 20,000. Day 2: 40,000. Day 3: 60,000. And so on for a year.
+          note 1.2,0.9 Reads and adds up a million events in a second.
+        `),
         question: {
           prompt: "After a year, how long does it take to add up that account, and what helps?",
           options: [
@@ -2319,6 +2851,18 @@ In the diagram, withdraw some money and look at the page's view before you updat
       {
         title: "Events cannot be changed",
         body: `A bug stored a deposit of $500 as $50. In a table one would correct the row. But other programs have already read this event, and changing history quietly would leave them with something that nobody can explain.`,
+        design: drawing(`
+          data e1 0,0 Event 811: +$20
+          data e2 1,0 Event 812: +$50
+          data e3 2,0 Event 813: -$30
+          e1 > e2
+          e2 > e3
+          service report 1,1.6 Monthly report
+          service mail 2,1.6 Email to the customer
+          note 1,-1 This deposit was $500. A bug stored $50.
+          note 0,1.3 These two have already read event 812 and acted on it.
+          area Other programs : report mail
+        `),
         question: {
           prompt: "How is it put right?",
           options: [
@@ -2345,6 +2889,16 @@ In the diagram, withdraw some money and look at the page's view before you updat
       {
         title: "The right to be forgotten",
         body: `A customer closes their account and asks for their personal data to be deleted, which the law in many countries lets them do. Their name and address are in events that are never to be changed, and in backups.`,
+        design: drawing(`
+          data e1 0,0 Account opened
+          data e2 1.2,0 Address changed
+          data e3 2.4,0 Deposit of $40
+          e1 > e2
+          e2 > e3
+          note 0,0.7 Name: Ana Petrović. Address: Main Street 5.
+          note 1.2,0.7 New address: River Street 12.
+          files backup 2.4,1.4 Backups of all events
+        `),
         question: {
           prompt: "Which way lets the events stay and the personal data go?",
           options: [
@@ -2371,6 +2925,14 @@ In the diagram, withdraw some money and look at the page's view before you updat
       {
         title: "When not to",
         body: `Event sourcing brings a full history, new views at any time and clear rules for conflicts. It also brings views that are behind, readers that must understand years of old events, and a way of working that everybody on the team has to learn.`,
+        design: drawing(`
+          user staff 0,0.6 Staff
+          service site 1,0.6 Room booking site
+          data t 2,0 Rooms and bookings
+          staff > site : 200 bookings a day
+          site > t
+          note 2,1.1 Moved from 10:00 to 11:00. Who did that?
+        `),
         question: {
           prompt:
             "A team builds a site for booking meeting rooms and wants to know who changed a booking. What suits it?",
@@ -2547,7 +3109,17 @@ The diagram runs both against a normal, row-by-row database, and against a [[col
       "data-quality",
     ],
     unlockedComponents: ["worker"],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      service shop 0,0.7 Shop
+      data day 1.2,0 A day of orders
+      warehouse report 2.4,0 Report
+      shop > day : all day long
+      day > report : one batch job at night
+      data stream 1.2,1.4 Stream of events
+      service act 2.4,1.4 Processing
+      shop > stream : each event
+      stream > act : seconds later
+    `),
     steps: [
       {
         title: "Daily or right away?",
@@ -2581,6 +3153,20 @@ A batch is simpler to build, to test and to run again. A stream gives newer resu
       {
         title: "Load first, reshape later",
         body: `The classic order is [[etl|ETL]]: take data out, reshape it, load only the result. Data warehouses now have plenty of cheap storage and computing power, so many teams use [[elt|ELT]]: load the raw data as it is, then reshape it inside the warehouse and keep both.`,
+        design: drawing(`
+          data s1 0,0 Source
+          service t1 1,0 Reshape
+          warehouse w1 2,0 Warehouse: the result
+          s1 > t1
+          t1 > w1
+          area ETL : s1 t1 w1
+          data s2 0,2 Source
+          warehouse r2 1,2 Warehouse: raw data
+          warehouse w2 2,2 Warehouse: the result
+          s2 > r2 : as it is
+          r2 > w2 : reshape
+          area ELT : s2 r2 w2
+        `),
         question: {
           prompt:
             "A bug in the reshaping step has dropped refunds for a month. What does keeping the raw data change?",
@@ -2610,6 +3196,16 @@ A batch is simpler to build, to test and to run again. A stream gives newer resu
         body: `Before building a table for reports, decide its [[grain]]: what one row stands for. A common layout has one large table of facts at one grain, such as one row per item sold, surrounded by small tables that describe customers, products and days.
 
 Say an orders table holds a shipping fee per order. An analyst joins it with the items, one row per item, and adds up the fee.`,
+        design: drawing(`
+          data order 0,0.8 Order 42: fee $5
+          data i1 1.2,0 Item: shirt
+          data i2 1.2,0.8 Item: shoes
+          data i3 1.2,1.6 Item: hat
+          order > i1
+          order > i2
+          order > i3
+          note 2,0.4 The join gives one row per item, and each row also carries the columns of its order.
+        `),
         question: {
           prompt: "An order of 3 items had a $5 shipping fee. What does the sum say?",
           options: [
@@ -2636,6 +3232,14 @@ Say an orders table holds a shipping fee per order. An analyst joins it with the
       {
         title: "Read only what is asked for",
         body: `Two years of events are too much to read for each question. Two things keep the work small. A [[columnStore|column store]] reads only the columns in the query, and a [[datePartition|partition by date]] keeps each day in its own piece, so a query with a date range opens only those days.`,
+        design: drawing(`
+          service q 0,1 Query
+          data d1 1.4,0 Two years ago
+          data d2 1.4,0.8 723 days in all
+          data d3 1.4,1.6 The last 7 days
+          area Table: 730 days : d1 d2 d3
+          q > d3 : 5 columns of 7 days
+        `),
         question: {
           prompt:
             "A table holds 730 days in 50 columns of similar size. A query needs 5 columns of the last 7 days. About how much of the table does it read?",
@@ -2663,6 +3267,13 @@ Say an orders table holds a shipping fee per order. An analyst joins it with the
       {
         title: "Safe to run again",
         body: `Jobs fail halfway: a machine restarts, a network call times out. The scheduler then runs the job again. If yesterday's job adds its rows to a table, and it had already added half of them, the second run adds those twice.`,
+        design: drawing(`
+          service job 0,0.6 Yesterday's job
+          warehouse sales 1.5,0.6 Sales table
+          job > sales : adds yesterday's 10,000 rows
+          note 0,1.4 The first run stopped halfway. The scheduler is about to start it again.
+          note 1.5,1.4 Already here from yesterday: 5,000 rows.
+        `),
         question: {
           prompt: "How should the job write yesterday's rows, so that running it again does no harm?",
           options: [
@@ -2726,7 +3337,16 @@ Here a job loads old orders into the database that also runs the shop. The expor
       {
         title: "In the right order",
         body: `Real pipelines have dozens of jobs that need each other's results: load orders, load refunds, build the sales table, refresh the dashboard. Starting each at a fixed hour works until one of them runs late.`,
-        design: design([], []),
+        design: drawing(`
+          service o 0,0 Load orders
+          service r 0,1.4 Load refunds
+          service s 1.2,0.7 Build the sales table
+          service d 2.4,0.7 Refresh the dashboard
+          o > s : ready at 02:20
+          r > s : still running
+          s > d
+          note 1.2,1.5 Set to start at 03:00, whatever happened before.
+        `),
         question: {
           prompt:
             "Loading the refunds usually takes 20 minutes, so the sales table is built an hour later. Tonight the load takes 90 minutes. What should happen?",
@@ -2755,6 +3375,15 @@ Here a job loads old orders into the database that also runs the shop. The expor
       {
         title: "Finished is not the same as right",
         body: `A pipeline can succeed at every step and still be wrong. An app update stops sending the country, or half of the phones stop sending events: every job is green, and the report is off.`,
+        design: drawing(`
+          app a 0,0 Android phones
+          app i 0,1.4 iPhones
+          service job 1.1,0.7 Pipeline: succeeded
+          warehouse report 2.2,0.7 Report
+          a > job : 2 million events
+          i > job : 0 events since Monday
+          job > report : all jobs green
+        `),
         question: {
           prompt: "Which check would catch that half of the phones stopped sending events?",
           options: [
@@ -2795,7 +3424,16 @@ Here a job loads old orders into the database that also runs the shop. The expor
       "nosql",
     ],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      data o1 0,0 Order 1: customer 7
+      data o2 0,1 Order 2: customer 7
+      data o3 0,2 Order 3: customer 7
+      data c 1.4,1 Customer 7: her email
+      o1 > c
+      o2 > c
+      o3 > c
+      note 2.1,0.8 Stored in one place. Every order only points to it.
+    `),
     steps: [
       {
         title: "One place for each fact",
@@ -2825,6 +3463,13 @@ Here a job loads old orders into the database that also runs the shop. The expor
       {
         title: "Not every copy is a mistake",
         body: `The price of a product is in the product's row. When a customer buys it, the shop also writes the price into the order's item.`,
+        design: drawing(`
+          data item 0,0 Order item
+          data product 1.4,0 Product: shoes
+          item > product : points to
+          note 0,0.8 Bought in March, price $80.
+          note 1.4,0.8 Price today: $95.
+        `),
         question: {
           prompt: "Is that a copy to remove?",
           options: [
@@ -2853,6 +3498,18 @@ Here a job loads old orders into the database that also runs the shop. The expor
         body: `Reports ask other questions: sales per country, per product group, per week. Answering them from an app's many small tables takes long chains of joins, so a [[dataWarehouse|data warehouse]] often arranges the same data as a [[starSchema|star schema]].
 
 In the middle is a **fact table** with one row per thing that happened. Around it are **dimension tables**, which describe who, what, where and when. The first decision is the [[grain]] of the facts.`,
+        design: drawing(`
+          data product 0,0 Product
+          data customer 0,2 Customer
+          data facts 1.2,1 Facts: sales
+          data day 2.4,0 Day
+          data place 2.4,2 Shop
+          product > facts : what
+          customer > facts : who
+          facts > day : when
+          facts > place : where
+          note 1.15,1.7 What does one row of this table stand for?
+        `),
         question: {
           prompt: "A shop wants sales by product group, country and week. Which fact table fits?",
           options: [
@@ -2909,6 +3566,17 @@ Try both in the diagram, with both ways of counting sales per country.`,
       {
         title: "Numbers that do not add up",
         body: `Sales can be added up over any products, countries and days. Not every number works like that. Say a table holds the number of different visitors for each day.`,
+        design: drawing(`
+          data mon 0,0 Monday: 1,000
+          data tue 0,0.8 Tuesday: 1,000
+          data wed 0,1.6 Wednesday: 1,000
+          service sum 1.4,0.8 The week: ?
+          mon > sum
+          tue > sum
+          wed > sum
+          note 2.2,0.3 Ana came on Monday, Tuesday and Wednesday. She is counted in each of these rows.
+          note 0,2.4 The other four days also had 1,000 each.
+        `),
         question: {
           prompt: "The week had 1,000 visitors each day. How many different visitors did the week have?",
           options: [
@@ -2934,6 +3602,14 @@ Try both in the diagram, with both ways of counting sales per country.`,
       {
         title: "Averages of averages",
         body: `Serbia had 10 orders with an average of $100, and Germany 90 orders with an average of $20. A dashboard should show the average order of both together, from a table with one row per country.`,
+        design: drawing(`
+          data rs 0,0 Serbia: average $100
+          data de 0,1.4 Germany: average $20
+          service dash 1.4,0.7 Dashboard: both?
+          rs > dash : 10 orders
+          de > dash : 90 orders
+          note 2.2,0.5 The middle between $100 and $20 is $60. Would that be right?
+        `),
         question: {
           prompt: "What should each country's row hold?",
           options: [
@@ -3000,7 +3676,14 @@ Try both in the diagram, with both ways of counting sales per country.`,
       {
         title: "Keys for the questions",
         body: `A key-value [[nosqlDatabase|NoSQL database]] turns the order around. It finds items quickly only by their key, so the questions come first and the tables follow. A key often has two parts: a [[partitionKey|partition key]] that decides which machine has the item, and a [[sortKey|sort key]] that orders the items sharing it.`,
-        design: design([], []),
+        design: drawing(`
+          data k1 0,0 Machine 1
+          data k2 0,1 Machine 2
+          data k3 0,2 Machine 3
+          app chat 1.4,1 Messaging app
+          note 2.2,0.6 Opens one conversation and shows its latest 50 messages.
+          area Items are found by their key : k1 k2 k3
+        `),
         question: {
           prompt: "A messaging app opens a conversation by showing its latest 50 messages. Which key fits?",
           options: [
@@ -3028,6 +3711,16 @@ Try both in the diagram, with both ways of counting sales per country.`,
       {
         title: "A second question",
         body: `Later the app needs a new page: all messages in which a user was mentioned, newest first. The table's key does not help, because those messages are in many conversations.`,
+        design: drawing(`
+          app app 0,1 Page of mentions
+          data c1 1.4,0 Conversation 12
+          data c2 1.4,1 Conversation 80
+          data c3 1.4,2 Conversation 4,711
+          app > c1 : @ana?
+          app > c2 : @ana?
+          app > c3 : @ana?
+          note 2.2,0.6 One key for each conversation, and there are millions of them.
+        `),
         question: {
           prompt: "What is the usual answer in such a database?",
           options: [

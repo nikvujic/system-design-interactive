@@ -1,5 +1,6 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
 import { design, flakyEmails, handedOff, messageLog, slowInRequest } from "./designs";
+import { drawing } from "./drawing";
 
 /** Level 5: Doing work later. */
 export const WORK_LATER: Lesson[] = [
@@ -82,7 +83,16 @@ Here the server now does only the quick part, about 2 ms, and a 4-core worker is
       "Why queued jobs can arrive twice, how to make that harmless, and what to do with jobs that always fail.",
     concepts: ["at-least-once", "idempotency", "dead-letter-queues"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      data queue 0,0 Queue
+      service w1 1,0 Worker 1
+      external mail 2,0 Email provider
+      queue > w1 : 1 welcome Ana
+      w1 > mail : 2 sends the email
+      service w2 1,1.3 Worker 2
+      note 2,0.8 3 Worker 1 crashes here, before it could tell the queue that the job is done.
+      note 0,0.8 The queue has heard nothing. Was the email sent?
+    `),
     steps: [
       {
         title: "A worker crashes",
@@ -115,6 +125,14 @@ Here the server now does only the quick part, about 2 ms, and a 4-core worker is
       {
         title: "Make duplicates harmless",
         body: `Since duplicates will happen, workers are written so that processing a job twice has the same effect as once: they are [[idempotency|idempotent]].`,
+        design: drawing(`
+          data queue 0,0 Queue
+          service worker 1,0 Worker
+          external mail 2,0 Email provider
+          queue > worker : job 81, twice
+          worker > mail : sends the email
+          note 1,0.9 Job 81 arrives a second time. How can the worker know?
+        `),
         question: {
           prompt: "How can the welcome-email worker be made safe under at-least-once delivery?",
           options: [
@@ -142,6 +160,16 @@ Here the server now does only the quick part, about 2 ms, and a 4-core worker is
       {
         title: "Exactly once?",
         body: `Some systems advertise exactly-once delivery. Across a network, a message cannot be guaranteed to arrive exactly once, because a lost acknowledgement looks the same as a lost message. What systems provide in practice is **effectively once**: at-least-once delivery plus duplicate detection, so each job's effect happens once.`,
+        design: drawing(`
+          service a1 0,0 Queue
+          service b1 1.4,0 Worker
+          a1 > b1 : the job is lost on the way
+          service a2 0,1.2 Queue
+          service b2 1.4,1.2 Worker: done
+          a2 > b2 : the job arrives
+          note 2.3,1 Only the answer "done" is lost on the way back.
+          note 0,2 In both cases the queue sees the same thing: silence. It can send the job again, or not.
+        `),
         question: {
           prompt: "Why do most queues default to at-least-once rather than at-most-once delivery?",
           options: [
@@ -168,6 +196,13 @@ Here the server now does only the quick part, about 2 ms, and a 4-core worker is
       {
         title: "Jobs that always fail",
         body: `Some jobs fail every time, for example because their data is malformed. Redelivered forever, they keep a worker busy and can hold up the jobs behind them.`,
+        design: drawing(`
+          data queue 0,0 Queue
+          service worker 1,0 Worker
+          queue > worker : job 7, try 48
+          note 1,0.9 Job 7 holds a broken file. Every try ends in the same error.
+          note 0,0.9 Behind it: jobs 8, 9, 10 and 2,000 more that would work.
+        `),
         question: {
           prompt: "What stops a job that always fails from being retried forever?",
           options: [

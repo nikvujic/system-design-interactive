@@ -17,6 +17,7 @@ import {
   unevenRegions,
   zonedPair,
 } from "./designs";
+import { drawing } from "./drawing";
 
 /** Level 7: When things fail. */
 export const FAILURES: Lesson[] = [
@@ -28,7 +29,15 @@ export const FAILURES: Lesson[] = [
       "How available a system is when it needs many parts, why spare copies help so much, and how a target with an error budget decides when to slow down.",
     concepts: ["availability", "redundancy", "slo", "error-budget"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      user u 0,0 Users
+      service s 1,0 Service
+      u > s : a month: 720 hours
+      note 2,-1 99%: 7 hours down
+      note 2,-0.2 99.9%: 43 minutes down
+      note 2,0.6 99.99%: 4 minutes down
+      note 2,1.4 99.999%: 26 seconds down
+    `),
     steps: [
       {
         title: "Counting nines",
@@ -119,6 +128,16 @@ The arithmetic assumes copies fail independently. Copies in the same rack, the s
         body: `Teams make availability measurable in three layers. A **service level indicator** ([[sli|SLI]]) is the measurement, such as the share of requests that succeed in under 300 ms. A **service level objective** ([[slo|SLO]]) is the target for it, such as 99.9% over 30 days. A **service level agreement** ([[sla|SLA]]) is a promise to customers, with refunds if it is broken; it is set looser than the SLO, so the team notices trouble before it costs money.
 
 Good SLIs measure what users feel: successful, fast answers, counted where the request arrives, not how busy a server's processor is.`,
+        design: drawing(`
+          data sli 0,0 SLI: what is measured
+          data slo 1.1,0 SLO: the team's target
+          data sla 2.2,0 SLA: the promise
+          sli > slo : compared with
+          slo > sla : stricter than
+          note 0,0.8 99.93% of requests succeeded in under 300 ms.
+          note 1.1,0.8 99.9% over 30 days.
+          note 2.2,0.8 99.5%, or customers get money back.
+        `),
         question: {
           prompt: "Which is the best SLI for a checkout service?",
           options: [
@@ -566,6 +585,15 @@ Start with the simplest policy: retry after 100 ms.`,
       {
         title: "Is it safe to retry?",
         body: `A request can fail after doing its work: the server charged the card, then the answer was lost on the way back. The client only sees a timeout. Retrying is safe only for [[idempotency|idempotent]] operations, where doing it twice changes nothing, such as setting a profile name.`,
+        design: drawing(`
+          app phone 0,0 Phone
+          service pay 1.34,0 Payments
+          data card 2.49,0 Card: $20 taken
+          phone > pay : 1 charge $20
+          pay > card : 2 works
+          note 1.28,0.8 3 The answer is lost on the way back.
+          note 0,0.8 4 No answer for 10 seconds. Try again?
+        `),
         question: {
           prompt:
             'A client times out on "charge $20" and retries. What can go wrong, and how is it prevented?',
@@ -770,7 +798,16 @@ The diagram limits one client that normally sends 10 requests a second, with a b
     summary: "Keeping one slow dependency from taking everything down with it.",
     concepts: ["timeouts", "circuit-breakers", "cascading-failures", "graceful-degradation"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      user u 0,0 Shoppers
+      service c 1,0 Checkout
+      external f 2.2,0 Fraud check: hanging
+      data db 2.2,1.4 Orders database
+      u > c : 100 a second
+      c > f : no answer, no error
+      c > db : works fine
+      note 1,1.2 Each request holds a thread here until it is done. There are 200 threads.
+    `),
     steps: [
       {
         title: "Waiting forever",

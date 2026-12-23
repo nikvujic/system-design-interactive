@@ -1,5 +1,6 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
 import { design, paymentCallbacks } from "./designs";
+import { drawing } from "./drawing";
 
 /** Level 8: Putting it together. */
 export const PUTTING_IT_TOGETHER: Lesson[] = [
@@ -10,7 +11,20 @@ export const PUTTING_IT_TOGETHER: Lesson[] = [
     summary: "Turning users into requests per second, servers and storage with quick, rounded arithmetic.",
     concepts: ["estimation", "capacity-planning", "interviews"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      user one 0,0 50 requests a second
+      service s 1.2,0 One small server
+      one > s
+      user many 0,1.5 50,000 a second
+      service f1 1.2,1.2 Many servers
+      service f2 1.2,1.9 More servers
+      data d1 2.4,1.2 Shard 1
+      data d2 2.4,1.9 Shard 2
+      many > f1
+      many > f2
+      f1 > d1
+      f2 > d2
+    `),
     steps: [
       {
         title: "Why estimate",
@@ -21,6 +35,14 @@ Two facts do most of the work. A day has 86,400 seconds, about 100,000. So 1 mil
       {
         title: "Users to requests",
         body: `Start from people and what they do, then divide by the seconds in a day.`,
+        design: drawing(`
+          user u 0,0 10 million people
+          service r 1.24,0 Requests a day
+          service s 2.49,0 Requests a second
+          u > r : 50 requests each
+          r > s : divided by 86,400
+          note 1.24,0.8 One day has 24 × 60 × 60 = 86,400 seconds.
+        `),
         question: {
           prompt:
             "An app has 10 million daily active users, each making about 50 requests a day. About how many requests per second does it get on average?",
@@ -49,6 +71,14 @@ Two facts do most of the work. A day has 86,400 seconds, about 100,000. So 1 mil
       {
         title: "Plan for the peak",
         body: `Traffic is not flat: most apps are busiest in the evening and quietest at night. As a rough rule, peaks are often two to three times the average, and the design has to handle the peak. Servers also need headroom: the latency lesson showed the slowest requests suffer as a server passes about 70 to 80% busy.`,
+        design: drawing(`
+          user avg 0,0 Average: 5,800/s
+          user peak 0,1.4 Evening: 17,400/s
+          service s 1.4,0.7 How many servers?
+          avg > s
+          peak > s : three times as many
+          note 2.2,0.5 Each server: 1,600 a second when it has no time to spare at all.
+        `),
         question: {
           prompt:
             "The same app peaks at three times its average, about 17,400 requests a second. Each server can handle about 1,600 a second at full use. How many servers should it plan for, keeping each under about 70% busy?",
@@ -77,6 +107,17 @@ Two facts do most of the work. A day has 86,400 seconds, about 100,000. So 1 mil
       {
         title: "Storage",
         body: `Storage estimates multiply how much is added per day by how long it is kept, and then by the number of copies kept for safety, often three.`,
+        design: drawing(`
+          user u 0,0 10 million people
+          files d 1.29,0 New photos in a day
+          files c1 2.49,-0.7 Copy 1
+          files c2 2.49,0.2 Copy 2
+          files c3 2.49,1.1 Copy 3
+          u > d : 2 photos of 200 KB each
+          d > c1
+          d > c2
+          d > c3
+        `),
         question: {
           prompt:
             "10 million users each upload 2 photos a day of about 200 KB. How much new photo storage is that per day, before copies?",
@@ -106,6 +147,17 @@ Two facts do most of the work. A day has 86,400 seconds, about 100,000. So 1 mil
         body: `A few approximate figures make estimates faster; exact values depend on hardware, so treat them as orders of magnitude. Reading from memory takes about 100 nanoseconds. A random read from an SSD takes about 100 microseconds, a thousand times longer. A round trip between machines in one data centre takes about half a millisecond, and between continents about 100 milliseconds or more.
 
 So a request that makes ten database calls in sequence across a data centre spends about 5 ms just waiting on the network, and a user on another continent waits at least 100 ms for any answer, which is why services put copies of data near their users.`,
+        design: drawing(`
+          service cpu 0,1.2 Server
+          data mem 1.6,0 Memory: 100 ns
+          data ssd 1.6,0.8 SSD: 100 µs
+          service near 1.6,1.6 Same building: 0.5 ms
+          service far 1.6,2.4 Next continent: 100 ms
+          cpu > mem
+          cpu > ssd : 1,000 × memory
+          cpu > near : 5,000 × memory
+          cpu > far : 1,000,000 × memory
+        `),
       },
     ],
   },
@@ -117,7 +169,21 @@ So a request that makes ten database calls in sequence across a data centre spen
       "A way through an open-ended design question: requirements, estimates, a simple design, then its bottlenecks.",
     concepts: ["interviews", "requirements", "trade-offs"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      service a 0,0 1 Requirements
+      service b 1,0 2 Scale
+      service c 2,0 3 Interface and data
+      service d 0,1.6 4 A simple design
+      service e 1,1.6 5 Bottlenecks
+      a > b
+      b > c
+      d > e
+      note 0,0.6 What must it do, and how well?
+      note 1,0.6 How many requests, how much data?
+      note 2,0.6 Which calls, which tables?
+      note 0,2.2 The least that works.
+      note 1,2.2 What breaks first, and what does the fix cost?
+    `),
     steps: [
       {
         title: "An open question",
@@ -128,6 +194,15 @@ A common shape for the conversation: clarify requirements, estimate the scale, s
       {
         title: "Start with questions",
         body: `Requirements come in two kinds. **Functional** ones say what the system does: shorten a link, redirect to it, maybe expire links or count clicks. **Non-functional** ones say how well: how many users, how fast redirects must be, whether a redirect can ever fail.`,
+        design: drawing(`
+          user u 0,0 Someone with a link
+          service s 1.2,0 URL shortener
+          data d 2.4,0 ?
+          u > s : a long address
+          s > d
+          note 0,0.8 Functional: what does it do?
+          note 1.2,0.8 Non-functional: how well?
+        `),
         question: {
           prompt: 'The interviewer says: "Design a URL shortener." What is the best first move?',
           options: [
@@ -155,6 +230,15 @@ A common shape for the conversation: clarify requirements, estimate the scale, s
       {
         title: "A simple design first",
         body: `Once the scale is known, draw the simplest design that meets the requirements, then improve it. Starting simple gives a working baseline to reason from, and every addition then has a reason you can state.`,
+        design: drawing(`
+          user a 0,0 Creates a link
+          user b 0,1.4 Follows a link
+          service s 1.2,0.7 App server
+          data d 2.2,0.7 Database
+          a > s : 1
+          b > s : 100 times as often
+          s > d
+        `),
         question: {
           prompt:
             "Redirects for a URL shortener are read about 100 times for every link created, and some links are far more popular than others. Which improvement should come first, once the basic design is drawn?",
@@ -185,6 +269,15 @@ A common shape for the conversation: clarify requirements, estimate the scale, s
         body: `Every choice gives something up, and naming what is the heart of a good answer: a cache adds staleness and a new failure mode; replicas add replication lag; sharding makes queries across shards harder. Saying "I would do X, which costs Y; if the requirement were Z, I would choose W instead" shows judgement.
 
 The problems in this app follow the same path: each starts with a story and targets, and the check plays the role of the interviewer's follow-up questions with traffic that is a bit higher than the story's.`,
+        design: drawing(`
+          service api 0,0.7 App server
+          data p 1.2,0 Primary
+          data r 2.4,0.7 Replica
+          api > p : writes
+          api > r : reads
+          p > r : a moment later
+          note 1.1,1.6 "I would do X, which costs Y. If the requirement were Z, I would choose W."
+        `),
         question: {
           prompt:
             "You add read replicas to take load off the database. What is the most important trade-off to mention?",
@@ -344,7 +437,18 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
       "What a new connection costs, when to use REST, gRPC or GraphQL, how a server can send news to a page, and why connections that stay open need care when you scale.",
     concepts: ["http", "grpc", "websockets", "polling", "load-balancing", "authentication"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      app phone 0,1.2 Phone
+      service s1 1.73,0 Server
+      service s2 1.73,0.8 Server
+      service s3 1.73,1.6 Server
+      service s4 1.73,2.4 Server
+      phone > s1 : 1 connect (TCP): there and back
+      phone > s2 : 2 encrypt (TLS): there and back
+      phone > s3 : 3 the request: there and back
+      note 2.41,-0.2 One and the same server, 100 ms away there and back.
+      phone > s4 : 4 a second request
+    `),
     steps: [
       {
         title: "Before the first byte",
@@ -377,6 +481,17 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
       {
         title: "Three styles of API",
         body: `**REST** has an address for each thing, such as /orders/42, and uses HTTP as it is: any client can call it and any cache can keep the answers. **[[grpc|gRPC]]** calls functions of another service with a shared definition of each message, in a compact binary form. With **[[graphql|GraphQL]]** the client writes which fields it wants, from several kinds of data, in one request.`,
+        design: drawing(`
+          app c1 0,0 Client
+          service r 1.8,0 REST
+          c1 > r : GET /orders/42
+          service c2 0,1.2 Service
+          service g 1.8,1.2 gRPC
+          c2 > g : getOrder(42), in binary
+          app c3 0,2.4 Client
+          service q 1.8,2.4 GraphQL
+          c3 > q : order 42: status, customer name
+        `),
         question: {
           prompt:
             "Your own services call each other thousands of times a second, and a public API is used by hundreds of companies. What is the usual choice?",
@@ -405,6 +520,20 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
       {
         title: "When the server has news",
         body: `HTTP waits for the client to ask. For news, the client can ask again and again (polling), ask once and let the server hold the request until there is something ([[longPolling|long polling]]), keep one answer open that the server adds to ([[serverSentEvents|server-sent events]]), or open a [[webSocket|WebSocket]], where both sides send at any time.`,
+        design: drawing(`
+          app a 0,0 Polling
+          service s1 1.5,0 Server
+          a > s1 : news? no. news? no. news?
+          app b 0,1 Long polling
+          service s2 1.5,1 Server
+          b > s2 : news? ... wait ... yes
+          app c 0,2 Server-sent events
+          service s3 1.5,2 Server
+          c > s3 : listening to one answer
+          app d 0,3 WebSocket
+          service s4 1.5,3 Server
+          d > s4 : both send at any time
+        `),
         question: {
           prompt: "A page shows live football scores to readers, who send nothing back. Which fits best?",
           options: [
@@ -432,6 +561,13 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
       {
         title: "What asking costs",
         body: `Polling is still the simplest: no open connections and nothing to reconnect. Whether it is good enough is a matter of arithmetic.`,
+        design: drawing(`
+          user u 0,0 100,000 open pages
+          service s 1.4,0 Server
+          data news 2.4,0 News: once a minute
+          u > s : anything new? every 5 s
+          s > news
+        `),
         question: {
           prompt:
             "100,000 people keep a page open that asks for news every 5 seconds. News comes about once a minute. How much traffic is that, and how much of it is useful?",
@@ -459,6 +595,18 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
       {
         title: "Connections that stay",
         body: `A load balancer can work at two levels. At [[layer4Balancing|layer 4]] it shares out connections and does not look inside. At layer 7 it reads each request, so it can choose a server for every one of them, by address or by how busy the servers are.`,
+        design: drawing(`
+          service a 0,1.5 Orders service
+          gateway lb 1.2,1.5 Layer 4 balancer
+          service o1 2.4,0 Old server 1: full
+          service o2 2.4,0.8 Old server 2: full
+          service n1 2.4,1.8 New server 3
+          service n2 2.4,2.6 New server 4
+          service n3 2.4,3.4 New server 5
+          a > lb : 2 connections, for days
+          lb > o1
+          lb > o2
+        `),
         question: {
           prompt:
             "Two services talk gRPC over a few connections that stay open for days, through a layer 4 load balancer. You add three servers because the old ones are full. What happens?",
@@ -487,6 +635,17 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
       {
         title: "Who is asking?",
         body: `Each request must prove who sent it. With a **session**, the client holds a random id and the server looks it up in a shared store. With a **[[signedToken|signed token]]**, such as a JWT, the user's id and an expiry time are in the token itself, and any server can check the signature without asking anyone.`,
+        design: drawing(`
+          app p1 0,0 Phone: session 8f2c
+          service s1 1.2,0 Any server
+          data store 2.4,0 Session store
+          p1 > s1 : a random id
+          s1 > store : whose is it?
+          app p2 0,1.4 Phone: signed token
+          service s2 1.2,1.4 Any server
+          p2 > s2 : Ana, until 14:00
+          note 1.9,1.3 Checks the signature by itself and asks nobody.
+        `),
         question: {
           prompt: "A stolen phone must be logged out at once. Which is easier, and why?",
           options: [
@@ -520,7 +679,16 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
       "Getting news from another company's system without asking all the time: answering at once, handling events that come twice, late or out of order, and knowing that they are real.",
     concepts: ["webhooks", "http", "idempotency", "retries", "background-work", "api-design"],
     unlockedComponents: ["queue", "worker"],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      service shop1 0,0 Shop
+      external p1 1.6,0 Payment provider
+      shop1 > p1 : paid? paid? paid? 10,000 times
+      external p2 0,1.4 Payment provider
+      service shop2 1.6,1.4 Shop
+      p2 > shop2 : transfer 81 has been paid
+      note 2.4,-0.2 Asking.
+      note 2.4,1.2 Being told: a webhook.
+    `),
     steps: [
       {
         title: "Asking, or being told",
@@ -737,7 +905,16 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
       "How to store passwords, where to keep sessions, how signing in through another company works, and where to check what a user may do.",
     concepts: ["authentication", "authorization", "sessions", "passwords", "oauth", "encryption"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      user ana 0,0.7 Ana, signed in
+      service shop 1.2,0.7 Shop
+      data o1 2.4,0 Order 42: Ana's
+      data o2 2.4,1.4 Order 43: Ben's
+      ana > shop : /orders/43
+      shop > o1
+      shop > o2
+      note 1.2,1.6 Who is this? Ana. That question is answered.
+    `),
     steps: [
       {
         title: "Two different questions",
@@ -772,6 +949,18 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
         body: `A database can leak, so it never holds the passwords themselves. It holds a [[passwordHash|hash]] of each: easy to compute from the password, practically impossible to turn back. Each user gets a random **salt** that is mixed in, so that two people with the same password have different hashes.
 
 The hash is slow on purpose. For someone who signs in, a quarter of a second is nothing. For someone who tries billions of guesses on a stolen copy, it is what stops them.`,
+        design: drawing(`
+          user ana 0,0 Ana: "sunflower"
+          user ben 0,1.2 Ben: "sunflower"
+          service h 1.2,0.6 Slow hash
+          data ra 2.4,0 Ana: salt k3, 91f0...
+          data rb 2.4,1.2 Ben: salt x8, 5ad2...
+          ana > h : + salt k3
+          ben > h : + salt x8
+          h > ra
+          h > rb
+          note 1.15,1.5 250 ms of one CPU core for each.
+        `),
         question: {
           prompt:
             "One hash takes 250 ms of a CPU core. On Monday morning, 80 people a second sign in. How many cores does that keep busy?",
@@ -800,6 +989,19 @@ The hash is slow on purpose. For someone who signs in, a quarter of a second is 
       {
         title: "Where sessions live",
         body: `After signing in, the browser holds a random session id and sends it with every request. The server has to find the session that belongs to it.`,
+        design: drawing(`
+          user ana 0,1.2 Ana: session 8f2c
+          gateway lb 1,1.2 Load balancer
+          service s1 2.2,0 Server 1
+          service s2 2.2,0.8 Server 2: has 8f2c
+          service s3 2.2,1.6 Server 3
+          service s4 2.2,2.4 Server 4
+          ana > lb
+          lb > s1 : any of the four
+          lb > s2 : any of the four
+          lb > s3 : any of the four
+          lb > s4 : any of the four
+        `),
         question: {
           prompt:
             "Each server keeps sessions in its own memory. A load balancer sends every request to any of four servers. What do users notice?",
@@ -828,6 +1030,14 @@ The hash is slow on purpose. For someone who signs in, a quarter of a second is 
       {
         title: "When the session store stops",
         body: `Every request now depends on the session store. An app reads sessions from a cache that has no copy on disk and no replica.`,
+        design: drawing(`
+          user u 0,0 200,000 signed in
+          service s 1.2,0 Servers
+          data c 2.4,0 Session cache: empty
+          u > s : every request
+          s > c : whose session is this?
+          note 2.4,0.8 In memory only, on one machine. It has just been restarted.
+        `),
         question: {
           prompt: "The cache restarts empty. What happens, and what would prevent it?",
           options: [
@@ -855,6 +1065,14 @@ The hash is slow on purpose. For someone who signs in, a quarter of a second is 
       {
         title: "Signing in through another company",
         body: `"Sign in with…" uses [[oauth|OAuth]] together with OpenID Connect. The app sends the browser to the other company's page, where the user signs in and agrees. The browser returns with a short-lived **code**. The app's server exchanges the code for tokens, directly with the other company and with a secret that only the server knows.`,
+        design: drawing(`
+          app b 0,0.8 Browser
+          external g 1.4,0 The other company
+          service s 1.4,1.6 The app's server
+          b > g : 1 signs in and agrees
+          b > s : 2 brings back a code
+          note 2.2,0.7 3 The server and the other company talk directly: code and secret for tokens.
+        `),
         question: {
           prompt: "Why does the browser bring back a code, and not the token itself?",
           options: [
@@ -882,6 +1100,18 @@ The hash is slow on purpose. For someone who signs in, a quarter of a second is 
       {
         title: "Where to check permissions",
         body: `Behind an [[apiGateway|API gateway]] there are many services. The gateway can check the session or token once, and pass on the id of the user.`,
+        design: drawing(`
+          user u 0,0.8 Ana
+          gateway g 1,0.8 API gateway
+          service d 2.2,0 Documents
+          service b 2.2,0.8 Billing
+          service s 2.2,1.6 Search
+          u > g : edit document 9
+          g > d : user 7, document 9
+          g > b
+          g > s
+          note 1,1.6 Session checked: this is user 7.
+        `),
         question: {
           prompt: "Who should decide whether this user may edit this document?",
           options: [
@@ -909,6 +1139,15 @@ The hash is slow on purpose. For someone who signs in, a quarter of a second is 
       {
         title: "Permissions that change",
         body: `Checking permissions on every request adds load, so services often [[cache]] the answers for a while.`,
+        design: drawing(`
+          user e 0,0.7 Dismissed at 12:00
+          service s 1.2,0.7 Service
+          data c 2.4,0 Cached: may read
+          data p 2.4,1.4 Permissions: none
+          e > s : 12:04, a request
+          s > c : kept for 10 minutes
+          s > p : only when not cached
+        `),
         question: {
           prompt:
             "Answers are cached for 10 minutes. An employee is dismissed, and their access is removed at 12:00. What is the risk, and a sensible answer to it?",
@@ -939,6 +1178,16 @@ The hash is slow on purpose. For someone who signs in, a quarter of a second is 
         body: `Data is encrypted **in transit**, with [[tls|TLS]] between client and server and also between services, so that nobody on the way can read it. It is encrypted **at rest**, on disks and in backups.
 
 Services should not trust a request just because it comes from inside the network. Each one proves its identity to the others and gets only the access it needs, so that one broken service does not open all the rest.`,
+        design: drawing(`
+          app c 0,0 Client
+          service a 1.2,0 App
+          service b 2.4,0 Other service
+          data d 2.4,1.4 Database
+          c > a : TLS
+          a > b : TLS, and who I am
+          a > d : TLS, runs queries
+          note 1.55,1.9 On disk, everything in this database is encrypted.
+        `),
         question: {
           prompt:
             "The database is encrypted at rest. An attacker finds a bug in the app that lets them run their own queries. Does the encryption help?",
@@ -974,7 +1223,17 @@ Services should not trust a request just because it comes from inside the networ
       "What splitting an application into services gains and costs, how to divide the data, and how to move step by step.",
     concepts: ["microservices", "monolith", "service-discovery", "availability", "data-ownership"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      service cat 0,0 Catalog
+      service ord 1,0 Orders
+      service pay 2,0 Payments
+      area One application, released as a whole : cat ord pay
+      service c2 0,2 Catalog
+      service o2 1,2 Orders
+      service p2 2,2 Payments
+      o2 > p2 : over the network
+      c2 > o2 : over the network
+    `),
     steps: [
       {
         title: "Start with one",
@@ -1009,6 +1268,15 @@ One application can still run on many servers. Splitting the code and adding cop
       {
         title: "Good reasons to split",
         body: `A split pays off when parts of an application pull in different directions: different teams that wait for each other's releases, very different needs for hardware, or a part whose crash must not take the rest down.`,
+        design: drawing(`
+          service cat 0,0 Catalog
+          service chk 1,0 Checkout
+          service rep 0,1 Reports
+          service vid 1,1 Video conversion
+          area One application, on the same machines : cat chk rep vid
+          note 2,-0.2 Three teams, one release a week.
+          note 2,0.9 Which of these parts has a reason to leave?
+        `),
         question: {
           prompt: "Which of these is the strongest reason to move a part into its own service?",
           options: [
@@ -1035,6 +1303,22 @@ One application can still run on many servers. Splitting the code and adding cop
       {
         title: "Calls that can fail",
         body: `A function call inside an application nearly always works and takes almost no time. A call to another service takes a millisecond or more, and may fail, hang, or succeed without the answer arriving.`,
+        design: drawing(`
+          service page 0,2 Page
+          service s1 1.2,0 Service 1: 99.9%
+          service s2 1.2,0.8 Service 2: 99.9%
+          service s3 1.2,1.6 Service 3: 99.9%
+          service s4 1.2,2.4 Service 4: 99.9%
+          service s5 1.2,3.2 Service 5: 99.9%
+          service s6 1.2,4 Service 6: 99.9%
+          page > s1
+          page > s2
+          page > s3
+          page > s4
+          page > s5
+          page > s6
+          note 2,1.9 The page works only while all six do.
+        `),
         question: {
           prompt:
             "Showing a page now needs six services, and each is up 99.9% of the time, independently of the others. How often does the page work?",
@@ -1063,6 +1347,19 @@ One application can still run on many servers. Splitting the code and adding cop
       {
         title: "One after another",
         body: `How the calls are arranged decides how long the page takes.`,
+        design: drawing(`
+          service page 0,1.6 Page
+          service s1 1.2,0 Prices
+          service s2 1.2,0.8 Stock
+          service s3 1.2,1.6 Reviews
+          service s4 1.2,2.4 Pictures
+          service s5 1.2,3.2 Suggestions
+          page > s1 : 20 ms
+          page > s2 : 30 ms
+          page > s3 : 40 ms
+          page > s4 : 50 ms
+          page > s5 : 60 ms
+        `),
         question: {
           prompt:
             "The page calls five services that take 20, 30, 40, 50 and 60 ms. None needs the answer of another. How long do the calls take one after another, and how long all at once?",
@@ -1091,6 +1388,14 @@ One application can still run on many servers. Splitting the code and adding cop
       {
         title: "Who owns the data",
         body: `Each service keeps its own data, and the others reach it only through that service's API or the events it sends.`,
+        design: drawing(`
+          service o 0,0 Orders
+          service s 0,1.4 Shipping
+          data t 1.4,0.7 Shared tables
+          o > t : reads and writes
+          s > t : reads and writes
+          note 2.2,0.5 Orders wants to rename a column on Monday.
+        `),
         question: {
           prompt:
             "Orders and shipping are separate services that read and write the same tables. What goes wrong first?",
@@ -1118,6 +1423,17 @@ One application can still run on many servers. Splitting the code and adding cop
       {
         title: "What the split takes away",
         body: `In one application with one database, creating an order and reducing the stock is a single [[transaction]], and a report can join both tables.`,
+        design: drawing(`
+          service one 0,0 One application
+          data db 1.2,0 One database
+          one > db : one transaction
+          service o 0,1.4 Orders
+          data od 1.2,1.4 Orders database
+          service s 0,2.4 Stock
+          data sd 1.2,2.4 Stock database
+          o > od : its own transaction
+          s > sd : its own transaction
+        `),
         question: {
           prompt: "Orders and stock now have a database each. How does an order reduce the stock safely?",
           options: [
@@ -1147,6 +1463,18 @@ One application can still run on many servers. Splitting the code and adding cop
         body: `Copies of a service come and go with every release and every scale-up, so their addresses cannot be written into a configuration file. With [[serviceDiscovery|service discovery]], the callers ask for a name and get the copies that are healthy now. Often a load balancer or the platform does this for them.
 
 Clients outside see none of this. They talk to an [[apiGateway|API gateway]], which knows which service handles which address.`,
+        design: drawing(`
+          app client 0,0.8 Clients
+          gateway gw 1,0.8 API gateway
+          service a 2.2,0 Orders, copy 1
+          service b 2.2,0.8 Orders, copy 2
+          service c 2.2,1.6 Copy 3: crashed
+          client > gw : /orders/42
+          gw > a
+          gw > b
+          gw > c
+          note 1,1.7 Healthy copies of "orders": 1, 2, 3
+        `),
         question: {
           prompt: "A copy crashes without signing off. How do callers stop sending requests to it?",
           options: [
@@ -1176,6 +1504,15 @@ Clients outside see none of this. They talk to an [[apiGateway|API gateway]], wh
         body: `A large application is not rewritten in one go. The gateway first sends everything to the old application. Then one part is built as a service, and the gateway sends the addresses of that part there, at first for a few users. If something is wrong, it sends them back.
 
 In an interview, name the parts first and split only where there is a reason: a different load, different hardware, a separate team, or a failure that must stay contained.`,
+        design: drawing(`
+          user u 0,0.7 Users
+          gateway gw 1,0.7 API gateway
+          service old 2.3,0 The old application
+          service new 2.3,1.4 First new service
+          u > gw
+          gw > old : everything else
+          gw > new : one part, 5% of users
+        `),
         question: {
           prompt: "Which part is a good first one to move?",
           options: [

@@ -8,6 +8,7 @@ import {
   queued,
   single,
 } from "./designs";
+import { drawing } from "./drawing";
 
 /** Level 4: Limits and trade-offs. */
 export const LIMITS: Lesson[] = [
@@ -96,7 +97,23 @@ Going from 1,000 to 10,000 items adds over 25 points of hit rate; going from 10,
       "Write-through, write-back and cache-aside, why caches delete instead of update, and what expiry is for.",
     concepts: ["write-through", "write-back", "ttl", "cache-stampede"],
     unlockedComponents: [],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      service aside 0,0 Cache-aside
+      data db1 1,0 Database
+      data c1 2,0 Cache
+      aside > db1 : 1 write
+      db1 > c1 : 2 delete the copy
+      service through 0,1.2 Write-through
+      data c2 1,1 Cache
+      data db2 1,1.7 Database
+      through > c2 : at the same time
+      through > db2 : at the same time
+      service back 0,2.9 Write-back
+      data c3 1,2.9 Cache
+      data db3 2,2.9 Database
+      back > c3 : 1 write, done
+      c3 > db3 : 2 some time later
+    `),
     steps: [
       {
         title: "Three ways to handle writes",
@@ -128,6 +145,17 @@ Going from 1,000 to 10,000 items adds over 25 points of hit rate; going from 10,
       {
         title: "Delete, don't update",
         body: `On a write, cache-aside removes the cached item instead of writing the new value into the cache. That looks wasteful: the next read has to fetch it again.`,
+        design: drawing(`
+          service one 0,0 Server 1: price 10
+          service two 0,1.5 Server 2: price 12
+          data db 1.5,0.2 Database
+          data cache 1.5,1.3 Cache
+          one > db : first
+          two > db : second, so 12 stays
+          two > cache : first
+          one > cache : second, so 10 stays
+          note 2.4,0.6 This is what can happen when both servers write the new price into the cache.
+        `),
         question: {
           prompt: "Why delete the cached item rather than update it?",
           options: [
@@ -155,6 +183,14 @@ Going from 1,000 to 10,000 items adds over 25 points of hit rate; going from 10,
       {
         title: "Expiry as a safety net",
         body: `Cached items usually also get a [[ttl|TTL]]: after a set time, such as five minutes, they expire on their own.`,
+        design: drawing(`
+          service api 0,0 Server
+          data db 1,-0.6 Database: $12
+          data cache 1,0.7 Cache: $10
+          api > db : 1 saves the new price
+          api > cache : 2 crashes before this
+          note 2,0.5 The old price is still here. Nothing will tell the cache that it is old.
+        `),
         question: {
           prompt:
             "A team deletes a product's cached price on every update and also gives it a 5-minute TTL. Why both?",
@@ -182,6 +218,16 @@ Going from 1,000 to 10,000 items adds over 25 points of hit rate; going from 10,
       {
         title: "When a popular item expires",
         body: `Expiry has its own danger: an item that thousands of requests read every second disappears at one instant.`,
+        design: drawing(`
+          user users 0,0 Thousands of readers
+          service api 1,0 Servers
+          data cache 2.1,-0.7 Cache
+          data db 2.1,0.7 Database
+          users > api : 5,000 a second
+          api > cache : not there any more
+          api > db : 5,000 a second?
+          note 0.9,-1.7 12:00:00 the item expires. Until then the cache answered every one of these reads.
+        `),
         question: {
           prompt:
             "A very popular cached item expires, and thousands of requests miss at the same moment. What should be done?",
@@ -341,6 +387,16 @@ In the diagram, choose "Only the CDN keeps it", publish a version, and clear the
       {
         title: "Pages that belong to one person",
         body: `A CDN gives everyone who asks for an address the same copy. That is the point of it, and also its danger: a page such as **/account** has one address and different contents for each person.`,
+        design: drawing(`
+          user ana 0,-0.6 Ana
+          user ben 0,0.6 Ben, a minute later
+          cdn cdn 1,0 CDN
+          service shop 2,0 Shop
+          ana > cdn : /account
+          ben > cdn : /account
+          cdn > shop : asks once
+          note 1,0.9 One address, one copy: /account, kept for 600 seconds.
+        `),
         question: {
           prompt:
             "By mistake, /account is sent with max-age=600 for everyone, and the CDN keeps it. What happens?",
@@ -369,6 +425,18 @@ In the diagram, choose "Only the CDN keeps it", publish a version, and clear the
       {
         title: "What counts as the same",
         body: `A cache finds copies by a **key**, normally the full address with everything after the question mark. Sometimes the answer depends on more, such as the reader's language, and a **Vary** header adds that to the key. And sometimes the address holds things that change nothing, such as **?from=newsletter**.`,
+        design: drawing(`
+          user a 0,-1 Visitor 1
+          user b 0,0 Visitor 2
+          user c 0,1 Visitor 3
+          cdn cdn 1.2,0 CDN
+          service shop 2.2,0 Shop
+          a > cdn : /sale?ref=8841
+          b > cdn : /sale?ref=8842
+          c > cdn : /sale?ref=8843
+          cdn > shop : ?
+          note 1.2,0.9 The key of a copy is the whole address, including what follows the question mark.
+        `),
         question: {
           prompt:
             "A shop's campaign adds a different tracking code to every link: /sale?ref=8841, /sale?ref=8842, and so on. What happens at the CDN?",
@@ -396,6 +464,14 @@ In the diagram, choose "Only the CDN keeps it", publish a version, and clear the
       {
         title: "When the copy runs out",
         body: `Two more directions help at the moment a popular copy gets too old. **stale-while-revalidate=60** lets a cache hand out the old copy for up to 60 seconds more while it fetches a new one behind the scenes. **stale-if-error** lets it do so when the origin is failing.`,
+        design: drawing(`
+          user readers 0,0 Readers
+          cdn cdn 1,0 CDN
+          service origin 2,0 Origin
+          readers > cdn : 2,000 a second
+          cdn > origin : 500 ms to build
+          note 1,0.9 The copy of the front page got too old a moment ago.
+        `),
         question: {
           prompt:
             "The front page is kept for a minute, and 2,000 people a second ask for it. The origin needs 500 ms to build it. What does stale-while-revalidate change?",

@@ -1,5 +1,6 @@
 import { type Lesson, LessonSchema } from "@sdi/schema";
-import { cache, design, farImages, sharedDatabase, withCache } from "./designs";
+import { cache, farImages, sharedDatabase, withCache } from "./designs";
+import { drawing } from "./drawing";
 
 /** Level 3: Taking load off the database. */
 export const DATABASE_LOAD: Lesson[] = [
@@ -116,7 +117,15 @@ Nine in ten requests here only read, so replicas could take most of the load.`,
       "Where photos and videos live, how they get there, and why copies near the user make pages fast.",
     concepts: ["object-storage", "cdn", "caching", "latency"],
     unlockedComponents: ["cdn"],
-    startingDesign: design([], []),
+    startingDesign: drawing(`
+      app phone 0,0 Phone
+      service api 1,0 App server
+      data db 2,0 Database
+      phone > api : asks for a photo
+      api > db : who owns it?
+      note 2,0.8 A row here is about 200 bytes: owner, caption, and the file's name.
+      note 1,0.8 The photo itself is 3 MB, 15,000 times as much. Where should it be?
+    `),
     steps: [
       {
         title: "Big files do not belong in the database",
@@ -148,6 +157,15 @@ Nine in ten requests here only read, so replicas could take most of the load.`,
       {
         title: "Uploading without the app servers",
         body: `If every upload streams through the app servers, a few people uploading videos can keep them busy for minutes. Instead, the app server checks that the user may upload and returns a short-lived signed link. The phone uploads the file straight to object storage with that link, then tells the app server it is done.`,
+        design: drawing(`
+          app phone 0,0 Phone
+          service api 1,-0.7 App server
+          files store 2,0.7 Object storage
+          phone > api : 1 may I upload?
+          api > store : 2 signs a link
+          phone > store : 3 sends the 200 MB file with that link
+          note 0,1.2 The answer to 1 is the signed link. It works for this one file, for a few minutes.
+        `),
         question: {
           prompt: "What does uploading directly to object storage with a signed link save?",
           options: [
@@ -175,6 +193,15 @@ Nine in ten requests here only read, so replicas could take most of the load.`,
       {
         title: "Distance costs time",
         body: `Light in fibre covers about 200 km per millisecond. A user in Sydney fetching from a data center in Virginia, roughly 16,000 km away, waits about 160 ms or more for every round trip, and opening a secure connection takes a few round trips before the first byte arrives. A [[cdn|CDN]] keeps copies of files on servers in many cities, so most requests travel a few hundred kilometres instead.`,
+        design: drawing(`
+          user sydney 0,0 User in Sydney
+          cdn edge 1,-0.8 Edge in Sydney
+          files origin 2.4,0 Origin in Virginia
+          sydney > edge : a few ms away
+          edge > origin : only if it has no copy
+          sydney > origin : 16,000 km, 160 ms for each round trip
+          note 0,1.1 A new secure connection takes a few round trips before the first byte arrives.
+        `),
         question: {
           prompt:
             "The origin answers in 5 ms. Why does a CDN still make a big difference for users far away?",
