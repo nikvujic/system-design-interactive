@@ -10,7 +10,7 @@ availability and cost targets.
 
 **Status:** every phase of the [Roadmap](docs/07-roadmap.md) is built, except the backend of Phase 3, which was
 dropped. The app is a static front end: a backend, accounts and community features are not planned. The project is a
-learning tool, with no monetization. Content so far: eighty-four lessons (twenty-eight of them case studies) and forty-four
+learning tool, with no monetization. Content so far: eighty-five lessons (twenty-eight of them case studies) and forty-four
 Foundations problems.
 
 ## Read first

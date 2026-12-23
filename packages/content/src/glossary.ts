@@ -246,6 +246,11 @@ export const GLOSSARY = {
     definition:
       "Storing a copy of data where it is read, such as an author's name with each post, so reads need no join, at the cost of updating every copy when it changes.",
   },
+  webhook: {
+    term: "Webhook",
+    definition:
+      "A request that another company's system sends to an address you gave it when something happens, such as a payment going through. It replaces asking again and again.",
+  },
   webSocket: {
     term: "WebSocket",
     definition:

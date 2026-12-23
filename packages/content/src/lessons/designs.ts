@@ -191,6 +191,54 @@ export const flakyEmails = (retries: number) =>
   );
 
 /**
+ * A payment provider tells a shop about 50 payments a second, waits a second for each answer, and sends what
+ * was not answered in time again, up to 3 times. For each, the shop books the order in a warehouse system
+ * that takes most of a second: while the provider waits, or `later`, by a worker.
+ */
+export const paymentCallbacks = (later: boolean) =>
+  design(
+    [
+      {
+        ...clients(50),
+        id: "provider",
+        writeShare: 0,
+        timeoutMs: 1000,
+        retries: 3,
+        retryDelayMs: 1000,
+        retryBackoff: "exponential" as const,
+        ...at(0, 0),
+      },
+      { ...server("receiver", 2), ...at(1, 0) },
+      {
+        id: "warehouse",
+        type: "external_service" as const,
+        responseTime: { kind: "lognormal" as const, medianMs: 800, p99Ms: 3000 },
+        ...at(later ? 4 : 2, 0),
+      },
+      ...(later
+        ? [
+            { id: "events", type: "queue" as const, maxDepth: 100_000, ...at(2, 0) },
+            {
+              id: "booker",
+              type: "worker" as const,
+              cores: 100,
+              serviceTime: { kind: "lognormal" as const, medianMs: 2, p99Ms: 8 },
+              ...at(3, 0),
+            },
+          ]
+        : []),
+    ],
+    later
+      ? [
+          edge("provider", "receiver"),
+          edge("receiver", "events"),
+          edge("events", "booker"),
+          edge("booker", "warehouse"),
+        ]
+      : [edge("provider", "receiver"), edge("receiver", "warehouse")],
+  );
+
+/**
  * An online judge: contestants send `rate` submissions a second to an api server, which queues each
  * one; judge workers with 64 cores compile and run it against the problem's tests in a sandbox,
  * about 2 s of one core per submission.
