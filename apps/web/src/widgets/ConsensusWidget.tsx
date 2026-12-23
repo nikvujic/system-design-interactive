@@ -30,7 +30,11 @@ function verdict(cluster: Cluster): { text: string; bad: boolean } {
           bad: true,
         }
       : { text: `${log.slice(-waiting).join(", ")} not confirmed yet: copy the log first.`, bad: false };
-  return { text: "Everything written is on a majority and confirmed.", bad: false };
+  return {
+    text:
+      log.length === 0 ? "Nothing written yet." : "The leader's whole log is on a majority and confirmed.",
+    bad: false,
+  };
 }
 
 /**

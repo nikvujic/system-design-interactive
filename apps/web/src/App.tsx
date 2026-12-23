@@ -271,7 +271,8 @@ export function App() {
                 selectedId={selectedId}
                 loads={loads}
                 live={simulation.live}
-                editing={editing}
+                // Behind the list, the design stays as it is.
+                {...(!choosing && { editing })}
               />
               {choosing && (
                 <div className="canvas-choosing">
