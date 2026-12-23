@@ -275,6 +275,7 @@ that expire together are refetched within a moment, so jitter made little differ
 | Search time | median 40 ms, p99 150 ms, for searches without a search index |
 | Read replicas | 0, up to 5, with the same settings |
 | Shards | 1, up to 8 |
+| Row stays locked / rows per item | 0 ms (row locks left out) / 1, up to 100 |
 
 Memory, and so the share of reads answered without the disk, is not modeled.
 
@@ -304,6 +305,14 @@ the copy becomes the database for the rest of the run. It saves writes itself, a
 it instead, with the round trip from the caller's place. Changes that had not reached it are dropped, and those of
 writes already confirmed are reported as lost writes; a synchronous copy loses none. A database whose copy can take
 over has no other copies ([ADR 0016](adr/0016-database-outages-and-copies-that-take-over.md)).
+
+With `rowLockMs` above 0 (up to 10,000), a write locks the row it changes, and keeps it locked for its own work and that
+much longer, until its transaction is saved. Other writes to the row wait in order. A write uses a connection from its
+arrival until its row is free again, and a core only while it works, so one popular row can take every connection of an
+idle database. Reads never wait for a lock. `rowsPerItem` spreads an item's writes at random over that many rows, as a stock kept
+in several parts is. What this costs in reality, adding up the rows and looking for one that is not empty, is not
+modeled, and neither are locks on several rows, deadlocks, or a lock held until a synchronous copy confirms. Live
+metric: writes waiting for a row ([ADR 0029](adr/0029-row-locks.md)).
 
 ### NoSQL / Key-Value Store (DynamoDB/Cassandra-like)
 Items are spread over machines by key, with several copies of each, and reads and writes choose how many copies must

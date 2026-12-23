@@ -53,6 +53,7 @@ export type Condition =
         | "lateDroppedShare"
         | "resultDelayMs"
         | "queueLength"
+        | "waitingForRow"
         | "oldestJobAgeMs"
         | "retriesPerSecond"
         | "serversRunning"
@@ -119,6 +120,7 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
         "lateDroppedShare",
         "resultDelayMs",
         "queueLength",
+        "waitingForRow",
         "oldestJobAgeMs",
         "retriesPerSecond",
         "serversRunning",

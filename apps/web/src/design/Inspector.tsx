@@ -91,6 +91,8 @@ export function liveFigures(node: Node, m: LiveNodeMetrics, fetchesData: boolean
         ],
         ["Rejected", perSecond(m.rejectedPerSecond)],
       ];
+      if (m.waitingForRow !== undefined)
+        figures.push(["Waiting for a row", m.waitingForRow.toLocaleString("en-US")]);
       if (shards)
         figures.push(...shards.map((value, i): [string, string] => [`Shard ${i + 1}`, percent(value)]));
       if (m.replicaUtilization !== undefined)

@@ -333,6 +333,7 @@ tests check specific behaviors and do not prove correctness for every topology o
 | Client timeout T on an M/M/1 queue (μ = 1,000/s; λ = 800/s with T = 10 ms, λ = 500/s with T = 5 ms) | Share timed out = e^−(μ−λ)T, since timed-out requests stay in the queue | within 5%, averaged over 3 seeds |
 | Rate limit (token bucket at 600/s) with 400, 1,000 and 3,000 requests/s offered | Throughput = min(offered, limit) | within 1% |
 | CDN with Zipf + LRU at the edge (a whole design: users → CDN → server) | Che's approximation | within 3% |
+| Writes of 2 ms that lock one row for 8 ms more, at 50/s; the same at 300/s over ten rows | Each row is an M/D/1 queue: mean 15 ms, and 12.1 ms | within 0.5 ms |
 | Cache stampede: one item at λ = 1,000/s, 100 ms fetch, 5 s time to live | 1 + λD = 101 queries per expiry; exactly 1 with request coalescing | within 7%; exact |
 
 Plus:

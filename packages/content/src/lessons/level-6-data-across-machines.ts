@@ -539,6 +539,36 @@ The strictest level, **serializable**, makes transactions behave as if they ran 
         title: "Across machines",
         body: `All of this assumed one database. Once data is spread over [[sharding|shards]] or replicas, keeping concurrent updates safe gets harder: a transaction touching two shards needs both to agree, and replicas that accept writes independently can each take a conflicting update. Many large systems therefore keep the data that must change together on one shard, and use atomic or conditional writes wherever they can.`,
       },
+      {
+        title: "One row that everyone changes",
+        body: `Whichever way a database keeps updates safe, it changes one row for one transaction at a time. An atomic update takes a [[rowLock|row lock]] too, only a short one, and it keeps the lock until its transaction is saved.
+
+For most rows nobody notices. But when a shop sells a single popular product, every order lowers the same stock. If each keeps the row for 5 ms, that row takes at most 200 orders a second, on a database of any size.`,
+        question: {
+          prompt:
+            "An order's transaction lowers the stock, calls the payment provider for 300 ms, and then commits. What happens in a rush?",
+          options: [
+            {
+              text: "The stock row is locked for the whole call, so only about 3 orders a second get through.",
+              correct: true,
+              explanation:
+                "The lock ends with the transaction, not with the update. Reserve the pair in a short transaction, call the provider outside it, and confirm or release the reservation in a second one.",
+            },
+            {
+              text: "Nothing special: the database does no work during the call.",
+              correct: false,
+              explanation:
+                "It does no work, but the row stays locked and the connection stays taken. Other orders for the product wait, each holding a connection too, until none is left for anybody.",
+            },
+            {
+              text: "Two orders may take the same pair.",
+              correct: false,
+              explanation:
+                "The lock prevents that. The stock stays right; the trouble is how few orders get through.",
+            },
+          ],
+        },
+      },
     ],
   },
   {

@@ -27,6 +27,8 @@ const database = (readReplicas: number): Node => ({
   location: "none",
   replication: "asynchronous",
   takeOverAfterSeconds: 0,
+  rowLockMs: 0,
+  rowsPerItem: 1,
 });
 
 describe("cost", () => {

@@ -42,6 +42,8 @@ export function describeBottleneck(bottleneck: Bottleneck): string {
       return `${bottleneck.nodeId} went down, or one of its machines did, and requests that needed it failed.`;
     case "saturated":
       return `${bottleneck.nodeId} was ${busy}, so requests waited in its queue and the slowest ones took much longer.`;
+    case "locked":
+      return `${bottleneck.nodeId} had room to spare (${busy}), but many writes waited for the same row, which takes one write at a time. Each held a connection while it waited.`;
     case "failing":
       return `${bottleneck.nodeId} failed some calls, or took longer than its callers wait, so the work that made them failed.`;
     case "behind":

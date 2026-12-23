@@ -21,6 +21,7 @@ export interface LessonMetrics {
     lateDroppedShare?: number;
     resultDelayMs?: number;
     queueLength?: number;
+    waitingForRow?: number;
     oldestJobAgeMs?: number;
     retriesPerSecond?: number;
     serversRunning?: number;

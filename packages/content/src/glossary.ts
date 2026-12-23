@@ -261,6 +261,11 @@ export const GLOSSARY = {
     definition:
       "How strictly a database keeps transactions running at the same time from affecting each other, from read committed (common as a default) to serializable (as if they ran one after another).",
   },
+  rowLock: {
+    term: "Row lock",
+    definition:
+      "What keeps two transactions from changing the same row of a database at once: the first one has the row to itself until it is done, and others that want to change it wait. Rows that many transactions change are a bottleneck of their own.",
+  },
   lostUpdate: {
     term: "Lost update",
     definition:

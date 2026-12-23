@@ -425,6 +425,12 @@ function DatabaseNode({ data, id }: Props) {
       ) : (
         <LoadRows metrics={m} />
       )}
+      {node.rowLockMs > 0 && !down && (
+        <Figures
+          left={`${m?.waitingForRow ?? "–"} waiting for a row`}
+          right={node.rowsPerItem > 1 ? `${node.rowsPerItem} rows` : undefined}
+        />
+      )}
       {data.copyOf && m?.tookOver && (
         <Figures
           left="the database now"

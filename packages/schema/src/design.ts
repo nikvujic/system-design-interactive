@@ -736,6 +736,34 @@ export const DatabaseNodeSchema = z
           "How long searching the data by words takes on a core, not counting waiting. It reads through many rows, so it takes far longer than reading one item. Only matters when users search and no search index answers them.",
       }),
     ),
+    /** How long a write keeps the row it changed locked after its work; 0 leaves row locks out. */
+    rowLockMs: z
+      .number()
+      .min(0)
+      .max(10_000)
+      .default(0)
+      .meta(
+        field({
+          title: "Row stays locked",
+          unit: "ms",
+          description:
+            "How long a write keeps the row it changed locked after its own work, until its transaction is saved. Other writes to the same row wait their turn, each using a connection but no core; reads do not wait. So one row takes only so many writes a second, however large the database is. 0 leaves row locks out of the simulation.",
+        }),
+      ),
+    /** The rows an item's data is split over; each write changes one of them, picked at random. */
+    rowsPerItem: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .default(1)
+      .meta(
+        field({
+          title: "Rows per item",
+          description:
+            "Splits what is written about each item, such as its stock, over this many rows. Each write changes one of them at random, so writes to the same item wait for each other less. A reader has to add the rows up to know the total. Only matters when writes lock rows.",
+        }),
+      ),
     location: CalledLocation,
     /** For a copy of another database: whether that database waits for this copy before answering a write. */
     replication: z

@@ -489,13 +489,15 @@ export function buildDesign(
   /** Each database without shards, and each NoSQL database: how it, or one of its machines, goes down and comes back. */
   const databaseOutages = new Map<string, Outageable>();
   // Requests need a data item when a cache looks it up, replicas or copies track which items are out of
-  // date, or shards or a NoSQL database's machines decide where an item lives.
+  // date, writes lock an item's row, or shards or a NoSQL database's machines decide where an item lives.
   const needsItems =
     caches.size > 0 ||
     cdns.size > 0 ||
     streams.size > 0 ||
     design.nodes.some((node) => node.type === "nosql_database") ||
-    design.nodes.some((node) => node.type === "database" && (node.readReplicas > 0 || node.shards > 1)) ||
+    design.nodes.some(
+      (node) => node.type === "database" && (node.readReplicas > 0 || node.shards > 1 || node.rowLockMs > 0),
+    ) ||
     design.edges.some((edge) => typeOf.get(edge.from) === "database");
 
   for (const node of design.nodes) {
@@ -618,7 +620,21 @@ export function buildDesign(
               request.search ? search(rng) : request.write ? write(rng) : read(rng),
           };
         };
-        const config: ServerConfig = databaseConfig(node);
+        // Which of its item's rows a write changes comes from a stream of its own, so splitting an item's
+        // row does not change how long queries take.
+        const rows = createStream(seed, `${node.id}#rows`);
+        const config: ServerConfig = {
+          ...databaseConfig(node),
+          ...(node.rowLockMs > 0 && {
+            rowLocks: {
+              rowOf: (request: SimRequest) =>
+                request.write && request.item !== undefined
+                  ? request.item * node.rowsPerItem + Math.floor(rows.next() * node.rowsPerItem)
+                  : undefined,
+              holdFor: ms(node.rowLockMs),
+            },
+          }),
+        };
         /** Every machine of this database: the primary and its replicas, or its shards. */
         const machines: Server[] = [];
         retune.set(node.id, (n) => {

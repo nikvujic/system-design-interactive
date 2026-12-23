@@ -250,6 +250,7 @@ const WORK_SETTINGS: ReadonlySet<string> = new Set([
   "networkRoundTripMs",
   "windowSeconds",
   "startupSeconds",
+  "rowLockMs",
 ]);
 
 /**

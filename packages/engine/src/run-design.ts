@@ -74,6 +74,8 @@ export interface NodeResult {
   coldStarts?: number;
   invocationsPerSecond?: number;
   busyInstances?: number;
+  /** Databases whose writes lock rows only: writes waiting for a locked row, on average over the run. */
+  waitingForRow?: number;
   /** Server groups only: servers paid for on average over the run (starting ones included), and the most at once. */
   servers?: { average: number; most: number };
   /**
@@ -389,6 +391,13 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
           rejected: shards.reduce((sum, shard) => sum + shard.rejected, 0),
           utilization: Math.max(...shards.map((shard) => shard.utilization)),
           averageInFlight: sharding.shards.reduce((sum, shard) => sum + shard.stats.averageInFlight, 0),
+          ...(node.type === "database" &&
+            node.rowLockMs > 0 && {
+              waitingForRow: sharding.shards.reduce(
+                (sum, shard) => sum + shard.stats.averageWaitingForRow,
+                0,
+              ),
+            }),
           shards,
         };
       }
@@ -488,7 +497,10 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
         utilization: stats.utilization,
         averageInFlight: stats.averageInFlight,
         ...(node.type === "server" && { lost: stats.lost }),
-        ...(node.type === "database" && { lost: stats.lost + (replicas?.lost ?? 0) }),
+        ...(node.type === "database" && {
+          lost: stats.lost + (replicas?.lost ?? 0),
+          ...(node.rowLockMs > 0 && { waitingForRow: stats.averageWaitingForRow }),
+        }),
         ...(node.type === "function" && functionBilling(node.id, stats)),
         ...(windows.has(node.id) && windowResults([windows.get(node.id)!])),
         ...(schedules.has(node.id) && {

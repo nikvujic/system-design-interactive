@@ -102,6 +102,13 @@ export interface ServerConfig {
   holdCoreWhileCalling?: boolean;
   /** Called when a core becomes free and nothing is waiting for it, so work can be handed over. */
   onCoreFree?: () => void;
+  /**
+   * For a database whose writes lock the row they change. The row of a request, or `undefined` if it locks
+   * none, and how long it stays locked after the work. A request whose row is locked waits its turn without
+   * a core; whether it waits for a row or keeps one locked, it uses a connection, so it counts against
+   * `cores + queueCapacity`.
+   */
+  rowLocks?: { rowOf: (request: SimRequest) => number | undefined; holdFor: Micros };
 }
 
 /** First-in, first-out queue. Avoids `Array.shift()`, which copies the whole array each time. */
@@ -148,6 +155,8 @@ export interface ServerStats {
   lost: number;
   /** Average number of requests inside the server (waiting, in service or calling) since time 0. */
   averageInFlight: number;
+  /** Average number of requests waiting for a row that another has locked, since time 0. */
+  averageWaitingForRow: number;
   /** Average share of cores that were busy since time 0, from 0 to 1. */
   utilization: number;
   /**
@@ -168,6 +177,12 @@ export interface ServerStats {
 export class Server {
   private busyCores = 0;
   private readonly waiting = new Fifo<SimRequest>();
+  /** With row locks: the row of each request that has one locked, and who waits for each locked row. */
+  private readonly rowHeldBy = new Map<SimRequest, number>();
+  private readonly lockedRows = new Map<number, Fifo<SimRequest>>();
+  private rowWaiters = 0;
+  /** Requests whose work is done and that keep their row locked a while longer. */
+  private holding = 0;
   /** Waiting requests that are background work; they do not count against the queue capacity. */
   private waitingBackground = 0;
   /** Requests processed here that wait for another node's answer. */
@@ -190,6 +205,7 @@ export class Server {
   private lost = 0;
   // Time-weighted totals: "requests inside x how long they were inside", summed over time.
   private inFlightArea = 0;
+  private rowWaiterArea = 0;
   private busyCoreArea = 0;
   private capacityArea = 0;
   /** Servers built during a run, such as those a server group starts, count from that moment. */
@@ -216,9 +232,17 @@ export class Server {
     return this.busyCores;
   }
 
-  /** Requests currently waiting for a core, not counting background work. */
+  /**
+   * Requests currently inside without a core, not counting background work or those waiting for another
+   * node: waiting for a core or for a locked row, or keeping a row locked after their work.
+   */
   get queueLength(): number {
-    return this.waiting.length - this.waitingBackground;
+    return this.waiting.length - this.waitingBackground + this.rowWaiters + this.holding;
+  }
+
+  /** Requests currently waiting for a row that another has locked. */
+  get waitingForRow(): number {
+    return this.rowWaiters;
   }
 
   /** Requests currently waiting for another node's answer, without holding a core. */
@@ -239,6 +263,8 @@ export class Server {
       waited: this.waited,
       lost: this.lost,
       averageInFlight: now === 0 ? 0 : inFlightArea / now,
+      averageWaitingForRow:
+        now === 0 ? 0 : (this.rowWaiterArea + this.rowWaiters * (now - this.lastChange)) / now,
       utilization: capacityArea === 0 ? 0 : busyCoreArea / capacityArea,
       busyCoreMicros: busyCoreArea,
       inFlightMicros: inFlightArea,
@@ -293,6 +319,12 @@ export class Server {
     this.crashes++;
     const lost = this.slots.filter((request) => request !== undefined);
     for (let next = this.waiting.shift(); next !== undefined; next = this.waiting.shift()) lost.push(next);
+    for (const line of this.lockedRows.values())
+      for (let next = line.shift(); next !== undefined; next = line.shift()) lost.push(next);
+    this.lockedRows.clear();
+    this.rowHeldBy.clear();
+    this.rowWaiters = 0;
+    this.holding = 0;
     this.slots = [];
     this.freeSlots = [];
     this.busyCores = 0;
@@ -311,6 +343,9 @@ export class Server {
     this.accumulate();
     if (this.down) {
       this.lose(request);
+    } else if (this.config.rowLocks && !request.background && this.connectionsFull) {
+      this.rejected++;
+      this.onDone(request, "rejected");
     } else if (this.hasRoom) {
       this.start(request);
     } else if (request.background) {
@@ -325,7 +360,9 @@ export class Server {
     }
   }
 
+  /** Starts a request on a core, unless the row it changes is locked: then it waits for that. */
   private start(request: SimRequest): void {
+    if (this.config.rowLocks && !this.lockRow(request)) return;
     this.busyCores++;
     const slot = this.freeSlots.pop() ?? this.slots.length;
     this.slots[slot] = request;
@@ -335,6 +372,39 @@ export class Server {
     this.sim.schedule(this.slowerBy === 1 ? time : Math.round(time * this.slowerBy), () => {
       if (crashes === this.crashes) this.finish(request, slot);
     });
+  }
+
+  /** Locks the request's row for it. Returns false if another has it, with the request now in line for it. */
+  private lockRow(request: SimRequest): boolean {
+    // A request that waited for its row was given it when the one before was done.
+    if (request.background || this.rowHeldBy.has(request)) return true;
+    const row = this.config.rowLocks!.rowOf(request);
+    if (row === undefined) return true;
+    const line = this.lockedRows.get(row);
+    if (line) {
+      line.push(request);
+      this.rowWaiters++;
+      return false;
+    }
+    this.lockedRows.set(row, new Fifo());
+    this.rowHeldBy.set(request, row);
+    return true;
+  }
+
+  /** The request is done with its row: the next in line gets it, and a core as soon as one is free. */
+  private unlockRow(request: SimRequest): void {
+    const row = this.rowHeldBy.get(request);
+    if (row === undefined) return;
+    this.rowHeldBy.delete(request);
+    const next = this.lockedRows.get(row)!.shift();
+    if (next === undefined) {
+      this.lockedRows.delete(row);
+      return;
+    }
+    this.rowWaiters--;
+    this.rowHeldBy.set(next, row);
+    if (this.hasRoom) this.start(next);
+    else this.waiting.push(next);
   }
 
   /** The request in `slot` leaves the server. */
@@ -372,6 +442,17 @@ export class Server {
         // Without a limit on requests in progress, an answer frees nothing a waiting request needs.
         if (this.config.maxInProgress !== undefined) this.startNext();
       });
+    } else if (this.config.rowLocks && this.rowHeldBy.has(request)) {
+      this.holding++;
+      this.sim.schedule(this.config.rowLocks.holdFor, () => {
+        if (crashes !== this.crashes) return;
+        this.accumulate();
+        this.holding--;
+        this.release(slot);
+        this.completed++;
+        this.unlockRow(request);
+        this.onDone(request, "ok");
+      });
     } else {
       this.release(slot);
       this.completed++;
@@ -392,13 +473,21 @@ export class Server {
   private startNext(): void {
     // After the cores were reduced, running work drains before anything new starts.
     if (!this.hasRoom) return;
-    const next = this.waiting.shift();
-    if (next !== undefined) {
+    const busy = this.busyCores;
+    // One that finds its row locked steps aside without taking the core, so the next one gets it.
+    while (this.busyCores === busy) {
+      const next = this.waiting.shift();
+      if (next === undefined) {
+        this.config.onCoreFree?.();
+        return;
+      }
       if (next.background) this.waitingBackground--;
       this.start(next);
-    } else {
-      this.config.onCoreFree?.();
     }
+  }
+
+  private get connectionsFull(): boolean {
+    return this.busyCores + this.queueLength >= this.config.cores + this.config.queueCapacity;
   }
 
   /** Whether another request can start: a core is free and the limit on requests in progress allows it. */
@@ -408,7 +497,7 @@ export class Server {
   }
 
   private get inFlight(): number {
-    return this.busyCores + this.waiting.length + this.calling;
+    return this.busyCores + this.waiting.length + this.calling + this.rowWaiters + this.holding;
   }
 
   /** Adds the time since the last change to the time-weighted totals. Call before any change. */
@@ -416,6 +505,7 @@ export class Server {
     const now = this.sim.now;
     const elapsed = now - this.lastChange;
     this.inFlightArea += this.inFlight * elapsed;
+    this.rowWaiterArea += this.rowWaiters * elapsed;
     this.busyCoreArea += this.busyCores * elapsed;
     this.capacityArea += this.config.cores * elapsed;
     this.lastChange = now;

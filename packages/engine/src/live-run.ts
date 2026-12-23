@@ -84,6 +84,8 @@ export interface LiveNodeMetrics {
   /** Servers, databases and caches, right now: requests on a core and requests waiting for one. */
   inService?: number;
   queueLength?: number;
+  /** Databases whose writes lock rows only, right now: writes waiting for a locked row, part of `queueLength`. */
+  waitingForRow?: number;
   /** Servers only, right now: requests waiting for the cache's or database's answer. */
   waitingOnCalls?: number;
   /**
@@ -606,6 +608,10 @@ export class LiveRun {
             utilization: Math.max(...shardUtilization),
             inService: sharding.shards.reduce((total, shard) => total + shard.inService, 0),
             queueLength: sharding.shards.reduce((total, shard) => total + shard.queueLength, 0),
+            ...(node.type === "database" &&
+              node.rowLockMs > 0 && {
+                waitingForRow: sharding.shards.reduce((total, shard) => total + shard.waitingForRow, 0),
+              }),
             shardUtilization,
           };
         }
@@ -731,6 +737,7 @@ export class LiveRun {
           }),
           ...(node.type === "database" && {
             down: server.isDown,
+            ...(node.rowLockMs > 0 && { waitingForRow: server.waitingForRow }),
             lostPerSecond: perSecond(
               stats.lost - start.lost! + (replicas ? replicas.lost - replicasAtStart!.lost : 0),
             ),

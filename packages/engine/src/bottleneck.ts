@@ -1,9 +1,12 @@
+import type { Node } from "@sdi/schema";
+
 /**
  * The load of one node, as both finished runs (`NodeResult`) and live metrics describe it: how busy
  * its cores were and how many requests it turned away (a count or a rate; only the ranking matters).
  */
 export interface NodeLoad {
   id: string;
+  type?: Node["type"];
   utilization?: number;
   rejected?: number;
   /** An external service's calls that failed or took longer than their callers wait. */
@@ -22,6 +25,8 @@ export interface NodeLoad {
   longestJobWaitMs?: number;
   /** How much of that wait is more than its workers' schedules plan for: only this is being behind. */
   overdueMs?: number;
+  /** A database's writes waiting for a row that another write has locked, on average or now. */
+  waitingForRow?: number;
   /** Set for a worker that runs on a schedule. It is meant to be fully busy while it runs. */
   scheduled?: true;
   /**
@@ -36,7 +41,8 @@ export interface Bottleneck {
   /**
    * `rejecting`: it turns requests away, so they fail. `crashed`: it crashed, and the requests inside it
    * and sent to it while down failed. `saturated`: 90% busy or more, so requests queue and latency
-   * climbs. `failing`: calls to it fail or time out, without it being full. `behind`: a queue or stream where
+   * climbs. `locked`: a database with room to spare whose writes wait for each other because they change the
+   * same row, using up its connections. `failing`: calls to it fail or time out, without it being full. `behind`: a queue or stream where
    * a job or event waited five seconds or more, or one second with nothing busy, or a search index a second
    * or more behind, so work piled up there.
    * `busy`: 70% busy or more, the first place latency rises.
@@ -49,6 +55,7 @@ export interface Bottleneck {
     | "rejecting"
     | "crashed"
     | "saturated"
+    | "locked"
     | "failing"
     | "behind"
     | "busy"
@@ -63,6 +70,8 @@ export interface Bottleneck {
 /** Load from which a component counts as saturated, and as busy (see the canvas's node states). */
 const SATURATED = 0.9;
 const BUSY = 0.7;
+/** How many writes wait for a locked row, on average, for it to count: a row that is busy 73% of the time has one. */
+const LOCKED = 1;
 /**
  * How long a job must have waited for its queue or stream to count as behind: from a second when nothing is
  * busy, and from five seconds even when something is.
@@ -72,8 +81,8 @@ const LONG_BEHIND_MS = 5000;
 
 /**
  * Finds the component holding the design back. The one where the most requests failed comes first,
- * turned away or lost to a crash; without such failures, the busiest component at 90% or more, then an
- * external service whose calls fail, then a queue or stream where a job waited five seconds or more or a search
+ * turned away or lost to a crash, for its locked rows if they took its connections; without such failures, the busiest component at 90% or more, then an
+ * database whose writes wait for the same row (before a worker they keep waiting), then an external service whose calls fail, then a queue or stream where a job waited five seconds or more or a search
  * index a second behind, then the
  * busiest at 70% or more, and then a queue or stream where a job waited a second or more. A design with room everywhere has no bottleneck.
  *
@@ -87,27 +96,47 @@ export function findBottleneck(run: { nodes: readonly NodeLoad[] }): Bottleneck 
     .filter((node) => (node.utilization !== undefined && !node.scheduled) || (node.rejected ?? 0) > 0)
     .map((node) => ({
       nodeId: node.id,
+      type: node.type,
       utilization: Math.max(node.utilization ?? 0, node.replicas?.utilization ?? 0),
       rejected: (node.rejected ?? 0) + (node.replicas?.rejected ?? 0),
       lost: node.lost ?? 0,
     }));
+  // With busy cores too, a row is held longer because its write waits for one, so the cores come first.
+  const locked = needed
+    .filter((node) => (node.waitingForRow ?? 0) >= LOCKED && (node.utilization ?? 0) < SATURATED)
+    .reduce<NodeLoad | undefined>(
+      (worst, node) => (worst && worst.waitingForRow! >= node.waitingForRow! ? worst : node),
+      undefined,
+    );
 
   const worst = loads.reduce<(typeof loads)[number] | undefined>(
     (best, load) => (!best || load.rejected + load.lost > best.rejected + best.lost ? load : best),
     undefined,
   );
+  // Workers and functions keep a core or an instance while their write waits, so locked rows fill them up.
+  const filledByRows = (load: (typeof loads)[number]) =>
+    locked !== undefined && (load.type === "worker" || load.type === "function");
+  const byRows = (rejected: number): Bottleneck => ({
+    nodeId: locked!.id,
+    kind: "locked",
+    utilization: locked!.utilization ?? 0,
+    rejected,
+  });
   if (worst && worst.rejected + worst.lost > 0) {
     const { nodeId, utilization, rejected, lost } = worst;
-    return { nodeId, utilization, rejected, kind: lost > rejected ? "crashed" : "rejecting" };
+    if (rejected >= lost && filledByRows(worst)) return byRows(locked!.rejected ?? 0);
+    const kind = lost > rejected ? "crashed" : locked?.id === nodeId ? "locked" : "rejecting";
+    return { nodeId, utilization, rejected, kind };
   }
   const busiest = loads.reduce<(typeof loads)[number] | undefined>(
     (best, load) => (!best || load.utilization > best.utilization ? load : best),
     undefined,
   );
-  if (busiest && busiest.utilization >= SATURATED) {
+  if (busiest && busiest.utilization >= SATURATED && !filledByRows(busiest)) {
     const { nodeId, utilization, rejected } = busiest;
     return { nodeId, utilization, rejected, kind: "saturated" };
   }
+  if (locked) return byRows(0);
   const failing = needed.reduce<NodeLoad | undefined>(
     (worst, node) => ((node.failed ?? 0) > (worst?.failed ?? 0) ? node : worst),
     undefined,

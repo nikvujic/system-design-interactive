@@ -107,6 +107,7 @@ this phase.
 | Designs and runs shared as links, or embedded in a page | [0026](adr/0026-shared-runs-in-links.md) | The Sandbox |
 | Counts in windows of time, with late events | [0027](adr/0027-windows-and-late-events.md) | Problem 42 |
 | Workers that run on a schedule, paid for while they run | [0028](adr/0028-workers-on-a-schedule.md) | Problem 43 |
+| Rows locked by the writes that change them | [0029](adr/0029-row-locks.md) | Problem 44 |
 
 ---
 

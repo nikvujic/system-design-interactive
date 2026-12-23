@@ -103,6 +103,8 @@ const NEW_NODE: { [K in NodeKind]: (id: string) => Extract<Node, { type: K }> } 
     readTime: { kind: "lognormal", medianMs: 0.5, p99Ms: 2.5 },
     writeTime: { kind: "lognormal", medianMs: 2, p99Ms: 6 },
     searchTime: { kind: "lognormal", medianMs: 40, p99Ms: 150 },
+    rowLockMs: 0,
+    rowsPerItem: 1,
     location: "none",
     replication: "asynchronous",
     takeOverAfterSeconds: 0,

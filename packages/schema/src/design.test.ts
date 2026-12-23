@@ -867,6 +867,8 @@ describe("migrateDesign", () => {
       replication: "asynchronous",
       searchTime: { kind: "lognormal", medianMs: 40, p99Ms: 150 },
       takeOverAfterSeconds: 0,
+      rowLockMs: 0,
+      rowsPerItem: 1,
     });
     // Drafts are upgraded too, for browser data and imported files.
     expect(parseDraftDesign(version1).ok).toBe(true);
