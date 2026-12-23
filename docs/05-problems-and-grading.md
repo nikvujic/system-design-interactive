@@ -295,7 +295,7 @@ quoted in lesson text come from these runs.
 | 3. Taking load off the database | 3 | Caching, read replicas, object storage and CDNs |
 | 4. Limits and trade-offs | 6 | Cache hit rates, writes and expiry, caching in browsers and CDNs, queues that wait or fail, connection limits, serverless functions |
 | 5. Doing work later | 5 | Queues and workers, delivery guarantees, backpressure, event order, streams |
-| 6. Data across machines | 22 | Quorums, sharding, transactions, storage engines, replication, consistency, CAP, leader election, consensus, indexes, event sourcing, analytics, data pipelines, data modeling, NoSQL, search |
+| 6. Data across machines | 22 | Sharding, replication, quorums, consistency, CAP, leader election, consensus, indexes, storage engines, transactions, event sourcing, analytics, data pipelines, data modeling, NoSQL, search |
 | 7. When things fail | 10 | Availability and error budgets, crashes, retries, rate limits, circuit breakers, schema changes, bulkheads, tail latency, losing a region, load tests and failure drills |
 | 8. Putting it together | 7 | Estimates, approaching an interview, API design, how clients and services talk, webhooks, signing in and permissions, one application or many services |
 | 9. Case studies | 30 | From a URL shortener and a news feed to a stock exchange, a language model service, searching by meaning and recommendations |

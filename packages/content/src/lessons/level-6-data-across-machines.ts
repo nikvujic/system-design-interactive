@@ -12,229 +12,6 @@ import {
 /** Level 6: Data across machines. */
 export const DATA_ACROSS_MACHINES: Lesson[] = [
   {
-    id: "lesson-11-quorums",
-    title: "Quorums: when replicas agree",
-    level: 6,
-    summary:
-      "How databases without a primary decide how many copies a write and a read need, and why R + W > N.",
-    concepts: ["leaderless-replication", "quorums", "consistency", "availability"],
-    unlockedComponents: [],
-    startingDesign: design([], []),
-    steps: [
-      {
-        title: "Copies without a primary",
-        body: `The [[readReplica|read replicas]] earlier had a **primary** that took every write. Some databases work without one: [[leaderlessReplication|leaderless replication]]. Every piece of data is kept on several replicas, usually 3, and a client writes to all of them at once and reads from several at once.
-
-Replicas can be slow or down, so a client does not wait for all of them. A write counts once **W** replicas confirm it; a read asks **R** replicas and keeps the newest value it gets back. W and R are the [[quorum|quorums]], and **N** is the number of replicas.`,
-      },
-      {
-        title: "A write and a read",
-        body: `In the diagram, the latest write (v2) reached the first W replicas; the rest still hold v1. The read asks the last R replicas, the worst case: the ones least likely to have the write. Change N, W and R and watch what the read can get back.`,
-        widget: "quorum",
-        question: {
-          prompt:
-            "N is 3, a write waits for W = 1 confirmation, and a read asks R = 1 replica. A user changes their profile picture and immediately reloads the page. What can happen?",
-          options: [
-            {
-              text: "They always see the new picture.",
-              correct: false,
-              explanation:
-                "The write was confirmed by just one replica, and the read may ask a different one that has not received it yet.",
-            },
-            {
-              text: "They may see the old picture.",
-              correct: true,
-              explanation:
-                "With R + W = 2, not above 3, the replica the read asks can be one the write has not reached yet, so it returns the old value.",
-            },
-            {
-              text: "The write fails because two replicas did not confirm it.",
-              correct: false,
-              explanation: "W = 1 means one confirmation is enough for the write to succeed.",
-            },
-          ],
-        },
-      },
-      {
-        title: "Make them overlap",
-        body: `A read is sure to see the latest write when the replicas it asks must include at least one the write reached. W replicas have the write and R are asked, out of N; if W + R is more than N, the two groups cannot avoid each other. That is the rule **R + W > N**.
-
-Quorums also decide what happens when replicas fail: a write needs W replicas up, a read needs R.`,
-        widget: "quorum",
-        question: {
-          prompt:
-            "With N = 3, which setting makes every read see the latest write and keeps both reads and writes working with one replica down?",
-          options: [
-            {
-              text: "W = 3, R = 1",
-              correct: false,
-              explanation:
-                "Reads see every write, but a write needs all three replicas, so one replica down stops all writes.",
-            },
-            {
-              text: "W = 2, R = 2",
-              correct: true,
-              explanation:
-                "2 + 2 = 4 is above 3, so a read always meets the write, and both need only two of the three replicas, so either survives one being down.",
-            },
-            {
-              text: "W = 2, R = 1",
-              correct: false,
-              explanation: "2 + 1 = 3 is not above 3: the read could ask the one replica the write missed.",
-            },
-            {
-              text: "W = 1, R = 2",
-              correct: false,
-              explanation: "1 + 2 = 3 is not above 3, so a read can miss the replica that has the write.",
-            },
-          ],
-        },
-      },
-      {
-        title: "Trading reads against writes",
-        body: `W and R move work between writes and reads. A higher W makes writes slower and more fragile but lets reads ask fewer replicas; a higher R does the opposite. Many systems pick W = 2, R = 2 with N = 3 as a balance, and adjust for their workload.`,
-        widget: "quorum",
-        question: {
-          prompt:
-            "A configuration store is written a few times a day and read thousands of times a second. Reads must never return old values and should ask as few replicas as possible. Which N = 3 setting fits?",
-          options: [
-            {
-              text: "W = 3, R = 1",
-              correct: true,
-              explanation:
-                "Every write reaches all three replicas, so a single replica answers any read with the latest value. Writes fail while a replica is down, which matters little when they are rare.",
-            },
-            {
-              text: "W = 1, R = 3",
-              correct: false,
-              explanation:
-                "Safe, but every read asks all three replicas: the expensive side is the one done thousands of times a second.",
-            },
-            {
-              text: "W = 1, R = 1",
-              correct: false,
-              explanation: "Cheap for both, but 1 + 1 is not above 3, so reads can return old values.",
-            },
-          ],
-        },
-      },
-      {
-        title: "What the rule does not promise",
-        body: `R + W > N promises that a read reaches a replica holding the latest confirmed write. It does not settle everything. Two clients writing the same item at the same moment can leave replicas disagreeing about which value is newest, and many systems then keep the one with the later timestamp, silently dropping the other. A write that failed on some replicas may still be on others. And some systems, under failures, write to stand-in replicas outside the usual N, which weakens the overlap.
-
-So quorums make old reads unlikely and give a clear dial between consistency and [[availability]], but systems that cannot lose an update still need more, such as transactions.`,
-      },
-    ],
-  },
-  {
-    id: "lesson-12-consistent-hashing",
-    title: "Sharding and consistent hashing",
-    level: 6,
-    summary: "Splitting data across machines by key, and adding a machine without moving most of the data.",
-    concepts: ["sharding", "consistent-hashing", "virtual-nodes", "rebalancing"],
-    unlockedComponents: [],
-    startingDesign: design([], []),
-    steps: [
-      {
-        title: "Too much for one database",
-        body: `Replicas help with reads, but every replica holds all of the data and takes every write. When the data or the writes outgrow one machine, the data has to be split: [[sharding]]. Each shard is a database holding part of the data, and a [[shardKey|shard key]], such as a user id, decides which shard a record lives on.
-
-The simplest rule hashes the key, turning it into a number that looks random, and takes it modulo the number of shards: with 4 shards, a key whose hash is 4,000,007 goes to shard 3.`,
-      },
-      {
-        title: "The trouble with hash mod N",
-        body: `Hash mod N spreads keys evenly. The trouble comes when N changes. The diagram places 10,000 keys; its last line shows how many would change shard if one more were added.`,
-        widget: "consistentHashing",
-        question: {
-          prompt:
-            "Four shards hold 1 TB each, placed by hash mod N. You add a fifth shard. About how much data has to move?",
-          options: [
-            {
-              text: "About 0.8 TB, a fifth of the data, moved onto the new shard.",
-              correct: false,
-              explanation:
-                "That is what the new shard should end up with, but hash mod 5 sends most keys somewhere different from hash mod 4, not only to the new shard.",
-            },
-            {
-              text: "About 3.2 TB, four fifths of the data.",
-              correct: true,
-              explanation:
-                "A key stays put only when its hash gives the same remainder for 4 and 5, about 1 key in 5. The rest, 3.2 of 4 TB, moves, while the system is serving traffic.",
-            },
-            {
-              text: "Nothing: existing data stays where it is, and only new keys go to the fifth shard.",
-              correct: false,
-              explanation:
-                "Then reads would look for existing keys on the shard hash mod 5 points to, and not find them there.",
-            },
-          ],
-        },
-      },
-      {
-        title: "A ring instead",
-        body: `[[consistentHashing|Consistent hashing]] puts the hash values on a ring. Each server sits at a position on it, and each key belongs to the first server at or after the key's own position, going round. A new server takes over only the keys just before its position; every other key stays where it is.
-
-In the diagram, the marks on the ring are the servers and the longer marks are where the next one would go.`,
-        widget: "consistentHashing",
-        question: {
-          prompt: "On a hash ring, which keys move when a server is added?",
-          options: [
-            {
-              text: "Only the keys between the new server's position and the position before it, all of them to the new server.",
-              correct: true,
-              explanation:
-                "Those keys now meet the new server first going round the ring. For every other key, the next server along has not changed.",
-            },
-            {
-              text: "An equal share of keys from every server, so all servers stay balanced.",
-              correct: false,
-              explanation:
-                "With one position per server, the new server takes keys only from its one neighbour. Spreading the take across all servers needs virtual nodes, the next step.",
-            },
-            {
-              text: "Every key, because the ring has more servers on it now.",
-              correct: false,
-              explanation:
-                "That is the hash mod N problem. On the ring, a key's server changes only if the new server lands right before it.",
-            },
-          ],
-        },
-      },
-      {
-        title: "Virtual nodes",
-        body: `With one position each, servers land at random spots, so some cover a much longer stretch of the ring than others; the bars show it. Turn on virtual nodes: each server gets 100 positions spread around the ring.`,
-        widget: "consistentHashing",
-        question: {
-          prompt: "What do many positions per server (virtual nodes) improve?",
-          options: [
-            {
-              text: "Each server's share evens out, and a new or removed server takes or gives keys to all the others, not only one neighbour.",
-              correct: true,
-              explanation:
-                "Many short stretches average out, so shares come close to equal. And since a server's positions are spread out, the keys it takes over come from every other server.",
-            },
-            {
-              text: "Fewer keys move when a server is added.",
-              correct: false,
-              explanation:
-                "On average about 1 key in N + 1 moves either way. With one position, the number depends on where the new server happens to land, which can be far from average; with many positions it stays close to that average. Mostly, virtual nodes change where the moved keys come from.",
-            },
-            {
-              text: "Keys no longer need to be hashed.",
-              correct: false,
-              explanation:
-                "Keys are still hashed to find their place on the ring; virtual nodes only change where servers sit.",
-            },
-          ],
-        },
-      },
-      {
-        title: "Where this is used",
-        body: `Many distributed databases and caches place data with a hash ring and virtual nodes, so machines can be added or replaced while most data stays put. Even so, adding a machine still copies its fair share of data over the network, and the busiest single key still lives on one shard however the ring is drawn. Choosing the shard key well matters as much as the placement scheme.`,
-      },
-    ],
-  },
-  {
     id: "lesson-42-sharding",
     title: "Splitting a database into shards",
     level: 6,
@@ -435,439 +212,110 @@ So a chat app might shard messages by conversation id: there are many conversati
     ],
   },
   {
-    id: "lesson-15-lost-updates",
-    title: "Transactions and lost updates",
+    id: "lesson-12-consistent-hashing",
+    title: "Sharding and consistent hashing",
     level: 6,
-    summary:
-      "How two correct transactions running at once can lose an update, and the ways databases prevent it.",
-    concepts: ["transactions", "isolation-levels", "lost-updates", "locking"],
+    summary: "Splitting data across machines by key, and adding a machine without moving most of the data.",
+    concepts: ["sharding", "consistent-hashing", "virtual-nodes", "rebalancing"],
     unlockedComponents: [],
     startingDesign: design([], []),
     steps: [
       {
-        title: "Two at once",
-        body: `A [[transaction]] groups reads and writes so they succeed or fail together. Each one can be perfectly correct alone and still go wrong when another runs at the same moment.
+        title: "Too much for one database",
+        body: `Replicas help with reads, but every replica holds all of the data and takes every write. When the data or the writes outgrow one machine, the data has to be split: [[sharding]]. Each shard is a database holding part of the data, and a [[shardKey|shard key]], such as a user id, decides which shard a record lives on.
 
-In the diagram, transaction A adds 50 to a balance of 100 and B adds 20, at the same time. Each reads the balance, adds its amount, and writes the result. Step through it with **Next step**.`,
-        widget: "lostUpdate",
-        question: {
-          prompt: "The balance ends at 120 instead of 170. What went wrong?",
-          options: [
-            {
-              text: "Both read 100 before either wrote, so B wrote a total computed from a value that A had already changed.",
-              correct: true,
-              explanation:
-                "B's 120 is based on the 100 it read earlier, and overwrites A's 150. A's +50 disappears without any error: a [[lostUpdate|lost update]].",
-            },
-            {
-              text: "A's write failed.",
-              correct: false,
-              explanation: "A's write succeeded and the balance was 150 for a moment, until B overwrote it.",
-            },
-            {
-              text: "The database added the numbers wrongly.",
-              correct: false,
-              explanation:
-                "The database stored exactly what each transaction wrote; the transactions computed from a stale value.",
-            },
-          ],
-        },
+The simplest rule hashes the key, turning it into a number that looks random, and takes it modulo the number of shards: with 4 shards, a key whose hash is 4,000,007 goes to shard 3.`,
       },
       {
-        title: "Isolation levels",
-        body: `Databases offer [[isolationLevel|isolation levels]] that decide how much transactions running at once can see of each other. Many use **read committed** by default: a transaction only sees committed data, but that does not stop a read-then-write like the one above from losing an update. Some databases detect lost updates at stricter levels and abort one of the transactions; others do not, so it is worth checking what yours does.
-
-The strictest level, **serializable**, makes transactions behave as if they ran one after another. It prevents this and subtler problems, at the cost of transactions waiting for each other or being aborted and retried.`,
-      },
-      {
-        title: "Ways to keep both updates",
-        body: `Try the other choices in the diagram. An **atomic update** lets the database do the read and write in one step. A **lock** makes the second transaction wait until the first is done. A **version check** lets both proceed, but refuses a write if the row changed since it was read, and the loser starts again.`,
-        widget: "lostUpdate",
-        question: {
-          prompt: 'A "likes" counter is increased thousands of times a second. Which fix fits best?',
-          options: [
-            {
-              text: "An atomic update: SET likes = likes + 1.",
-              correct: true,
-              explanation:
-                "The database adds 1 to whatever the current value is in one step, with no read beforehand to go stale, no waiting for locks, and nothing to retry.",
-            },
-            {
-              text: "Lock the row, read it, write it.",
-              correct: false,
-              explanation:
-                "It is correct, but every increment waits for the one before, so thousands a second queue up behind a single [[rowLock|row lock]].",
-            },
-            {
-              text: "A version check, retrying when the row changed.",
-              correct: false,
-              explanation:
-                "Also correct, but with thousands of increments a second nearly every write finds the version changed, so most attempts are refused and retried.",
-            },
-          ],
-        },
-      },
-      {
-        title: "Holding a seat",
-        body: `Locks and version checks suit different situations. A lock is held while a transaction works; a version check holds nothing and catches conflicts at the end.`,
+        title: "The trouble with hash mod N",
+        body: `Hash mod N spreads keys evenly. The trouble comes when N changes. The diagram places 10,000 keys; its last line shows how many would change shard if one more were added.`,
+        widget: "consistentHashing",
         question: {
           prompt:
-            "A ticket site shows a seat as free; the user spends two minutes filling in a form, then confirms. How should the site make sure two users cannot both get the seat?",
+            "Four shards hold 1 TB each, placed by hash mod N. You add a fifth shard. About how much data has to move?",
           options: [
             {
-              text: "When the user confirms, write the booking only if the seat is still free, and otherwise tell them it was taken.",
+              text: "About 0.8 TB, a fifth of the data, moved onto the new shard.",
+              correct: false,
+              explanation:
+                "That is what the new shard should end up with, but hash mod 5 sends most keys somewhere different from hash mod 4, not only to the new shard.",
+            },
+            {
+              text: "About 3.2 TB, four fifths of the data.",
               correct: true,
               explanation:
-                "A conditional write, such as UPDATE … WHERE seat is free, holds nothing during the two minutes and lets exactly one confirmation succeed. Many sites also hold a seat for a few minutes on purpose, with an expiry, which is the same idea with a timeout.",
+                "A key stays put only when its hash gives the same remainder for 4 and 5, about 1 key in 5. The rest, 3.2 of 4 TB, moves, while the system is serving traffic.",
             },
             {
-              text: "Lock the seat's row in the database when the form opens, until the user confirms.",
+              text: "Nothing: existing data stays where it is, and only new keys go to the fifth shard.",
               correct: false,
               explanation:
-                "A database lock held for minutes blocks everyone else who touches that row, and users who abandon the form leave it locked until a timeout.",
-            },
-            {
-              text: "Nothing: two users confirming in the same instant is too unlikely to matter.",
-              correct: false,
-              explanation:
-                "Popular events make exactly that likely: thousands of people try the best seats in the first seconds.",
+                "Then reads would look for existing keys on the shard hash mod 5 points to, and not find them there.",
             },
           ],
         },
       },
       {
-        title: "Across machines",
-        body: `All of this assumed one database. Once data is spread over [[sharding|shards]] or replicas, keeping concurrent updates safe gets harder: a transaction touching two shards needs both to agree, and replicas that accept writes independently can each take a conflicting update. Many large systems therefore keep the data that must change together on one shard, and use atomic or conditional writes wherever they can.`,
-      },
-      {
-        title: "One row that everyone changes",
-        body: `Whichever way a database keeps updates safe, it changes one row for one transaction at a time. An atomic update takes a [[rowLock|row lock]] too, only a short one, and it keeps the lock until its transaction is saved.
+        title: "A ring instead",
+        body: `[[consistentHashing|Consistent hashing]] puts the hash values on a ring. Each server sits at a position on it, and each key belongs to the first server at or after the key's own position, going round. A new server takes over only the keys just before its position; every other key stays where it is.
 
-For most rows nobody notices. But when a shop sells a single popular product, every order lowers the same stock. If each keeps the row for 5 ms, that row takes at most 200 orders a second, on a database of any size.`,
+In the diagram, the marks on the ring are the servers and the longer marks are where the next one would go.`,
+        widget: "consistentHashing",
         question: {
-          prompt:
-            "An order's transaction lowers the stock, calls the payment provider for 300 ms, and then commits. What happens in a rush?",
+          prompt: "On a hash ring, which keys move when a server is added?",
           options: [
             {
-              text: "The stock row is locked for the whole call, so only about 3 orders a second get through.",
+              text: "Only the keys between the new server's position and the position before it, all of them to the new server.",
               correct: true,
               explanation:
-                "The lock ends with the transaction, not with the update. Reserve the pair in a short transaction, call the provider outside it, and confirm or release the reservation in a second one.",
+                "Those keys now meet the new server first going round the ring. For every other key, the next server along has not changed.",
             },
             {
-              text: "Nothing special: the database does no work during the call.",
+              text: "An equal share of keys from every server, so all servers stay balanced.",
               correct: false,
               explanation:
-                "It does no work, but the row stays locked and the connection stays taken. Other orders for the product wait, each holding a connection too, until none is left for anybody.",
+                "With one position per server, the new server takes keys only from its one neighbour. Spreading the take across all servers needs virtual nodes, the next step.",
             },
             {
-              text: "Two orders may take the same pair.",
+              text: "Every key, because the ring has more servers on it now.",
               correct: false,
               explanation:
-                "The lock prevents that. The stock stays right; the trouble is how few orders get through.",
-            },
-          ],
-        },
-      },
-    ],
-  },
-  {
-    id: "lesson-16-storage-engines",
-    title: "Storage engines: B-trees and LSM trees",
-    level: 6,
-    summary:
-      "How databases lay data out on disk, and why one design favours reads and another favours writes.",
-    concepts: ["storage-engines", "b-trees", "lsm-trees", "write-amplification"],
-    unlockedComponents: [],
-    startingDesign: design([], []),
-    steps: [
-      {
-        title: "Finding a row without reading everything",
-        body: `A database with millions of rows cannot read them all to find one. It keeps an **index**: a structure that leads straight to the row. How that structure is kept on disk decides how fast reads and writes are, and two families dominate: [[bTree|B-trees]] and [[lsmTree|LSM trees]].`,
-      },
-      {
-        title: "B-trees",
-        body: `A B-tree keeps keys sorted in fixed-size pages, often 4 to 16 KB, arranged as a tree. Each page points to hundreds of pages below it, so even a billion keys are only about four levels deep. A lookup reads one page per level. An update finds the key's page and rewrites that page in place, after first noting the change in a log so a crash cannot leave the page half-written.`,
-        question: {
-          prompt: "Why does a B-tree lookup stay fast even with a billion keys?",
-          options: [
-            {
-              text: "Each page points to hundreds of others, so the tree is only a few levels deep and a lookup reads only a few pages.",
-              correct: true,
-              explanation:
-                "With hundreds of children per page, each level narrows the search a hundredfold or more: four levels of 500 already cover over 60 billion keys.",
-            },
-            {
-              text: "It keeps every key in memory.",
-              correct: false,
-              explanation:
-                "The upper levels are small enough to stay cached, but the tree as a whole lives on disk; it is the shallow shape that makes lookups cheap.",
-            },
-            {
-              text: "It searches all pages at the same time.",
-              correct: false,
-              explanation: "It follows one path from the top page down, reading one page per level.",
+                "That is the hash mod N problem. On the ring, a key's server changes only if the new server lands right before it.",
             },
           ],
         },
       },
       {
-        title: "LSM trees",
-        body: `An LSM tree never changes data in place. Writes go to a sorted table in memory and to an append-only log for safety. When the memory table fills up, it is written to disk in one go as a sorted file that is never modified again. Over time there are many such files, and background [[compaction]] merges them, keeping only the newest value of each key.`,
+        title: "Virtual nodes",
+        body: `With one position each, servers land at random spots, so some cover a much longer stretch of the ring than others; the bars show it. Turn on virtual nodes: each server gets 100 positions spread around the ring.`,
+        widget: "consistentHashing",
         question: {
-          prompt: "Why are writes cheap on an LSM tree?",
+          prompt: "What do many positions per server (virtual nodes) improve?",
           options: [
             {
-              text: "A write only touches memory and appends to a log; data reaches disk later in large sequential files.",
+              text: "Each server's share evens out, and a new or removed server takes or gives keys to all the others, not only one neighbour.",
               correct: true,
               explanation:
-                "Appending and writing big sorted files is the cheapest thing a disk does. There is no page to find, read and rewrite for each individual write.",
+                "Many short stretches average out, so shares come close to equal. And since a server's positions are spread out, the keys it takes over come from every other server.",
             },
             {
-              text: "It skips saving data until compaction runs.",
+              text: "Fewer keys move when a server is added.",
               correct: false,
               explanation:
-                "Each write is in the append-only log right away, so it survives a crash; compaction only reorganizes files that are already on disk.",
+                "On average about 1 key in N + 1 moves either way. With one position, the number depends on where the new server happens to land, which can be far from average; with many positions it stays close to that average. Mostly, virtual nodes change where the moved keys come from.",
             },
             {
-              text: "It compresses each write very heavily.",
+              text: "Keys no longer need to be hashed.",
               correct: false,
               explanation:
-                "Compression helps both designs. The difference is appending and batching instead of updating pages in place.",
+                "Keys are still hashed to find their place on the ring; virtual nodes only change where servers sit.",
             },
           ],
         },
       },
       {
-        title: "The price of cheap writes",
-        body: `The same key can be in the memory table and in several files on disk, from different times. A read has to find the newest value.
-
-Try it: press **Write 4** a few times, then read a key that was written early, and "z", which was never written. Turn the Bloom filters on and read "z" again.`,
-        widget: "lsmTree",
-        question: {
-          prompt: "Why can reading a key cost more on an LSM tree than on a B-tree?",
-          options: [
-            {
-              text: "The key may be in memory or in any of several files, so a read may check them from newest to oldest; filters let it skip most files.",
-              correct: true,
-              explanation:
-                "A B-tree has one place for each key. An LSM tree keeps a small [[bloomFilter|Bloom filter]] per file to rule files out without opening them, and compaction keeps the number of files down, but reads still do more work, especially for keys that do not exist.",
-            },
-            {
-              text: "LSM files are not sorted.",
-              correct: false,
-              explanation:
-                "Each file is sorted; the extra work comes from having several files that might hold the key.",
-            },
-            {
-              text: "Compaction locks the files while it runs.",
-              correct: false,
-              explanation:
-                "Files are never modified, so reads continue during compaction; it costs disk bandwidth rather than blocking reads.",
-            },
-          ],
-        },
-      },
-      {
-        title: "What compaction costs",
-        body: `Press **Write 4** until there are three files, note how many entries have been written to disk, then press **Compact** and read a key again.`,
-        widget: "lsmTree",
-        question: {
-          prompt: "What did compaction change?",
-          options: [
-            {
-              text: "Reads now check a single file, but every entry kept was written to disk again, so each write ends up written more than once.",
-              correct: true,
-              explanation:
-                "This rewriting is called write amplification. Real LSM trees compact in levels so that each entry is rewritten a bounded number of times, and they schedule compaction so it does not starve normal reads and writes of disk bandwidth.",
-            },
-            {
-              text: "It made writes cheaper.",
-              correct: false,
-              explanation: "Writes still go to memory first; compaction adds disk work on top of them.",
-            },
-            {
-              text: "It lost the older values, so data was deleted that should have been kept.",
-              correct: false,
-              explanation:
-                "Only values that a newer write had replaced were dropped; a read could never have returned them anyway.",
-            },
-          ],
-        },
-      },
-      {
-        title: "Choosing",
-        body: `Neither is better in general. B-trees give predictable reads and are what most relational databases use. LSM trees take very high write rates, which is why many stores built for heavy writes use them, but compaction rewrites data several times in the background and can compete with requests for disk.`,
-        question: {
-          prompt:
-            "A monitoring system stores millions of measurements per second and reads them back occasionally, mostly the recent ones. Which storage engine fits?",
-          options: [
-            {
-              text: "An LSM tree.",
-              correct: true,
-              explanation:
-                "Writes dominate by far. Appending them is what an LSM tree does best, and recent data is likely still in memory or in the newest files.",
-            },
-            {
-              text: "A B-tree.",
-              correct: false,
-              explanation:
-                "Each of millions of writes a second would find and rewrite a page somewhere on disk; the reads it would speed up are rare.",
-            },
-            {
-              text: "It makes no difference.",
-              correct: false,
-              explanation:
-                "At millions of writes a second, how a write reaches disk is exactly where the two differ most.",
-            },
-          ],
-        },
-      },
-    ],
-  },
-  {
-    id: "lesson-35-bloom-filters",
-    title: "Bloom filters",
-    level: 6,
-    summary:
-      'A few bits per item that answer "definitely not here" or "maybe here", and save a disk read or a network call when the answer is no.',
-    concepts: ["bloom-filters", "probabilistic-data-structures", "storage-engines", "caching"],
-    unlockedComponents: [],
-    startingDesign: design([], []),
-    steps: [
-      {
-        title: 'A fast "no"',
-        body: `Many systems spend effort looking for things that are not there: an [[lsmTree|LSM tree]] checking file after file for a key that was never written, or a sign-up form checking whether a name is taken. A [[bloomFilter|Bloom filter]] answers such questions from memory, using a few bits per item.
-
-It is an array of bits, all 0 at first, and a few hash functions. Adding an item sets the bit at each of its hash positions to 1. Looking an item up checks those same bits. Try it below: look up a name from the list, then one that is not.`,
-        widget: "bloomFilter",
-        question: {
-          prompt: "The filter says a name is definitely not in the set. Can that be wrong?",
-          options: [
-            {
-              text: "No. Had the name been added, all its bits would have been set, and bits are never cleared.",
-              correct: true,
-              explanation:
-                'A single 0 among an item\'s bits proves it was never added. That is what makes the filter useful: a "no" can be trusted and the expensive lookup skipped.',
-            },
-            {
-              text: "Yes, if two names have the same hash.",
-              correct: false,
-              explanation:
-                "Shared bits can only make a missing name look present, never a present one look missing.",
-            },
-            {
-              text: "Yes, about as often as it gives false positives.",
-              correct: false,
-              explanation: "Bloom filters have false positives but no false negatives.",
-            },
-          ],
-        },
-      },
-      {
-        title: "Maybe",
-        body: `With 4 bits per name and 2 hash functions, press "Find a false positive": it tries names that were never added until the filter calls one "may be in the set". The widget also measures how often that happens over 2,000 names that were never added.`,
-        widget: "bloomFilter",
-        question: {
-          prompt: 'Why does the filter sometimes say "maybe" for a name that was never added?',
-          options: [
-            {
-              text: "Other names happened to set every one of its bits.",
-              correct: true,
-              explanation:
-                "The more bits are set, the likelier a new name lands only on 1s. That is a false positive, and it costs only the lookup the filter was meant to save.",
-            },
-            {
-              text: "The filter remembers names that were looked up.",
-              correct: false,
-              explanation: "Looking up never changes any bit; only adding does.",
-            },
-            {
-              text: "The hash function is broken.",
-              correct: false,
-              explanation:
-                "Even perfect hash functions give false positives: the filter has far fewer bits than it would need to tell every possible name apart.",
-            },
-          ],
-        },
-      },
-      {
-        title: "Tuning",
-        body: `Two settings decide the false-positive rate: bits per item and the number of hash functions. Raise the bits per name and watch the rate drop. Then, at 4 bits per name, try 1 to 8 hash functions.`,
-        widget: "bloomFilter",
-        question: {
-          prompt: "At 4 bits per name, why do 6 hash functions give more false positives than 3?",
-          options: [
-            {
-              text: "Each name sets more bits, so the array fills up and new names land on 1s more often.",
-              correct: true,
-              explanation:
-                "More hash functions mean more bits must all be 1 for a false positive, but also many more 1s. The best number is about 0.7 times the bits per item. At 10 bits per item and 7 hash functions, false positives are under 1%: a million keys need about 1.2 MB.",
-            },
-            {
-              text: "Computing more hashes takes longer.",
-              correct: false,
-              explanation: "That costs time, not accuracy; the rate itself goes up because the bits fill.",
-            },
-            {
-              text: "Hash functions start to collide with each other.",
-              correct: false,
-              explanation:
-                "They can share a position for one item, but that is rare and minor; the main effect is the array filling with 1s.",
-            },
-          ],
-        },
-      },
-      {
-        title: "What it cannot do",
-        body: `A Bloom filter only answers "maybe" or "no". It cannot list what it holds, and it cannot forget.`,
-        question: {
-          prompt: "Why can't a name be removed by setting its bits back to 0?",
-          options: [
-            {
-              text: "Other names may share those bits; clearing them would make those names look absent, a false negative.",
-              correct: true,
-              explanation:
-                "The filter would then lie in the one direction it promises never to. Variants that keep a small counter per position instead of a bit support removal, at several times the memory.",
-            },
-            {
-              text: "Bits in memory cannot be changed once written.",
-              correct: false,
-              explanation: "They can; the problem is that bits are shared between items.",
-            },
-            {
-              text: "It would take too long to find the bits.",
-              correct: false,
-              explanation: "Finding them is as quick as a lookup; it is clearing them that is unsafe.",
-            },
-          ],
-        },
-      },
-      {
-        title: "Where they pay off",
-        body: `A service looks up products by ID through a [[cache]] in front of its database. A scraper starts requesting millions of random IDs that do not exist. Every request misses the cache and reaches the database.`,
-        question: {
-          prompt: "How can a Bloom filter help here?",
-          options: [
-            {
-              text: 'Keep a filter of every existing product ID; when it says an ID is definitely absent, answer "not found" without asking the database.',
-              correct: true,
-              explanation:
-                "Nearly all random IDs get a definite no from memory. The few false positives still reach the database, which answers them correctly. The filter has to learn new IDs as products are added.",
-            },
-            {
-              text: "Store the products themselves in the filter.",
-              correct: false,
-              explanation: "A filter holds no data, only bits saying whether something might be present.",
-            },
-            {
-              text: 'Cache the "not found" answers instead; a filter adds nothing.',
-              correct: false,
-              explanation:
-                "Caching misses helps when the same missing IDs repeat. Random IDs rarely repeat, so each one would still miss once and fill the cache with junk.",
-            },
-          ],
-        },
+        title: "Where this is used",
+        body: `Many distributed databases and caches place data with a hash ring and virtual nodes, so machines can be added or replaced while most data stays put. Even so, adding a machine still copies its fair share of data over the network, and the busiest single key still lives on one shard however the ring is drawn. Choosing the shard key well matters as much as the placement scheme.`,
       },
     ],
   },
@@ -885,7 +333,7 @@ It is an array of bits, all 0 at first, and a few hash functions. Adding an item
         title: "Three ways to keep copies",
         body: `Replication keeps copies of the same data on several machines. The designs differ in who may accept writes:
 
-**Single leader:** one primary takes all writes and passes them to [[readReplica|read replicas]], as in the earlier lessons. **Multi-leader:** several replicas accept writes, for example one per [[region]], and pass changes to each other ([[multiLeaderReplication|multi-leader replication]]). **Leaderless:** clients write to several replicas directly and use [[quorum|quorums]], as in the quorum lesson.`,
+**Single leader:** one primary takes all writes and passes them to [[readReplica|read replicas]], as in the earlier lessons. **Multi-leader:** several replicas accept writes, for example one per [[region]], and pass changes to each other ([[multiLeaderReplication|multi-leader replication]]). **Leaderless:** clients write to several replicas directly and use [[quorum|quorums]], which the next lesson is about.`,
       },
       {
         title: "Where's my comment?",
@@ -954,7 +402,7 @@ It is an array of bits, all 0 at first, and a few hash functions. Adding an item
               text: "Every write waits about 2 seconds for that follower, and if it stops answering, writes stop altogether.",
               correct: true,
               explanation:
-                "Synchronous replication makes every copy current at the cost of tying write latency, and availability, to the slowest follower. Semi-synchronous replication is the usual compromise: one follower is always current, so a confirmed write survives the leader failing, while a slow follower only lags.",
+                "Synchronous replication makes every copy current at the cost of tying write latency, and [[availability]], to the slowest follower. Semi-synchronous replication is the usual compromise: one follower is always current, so a confirmed write survives the leader failing, while a slow follower only lags.",
             },
             {
               text: "Nothing: synchronous replication is always fast.",
@@ -1024,6 +472,121 @@ It is an array of bits, all 0 at first, and a few hash functions. Adding an item
             },
           ],
         },
+      },
+    ],
+  },
+  {
+    id: "lesson-11-quorums",
+    title: "Quorums: when replicas agree",
+    level: 6,
+    summary:
+      "How databases without a primary decide how many copies a write and a read need, and why R + W > N.",
+    concepts: ["leaderless-replication", "quorums", "consistency", "availability"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Copies without a primary",
+        body: `The [[readReplica|read replicas]] earlier had a **primary** that took every write. Some databases work without one: [[leaderlessReplication|leaderless replication]]. Every piece of data is kept on several replicas, usually 3, and a client writes to all of them at once and reads from several at once.
+
+Replicas can be slow or down, so a client does not wait for all of them. A write counts once **W** replicas confirm it; a read asks **R** replicas and keeps the newest value it gets back. W and R are the [[quorum|quorums]], and **N** is the number of replicas.`,
+      },
+      {
+        title: "A write and a read",
+        body: `In the diagram, the latest write (v2) reached the first W replicas; the rest still hold v1. The read asks the last R replicas, the worst case: the ones least likely to have the write. Change N, W and R and watch what the read can get back.`,
+        widget: "quorum",
+        question: {
+          prompt:
+            "N is 3, a write waits for W = 1 confirmation, and a read asks R = 1 replica. A user changes their profile picture and immediately reloads the page. What can happen?",
+          options: [
+            {
+              text: "They always see the new picture.",
+              correct: false,
+              explanation:
+                "The write was confirmed by just one replica, and the read may ask a different one that has not received it yet.",
+            },
+            {
+              text: "They may see the old picture.",
+              correct: true,
+              explanation:
+                "With R + W = 2, not above 3, the replica the read asks can be one the write has not reached yet, so it returns the old value.",
+            },
+            {
+              text: "The write fails because two replicas did not confirm it.",
+              correct: false,
+              explanation: "W = 1 means one confirmation is enough for the write to succeed.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Make them overlap",
+        body: `A read is sure to see the latest write when the replicas it asks must include at least one the write reached. W replicas have the write and R are asked, out of N; if W + R is more than N, the two groups cannot avoid each other. That is the rule **R + W > N**.
+
+Quorums also decide what happens when replicas fail: a write needs W replicas up, a read needs R.`,
+        widget: "quorum",
+        question: {
+          prompt:
+            "With N = 3, which setting makes every read see the latest write and keeps both reads and writes working with one replica down?",
+          options: [
+            {
+              text: "W = 3, R = 1",
+              correct: false,
+              explanation:
+                "Reads see every write, but a write needs all three replicas, so one replica down stops all writes.",
+            },
+            {
+              text: "W = 2, R = 2",
+              correct: true,
+              explanation:
+                "2 + 2 = 4 is above 3, so a read always meets the write, and both need only two of the three replicas, so either survives one being down.",
+            },
+            {
+              text: "W = 2, R = 1",
+              correct: false,
+              explanation: "2 + 1 = 3 is not above 3: the read could ask the one replica the write missed.",
+            },
+            {
+              text: "W = 1, R = 2",
+              correct: false,
+              explanation: "1 + 2 = 3 is not above 3, so a read can miss the replica that has the write.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Trading reads against writes",
+        body: `W and R move work between writes and reads. A higher W makes writes slower and more fragile but lets reads ask fewer replicas; a higher R does the opposite. Many systems pick W = 2, R = 2 with N = 3 as a balance, and adjust for their workload.`,
+        widget: "quorum",
+        question: {
+          prompt:
+            "A configuration store is written a few times a day and read thousands of times a second. Reads must never return old values and should ask as few replicas as possible. Which N = 3 setting fits?",
+          options: [
+            {
+              text: "W = 3, R = 1",
+              correct: true,
+              explanation:
+                "Every write reaches all three replicas, so a single replica answers any read with the latest value. Writes fail while a replica is down, which matters little when they are rare.",
+            },
+            {
+              text: "W = 1, R = 3",
+              correct: false,
+              explanation:
+                "Safe, but every read asks all three replicas: the expensive side is the one done thousands of times a second.",
+            },
+            {
+              text: "W = 1, R = 1",
+              correct: false,
+              explanation: "Cheap for both, but 1 + 1 is not above 3, so reads can return old values.",
+            },
+          ],
+        },
+      },
+      {
+        title: "What the rule does not promise",
+        body: `R + W > N promises that a read reaches a replica holding the latest confirmed write. It does not settle everything. Two clients writing the same item at the same moment can leave replicas disagreeing about which value is newest, and many systems then keep the one with the later timestamp, silently dropping the other. A write that failed on some replicas may still be on others. And some systems, under failures, write to stand-in replicas outside the usual N, which weakens the overlap.
+
+So quorums make old reads unlikely and give a clear dial between consistency and [[availability]], but systems that cannot lose an update still need more, such as transactions.`,
       },
     ],
   },
@@ -1624,7 +1187,7 @@ Raft and Paxos are the best-known algorithms. In an interview it is enough to sa
     steps: [
       {
         title: "A slow query",
-        body: `Without help, a database answers "find all orders of customer 42" by reading every row. An [[index]] is a sorted structure, often a B-tree, that leads straight to the matching rows.`,
+        body: `Without help, a database answers "find all orders of customer 42" by reading every row. An [[index]] is a sorted structure, often a [[bTree|B-tree]], that leads straight to the matching rows.`,
         question: {
           prompt:
             "A query finds orders by customer id in a table of 50 million rows and takes seconds. What is the usual fix?",
@@ -1726,6 +1289,443 @@ Raft and Paxos are the best-known algorithms. In an interview it is enough to sa
               text: "Show the author's id instead of their name.",
               correct: false,
               explanation: "It avoids the problem by making the product worse; users expect names.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-16-storage-engines",
+    title: "Storage engines: B-trees and LSM trees",
+    level: 6,
+    summary:
+      "How databases lay data out on disk, and why one design favours reads and another favours writes.",
+    concepts: ["storage-engines", "b-trees", "lsm-trees", "write-amplification"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Finding a row without reading everything",
+        body: `A database with millions of rows cannot read them all to find one. It keeps an **index**: a structure that leads straight to the row. How that structure is kept on disk decides how fast reads and writes are, and two families dominate: [[bTree|B-trees]] and [[lsmTree|LSM trees]].`,
+      },
+      {
+        title: "B-trees",
+        body: `A B-tree keeps keys sorted in fixed-size pages, often 4 to 16 KB, arranged as a tree. Each page points to hundreds of pages below it, so even a billion keys are only about four levels deep. A lookup reads one page per level. An update finds the key's page and rewrites that page in place, after first noting the change in a log so a crash cannot leave the page half-written.`,
+        question: {
+          prompt: "Why does a B-tree lookup stay fast even with a billion keys?",
+          options: [
+            {
+              text: "Each page points to hundreds of others, so the tree is only a few levels deep and a lookup reads only a few pages.",
+              correct: true,
+              explanation:
+                "With hundreds of children per page, each level narrows the search a hundredfold or more: four levels of 500 already cover over 60 billion keys.",
+            },
+            {
+              text: "It keeps every key in memory.",
+              correct: false,
+              explanation:
+                "The upper levels are small enough to stay cached, but the tree as a whole lives on disk; it is the shallow shape that makes lookups cheap.",
+            },
+            {
+              text: "It searches all pages at the same time.",
+              correct: false,
+              explanation: "It follows one path from the top page down, reading one page per level.",
+            },
+          ],
+        },
+      },
+      {
+        title: "LSM trees",
+        body: `An LSM tree never changes data in place. Writes go to a sorted table in memory and to an append-only log for safety. When the memory table fills up, it is written to disk in one go as a sorted file that is never modified again. Over time there are many such files, and background [[compaction]] merges them, keeping only the newest value of each key.`,
+        question: {
+          prompt: "Why are writes cheap on an LSM tree?",
+          options: [
+            {
+              text: "A write only touches memory and appends to a log; data reaches disk later in large sequential files.",
+              correct: true,
+              explanation:
+                "Appending and writing big sorted files is the cheapest thing a disk does. There is no page to find, read and rewrite for each individual write.",
+            },
+            {
+              text: "It skips saving data until compaction runs.",
+              correct: false,
+              explanation:
+                "Each write is in the append-only log right away, so it survives a crash; compaction only reorganizes files that are already on disk.",
+            },
+            {
+              text: "It compresses each write very heavily.",
+              correct: false,
+              explanation:
+                "Compression helps both designs. The difference is appending and batching instead of updating pages in place.",
+            },
+          ],
+        },
+      },
+      {
+        title: "The price of cheap writes",
+        body: `The same key can be in the memory table and in several files on disk, from different times. A read has to find the newest value.
+
+Try it: press **Write 4** a few times, then read a key that was written early, and "z", which was never written. Turn the Bloom filters on and read "z" again.`,
+        widget: "lsmTree",
+        question: {
+          prompt: "Why can reading a key cost more on an LSM tree than on a B-tree?",
+          options: [
+            {
+              text: "The key may be in memory or in any of several files, so a read may check them from newest to oldest; filters let it skip most files.",
+              correct: true,
+              explanation:
+                "A B-tree has one place for each key. An LSM tree keeps a small [[bloomFilter|Bloom filter]] per file to rule files out without opening them, and compaction keeps the number of files down, but reads still do more work, especially for keys that do not exist.",
+            },
+            {
+              text: "LSM files are not sorted.",
+              correct: false,
+              explanation:
+                "Each file is sorted; the extra work comes from having several files that might hold the key.",
+            },
+            {
+              text: "Compaction locks the files while it runs.",
+              correct: false,
+              explanation:
+                "Files are never modified, so reads continue during compaction; it costs disk bandwidth rather than blocking reads.",
+            },
+          ],
+        },
+      },
+      {
+        title: "What compaction costs",
+        body: `Press **Write 4** until there are three files, note how many entries have been written to disk, then press **Compact** and read a key again.`,
+        widget: "lsmTree",
+        question: {
+          prompt: "What did compaction change?",
+          options: [
+            {
+              text: "Reads now check a single file, but every entry kept was written to disk again, so each write ends up written more than once.",
+              correct: true,
+              explanation:
+                "This rewriting is called write amplification. Real LSM trees compact in levels so that each entry is rewritten a bounded number of times, and they schedule compaction so it does not starve normal reads and writes of disk bandwidth.",
+            },
+            {
+              text: "It made writes cheaper.",
+              correct: false,
+              explanation: "Writes still go to memory first; compaction adds disk work on top of them.",
+            },
+            {
+              text: "It lost the older values, so data was deleted that should have been kept.",
+              correct: false,
+              explanation:
+                "Only values that a newer write had replaced were dropped; a read could never have returned them anyway.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Choosing",
+        body: `Neither is better in general. B-trees give predictable reads and are what most relational databases use. LSM trees take very high write rates, which is why many stores built for heavy writes use them, but compaction rewrites data several times in the background and can compete with requests for disk.`,
+        question: {
+          prompt:
+            "A monitoring system stores millions of measurements per second and reads them back occasionally, mostly the recent ones. Which storage engine fits?",
+          options: [
+            {
+              text: "An LSM tree.",
+              correct: true,
+              explanation:
+                "Writes dominate by far. Appending them is what an LSM tree does best, and recent data is likely still in memory or in the newest files.",
+            },
+            {
+              text: "A B-tree.",
+              correct: false,
+              explanation:
+                "Each of millions of writes a second would find and rewrite a page somewhere on disk; the reads it would speed up are rare.",
+            },
+            {
+              text: "It makes no difference.",
+              correct: false,
+              explanation:
+                "At millions of writes a second, how a write reaches disk is exactly where the two differ most.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-35-bloom-filters",
+    title: "Bloom filters",
+    level: 6,
+    summary:
+      'A few bits per item that answer "definitely not here" or "maybe here", and save a disk read or a network call when the answer is no.',
+    concepts: ["bloom-filters", "probabilistic-data-structures", "storage-engines", "caching"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: 'A fast "no"',
+        body: `Many systems spend effort looking for things that are not there: an [[lsmTree|LSM tree]] checking file after file for a key that was never written, or a sign-up form checking whether a name is taken. A [[bloomFilter|Bloom filter]] answers such questions from memory, using a few bits per item.
+
+It is an array of bits, all 0 at first, and a few hash functions. Adding an item sets the bit at each of its hash positions to 1. Looking an item up checks those same bits. Try it below: look up a name from the list, then one that is not.`,
+        widget: "bloomFilter",
+        question: {
+          prompt: "The filter says a name is definitely not in the set. Can that be wrong?",
+          options: [
+            {
+              text: "No. Had the name been added, all its bits would have been set, and bits are never cleared.",
+              correct: true,
+              explanation:
+                'A single 0 among an item\'s bits proves it was never added. That is what makes the filter useful: a "no" can be trusted and the expensive lookup skipped.',
+            },
+            {
+              text: "Yes, if two names have the same hash.",
+              correct: false,
+              explanation:
+                "Shared bits can only make a missing name look present, never a present one look missing.",
+            },
+            {
+              text: "Yes, about as often as it gives false positives.",
+              correct: false,
+              explanation: "Bloom filters have false positives but no false negatives.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Maybe",
+        body: `With 4 bits per name and 2 hash functions, press "Find a false positive": it tries names that were never added until the filter calls one "may be in the set". The widget also measures how often that happens over 2,000 names that were never added.`,
+        widget: "bloomFilter",
+        question: {
+          prompt: 'Why does the filter sometimes say "maybe" for a name that was never added?',
+          options: [
+            {
+              text: "Other names happened to set every one of its bits.",
+              correct: true,
+              explanation:
+                "The more bits are set, the likelier a new name lands only on 1s. That is a false positive, and it costs only the lookup the filter was meant to save.",
+            },
+            {
+              text: "The filter remembers names that were looked up.",
+              correct: false,
+              explanation: "Looking up never changes any bit; only adding does.",
+            },
+            {
+              text: "The hash function is broken.",
+              correct: false,
+              explanation:
+                "Even perfect hash functions give false positives: the filter has far fewer bits than it would need to tell every possible name apart.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Tuning",
+        body: `Two settings decide the false-positive rate: bits per item and the number of hash functions. Raise the bits per name and watch the rate drop. Then, at 4 bits per name, try 1 to 8 hash functions.`,
+        widget: "bloomFilter",
+        question: {
+          prompt: "At 4 bits per name, why do 6 hash functions give more false positives than 3?",
+          options: [
+            {
+              text: "Each name sets more bits, so the array fills up and new names land on 1s more often.",
+              correct: true,
+              explanation:
+                "More hash functions mean more bits must all be 1 for a false positive, but also many more 1s. The best number is about 0.7 times the bits per item. At 10 bits per item and 7 hash functions, false positives are under 1%: a million keys need about 1.2 MB.",
+            },
+            {
+              text: "Computing more hashes takes longer.",
+              correct: false,
+              explanation: "That costs time, not accuracy; the rate itself goes up because the bits fill.",
+            },
+            {
+              text: "Hash functions start to collide with each other.",
+              correct: false,
+              explanation:
+                "They can share a position for one item, but that is rare and minor; the main effect is the array filling with 1s.",
+            },
+          ],
+        },
+      },
+      {
+        title: "What it cannot do",
+        body: `A Bloom filter only answers "maybe" or "no". It cannot list what it holds, and it cannot forget.`,
+        question: {
+          prompt: "Why can't a name be removed by setting its bits back to 0?",
+          options: [
+            {
+              text: "Other names may share those bits; clearing them would make those names look absent, a false negative.",
+              correct: true,
+              explanation:
+                "The filter would then lie in the one direction it promises never to. Variants that keep a small counter per position instead of a bit support removal, at several times the memory.",
+            },
+            {
+              text: "Bits in memory cannot be changed once written.",
+              correct: false,
+              explanation: "They can; the problem is that bits are shared between items.",
+            },
+            {
+              text: "It would take too long to find the bits.",
+              correct: false,
+              explanation: "Finding them is as quick as a lookup; it is clearing them that is unsafe.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Where they pay off",
+        body: `A service looks up products by ID through a [[cache]] in front of its database. A scraper starts requesting millions of random IDs that do not exist. Every request misses the cache and reaches the database.`,
+        question: {
+          prompt: "How can a Bloom filter help here?",
+          options: [
+            {
+              text: 'Keep a filter of every existing product ID; when it says an ID is definitely absent, answer "not found" without asking the database.',
+              correct: true,
+              explanation:
+                "Nearly all random IDs get a definite no from memory. The few false positives still reach the database, which answers them correctly. The filter has to learn new IDs as products are added.",
+            },
+            {
+              text: "Store the products themselves in the filter.",
+              correct: false,
+              explanation: "A filter holds no data, only bits saying whether something might be present.",
+            },
+            {
+              text: 'Cache the "not found" answers instead; a filter adds nothing.',
+              correct: false,
+              explanation:
+                "Caching misses helps when the same missing IDs repeat. Random IDs rarely repeat, so each one would still miss once and fill the cache with junk.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-15-lost-updates",
+    title: "Transactions and lost updates",
+    level: 6,
+    summary:
+      "How two correct transactions running at once can lose an update, and the ways databases prevent it.",
+    concepts: ["transactions", "isolation-levels", "lost-updates", "locking"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Two at once",
+        body: `A [[transaction]] groups reads and writes so they succeed or fail together. Each one can be perfectly correct alone and still go wrong when another runs at the same moment.
+
+In the diagram, transaction A adds 50 to a balance of 100 and B adds 20, at the same time. Each reads the balance, adds its amount, and writes the result. Step through it with **Next step**.`,
+        widget: "lostUpdate",
+        question: {
+          prompt: "The balance ends at 120 instead of 170. What went wrong?",
+          options: [
+            {
+              text: "Both read 100 before either wrote, so B wrote a total computed from a value that A had already changed.",
+              correct: true,
+              explanation:
+                "B's 120 is based on the 100 it read earlier, and overwrites A's 150. A's +50 disappears without any error: a [[lostUpdate|lost update]].",
+            },
+            {
+              text: "A's write failed.",
+              correct: false,
+              explanation: "A's write succeeded and the balance was 150 for a moment, until B overwrote it.",
+            },
+            {
+              text: "The database added the numbers wrongly.",
+              correct: false,
+              explanation:
+                "The database stored exactly what each transaction wrote; the transactions computed from a stale value.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Isolation levels",
+        body: `Databases offer [[isolationLevel|isolation levels]] that decide how much transactions running at once can see of each other. Many use **read committed** by default: a transaction only sees committed data, but that does not stop a read-then-write like the one above from losing an update. Some databases detect lost updates at stricter levels and abort one of the transactions; others do not, so it is worth checking what yours does.
+
+The strictest level, **serializable**, makes transactions behave as if they ran one after another. It prevents this and subtler problems, at the cost of transactions waiting for each other or being aborted and retried.`,
+      },
+      {
+        title: "Ways to keep both updates",
+        body: `Try the other choices in the diagram. An **atomic update** lets the database do the read and write in one step. A **lock** makes the second transaction wait until the first is done. A **version check** lets both proceed, but refuses a write if the row changed since it was read, and the loser starts again.`,
+        widget: "lostUpdate",
+        question: {
+          prompt: 'A "likes" counter is increased thousands of times a second. Which fix fits best?',
+          options: [
+            {
+              text: "An atomic update: SET likes = likes + 1.",
+              correct: true,
+              explanation:
+                "The database adds 1 to whatever the current value is in one step, with no read beforehand to go stale, no waiting for locks, and nothing to retry.",
+            },
+            {
+              text: "Lock the row, read it, write it.",
+              correct: false,
+              explanation:
+                "It is correct, but every increment waits for the one before, so thousands a second queue up behind a single [[rowLock|row lock]].",
+            },
+            {
+              text: "A version check, retrying when the row changed.",
+              correct: false,
+              explanation:
+                "Also correct, but with thousands of increments a second nearly every write finds the version changed, so most attempts are refused and retried.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Holding a seat",
+        body: `Locks and version checks suit different situations. A lock is held while a transaction works; a version check holds nothing and catches conflicts at the end.`,
+        question: {
+          prompt:
+            "A ticket site shows a seat as free; the user spends two minutes filling in a form, then confirms. How should the site make sure two users cannot both get the seat?",
+          options: [
+            {
+              text: "When the user confirms, write the booking only if the seat is still free, and otherwise tell them it was taken.",
+              correct: true,
+              explanation:
+                "A conditional write, such as UPDATE … WHERE seat is free, holds nothing during the two minutes and lets exactly one confirmation succeed. Many sites also hold a seat for a few minutes on purpose, with an expiry, which is the same idea with a timeout.",
+            },
+            {
+              text: "Lock the seat's row in the database when the form opens, until the user confirms.",
+              correct: false,
+              explanation:
+                "A database lock held for minutes blocks everyone else who touches that row, and users who abandon the form leave it locked until a timeout.",
+            },
+            {
+              text: "Nothing: two users confirming in the same instant is too unlikely to matter.",
+              correct: false,
+              explanation:
+                "Popular events make exactly that likely: thousands of people try the best seats in the first seconds.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Across machines",
+        body: `All of this assumed one database. Once data is spread over [[sharding|shards]] or replicas, keeping concurrent updates safe gets harder: a transaction touching two shards needs both to agree, and replicas that accept writes independently can each take a conflicting update. Many large systems therefore keep the data that must change together on one shard, and use atomic or conditional writes wherever they can.`,
+      },
+      {
+        title: "One row that everyone changes",
+        body: `Whichever way a database keeps updates safe, it changes one row for one transaction at a time. An atomic update takes a [[rowLock|row lock]] too, only a short one, and it keeps the lock until its transaction is saved.
+
+For most rows nobody notices. But when a shop sells a single popular product, every order lowers the same stock. If each keeps the row for 5 ms, that row takes at most 200 orders a second, on a database of any size.`,
+        question: {
+          prompt:
+            "An order's transaction lowers the stock, calls the payment provider for 300 ms, and then commits. What happens in a rush?",
+          options: [
+            {
+              text: "The stock row is locked for the whole call, so only about 3 orders a second get through.",
+              correct: true,
+              explanation:
+                "The lock ends with the transaction, not with the update. Reserve the pair in a short transaction, call the provider outside it, and confirm or release the reservation in a second one.",
+            },
+            {
+              text: "Nothing special: the database does no work during the call.",
+              correct: false,
+              explanation:
+                "It does no work, but the row stays locked and the connection stays taken. Other orders for the product wait, each holding a connection too, until none is left for anybody.",
+            },
+            {
+              text: "Two orders may take the same pair.",
+              correct: false,
+              explanation:
+                "The lock prevents that. The stock stays right; the trouble is how few orders get through.",
             },
           ],
         },
