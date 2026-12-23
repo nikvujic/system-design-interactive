@@ -918,6 +918,21 @@ export const GLOSSARY = {
     definition:
       "Sharing out connections without looking inside them: every request on a connection goes to the same server. A layer 7 load balancer reads the requests and can send each one to a different server.",
   },
+  authorization: {
+    term: "Authorization",
+    definition:
+      "Deciding whether a known user may do something, such as open one particular order. Authentication comes before it and establishes who the user is.",
+  },
+  passwordHash: {
+    term: "Password hash",
+    definition:
+      "A value computed from a password and a random salt that cannot practically be turned back into the password. It is slow to compute on purpose, so that guessing passwords from a stolen copy takes too long.",
+  },
+  oauth: {
+    term: "OAuth",
+    definition:
+      "A standard way to let an app act for a user at another service without seeing the user's password. OpenID Connect builds on it to tell the app who the user is.",
+  },
   signedToken: {
     term: "Signed token",
     definition:

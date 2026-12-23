@@ -512,4 +512,241 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
       },
     ],
   },
+  {
+    id: "lesson-82-signing-in",
+    title: "Signing in and permissions",
+    level: 8,
+    summary:
+      "How to store passwords, where to keep sessions, how signing in through another company works, and where to check what a user may do.",
+    concepts: ["authentication", "authorization", "sessions", "passwords", "oauth", "encryption"],
+    unlockedComponents: [],
+    startingDesign: design([], []),
+    steps: [
+      {
+        title: "Two different questions",
+        body: `Every request raises two questions. **Authentication** asks who is calling. **[[authorization|Authorization]]** asks whether that person may do this. A design that answers only the first one leaks data to its own users.`,
+        question: {
+          prompt:
+            "Ana is signed in and opens /orders/42, her own order. She changes the address to /orders/43 and sees the order of a stranger. What is missing?",
+          options: [
+            {
+              text: "A check that order 43 belongs to the user who asks for it.",
+              correct: true,
+              explanation:
+                "The app knows who Ana is, and never asks whether the order is hers. This is one of the most common security holes in web services. Every read and write of an item needs the check, such as adding the user's id to the query.",
+            },
+            {
+              text: "A stronger way of signing in, such as a second factor.",
+              correct: false,
+              explanation:
+                "Ana signed in properly, and a second factor would confirm the same person. The app has to limit what that person can reach.",
+            },
+            {
+              text: "Order numbers that cannot be guessed.",
+              correct: false,
+              explanation:
+                "Random ids make guessing harder, which is a useful extra. But ids end up in links, emails and logs, and whoever has one would still get in.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Storing passwords",
+        body: `A database can leak, so it never holds the passwords themselves. It holds a [[passwordHash|hash]] of each: easy to compute from the password, practically impossible to turn back. Each user gets a random **salt** that is mixed in, so that two people with the same password have different hashes.
+
+The hash is slow on purpose. For someone who signs in, a quarter of a second is nothing. For someone who tries billions of guesses on a stolen copy, it is what stops them.`,
+        question: {
+          prompt:
+            "One hash takes 250 ms of a CPU core. On Monday morning, 80 people a second sign in. How many cores does that keep busy?",
+          options: [
+            {
+              text: "20 cores",
+              correct: true,
+              explanation:
+                "80 × 0.25 s = 20 seconds of work every second. Signing in can cost more CPU than the rest of an app, so it often gets its own servers and a limit on attempts, which also slows down password guessing.",
+            },
+            {
+              text: "About 1 core, since signing in is a small request.",
+              correct: false,
+              explanation:
+                "One core finishes 4 hashes a second. The request is small, the work behind it is not.",
+            },
+            {
+              text: "320 cores",
+              correct: false,
+              explanation:
+                "That multiplies by 4 instead of dividing: one core does 4 hashes a second, so 80 need 80 / 4.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Where sessions live",
+        body: `After signing in, the browser holds a random session id and sends it with every request. The server has to find the session that belongs to it.`,
+        question: {
+          prompt:
+            "Each server keeps sessions in its own memory. A load balancer sends every request to any of four servers. What do users notice?",
+          options: [
+            {
+              text: "They appear signed out on most requests, because three of the four servers do not know their session.",
+              correct: true,
+              explanation:
+                "Sessions belong in a store that all servers share, usually an in-memory one. Always sending a user to the same server hides the problem, until that server restarts and signs out everyone on it.",
+            },
+            {
+              text: "Nothing, since the browser sends the session id every time.",
+              correct: false,
+              explanation:
+                "The id is only a key. A server that does not hold the session cannot tell whose it is.",
+            },
+            {
+              text: "Requests get slower, since the servers ask each other.",
+              correct: false,
+              explanation:
+                "Servers do not do that by themselves. A server that does not find the session treats the user as signed out.",
+            },
+          ],
+        },
+      },
+      {
+        title: "When the session store stops",
+        body: `Every request now depends on the session store. An app reads sessions from a cache that has no copy on disk and no replica.`,
+        question: {
+          prompt: "The cache restarts empty. What happens, and what would prevent it?",
+          options: [
+            {
+              text: "Everyone is signed out at once and signs in again together. Keep the sessions in a store with a replica, or in the database behind the cache.",
+              correct: true,
+              explanation:
+                "This cache is the only place that has the data, so it is not really a cache. The wave of sign-ins makes it worse, because each one costs a slow password hash.",
+            },
+            {
+              text: "Nothing: a cache fills itself again.",
+              correct: false,
+              explanation:
+                "It does when there is something behind it to read from. Here the sessions existed nowhere else.",
+            },
+            {
+              text: "Everyone stays signed in, but the first request is slower.",
+              correct: false,
+              explanation:
+                "That would be the case with a database behind the cache, which is one of the ways to fix this design.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Signing in through another company",
+        body: `"Sign in with…" uses [[oauth|OAuth]] together with OpenID Connect. The app sends the browser to the other company's page, where the user signs in and agrees. The browser returns with a short-lived **code**. The app's server exchanges the code for tokens, directly with the other company and with a secret that only the server knows.`,
+        question: {
+          prompt: "Why does the browser bring back a code, and not the token itself?",
+          options: [
+            {
+              text: "What passes through the browser can leak through history, logs or extensions. The code works once, for a short time, and only together with the server's secret.",
+              correct: true,
+              explanation:
+                "The token travels from server to server. Apps without a server of their own, such as mobile apps, cannot keep a secret and prove in another way that they are the one who asked: with a random value made for each sign-in, called PKCE.",
+            },
+            {
+              text: "The token is too long for an address.",
+              correct: false,
+              explanation:
+                "It would usually fit. An older variant did send it that way, and is no longer recommended because it leaked.",
+            },
+            {
+              text: "So that the app never learns who the user is.",
+              correct: false,
+              explanation:
+                "Learning that is the purpose. What the app never sees is the user's password at the other company.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Where to check permissions",
+        body: `Behind an [[apiGateway|API gateway]] there are many services. The gateway can check the session or token once, and pass on the id of the user.`,
+        question: {
+          prompt: "Who should decide whether this user may edit this document?",
+          options: [
+            {
+              text: "The service that owns the documents.",
+              correct: true,
+              explanation:
+                "It knows the owner, the people it was shared with and its state. The gateway answers who is calling and can turn away whole groups, such as visitors without an account from admin pages.",
+            },
+            {
+              text: "The gateway, so that the check exists in one place only.",
+              correct: false,
+              explanation:
+                "It would need the sharing rules of every document, from every service, and a change to any of them would mean changing the gateway.",
+            },
+            {
+              text: "The page in the browser, by hiding the edit button.",
+              correct: false,
+              explanation:
+                "That is good for the user and no protection at all: anyone can send the request without the page.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Permissions that change",
+        body: `Checking permissions on every request adds load, so services often [[cache]] the answers for a while.`,
+        question: {
+          prompt:
+            "Answers are cached for 10 minutes. An employee is dismissed, and their access is removed at 12:00. What is the risk, and a sensible answer to it?",
+          options: [
+            {
+              text: "They may keep access until 12:10. Cache for less time, and clear the entry when access is removed.",
+              correct: true,
+              explanation:
+                "A stale profile picture is harmless, a stale permission is not. The time an answer is kept is the longest time that removed access can still work, so it is a security decision as well as a performance one.",
+            },
+            {
+              text: "None: the cache notices the change.",
+              correct: false,
+              explanation:
+                "A cache keeps what it has until the entry expires or something clears it. Nothing tells it by itself.",
+            },
+            {
+              text: "They may keep access forever. Never cache permissions.",
+              correct: false,
+              explanation:
+                "Access ends when the entry expires. Caching is reasonable with a short time, and the most sensitive actions can skip the cache.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Encryption, and what it covers",
+        body: `Data is encrypted **in transit**, with [[tls|TLS]] between client and server and also between services, so that nobody on the way can read it. It is encrypted **at rest**, on disks and in backups.
+
+Services should not trust a request just because it comes from inside the network. Each one proves its identity to the others and gets only the access it needs, so that one broken service does not open all the rest.`,
+        question: {
+          prompt:
+            "The database is encrypted at rest. An attacker finds a bug in the app that lets them run their own queries. Does the encryption help?",
+          options: [
+            {
+              text: "No: the database decrypts the data for any query it accepts.",
+              correct: true,
+              explanation:
+                "Encryption at rest protects a stolen disk or a copied backup. Against a broken app, what helps is an account with few rights, and encrypting the most sensitive fields with a key that this app does not hold.",
+            },
+            {
+              text: "Yes: the attacker sees only encrypted data.",
+              correct: false,
+              explanation:
+                "The queries run through the app's own connection, and the database returns readable rows, as it does for the app.",
+            },
+            {
+              text: "Only if the connection uses TLS too.",
+              correct: false,
+              explanation:
+                "TLS stops someone from listening between the app and the database. This attacker does not listen, they ask.",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ].map((lesson) => LessonSchema.parse(lesson));

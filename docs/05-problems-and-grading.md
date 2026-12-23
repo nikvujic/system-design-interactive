@@ -282,7 +282,7 @@ and running the design the learner starts the step with must not. A task without
 concerns the run asks the learner to watch, so running the starting design must complete it. The numbers
 quoted in lesson text come from these runs.
 
-**The lessons:** eighty-one, in `packages/content/src/lessons/`, one file per level.
+**The lessons:** eighty-two, in `packages/content/src/lessons/`, one file per level.
 
 | Level | Lessons | What they cover |
 |---|---|---|
@@ -293,7 +293,7 @@ quoted in lesson text come from these runs.
 | 5. Doing work later | 5 | Queues and workers, delivery guarantees, backpressure, event order, streams |
 | 6. Data across machines | 21 | Quorums, sharding, transactions, storage engines, replication, consistency, CAP, leader election, consensus, indexes, analytics, data pipelines, data modeling, NoSQL, search |
 | 7. When things fail | 9 | Availability and error budgets, crashes, retries, rate limits, circuit breakers, schema changes, bulkheads, tail latency, losing a region |
-| 8. Putting it together | 4 | Estimates, approaching an interview, API design, how clients and services talk |
+| 8. Putting it together | 5 | Estimates, approaching an interview, API design, how clients and services talk, signing in and permissions |
 | 9. Case studies | 28 | From a URL shortener and a news feed to a stock exchange, a language model service and a clickstream pipeline |
 
 Lessons whose idea the engine can show have tasks in the simulation. The others use questions and interactive diagrams.
