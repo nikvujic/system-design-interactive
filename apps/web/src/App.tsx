@@ -20,7 +20,7 @@ import {
   StepGuide,
   TaskBanner,
 } from "./lessons/LessonPanel";
-import { useCurrentStep } from "./lessons/use-lesson-step";
+import { isScene, useCurrentStep } from "./lessons/use-lesson-step";
 import { useGreeting, Welcome } from "./lessons/Welcome";
 import { keepsLocks, keepsName, nodeLock } from "./problems/locks";
 import { useOwnProblems } from "./problems/own-problems";
@@ -170,8 +170,9 @@ export function App() {
   };
   useRunShortcuts(simulation, controllable !== undefined);
   // A lesson's steps, or the open problem's guide once the learner asks for it.
-  const walkthrough = learning ?? (solving && { id: solving.id, steps: solving.guide });
+  const walkthrough = learning ?? (solving && { ...solving, steps: solving.guide });
   const current = useCurrentStep(walkthrough, design, simulation.metrics);
+  const scene = walkthrough !== undefined && isScene(walkthrough, design);
   const guideLabel = learning ? "Lesson" : "Guide";
   // Lessons taught without components have the canvas free, so their diagrams get the room there.
   const stageWidget = learning?.unlockedComponents?.length === 0 ? current?.step.widget : undefined;
@@ -265,7 +266,15 @@ export function App() {
             <Palette onAdd={addNode} />
           )}
           <main className="center">
-            <div className="canvas-area">
+            <div
+              className={[
+                "canvas-area",
+                scene && stageWidget && "scene-behind",
+                scene && design.nodes.length === 0 && "lesson-drawing",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+            >
               <DesignCanvas
                 design={design}
                 selectedId={selectedId}

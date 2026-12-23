@@ -1565,6 +1565,8 @@ button.problem-number:hover {
 
 .annotation-note textarea {
   width: 100%;
+  /* As tall as its text, where the browser can. */
+  field-sizing: content;
   min-height: 48px;
   resize: vertical;
   border: 0;
@@ -1637,6 +1639,7 @@ button.problem-number:hover {
 }
 
 .annotation-label {
+  field-sizing: content;
   margin: 6px 10px;
   max-width: calc(100% - 20px);
   border: 0;
@@ -2034,6 +2037,16 @@ button.problem-number:hover {
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--bg-panel);
+}
+
+/* Nothing in a lesson's drawing runs, so its boxes need not say so one by one. */
+.lesson-drawing .sketch-mark {
+  display: none;
+}
+
+/* What an earlier step drew would only show around the diagram's edges. */
+.canvas-area.scene-behind:has(.canvas-stage:not([hidden])) .react-flow__viewport {
+  visibility: hidden;
 }
 
 .canvas-stage .widget {

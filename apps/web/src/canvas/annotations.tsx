@@ -71,7 +71,8 @@ function BoundaryNode({ data, selected }: Props) {
 
 /**
  * A planned component: drawn like a component card with its icon and an editable name, but dashed
- * and marked as not simulated, so a sketch of a larger system can include parts the engine lacks.
+ * and marked as not simulated, so a sketch of a larger system can include parts the engine lacks. A
+ * lesson's own drawing, where nothing runs, leaves the mark out.
  */
 function SketchNode({ data }: Props) {
   const actions = useContext(NodeActionsContext);
@@ -98,7 +99,10 @@ function SketchNode({ data }: Props) {
               if (event.key === "Enter") event.currentTarget.blur();
             }}
           />
-          <div className="node-kind">{kind.label} · not simulated</div>
+          <div className="node-kind">
+            {kind.label}
+            <span className="sketch-mark"> · not simulated</span>
+          </div>
         </div>
       </div>
       <Handle type="source" position={Position.Right} />

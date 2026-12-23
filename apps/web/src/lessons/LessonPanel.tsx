@@ -1,7 +1,7 @@
 import { LESSON_LEVELS, LESSONS, PROBLEMS } from "@sdi/content";
 import type { Design, Lesson, Widget } from "@sdi/schema";
 import { useState } from "react";
-import type { NodeKind } from "../design/design-store";
+import { type NodeKind, useDesignStore } from "../design/design-store";
 import { ComponentList, PriceNote } from "../design/Palette";
 import { conceptList } from "../learn/concept-name";
 import { ListGroup } from "../learn/ListGroup";
@@ -14,7 +14,7 @@ import { RichText } from "../ui/RichText";
 import { StepWidget } from "../widgets/Widget";
 import { FigureChart } from "./FigureChart";
 import { QuestionCard } from "./QuestionCard";
-import type { CurrentStep } from "./use-lesson-step";
+import { type CurrentStep, sceneFor } from "./use-lesson-step";
 
 /** The levels that have lessons, in order. */
 const LEVELS = [...new Set(LESSONS.map((lesson) => lesson.level))];
@@ -137,11 +137,11 @@ function LessonRow({ lesson, foundInStep }: { lesson: Lesson; foundInStep?: stri
   );
 }
 
-/** Whether a lesson has anything to run or build, rather than questions and diagrams alone. */
-const usesCanvas = (lesson: Lesson) =>
+/** Whether a lesson has anything to run or build, rather than questions, drawings and diagrams alone. */
+const runsDesigns = (lesson: Lesson) =>
   lesson.unlockedComponents?.length !== 0 ||
   lesson.startingDesign.nodes.length > 0 ||
-  lesson.steps.some((step) => step.design !== undefined);
+  lesson.steps.some((step) => (step.design?.nodes.length ?? 0) > 0);
 
 /** The left panel during a lesson: where it sits among the lessons, and the components it uses. */
 export function LessonSidebar({ lesson, onAdd }: { lesson: Lesson; onAdd: (kind: NodeKind) => void }) {
@@ -165,10 +165,10 @@ export function LessonSidebar({ lesson, onAdd }: { lesson: Lesson; onAdd: (kind:
         </button>
       </div>
       <div className="side-scroll">
-        {!usesCanvas(lesson) && (
+        {!runsDesigns(lesson) && (
           <p className="hint lesson-no-canvas">
-            This lesson uses questions and diagrams instead of components: questions in the panel on the
-            right, diagrams on the canvas. Notes and boundaries can be added around them.
+            Nothing to build in this lesson: the canvas shows drawings and diagrams, and the questions are in
+            the panel on the right. Notes and boundaries can be added around them.
           </p>
         )}
         <ComponentList onAdd={onAdd} allowed={lesson.unlockedComponents} />
@@ -195,8 +195,7 @@ export function lessonFinish(lesson: Lesson): { label: string; action: () => voi
 /**
  * The right panel's tab for a lesson or a problem's guide: the current step's explanation, its task
  * and whether it is done, the comment that follows, and moving between steps. Next waits for the
- * task, and the last step ends with `finish`. A step that comes with its own design loads it the
- * first time the learner reaches it.
+ * task, and the last step ends with `finish`. A step that comes with its own design shows it (see `sceneFor`).
  */
 /**
  * A lesson step's diagram shown large on the canvas. It can be hidden to reach notes underneath; each
@@ -245,10 +244,10 @@ export function StepGuide({
   const last = index === walkthrough.steps.length - 1;
 
   const goTo = (target: number) => {
-    const design = walkthrough.steps[target]?.design;
     const reached = useWorkspaceStore.getState().progress[walkthrough.id]?.reached ?? 0;
+    const scene = sceneFor(walkthrough, target, reached, useDesignStore.getState().design);
     useWorkspaceStore.getState().showStep(walkthrough.id, target);
-    if (target > reached && design) onLoad(design, true);
+    if (scene) onLoad(scene, true);
   };
 
   return (
@@ -299,7 +298,10 @@ export function StepGuide({
         <h2 className="brief-title">{step.title}</h2>
         {step.design && (
           <p className="hint lesson-phase">
-            <Icon name="fit" small /> This step shows its own design on the canvas.
+            <Icon name="fit" small />{" "}
+            {step.design.nodes.length > 0
+              ? "This step shows its own design on the canvas."
+              : "The drawing on the canvas goes with this step."}
           </p>
         )}
         <RichText text={step.body} />

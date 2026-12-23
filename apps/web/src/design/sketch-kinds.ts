@@ -16,12 +16,14 @@ export const SKETCH_KIND: Record<SketchComponent, { label: string; description: 
   mobileApp: { label: "Mobile app", description: "A client on a phone", icon: "mobile" },
   dataWarehouse: { label: "Data warehouse", description: "Stores history for analysis", icon: "warehouse" },
   logging: { label: "Logging", description: "Collects logs, metrics and traces", icon: "logs" },
+  user: { label: "User", description: "A person, or the browser they use", icon: "clients" },
+  service: { label: "Service", description: "A program that answers or calls others", icon: "server" },
+  dataStore: { label: "Data", description: "A database, a table or anything else kept", icon: "database" },
 };
 
 /**
- * The planned components the palette offers. A CDN, object storage, an API gateway, DNS, a search index
- * and an external service are simulated components now; their planned versions still load and show in older designs,
- * but are no longer offered.
+ * The planned components the palette offers. The others have simulated components to use instead: their planned
+ * versions show in older designs and in the drawings of lessons, but are not offered.
  */
 const SIMULATED_NOW = new Set<SketchComponent>([
   "cdn",
@@ -30,6 +32,9 @@ const SIMULATED_NOW = new Set<SketchComponent>([
   "dns",
   "searchIndex",
   "externalService",
+  "user",
+  "service",
+  "dataStore",
 ]);
 export const DRAWN_ONLY = SKETCH_COMPONENTS.filter((component) => !SIMULATED_NOW.has(component));
 

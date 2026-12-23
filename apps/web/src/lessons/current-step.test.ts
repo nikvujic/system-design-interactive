@@ -1,8 +1,8 @@
 import type { LessonMetrics } from "@sdi/content";
-import type { Step } from "@sdi/schema";
+import type { Design, Step } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
 import { twoServers } from "../examples";
-import { currentStep } from "./use-lesson-step";
+import { currentStep, sceneFor } from "./use-lesson-step";
 
 const ran: LessonMetrics = {
   timeSeconds: 10,
@@ -17,7 +17,7 @@ const watch: Step = {
   task: { instruction: "Run it.", done: { kind: "runFor", seconds: 5 }, feedback: "Good." },
 };
 const read: Step = { title: "Read", body: "Just text." };
-const walkthrough = { id: "guide", steps: [watch, read] };
+const walkthrough = { id: "guide", steps: [watch, read], startingDesign: twoServers };
 
 const ask: Step = {
   title: "Ask",
@@ -33,7 +33,7 @@ const ask: Step = {
 
 describe("currentStep", () => {
   it("leaves a question undone until a correct answer is recorded", () => {
-    const quiz = { id: "quiz", steps: [ask] };
+    const quiz = { id: "quiz", steps: [ask], startingDesign: twoServers };
     expect(currentStep(quiz, { step: 0, reached: 0, done: [] }, twoServers, ran)).toMatchObject({
       done: false,
     });
@@ -66,5 +66,39 @@ describe("currentStep", () => {
   it("counts a step without a task as done, and stays within the steps", () => {
     const progress = { step: 7, reached: 7, done: [] };
     expect(currentStep(walkthrough, progress, twoServers, undefined)).toMatchObject({ index: 1, done: true });
+  });
+});
+
+describe("sceneFor", () => {
+  const picture = (text: string): Design => ({
+    ...twoServers,
+    nodes: [],
+    edges: [],
+    annotations: [{ id: "note", kind: "note", text, position: { x: 0, y: 0 } }],
+  });
+  const [first, second] = [picture("first"), picture("second")];
+  const lesson = {
+    id: "lesson",
+    startingDesign: first,
+    steps: [read, { ...read, title: "Second", design: second }, { ...read, title: "Third" }],
+  };
+
+  it("shows a step's own design the first time, whatever is on the canvas", () => {
+    expect(sceneFor(lesson, 1, 0, twoServers)).toBe(second);
+    expect(sceneFor(lesson, 2, 1, second)).toBeUndefined();
+  });
+
+  it("brings back the design an earlier or later step was shown with", () => {
+    expect(sceneFor(lesson, 0, 2, second)).toBe(first);
+    expect(sceneFor(lesson, 2, 2, first)).toBe(second);
+    expect(sceneFor(lesson, 1, 2, second)).toBeUndefined();
+  });
+
+  it("leaves a design the learner changed alone", () => {
+    expect(sceneFor(lesson, 0, 2, picture("their own note"))).toBeUndefined();
+  });
+
+  it("fills an empty canvas", () => {
+    expect(sceneFor(lesson, 0, 2, { ...first, annotations: [] })).toBe(first);
   });
 });

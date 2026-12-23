@@ -8,6 +8,7 @@ import { metricsForStep, type StepStart, stepStart } from "./step-metrics";
 export interface Walkthrough {
   id: string;
   steps: readonly Step[];
+  startingDesign: Design;
 }
 
 export interface CurrentStep {
@@ -40,6 +41,35 @@ export function currentStep(
   const justDone = !recorded && step.task !== undefined && conditionMet(step.task.done, design, metrics);
   const asks = step.task !== undefined || step.question !== undefined;
   return { walkthrough, index, step, done: !asks || recorded || justDone, justDone };
+}
+
+/**
+ * What going to a step puts on the canvas: its own design the first time it is reached, and nothing when the canvas
+ * can stay as it is. Going back and forth among reached steps brings back the design each was shown with, unless the
+ * learner has changed the one on the canvas, which is their work.
+ */
+export function sceneFor(
+  { steps, startingDesign }: Walkthrough,
+  target: number,
+  reached: number,
+  canvas: Design,
+): Design | undefined {
+  if (target > reached) return steps[target]?.design;
+  const empty = canvas.nodes.length === 0 && canvas.annotations.length === 0;
+  if (!empty && !isScene({ steps, startingDesign }, canvas)) return undefined;
+  const scene =
+    steps
+      .slice(0, target + 1)
+      .flatMap((step) => step.design ?? [])
+      .at(-1) ?? startingDesign;
+  return same(scene, canvas) ? undefined : scene;
+}
+
+const same = (a: Design, b: Design) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Whether the canvas holds a design just as the walkthrough showed it, without changes by the learner. */
+export function isScene({ steps, startingDesign }: Omit<Walkthrough, "id">, canvas: Design): boolean {
+  return [startingDesign, ...steps.flatMap((step) => step.design ?? [])].some((scene) => same(scene, canvas));
 }
 
 /**

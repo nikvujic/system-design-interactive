@@ -1633,6 +1633,9 @@ export const SKETCH_COMPONENTS = [
   "mobileApp",
   "dataWarehouse",
   "logging",
+  "user",
+  "service",
+  "dataStore",
 ] as const;
 export type SketchComponent = (typeof SKETCH_COMPONENTS)[number];
 
