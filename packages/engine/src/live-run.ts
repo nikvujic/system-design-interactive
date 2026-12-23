@@ -69,8 +69,9 @@ export interface LiveNodeMetrics {
   serversStarting?: number;
   /** Servers, databases and external services that are slowed now: how many times as long each request takes. */
   slowerBy?: number;
-  /** While a node is down or slowed: for how many seconds it has been so. */
-  troubledForSeconds?: number;
+  /** While a node is down, and while it is slowed: for how many seconds it has been so. */
+  downForSeconds?: number;
+  slowedForSeconds?: number;
   /**
    * Servers and databases without shards, over the window: requests or queries per second lost to an
    * outage, inside it or sent to it while down.
@@ -286,7 +287,9 @@ export class LiveRun {
   private readonly copies: Map<string, Replication>;
   private readonly databaseOutages: BuiltDesign["databaseOutages"];
   /** Since when each node that is down or slowed now has been so. */
-  private readonly troubledSince = new Map<string, Micros>();
+  private readonly downSince = new Map<string, Micros>();
+  /** The time each slowed node got its present speed, and that speed. */
+  private readonly slowedSince = new Map<string, { time: Micros; factor: number }>();
   private readonly takeovers: BuiltDesign["takeovers"];
   private readonly shardings: Map<string, Sharding>;
   private readonly stores: BuiltDesign["stores"];
@@ -408,7 +411,8 @@ export class LiveRun {
     if (!node)
       throw new Error(`"${nodeId}" is not an external service, server or unsharded database in this design`);
     node.setDown(down);
-    this.noteTrouble(nodeId, down);
+    if (!down) this.downSince.delete(nodeId);
+    else if (!this.downSince.has(nodeId)) this.downSince.set(nodeId, this.sim.now);
   }
 
   /**
@@ -424,13 +428,9 @@ export class LiveRun {
     if (!target)
       throw new Error(`"${nodeId}" is not a server, unsharded database or external service in this design`);
     target.setSlowerBy(factor);
-    this.noteTrouble(nodeId, factor > 1);
-  }
-
-  /** Remembers since when a node has been down or slowed. */
-  private noteTrouble(nodeId: string, troubled: boolean): void {
-    if (troubled) this.troubledSince.set(nodeId, this.sim.now);
-    else this.troubledSince.delete(nodeId);
+    if (factor <= 1) this.slowedSince.delete(nodeId);
+    else if (this.slowedSince.get(nodeId)?.factor !== factor)
+      this.slowedSince.set(nodeId, { time: this.sim.now, factor });
   }
 
   private isServer(nodeId: string): boolean {
@@ -812,8 +812,10 @@ export class LiveRun {
       searchLagMs: 0,
     };
     for (const node of result.nodes) {
-      const since = this.troubledSince.get(node.id);
-      if (since !== undefined) node.troubledForSeconds = (this.sim.now - since) / MICROS_PER_SECOND;
+      const down = this.downSince.get(node.id);
+      if (down !== undefined) node.downForSeconds = (this.sim.now - down) / MICROS_PER_SECOND;
+      const slowed = this.slowedSince.get(node.id);
+      if (slowed) node.slowedForSeconds = (this.sim.now - slowed.time) / MICROS_PER_SECOND;
     }
     for (const index of this.searchIndexes.values())
       result.searchLagMs = Math.max(result.searchLagMs, index.lag / MICROS_PER_MS);

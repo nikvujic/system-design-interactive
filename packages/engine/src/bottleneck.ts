@@ -111,41 +111,48 @@ export function findBottleneck(
   // With busy cores too, a row is held longer because its write waits for one, so the cores come first.
   const locked = needed
     .filter((node) => (node.longestRowLine ?? 0) >= LOCKED && (node.utilization ?? 0) < SATURATED)
-    .reduce<NodeLoad | undefined>(
-      (worst, node) => (worst && worst.longestRowLine! >= node.longestRowLine! ? worst : node),
-      undefined,
-    );
+    .sort((a, b) => b.longestRowLine! - a.longestRowLine!);
 
   const worst = loads.reduce<(typeof loads)[number] | undefined>(
     (best, load) => (!best || load.rejected + load.lost > best.rejected + best.lost ? load : best),
     undefined,
   );
+  const databases = new Set(run.nodes.filter((node) => node.type === "database").map((node) => node.id));
+  const calls = (from: string, to: string) => edges.some((edge) => edge.from === from && edge.to === to);
+  // A copy of a database, which its primary connects to, passes the writes it gets on to the primary.
+  const writesTo = (from: string, database: string) =>
+    calls(from, database) ||
+    edges.some((edge) => edge.from === from && databases.has(edge.to) && calls(database, edge.to));
   // Workers and functions keep a core or an instance while their write waits, so locked rows fill them up.
-  const filledByRows = (load: (typeof loads)[number]) =>
-    locked !== undefined &&
-    (load.type === "worker" || load.type === "function") &&
-    edges.some((edge) => edge.from === load.nodeId && edge.to === locked.id);
-  const byRows = (rejected: number): Bottleneck => ({
-    nodeId: locked!.id,
+  const filledBy = (load: (typeof loads)[number]) =>
+    load.type === "worker" || load.type === "function"
+      ? locked.find((database) => writesTo(load.nodeId, database.id))
+      : undefined;
+  const byRows = (database: NodeLoad, rejected: number): Bottleneck => ({
+    nodeId: database.id,
     kind: "locked",
-    utilization: locked!.utilization ?? 0,
+    utilization: database.utilization ?? 0,
     rejected,
   });
   if (worst && worst.rejected + worst.lost > 0) {
     const { nodeId, utilization, rejected, lost } = worst;
-    if (rejected >= lost && filledByRows(worst)) return byRows(locked!.rejected ?? 0);
-    const kind = lost > rejected ? "crashed" : locked?.id === nodeId ? "locked" : "rejecting";
+    const filling = filledBy(worst);
+    if (rejected >= lost && filling) return byRows(filling, filling.rejected ?? 0);
+    const isLocked = locked.some((database) => database.id === nodeId);
+    const kind = lost > rejected ? "crashed" : isLocked ? "locked" : "rejecting";
     return { nodeId, utilization, rejected, kind };
   }
   const busiest = loads.reduce<(typeof loads)[number] | undefined>(
     (best, load) => (!best || load.utilization > best.utilization ? load : best),
     undefined,
   );
-  if (busiest && busiest.utilization >= SATURATED && !filledByRows(busiest)) {
+  if (busiest && busiest.utilization >= SATURATED) {
+    const filling = filledBy(busiest);
+    if (filling) return byRows(filling, 0);
     const { nodeId, utilization, rejected } = busiest;
     return { nodeId, utilization, rejected, kind: "saturated" };
   }
-  if (locked) return byRows(0);
+  if (locked[0]) return byRows(locked[0], 0);
   const failing = needed.reduce<NodeLoad | undefined>(
     (worst, node) => ((node.failed ?? 0) > (worst?.failed ?? 0) ? node : worst),
     undefined,

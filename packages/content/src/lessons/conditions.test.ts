@@ -77,13 +77,21 @@ describe("conditionMet", () => {
         { kind: "metric", metric: "errorRate", below: 0.01 },
       ],
     };
-    const down = (troubledForSeconds: number) =>
+    const down = (downForSeconds: number) =>
       metrics({
         errorRate: 0,
-        nodes: [{ id: "api-1", type: "server", down: true, troubledForSeconds }],
+        nodes: [{ id: "api-1", type: "server", down: true, downForSeconds }],
       });
     expect(conditionMet(survives, balanced, down(0.25))).toBe(false);
     expect(conditionMet(survives, balanced, down(5))).toBe(true);
+    // Time spent slowed says nothing about the crash.
+    const slowedBefore = metrics({
+      errorRate: 0,
+      nodes: [
+        { id: "api-1", type: "server", down: true, downForSeconds: 1, slowerBy: 10, slowedForSeconds: 60 },
+      ],
+    });
+    expect(conditionMet(survives, balanced, slowedBefore)).toBe(false);
     // Errors that appear are there to see at once.
     const fails: Condition = {
       kind: "all",

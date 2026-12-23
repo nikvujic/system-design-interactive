@@ -143,7 +143,7 @@ export class Fifo<T> {
 
 /** The requests waiting for one locked row, and the time they waited for it, summed over all of them. */
 class RowLine {
-  private readonly waiting = new Fifo<SimRequest>();
+  private waiting = new Fifo<SimRequest>();
   private waitedMicros = 0;
   private lastChange: Micros = 0;
 
@@ -156,7 +156,10 @@ class RowLine {
   shift(now: Micros): SimRequest | undefined {
     this.waitedMicros = this.waitedUntil(now);
     this.lastChange = now;
-    return this.waiting.shift();
+    const next = this.waiting.shift();
+    // The line itself is kept for the rest of the run, so it must not keep the requests that left it.
+    if (next !== undefined && this.waiting.length === 0) this.waiting = new Fifo();
+    return next;
   }
 
   waitedUntil(now: Micros): number {

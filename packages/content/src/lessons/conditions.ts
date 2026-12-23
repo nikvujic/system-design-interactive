@@ -30,7 +30,8 @@ export interface LessonMetrics {
     instancesWarm?: number;
     down?: boolean;
     slowerBy?: number;
-    troubledForSeconds?: number;
+    downForSeconds?: number;
+    slowedForSeconds?: number;
   }[];
 }
 
@@ -123,7 +124,7 @@ export function conditionMet(
       return (
         metrics?.nodes.some(
           (node) =>
-            (node.troubledForSeconds ?? 0) >= outageSeconds &&
+            ((condition.slow ? node.slowedForSeconds : node.downForSeconds) ?? 0) >= outageSeconds &&
             (condition.slow ? (node.slowerBy ?? 1) > 1 : node.down === true) &&
             (condition.type === undefined || node.type === condition.type) &&
             (condition.node === undefined || node.id === condition.node),

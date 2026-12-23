@@ -122,20 +122,29 @@ describe("rows locked by writes", () => {
     expect(db.completedPerSecond).toBeCloseTo(100, -1);
   });
 
-  it("tells for how long a database has been down or slowed, until it is well again", () => {
+  it("tells for how long a database has been down and for how long slowed, each until it ends", () => {
     const live = new LiveRun(shop(50), { seed: 1 });
-    const troubled = () => live.metrics().nodes.find((node) => node.id === "db")!.troubledForSeconds;
+    const db = () => live.metrics().nodes.find((node) => node.id === "db")!;
     live.advance(seconds(5));
-    expect(troubled()).toBeUndefined();
-    live.setOutage("db", true);
-    expect(troubled()).toBe(0);
-    live.advance(seconds(3));
-    expect(troubled()).toBe(3);
-    live.setOutage("db", false);
-    expect(troubled()).toBeUndefined();
+    expect(db().downForSeconds).toBeUndefined();
+    expect(db().slowedForSeconds).toBeUndefined();
     live.setSlowerBy("db", 10);
     live.advance(seconds(2));
-    expect(troubled()).toBe(2);
+    live.setOutage("db", true);
+    expect(db().downForSeconds).toBe(0);
+    live.advance(seconds(3));
+    expect(db().downForSeconds).toBe(3);
+    expect(db().slowedForSeconds).toBe(5);
+    // Taking down what is down already changes nothing, and normal speed does not bring it back.
+    live.setOutage("db", true);
+    live.setSlowerBy("db", 1);
+    expect(db().downForSeconds).toBe(3);
+    expect(db().slowedForSeconds).toBeUndefined();
+    live.setSlowerBy("db", 10);
+    live.advance(seconds(1));
+    live.setOutage("db", false);
+    expect(db().downForSeconds).toBeUndefined();
+    expect(db().slowedForSeconds).toBe(1);
   });
 
   it("fails the writes waiting for a row in an outage and frees the row", () => {
@@ -191,6 +200,29 @@ describe("rows locked by writes", () => {
     expect(findBottleneck({ nodes }, [])).toMatchObject({ nodeId: "thumbnails", kind: "saturated" });
     const saving = [{ from: "thumbnails", to: "orders" }];
     expect(findBottleneck({ nodes }, saving)).toMatchObject({ nodeId: "orders", kind: "locked" });
+  });
+
+  it("excuses a full worker that writes through a copy of the database with the locked row", () => {
+    const nodes = [
+      { id: "db-na", type: "database" as const, utilization: 0.2, longestRowLine: 5 },
+      { id: "db-eu", type: "database" as const, utilization: 0.1 },
+      { id: "saver", type: "worker" as const, utilization: 1 },
+    ];
+    const edges = [
+      { from: "saver", to: "db-eu" },
+      { from: "db-na", to: "db-eu" },
+    ];
+    expect(findBottleneck({ nodes }, edges)).toMatchObject({ nodeId: "db-na", kind: "locked" });
+  });
+
+  it("blames a full worker's wait on the locked database it calls, not on one with a longer line", () => {
+    const nodes = [
+      { id: "stock", type: "database" as const, utilization: 0.2, longestRowLine: 5 },
+      { id: "orders", type: "database" as const, utilization: 0.2, longestRowLine: 2 },
+      { id: "saver", type: "worker" as const, utilization: 1 },
+    ];
+    const edges = [{ from: "saver", to: "orders" }];
+    expect(findBottleneck({ nodes }, edges)).toMatchObject({ nodeId: "orders", kind: "locked" });
   });
 
   it("is not held back by many rows with a short line each", () => {
