@@ -286,7 +286,7 @@ and running the design the learner starts the step with must not. A task without
 concerns the run asks the learner to watch, so running the starting design must complete it. The numbers
 quoted in lesson text come from these runs.
 
-**The lessons:** one hundred, in `packages/content/src/lessons/`, one file per level.
+**The lessons:** one hundred, in `packages/content/src/lessons/`, one file per lesson in a folder for each level.
 
 | Level | Lessons | What they cover |
 |---|---|---|
