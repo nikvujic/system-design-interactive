@@ -84,7 +84,7 @@ Being clear about this keeps the project focused and avoids misleading learners.
 - Specific algorithms (e.g. how a geohash works), though their *effect on performance* can be simulated
 
 > **Implication:** a classic interview question like "Design Twitter" can't be one problem. Its parts, such as timeline
-> reads at scale, fan-out on write or read, celebrity hot keys and media through a CDN, are practised one at a time in
+> reads at scale, fan-out on write or read, celebrity hot keys and media through a CDN, are practiced one at a time in
 > problems, and put together in a case-study lesson. See [Problems & grading](05-problems-and-grading.md).
 
 ## 1.8 Non-goals

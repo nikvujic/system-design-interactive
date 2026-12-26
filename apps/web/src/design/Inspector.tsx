@@ -565,7 +565,7 @@ function ZoneOutageControl({
 const SLOWER_BY = 10;
 
 /**
- * Slows a component while the simulation runs, as a slow disk or a busy neighbour does: it keeps
+ * Slows a component while the simulation runs, as a slow disk or a busy neighbor does: it keeps
  * answering, ten times more slowly, so health checks still pass.
  */
 function SlowControl({

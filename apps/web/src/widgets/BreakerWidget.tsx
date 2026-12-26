@@ -16,7 +16,7 @@ const CLASS: Record<CallOutcome, string> = {
 
 /**
  * Calls to a dependency that hangs for 10 seconds, with or without a circuit breaker: each call as a
- * mark coloured by what happened to it, when the breaker was open, and how long callers waited.
+ * mark colored by what happened to it, when the breaker was open, and how long callers waited.
  */
 export function BreakerWidget() {
   const [enabled, setEnabled] = useState(false);

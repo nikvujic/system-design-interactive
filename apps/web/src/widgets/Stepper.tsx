@@ -1,4 +1,4 @@
-/** A labelled number with − and + buttons, kept within its range. */
+/** A labeled number with − and + buttons, kept within its range. */
 export function Stepper(props: {
   label: string;
   value: number;

@@ -2,7 +2,7 @@ import { type MouseEvent, useState } from "react";
 import { distanceKm, type Point, searchNearby } from "./nearby";
 
 const MAP = { cells: 6, cellKm: 1 };
-const SCALE = 40; // drawing units per kilometre
+const SCALE = 40; // drawing units per kilometer
 const SIZE = MAP.cells * MAP.cellKm * SCALE;
 const DRIVERS: Point[] = [
   { x: 3.3, y: 2.7 },
@@ -26,7 +26,7 @@ const PLACES: { label: string; rider: Point }[] = [
   { label: "Middle of a cell", rider: { x: 4.5, y: 3.5 } },
   { label: "Empty area", rider: { x: 0.5, y: 1.5 } },
 ];
-const metres = (km: number) => `${Math.round(km * 100) * 10} m`;
+const meters = (km: number) => `${Math.round(km * 100) * 10} m`;
 
 /**
  * A map of 1 km cells with drivers on it. The learner places the rider and sees which cells a grid
@@ -34,8 +34,8 @@ const metres = (km: number) => `${Math.round(km * 100) * 10} m`;
  */
 export function NearbyWidget() {
   const [rider, setRider] = useState<Point>(PLACES[0]!.rider);
-  const [withNeighbours, setWithNeighbours] = useState(false);
-  const result = searchNearby(MAP, DRIVERS, rider, withNeighbours);
+  const [withNeighbors, setWithNeighbors] = useState(false);
+  const result = searchNearby(MAP, DRIVERS, rider, withNeighbors);
   const checked = new Set(result.checked);
   const found = result.found === undefined ? undefined : DRIVERS[result.found]!;
   const nearest = result.nearest === undefined ? undefined : DRIVERS[result.nearest]!;
@@ -56,18 +56,13 @@ export function NearbyWidget() {
           <input
             type="radio"
             name="nearby"
-            checked={!withNeighbours}
-            onChange={() => setWithNeighbours(false)}
+            checked={!withNeighbors}
+            onChange={() => setWithNeighbors(false)}
           />
           <span>Only the rider's cell</span>
         </label>
         <label className="widget-check">
-          <input
-            type="radio"
-            name="nearby"
-            checked={withNeighbours}
-            onChange={() => setWithNeighbours(true)}
-          />
+          <input type="radio" name="nearby" checked={withNeighbors} onChange={() => setWithNeighbors(true)} />
           <span>The rider's cell and the eight around it</span>
         </label>
       </fieldset>
@@ -139,8 +134,8 @@ export function NearbyWidget() {
         {!found
           ? "No driver in the searched cells. A real search would widen the area and try again."
           : missed
-            ? `Picked a driver ${metres(distanceKm(found, rider))} away, but one ${metres(distanceKm(missed, rider))} away is in a cell the search skipped.`
-            : `Found the nearest driver, ${metres(distanceKm(found, rider))} away, after measuring ${checked.size} of ${DRIVERS.length} drivers.`}
+            ? `Picked a driver ${meters(distanceKm(found, rider))} away, but one ${meters(distanceKm(missed, rider))} away is in a cell the search skipped.`
+            : `Found the nearest driver, ${meters(distanceKm(found, rider))} away, after measuring ${checked.size} of ${DRIVERS.length} drivers.`}
       </p>
     </div>
   );

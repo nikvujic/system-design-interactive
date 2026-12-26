@@ -130,7 +130,7 @@ interface Design {
   >;
   edges: Array<{ from: string; to: string }>;
   annotations: Annotation[]; // notes, boundaries and planned components; not simulated
-  links: Link[]; // labelled lines to planned components; not simulated
+  links: Link[]; // labeled lines to planned components; not simulated
   targets?: Target[]; // the design's own targets, if any
 }
 ```

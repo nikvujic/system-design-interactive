@@ -956,7 +956,7 @@ export const stockEngines = (split: boolean) => {
 /**
  * Everyone loading the same top-100 list, 2,000 times a second, through two servers. Working the list
  * out takes the 4-core database about 50 ms. A cache sits beside the servers: unconnected unless
- * `cached`, with the given time to live and behaviour on a miss.
+ * `cached`, with the given time to live and behavior on a miss.
  */
 export const topList = (
   cached: boolean,

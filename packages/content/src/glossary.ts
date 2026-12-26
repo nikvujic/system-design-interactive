@@ -119,7 +119,7 @@ export const GLOSSARY = {
   region: {
     term: "Region",
     definition:
-      "A cloud provider's group of data centres in one geographic area, such as Frankfurt. Regions fail independently, so running in two protects against losing one.",
+      "A cloud provider's group of data centers in one geographic area, such as Frankfurt. Regions fail independently, so running in two protects against losing one.",
   },
   rpo: {
     term: "RPO",
@@ -429,7 +429,7 @@ export const GLOSSARY = {
   networkPartition: {
     term: "Network partition",
     definition:
-      "A failure that splits machines into groups that cannot reach each other, although each group keeps running, such as two data centres losing the link between them.",
+      "A failure that splits machines into groups that cannot reach each other, although each group keeps running, such as two data centers losing the link between them.",
   },
   cap: {
     term: "CAP theorem",
@@ -508,7 +508,7 @@ export const GLOSSARY = {
   observability: {
     term: "Observability",
     definition:
-      "How well a system's behaviour can be understood from what it reports: metrics (numbers over time), logs (records of events) and traces (one request's path through every service).",
+      "How well a system's behavior can be understood from what it reports: metrics (numbers over time), logs (records of events) and traces (one request's path through every service).",
   },
   distributedTrace: {
     term: "Distributed trace",
@@ -749,6 +749,56 @@ export const GLOSSARY = {
     definition:
       "A service that stores files of any size by name and keeps several copies of each, at low cost. It suits photos, videos and backups, which are written once and read whole.",
   },
+  evictionPolicy: {
+    term: "Eviction policy",
+    definition:
+      "The rule by which a full cache picks what to drop when something new comes in. The most common one drops what has gone unused the longest.",
+  },
+  deadlock: {
+    term: "Deadlock",
+    definition:
+      "Two or more transactions that each hold a lock another one needs, so that none can go on. Databases notice it and end one of them.",
+  },
+  snapshotIsolation: {
+    term: "Snapshot isolation",
+    definition:
+      "A level at which a transaction sees all data as it was at the moment it started, whatever others change meanwhile.",
+  },
+  shuffle: {
+    term: "Shuffle",
+    definition:
+      "The step of a large job in which rows change machines, so that all rows with the same key end up on one. It is often the slowest part.",
+  },
+  featureFlag: {
+    term: "Feature flag",
+    definition:
+      "A setting, read while the app runs, that turns a feature on or off, for everyone or for some users. It needs no new release.",
+  },
+  postmortem: {
+    term: "Postmortem",
+    definition:
+      "A written account of an outage: what happened, how it was noticed and ended, and what will change. It looks for weak spots in the system, not for someone to blame.",
+  },
+  multiTenancy: {
+    term: "Multi-tenancy",
+    definition:
+      "Serving many customers, called tenants, from one system. Each sees only its own data and should not notice the others.",
+  },
+  gossip: {
+    term: "Gossip protocol",
+    definition:
+      "A way for many machines to share news without a leader. Each regularly tells a few others, chosen at random, what it knows, so news reaches all of them within a few rounds.",
+  },
+  ddos: {
+    term: "DDoS attack",
+    definition:
+      "A flood of traffic from many machines at once, meant to leave no room for real users. DDoS stands for distributed denial of service.",
+  },
+  dns: {
+    term: "DNS",
+    definition:
+      "The system that turns names such as example.com into the addresses of servers. Its answers are kept for a set time by devices and by resolvers on the way.",
+  },
   erasureCoding: {
     term: "Erasure coding",
     definition:
@@ -826,7 +876,7 @@ export const GLOSSARY = {
   olap: {
     term: "OLAP",
     definition:
-      "Online analytical processing: queries that summarise large amounts of data, such as sales per country this year, each scanning many rows but few columns.",
+      "Online analytical processing: queries that summarize large amounts of data, such as sales per country this year, each scanning many rows but few columns.",
   },
   columnStore: {
     term: "Column store",

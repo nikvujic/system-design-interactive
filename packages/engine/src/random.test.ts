@@ -46,8 +46,8 @@ describe("createStream", () => {
 
     const cache = createStream(1, "cache-1");
     take(cache, 1_000);
-    const withNeighbour = take(createStream(1, "db-1"), 5);
+    const withNeighbor = take(createStream(1, "db-1"), 5);
 
-    expect(withNeighbour).toEqual(alone);
+    expect(withNeighbor).toEqual(alone);
   });
 });

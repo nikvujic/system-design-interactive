@@ -72,7 +72,7 @@ tile for the share of jobs whose work failed in the latest window, such as write
   writes (W) need, and a search index one per shard with how far its results are behind; a stream does the same per
   partition with its unread events, and says how far its readers are behind; a serverless function shows its instances
   busy and warm, cold starts and throttled requests). **Annotations** explain or organize a design without being
-  simulated: a note is text edited in place, and a boundary is a labelled, resizable dashed box drawn behind
+  simulated: a note is text edited in place, and a boundary is a labeled, resizable dashed box drawn behind
   components (such as "Region: Europe"). A **planned component** stands in for a part the engine does not simulate
   (a mobile app, a data warehouse or logging; planned versions of components that are now simulated, such as a CDN,
   still show in older designs): a dashed card with
@@ -80,7 +80,7 @@ tile for the share of jobs whose work failed in the latest window, such as write
   planned component draws a dashed **link**. Links are saved in the design file apart from the connections (`links`
   next to `edges`), so the simulation never sees them, and a link always has a planned component at one end. A
   selected link shows a field on the line for a short label (up to 40 characters), such as what travels along it; a
-  labelled link keeps showing its label. Databases and caches send no traffic on, so their cards have a dashed handle
+  labeled link keeps showing its label. Databases and caches send no traffic on, so their cards have a dashed handle
   on the right that only draws links to planned components, such as a database feeding a data warehouse. The palette's
   Annotate group adds them; a new boundary surrounds the whole design, and a new note goes below it. They are saved
   with the design and ignored by the simulation and by problem rules. Loading a design fits it into view, and so does
@@ -115,7 +115,7 @@ restarts a run.
 
 **Accessibility:** color is never the only signal: every state also has a word or an icon.
 
-**Theme:** "Clay", warm near-black greys with warm off-white text and a clay orange accent for the primary
+**Theme:** "Clay", warm near-black grays with warm off-white text and a clay orange accent for the primary
 button, selection and focus (tokens in `apps/web/src/ui/tokens.css`). Each kind of component has its own hue on
 its icon and the left edge of its card (clients clay, load balancers teal, servers and workers blue, databases
 violet, caches pink, queues sand), so a design reads at a glance; load states keep their own colors (green, amber,
@@ -221,19 +221,19 @@ by having the learner build a design on an empty canvas.
   file and to remove it.
 - **Search in both lists:** results come as one list, title matches first, then topics, then mentions in the text; a
   lesson found only by its text names the step. Below them are up to five matches from the other list, so searching
-  lessons for "sharding" also finds the problems that practise it.
+  lessons for "sharding" also finds the problems that practice it.
 - **Questions:** a step can ask a multiple-choice question instead of a canvas task. The options are shown in a mixed order
   that stays the same for each question, whatever order the lesson lists them in. Choosing an option shows
   why it is right or wrong; a wrong one can be followed by another try, and a right one completes the step.
 - **Interactive diagrams:** a step can show a widget for ideas that are better played with than simulated as traffic. Each
-  computes what it shows from a small tested model in `apps/web/src/widgets`. There are forty-eight:
+  computes what it shows from a small tested model in `apps/web/src/widgets`. There are fifty:
 
   | Subject | Diagrams |
   |---|---|
   | Copies and agreement | Quorums, replication modes, network partitions, version vectors, a log agreed on by five machines |
   | Splitting data | Consistent hashing, shard keys, hot keys, event order in partitions, consumer groups |
-  | Storage | LSM trees, Bloom filters, row and column layouts, inverted indexes, an index over meanings, file chunking, map tiles, copies in browsers and CDNs, an object kept as copies or pieces, a customer table that keeps history |
-  | Changing data safely | Lost updates, booking the last seat, the outbox, an account kept as events, schema migrations, auctions, collaborative editing |
+  | Storage | LSM trees, Bloom filters, row and column layouts, inverted indexes, an index over meanings, file chunking, map tiles, what a full cache drops, copies in browsers and CDNs, an object kept as copies or pieces, a customer table that keeps history |
+  | Changing data safely | Lost updates, two transfers that wait for each other, booking the last seat, the outbox, an account kept as events, schema migrations, auctions, collaborative editing |
   | Failures | Retries, circuit breakers, bulkheads, losing a region, tail latency, availability of a path, error budgets, rollouts |
   | Shaping traffic | Rate limits, jitter, fan-out of a feed, live comments, batching on a GPU, pagination |
   | Counting and matching | Time windows, trying products against showing the best, count-min sketches, HyperLogLog, label cardinality, nearby drivers, order books |

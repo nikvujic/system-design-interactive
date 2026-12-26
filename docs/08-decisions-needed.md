@@ -31,7 +31,7 @@ architecture decision records in `docs/adr/`.
   editor was built after the validation suite (M/M/1, M/M/c and Little's law within tolerance) passed.
 - **Benchmark target:** a three-node design at 5,000 requests a second simulates 60 seconds in under 2 seconds of
   wall time; the benchmark runs with `pnpm bench` and takes about 90 ms for that design on a development machine.
-- **Calibration:** component defaults are labelled as initial estimates in the
+- **Calibration:** component defaults are labeled as initial estimates in the
   [Component catalog](03-component-catalog.md). None is presented as measured; [Accuracy](10-accuracy.md) compares
   them with published figures and the engine with a real service.
 - **Server resource model:** cores, a bounded queue, and connection or in-progress limits where a component needs

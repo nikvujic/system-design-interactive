@@ -106,7 +106,7 @@ A month has about 2.6 million seconds.`,
       },
       {
         title: "A first design",
-        body: `Redirects are a read: look up the code and send the user on. Here is a first design: a load balancer, five 4-core servers and a 2-core database holding the million links. The users send 6,000 requests a second, 1% of them new links.`,
+        body: `Redirects are a read: look up the code and send the user on. Here is a first design: a load balancer, five 4-core servers and a 2-core database holding a million links. The users send 6,000 requests a second, 1% of them new links.`,
         design: urlShortener(),
         task: {
           instruction: "Press play and find the bottleneck.",
@@ -615,7 +615,7 @@ The first question is how a message reaches the recipient's app the moment it is
               text: "A rider near the edge of a cell can be closer to a driver just across the edge than to anyone inside the same cell.",
               correct: true,
               explanation:
-                "Cell edges are arbitrary lines. Two people 50 m apart can sit in different cells, and their geohashes may not even share a prefix, so the neighbours must be checked explicitly.",
+                "Cell edges are arbitrary lines. Two people 50 m apart can sit in different cells, and their geohashes may not even share a prefix, so the neighbors must be checked explicitly.",
             },
             {
               text: "To show the rider more cars on the map.",
@@ -633,7 +633,7 @@ The first question is how a message reaches the recipient's app the moment it is
       },
       {
         title: "Busy and empty places",
-        body: `A downtown cell at rush hour may hold hundreds of drivers, while a cell in the countryside has none for kilometres around.`,
+        body: `A downtown cell at rush hour may hold hundreds of drivers, while a cell in the countryside has none for kilometers around.`,
         design: drawing(`
           app a 0,0 Rider in the center
           data c1 0.9,0 Cell: 400 drivers
@@ -1100,7 +1100,7 @@ The first question is how a message reaches the recipient's app the moment it is
               text: "Ranges of keys in alphabetical order.",
               correct: false,
               explanation:
-                "Ranges keep neighbouring keys together, which helps range scans, but popular prefixes make [[hotKey|hot spots]], and a key-value store does not need scans.",
+                "Ranges keep neighboring keys together, which helps range scans, but popular prefixes make [[hotKey|hot spots]], and a key-value store does not need scans.",
             },
           ],
         },
@@ -1275,6 +1275,46 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
               correct: false,
               explanation:
                 "That sends all the data and overwrites writes the other machine has and this one lacks.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Who is still there?",
+        body: `Every machine has to know which others are up, since each of them passes requests on. The store has 1,000 machines and no leader that keeps the list. So each machine, once a second, tells three others chosen at random what it knows: who is there, and when each was last heard from. This is a [[gossip|gossip protocol]].`,
+        design: drawing(`
+  data a 0,0.7 Machine 12: "7 is gone"
+  data b 1.2,0 Machine 90
+  data c 1.2,0.7 Machine 431
+  data d 1.2,1.4 Machine 855
+  data e 2.4,0.7 Three more each
+  a > b
+  a > c
+  a > d
+  b > e
+  c > e
+  d > e
+`),
+        question: {
+          prompt: "How long does it take until nearly all 1,000 know that machine 7 is gone?",
+          options: [
+            {
+              text: "Under ten seconds, since the number who know it multiplies with every round.",
+              correct: true,
+              explanation:
+                "At best 1, 4, 16, 64, 256, then all; some are told twice, so it takes a few rounds more. Each machine sends three messages a second, however large the store is. The price is that for some seconds machines disagree, so the store must cope with a request sent to a machine that is gone.",
+            },
+            {
+              text: "About 1,000 seconds, one machine after another.",
+              correct: false,
+              explanation:
+                "That would be a chain. Here everyone who knows it passes it on in the same second.",
+            },
+            {
+              text: "One second, since every machine sends every second.",
+              correct: false,
+              explanation:
+                "Each one reaches only three others. Telling all of them at once would take a million messages a second.",
             },
           ],
         },
@@ -1743,7 +1783,7 @@ A crawler works like the background jobs earlier: each newly found link is put i
               text: "Some pages are fetched twice.",
               correct: false,
               explanation:
-                "A Bloom filter never answers no for something that was added, so seen pages are always recognised. Its mistakes go the other way.",
+                "A Bloom filter never answers no for something that was added, so seen pages are always recognized. Its mistakes go the other way.",
             },
             {
               text: "It slows every check down.",
@@ -1758,7 +1798,7 @@ A crawler works like the background jobs earlier: each newly found link is put i
         title: "Traps and duplicates",
         body: `Some sites generate endless pages, such as a calendar with a "next month" link forever: a crawler trap. And the same content often lives at many addresses, with tracking parameters or mirror sites.`,
         question: {
-          prompt: "Which pair of defences handles both?",
+          prompt: "Which pair of defenses handles both?",
           options: [
             {
               text: "Limit how deep and how many pages a crawler fetches per site, and hash each page's content to spot copies at different addresses.",
@@ -1835,7 +1875,7 @@ Right now a campaign is going out at 1,500 emails a second, while password-reset
               text: "Send as fast as possible and drop what the provider refuses.",
               correct: false,
               explanation:
-                "Dropped messages are lost, and providers penalise customers who keep hitting their limit.",
+                "Dropped messages are lost, and providers penalize customers who keep hitting their limit.",
             },
             {
               text: "Add more senders.",
@@ -1855,7 +1895,7 @@ Right now a campaign is going out at 1,500 emails a second, while password-reset
               text: "Give each notification an id, and have the sender record which ids it has sent and skip repeats; many providers also accept an idempotency key.",
               correct: true,
               explanation:
-                "The id travels with the message from the service that requested it, so a retry anywhere along the way is recognised. This is [[idempotency]] applied to sending.",
+                "The id travels with the message from the service that requested it, so a retry anywhere along the way is recognized. This is [[idempotency]] applied to sending.",
             },
             {
               text: "Use a queue that delivers exactly once.",
@@ -1912,7 +1952,7 @@ Here segments arrive at 100 a second, and converting one into every quality take
       },
       {
         title: "A quality per segment",
-        body: `Viewers' connections vary, from fibre to a train going through a tunnel. Since every segment exists in every quality, the player can choose a quality for each segment as it goes: **adaptive bitrate streaming**. It keeps a buffer of upcoming segments and watches how fast they download.`,
+        body: `Viewers' connections vary, from fiber to a train going through a tunnel. Since every segment exists in every quality, the player can choose a quality for each segment as it goes: **adaptive bitrate streaming**. It keeps a buffer of upcoming segments and watches how fast they download.`,
         question: {
           prompt: "The connection slows suddenly. What does an adaptive player do?",
           options: [
@@ -1939,7 +1979,7 @@ Here segments arrive at 100 a second, and converting one into every quality take
       },
       {
         title: "Serving the views",
-        body: `Watching is far bigger than uploading. One million people watching at 5 megabits a second need 5 terabits a second, more than any single data centre's connection to the internet.`,
+        body: `Watching is far bigger than uploading. One million people watching at 5 megabits a second need 5 terabits a second, more than any single data center's connection to the internet.`,
         question: {
           prompt: "Where does that traffic come from?",
           options: [
@@ -2925,7 +2965,7 @@ In the diagram every listener plays the song twice; pick the number of listeners
           prompt: "What kind of storage suits that?",
           options: [
             {
-              text: "A time-series store: appends samples per series in time order, compresses neighbouring values together, and reads ranges fast.",
+              text: "A time-series store: appends samples per series in time order, compresses neighboring values together, and reads ranges fast.",
               correct: true,
               explanation:
                 "Consecutive samples of a [[timeSeries|time series]] are close in time and value, so storing only the differences squeezes them to a byte or two each. Appending in order makes writes cheap, and charts read one contiguous range.",
@@ -3087,7 +3127,7 @@ In the diagram every listener plays the song twice; pick the number of listeners
           area No power : a b m
           user e 1.4,1.6 Engineer
           m > e : silence
-          note 1.4,0.2 All three run in the same data centre.
+          note 1.4,0.2 All three run in the same data center.
         `),
         question: {
           prompt: "What should not happen?",
@@ -5213,7 +5253,7 @@ Try adding cache nodes in the diagram first, then the other two controls.`,
               text: "Nothing; whoever needs the right price can wait.",
               correct: false,
               explanation:
-                "Without any limit, a wrong price could stay for days. An upper limit is cheap and makes the behaviour something others can plan with.",
+                "Without any limit, a wrong price could stay for days. An upper limit is cheap and makes the behavior something others can plan with.",
             },
           ],
         },
@@ -6223,7 +6263,7 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
               text: "The model does worse on the website than in every test, and nothing reports an error.",
               correct: true,
               explanation:
-                "It learned what 12 views mean and is now told 3. This is called training-serving skew. Compute each input in one place for both uses, or store the inputs as the website saw them and train on those. The stored values also show what was known at that moment, so that the model does not learn from things that happened later.",
+                "It learned what 14 views mean and is now told 5. This is called training-serving skew. Compute each input in one place for both uses, or store the inputs as the website saw them and train on those. The stored values also show what was known at that moment, so that the model does not learn from things that happened later.",
             },
             {
               text: "The website fails when the numbers do not match.",

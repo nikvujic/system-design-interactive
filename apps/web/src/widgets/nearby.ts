@@ -1,4 +1,4 @@
-/** A position on the map, in kilometres from its top-left corner. */
+/** A position on the map, in kilometers from its top-left corner. */
 export interface Point {
   x: number;
   y: number;
@@ -48,10 +48,10 @@ export function searchNearby(
   map: GridMap,
   drivers: readonly Point[],
   rider: Point,
-  withNeighbours: boolean,
+  withNeighbors: boolean,
 ): NearbySearch {
   const home = cellOf(map, rider);
-  const reach = withNeighbours ? 1 : 0;
+  const reach = withNeighbors ? 1 : 0;
   const searchedCells: Cell[] = [];
   for (let row = home.row - reach; row <= home.row + reach; row++)
     for (let col = home.col - reach; col <= home.col + reach; col++)

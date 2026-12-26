@@ -192,7 +192,7 @@ Nine in ten requests here only read, so replicas could take most of the load.`,
       },
       {
         title: "Distance costs time",
-        body: `Light in fibre covers about 200 km per millisecond. A user in Sydney fetching from a data center in Virginia, roughly 16,000 km away, waits about 160 ms or more for every round trip, and opening a secure connection takes a few round trips before the first byte arrives. A [[cdn|CDN]] keeps copies of files on servers in many cities, so most requests travel a few hundred kilometres instead.`,
+        body: `Light in fiber covers about 200 km per millisecond. A user in Sydney fetching from a data center in Virginia, roughly 16,000 km away, waits about 160 ms or more for every round trip, and opening a secure connection takes a few round trips before the first byte arrives. A [[cdn|CDN]] keeps copies of files on servers in many cities, so most requests travel a few hundred kilometers instead.`,
         design: drawing(`
           user sydney 0,0 User in Sydney
           cdn edge 1,-0.8 Edge in Sydney

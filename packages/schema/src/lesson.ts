@@ -234,6 +234,8 @@ export const WIDGETS = [
   "exploring",
   "eventSourcing",
   "erasureCoding",
+  "eviction",
+  "deadlock",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

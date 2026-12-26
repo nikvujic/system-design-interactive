@@ -7,7 +7,7 @@
 2. **Interview questions are not directly simulatable.** A broad prompt such as "Design YouTube" is a conversation, not
    one simulation. It is split into focused problems, or taught as a case-study lesson that mixes questions with
    tasks on the canvas (§5.4).
-3. **Concepts come first.** The Foundations problems each practise one or two ideas, and lessons teach them. Case
+3. **Concepts come first.** The Foundations problems each practice one or two ideas, and lessons teach them. Case
    studies combine them under realistic constraints.
 
 ## 5.2 Anatomy of a problem
@@ -18,7 +18,7 @@ A problem is data, validated by `ProblemSchema` in `@sdi/schema`. The built-in o
 | Field | What it holds |
 |---|---|
 | `id`, `version`, `track`, `title` | What the problem is called, and where it is listed |
-| `difficulty`, `concepts` | From 1 to 10 (§5.7), and the ideas it practises |
+| `difficulty`, `concepts` | From 1 to 10 (§5.7), and the ideas it practices |
 | `lessons` | The lessons that teach those ideas. The brief links to them, and a lesson offers its problems at its last step |
 | `unlockedComponents` | The components the palette offers |
 | `story` | The situation and what the check will ask for, in plain text |
@@ -126,7 +126,7 @@ system filled up can still be named. The report does not say when a node filled 
 
 "Design a URL shortener" touches several ideas, and each can be simulated by itself:
 
-| Question | Idea | Where it is practised |
+| Question | Idea | Where it is practiced |
 |---|---|---|
 | Redirects are slow and the database is full | Caching | Problem 6, and the case-study lesson |
 | One link goes viral, with users far away | CDN | Problem 17 |
@@ -139,7 +139,7 @@ The case-study lesson puts them back together in the order an interview would.
 
 ## 5.5 The Foundations problems
 
-| # | Problem | Difficulty | Practises |
+| # | Problem | Difficulty | Practices |
 |---|---|---|---|
 | 1 | One server isn't enough | 1 | horizontal scaling, load balancing |
 | 2 | Bigger box or more boxes? | 2 | vertical scaling, horizontal scaling, cost |
@@ -286,18 +286,18 @@ and running the design the learner starts the step with must not. A task without
 concerns the run asks the learner to watch, so running the starting design must complete it. The numbers
 quoted in lesson text come from these runs.
 
-**The lessons:** ninety, in `packages/content/src/lessons/`, one file per level.
+**The lessons:** ninety-eight, in `packages/content/src/lessons/`, one file per level.
 
 | Level | Lessons | What they cover |
 |---|---|---|
 | 1. First steps | 3 | A first design built on an empty canvas, capacity, latency and percentiles |
 | 2. Sharing the load | 3 | Load balancing, bottlenecks, autoscaling |
 | 3. Taking load off the database | 3 | Caching, read replicas, object storage and CDNs |
-| 4. Limits and trade-offs | 6 | Cache hit rates, writes and expiry, caching in browsers and CDNs, queues that wait or fail, connection limits, serverless functions |
+| 4. Limits and trade-offs | 7 | Cache hit rates, writes and expiry, what a full cache drops, caching in browsers and CDNs, queues that wait or fail, connection limits, serverless functions |
 | 5. Doing work later | 5 | Queues and workers, delivery guarantees, backpressure, event order, streams |
-| 6. Data across machines | 22 | Sharding, replication, quorums, consistency, CAP, leader election, consensus, indexes, storage engines, transactions, event sourcing, analytics, data pipelines, data modeling, NoSQL, search |
-| 7. When things fail | 10 | Availability and error budgets, crashes, retries, rate limits, circuit breakers, schema changes, bulkheads, tail latency, losing a region, load tests and failure drills |
-| 8. Putting it together | 7 | Estimates, approaching an interview, API design, how clients and services talk, webhooks, signing in and permissions, one application or many services |
+| 6. Data across machines | 26 | Sharding, adding shards to a live database, replication, quorums, consistency, CAP, leader election, consensus, indexes, storage engines, transactions, isolation and deadlocks, event sourcing, analytics, data pipelines, batch jobs, data modeling, NoSQL, search, choosing a database |
+| 7. When things fail | 11 | Availability and error budgets, crashes, retries, rate limits, circuit breakers, schema changes, bulkheads, tail latency, logs and incidents, losing a region, load tests and failure drills |
+| 8. Putting it together | 9 | Estimates, approaching an interview, API design, how clients and services talk, webhooks, signing in and permissions, attacks and abuse, one application or many services, many customers in one system |
 | 9. Case studies | 31 | From a URL shortener and a news feed to a stock exchange, a language model service, recommendations and object storage |
 
 Lessons whose idea the engine can show have tasks in the simulation. The others use questions and interactive diagrams.

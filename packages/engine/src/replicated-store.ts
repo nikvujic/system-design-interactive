@@ -17,7 +17,7 @@ export interface StoreSettings {
 }
 
 /**
- * The machines of a NoSQL database. Each item is kept on `copies` neighbouring machines, the first picked
+ * The machines of a NoSQL database. Each item is kept on `copies` neighboring machines, the first picked
  * by the item. A write goes to every copy and is confirmed once enough of them have saved it. A read asks
  * as many copies as it must hear from, a different set each time, and takes the newest answer; a copy that
  * refuses it is replaced by another while there is one.

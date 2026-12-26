@@ -17,7 +17,7 @@ describe("searchNearby", () => {
     expect(result.checked).toEqual([1]);
   });
 
-  it("finds it when the eight neighbouring cells are searched too", () => {
+  it("finds it when the eight neighboring cells are searched too", () => {
     const result = searchNearby(MAP, [acrossTheEdge, sameCell], rider, true);
     expect(result.found).toBe(0);
     expect(result.searchedCells).toHaveLength(9);
@@ -31,7 +31,7 @@ describe("searchNearby", () => {
     expect(result.checked).toEqual([]);
   });
 
-  it("leaves out neighbours that would be off the map", () => {
+  it("leaves out neighbors that would be off the map", () => {
     const result = searchNearby(MAP, [], { x: 0.5, y: 0.5 }, true);
     expect(result.searchedCells).toEqual([
       { col: 0, row: 0 },

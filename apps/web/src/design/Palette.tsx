@@ -17,7 +17,7 @@ export const SKETCH_DRAG_TYPE = "application/x-sdi-sketch";
 /** Things that can be drawn on the canvas to explain a design, without being simulated. */
 const ANNOTATIONS: { kind: Annotation["kind"]; icon: IconName; label: string; description: string }[] = [
   { kind: "note", icon: "file", label: "Note", description: "Text on the canvas" },
-  { kind: "boundary", icon: "fit", label: "Boundary", description: "A labelled box, such as a region" },
+  { kind: "boundary", icon: "fit", label: "Boundary", description: "A labeled box, such as a region" },
 ];
 
 const GROUPS: { title: string; kinds: NodeKind[] }[] = [

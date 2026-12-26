@@ -15,7 +15,7 @@ placement, bandwidth, jitter) is a larger piece of work that depends on regions.
 ## Decision
 
 - **One round trip per clients node.** Clients gain `networkRoundTripMs` (default 0): the time a request
-  spends travelling from the users to the data center and back. It is added to the latency the client sees.
+  spends traveling from the users to the data center and back. It is added to the latency the client sees.
   The default keeps every existing design, problem and golden scenario unchanged.
 - **Travel adds latency, not delay.** A request's travel time is recorded on it and added when its latency is
   measured; the request still reaches the first node at its send time. Since a round trip is a constant per

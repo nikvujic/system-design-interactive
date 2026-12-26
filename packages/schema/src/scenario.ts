@@ -27,7 +27,7 @@ export const OutageSchema = z.object({
   durationSeconds: z.number().min(0.1),
   /**
    * When set, the node does not go down but takes this many times as long for each request or call: a
-   * slow disk, a busy neighbour, a long pause. Servers, databases without shards and external services can
+   * slow disk, a busy neighbor, a long pause. Servers, databases without shards and external services can
    * be slowed.
    */
   slowerBy: z.number().min(2).max(100).optional(),

@@ -6,7 +6,7 @@
 
 Crashes ([ADR 0009](0009-server-crashes-and-health-checks.md)) and outages of external services
 ([ADR 0008](0008-circuit-breakers-and-optional-calls.md)) cover components that stop answering. Many real
-failures are slow instead: a failing disk, a busy neighbour on the same machine, a long garbage-collection pause.
+failures are slow instead: a failing disk, a busy neighbor on the same machine, a long garbage-collection pause.
 They are harder to handle, because the component still answers its health checks.
 
 ## Decision

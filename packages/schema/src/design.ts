@@ -289,7 +289,7 @@ export const ClientsNodeSchema = z.object({
           "Share of the reads that search the data by words, from 0 to 1, such as typing in a search box. A search index answers them; without one, the database reads through its rows for each. Caches do not hold their answers. Only matters with a database or a search index.",
       }),
     ),
-  /** Time a request spends travelling between the users and the servers and back. */
+  /** Time a request spends traveling between the users and the servers and back. */
   networkRoundTripMs: z
     .number()
     .int()
@@ -301,7 +301,7 @@ export const ClientsNodeSchema = z.object({
         title: "Network round trip",
         unit: "ms",
         description:
-          "Time a request spends travelling from the users to the servers' data center and back, added to every request's latency. 0: the users are right next to it. Users in the same country are often 10 to 40 ms away; users on another continent 100 to 250 ms.",
+          "Time a request spends traveling from the users to the servers' data center and back, added to every request's latency. 0: the users are right next to it. Users in the same country are often 10 to 40 ms away; users on another continent 100 to 250 ms.",
       }),
     ),
   /** How long a user's app waits for an answer before giving up; 0 waits for ever. */
@@ -773,7 +773,7 @@ export const DatabaseNodeSchema = z
         field({
           title: "Copying",
           description:
-            "Only for a database that copies another, connected from it. Asynchronous: the other database answers a write as soon as it has saved it, and the change reaches this copy after travelling here, so reads here can be out of date for a while. Synchronous: it waits until this copy has the change too, adding the round trip between them to every write, so no confirmed write is missing here if the other database is lost. Writes sent to a copy are passed on to the database it copies.",
+            "Only for a database that copies another, connected from it. Asynchronous: the other database answers a write as soon as it has saved it, and the change reaches this copy after traveling here, so reads here can be out of date for a while. Synchronous: it waits until this copy has the change too, adding the round trip between them to every write, so no confirmed write is missing here if the other database is lost. Writes sent to a copy are passed on to the database it copies.",
         }),
       ),
     /** For a copy of another database: how long that database must be down before this copy replaces it; 0 never. */
@@ -1305,7 +1305,7 @@ export const FunctionNodeSchema = z.object({
 export const CdnNodeSchema = z.object({
   ...NodeBase,
   type: z.literal("cdn"),
-  /** Time a request spends travelling between the users and the nearest edge location and back. */
+  /** Time a request spends traveling between the users and the nearest edge location and back. */
   edgeRoundTripMs: z
     .number()
     .int()
@@ -1316,7 +1316,7 @@ export const CdnNodeSchema = z.object({
         title: "Round trip to the edge",
         unit: "ms",
         description:
-          "Time a request spends travelling from the users to the nearest edge location and back. Edges are close to users, so usually 5 to 30 ms. A miss also travels on to the origin, as far as the users' own round trip to it.",
+          "Time a request spends traveling from the users to the nearest edge location and back. Edges are close to users, so usually 5 to 30 ms. A miss also travels on to the origin, as far as the users' own round trip to it.",
       }),
     ),
   /** Share of data items that are the same for every user, so the edge may keep them. */
@@ -1616,7 +1616,7 @@ const TYPE_NAME: Record<Node["type"], string> = {
 
 export const EdgeSchema = z.object({ from: NodeId, to: NodeId });
 
-/** A drawn link to or from a planned component, optionally labelled with what travels along it. */
+/** A drawn link to or from a planned component, optionally labeled with what travels along it. */
 export const LinkSchema = EdgeSchema.extend({ label: z.string().max(40).optional() });
 
 /**
@@ -1640,7 +1640,7 @@ export const SKETCH_COMPONENTS = [
 export type SketchComponent = (typeof SKETCH_COMPONENTS)[number];
 
 /**
- * Something drawn on the canvas only to explain or organize a design: a text note, a labelled
+ * Something drawn on the canvas only to explain or organize a design: a text note, a labeled
  * boundary around a group of components (such as a region), or a planned component that is not
  * simulated. The simulation ignores annotations and nothing connects to them.
  */

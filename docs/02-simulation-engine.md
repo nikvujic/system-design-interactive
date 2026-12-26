@@ -145,7 +145,7 @@ for comparing with theory. The skew is what makes the p99 much larger than the p
 
 ## 2.6 Network model
 
-Time spent travelling depends on where things are:
+Time spent traveling depends on where things are:
 
 - **Users to the data center:** one round trip per clients node (`networkRoundTripMs`), and a shorter one to a CDN's
   edge (`edgeRoundTripMs`). A CDN miss adds the users' round trip to the origin.
@@ -218,7 +218,7 @@ the same request: it goes through the whole design again and adds load. Latency 
 only the last try decides whether the request failed; a request still waiting to retry when a run ends counts as
 failed, so long waits cannot hide failures. Rejected tries are retried, and with a client timeout, so are tries that
 took too long; a timed-out try keeps loading the servers, which do not know it was abandoned. The validation
-suite checks that retries cannot raise the number of requests a full server answers (§2.10); behaviour tests check
+suite checks that retries cannot raise the number of requests a full server answers (§2.10); behavior tests check
 that retries which wait out a short burst recover nearly all the requests it refused, far more with jitter than
 with one fixed wait.
 

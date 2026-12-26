@@ -382,7 +382,7 @@ export function StepGuide({
   );
 }
 
-/** Problems that practise what a lesson taught, offered at its end; opening one finishes the lesson. */
+/** Problems that practice what a lesson taught, offered at its end; opening one finishes the lesson. */
 function PracticeProblems({ lessonId }: { lessonId: string }) {
   const solved = useWorkspaceStore((state) => state.solved);
   const problems = PROBLEMS.filter((problem) => problem.lessons.includes(lessonId));

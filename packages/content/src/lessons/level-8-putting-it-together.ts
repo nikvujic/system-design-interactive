@@ -144,9 +144,9 @@ Two facts do most of the work. A day has 86,400 seconds, about 100,000. So 1 mil
       },
       {
         title: "Numbers worth knowing",
-        body: `A few approximate figures make estimates faster; exact values depend on hardware, so treat them as orders of magnitude. Reading from memory takes about 100 nanoseconds. A random read from an SSD takes about 100 microseconds, a thousand times longer. A round trip between machines in one data centre takes about half a millisecond, and between continents about 100 milliseconds or more.
+        body: `A few approximate figures make estimates faster; exact values depend on hardware, so treat them as orders of magnitude. Reading from memory takes about 100 nanoseconds. A random read from an SSD takes about 100 microseconds, a thousand times longer. A round trip between machines in one data center takes about half a millisecond, and between continents about 100 milliseconds or more.
 
-So a request that makes ten database calls in sequence across a data centre spends about 5 ms just waiting on the network, and a user on another continent waits at least 100 ms for any answer, which is why services put copies of data near their users.`,
+So a request that makes ten database calls in sequence across a data center spends about 5 ms just waiting on the network, and a user on another continent waits at least 100 ms for any answer, which is why services put copies of data near their users.`,
         design: drawing(`
           service cpu 0,1.2 Server
           data mem 1.6,0 Memory: 100 ns
@@ -210,7 +210,7 @@ A common shape for the conversation: clarify requirements, estimate the scale, s
               text: "Ask how many links are created and followed per day, whether links expire or are custom, and how fast and available redirects must be.",
               correct: true,
               explanation:
-                "These answers decide the design: a few thousand redirects a day fit one server, billions need caching and sharding. Asking also shows you design for requirements, not for a favourite architecture.",
+                "These answers decide the design: a few thousand redirects a day fit one server, billions need caching and sharding. Asking also shows you design for requirements, not for a favorite architecture.",
             },
             {
               text: "Start drawing load balancers, caches and a sharded database right away.",
@@ -266,7 +266,7 @@ A common shape for the conversation: clarify requirements, estimate the scale, s
       },
       {
         title: "Talk about trade-offs",
-        body: `Every choice gives something up, and naming what is the heart of a good answer: a cache adds staleness and a new failure mode; replicas add replication lag; sharding makes queries across shards harder. Saying "I would do X, which costs Y; if the requirement were Z, I would choose W instead" shows judgement.
+        body: `Every choice gives something up, and naming what is the heart of a good answer: a cache adds staleness and a new failure mode; replicas add replication lag; sharding makes queries across shards harder. Saying "I would do X, which costs Y; if the requirement were Z, I would choose W instead" shows judgment.
 
 The problems in this app follow the same path: each starts with a story and targets, and the check plays the role of the interviewer's follow-up questions with traffic that is a bit higher than the story's.`,
         design: drawing(`
@@ -401,7 +401,7 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
       },
       {
         title: "Retries and limits",
-        body: `Two more choices every API needs. Requests will be retried, by apps or by the network, so changes should be safe to repeat: an [[idempotency]] key on each payment or order lets the server recognise a repeat. And to protect the service, each client gets a quota, enforced by [[rateLimiting|rate limiting]], with a clear answer (HTTP 429) when it is used up.`,
+        body: `Two more choices every API needs. Requests will be retried, by apps or by the network, so changes should be safe to repeat: an [[idempotency]] key on each payment or order lets the server recognize a repeat. And to protect the service, each client gets a quota, enforced by [[rateLimiting|rate limiting]], with a clear answer (HTTP 429) when it is used up.`,
         widget: "pagination",
         question: {
           prompt: "Many companies share one API. What stops one of them from slowing it down for everyone?",
@@ -665,6 +665,43 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
               text: "Neither can be ended before it expires.",
               correct: false,
               explanation: "A session can: it lives in a store the servers read on every request.",
+            },
+          ],
+        },
+      },
+      {
+        title: "From a name to an address",
+        body: `Before any of this, the browser has only a name, such as shop.example. The [[dns|DNS]] turns it into an address. The browser asks a resolver, usually run by the internet provider, which asks the servers responsible for the name and keeps the answer for as long as it may.`,
+        design: drawing(`
+  user b 0,0.7 Browser
+  service r 1.1,0 Resolver
+  service s 1.1,1.4 Load balancer
+  service n 2.4,0 Servers for .example
+  b > r : shop.example?
+  r > n : who knows it?
+  b > s : then: the request
+`),
+        question: {
+          prompt:
+            '"What happens when you open a web page?" is a well-known interview question. Which order is right?',
+          options: [
+            {
+              text: "Look up the name, connect, agree on encryption, send the request, and then load what the page refers to.",
+              correct: true,
+              explanation:
+                "At every step, say what is kept so that it can be skipped the next time: the address, the connection, the files. The last step is often the longest, since a page refers to dozens of scripts and pictures.",
+            },
+            {
+              text: "Agree on encryption, look up the name, connect, send the request.",
+              correct: false,
+              explanation:
+                "Encryption is agreed on with the server, so its address has to be known and a connection open.",
+            },
+            {
+              text: "Send the request to the DNS, which passes it on to the server.",
+              correct: false,
+              explanation:
+                "The DNS only answers where the server is. The request itself never goes through it.",
             },
           ],
         },
@@ -1216,6 +1253,249 @@ Services should not trust a request just because it comes from inside the networ
     ],
   },
   {
+    id: "lesson-98-attacks-and-abuse",
+    title: "Attacks and abuse",
+    level: 8,
+    summary:
+      "What a design must expect from people who mean harm: input that turns into commands, stolen passwords, floods, expensive requests, leaked keys, and bots that buy everything.",
+    concepts: ["security", "rate-limiting", "authorization"],
+    unlockedComponents: [],
+    startingDesign: drawing(`
+  user u 0,0 A visitor
+  service a 1.1,0 App: joins text
+  data d 2.4,0 Database
+  u > a : name' or 'a' = 'a
+  a > d : one piece of text
+`),
+    steps: [
+      {
+        title: "Text that becomes a command",
+        body: `A page searches orders by name. The app builds its query by joining text: "… where name = '" + what the user typed + "'". Someone types a quote and then a piece of SQL.`,
+        question: {
+          prompt: "The page now lists all orders of all customers. What is the right fix?",
+          options: [
+            {
+              text: "Send the query and the values separately, so that the database never reads a value as a command.",
+              correct: true,
+              explanation:
+                "These are parameterized queries, and every database library has them. The rule is the same for web pages, shell commands and file names: data from outside must not end up where code is expected. The attack is called **SQL injection**, and it is decades old and still common.",
+            },
+            {
+              text: "Remove quotes from what users type.",
+              correct: false,
+              explanation:
+                "Then O'Brien cannot search for their own name, and there are ways around such a filter. The mistake is mixing text and commands at all.",
+            },
+            {
+              text: "Hide the search from visitors who are not signed in.",
+              correct: false,
+              explanation: "An attacker can sign up. Every user would still be able to read all orders.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Keys from another house",
+        body: `Another website lost a million names with passwords. Many people use the same password everywhere, so attackers try all of them here. The tries come from 50,000 addresses, about 20 from each.`,
+        design: drawing(`
+  user a 0,0.7 50,000 addresses
+  service s 1.3,0.7 Sign-in
+  data d 2.49,0.7 Accounts
+  a > s : 20 tries from each
+  s > d
+`),
+        question: {
+          prompt: "The sign-in allows 100 tries an hour from each address. What does help?",
+          options: [
+            {
+              text: "Refusing passwords known to have leaked, a second factor, and watching how many sign-ins fail in all.",
+              correct: true,
+              explanation:
+                "No single address does anything unusual, so a limit for each address sees nothing. All together, failures jump from 5% to 95%, which an alert can catch. Then ask for a puzzle or a code by email, only while it lasts.",
+            },
+            {
+              text: "A lower limit for each address.",
+              correct: false,
+              explanation:
+                "The attacker takes more addresses, and offices where hundreds of people share one address are locked out.",
+            },
+            {
+              text: "Locking an account after three wrong tries.",
+              correct: false,
+              explanation:
+                "Here each account is tried only once or twice. It would also let anyone lock out anyone else, by typing three wrong passwords.",
+            },
+          ],
+        },
+      },
+      {
+        title: "More than the line can carry",
+        body: `Thousands of infected cameras and routers send 500 Gbit of nonsense a second to the shop's address. The shop's connection carries 10. This is a [[ddos|DDoS attack]].`,
+        design: drawing(`
+  user a 0,0 Attack: 500 Gbit/s
+  user c 0,1.4 Customers
+  service l 1.4,0.7 Line: 10 Gbit/s
+  service s 2.49,0.7 Servers: idle
+  a > l
+  c > l
+  l > s
+`),
+        question: {
+          prompt: "Where can this be stopped?",
+          options: [
+            {
+              text: "Before the line, by a network large enough to take it in and filter it, such as a CDN.",
+              correct: true,
+              explanation:
+                "A CDN spreads the flood over hundreds of places and passes on only real requests. The shop's own address must then stay secret and accept nothing but the CDN, or the attacker goes around it. Arrange this before it is needed.",
+            },
+            {
+              text: "At the servers, with a firewall that drops the nonsense.",
+              correct: false,
+              explanation:
+                "The servers are not the trouble. The line in front of them is full, whatever happens behind it.",
+            },
+            {
+              text: "With more servers.",
+              correct: false,
+              explanation: "They are idle already. Nothing useful reaches them.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Few, but expensive",
+        body: `Another attacker sends only 50 requests a second, no more than a busy customer. Each asks for a report over ten years, which takes 2 seconds of a database core. The database has 16 cores.`,
+        design: drawing(`
+  user a 0,0 50 requests a second
+  service s 1.1,0 App
+  data d 2.4,0 16 cores
+  a > s
+  s > d : 2 seconds of a core
+`),
+        question: {
+          prompt: "The gateway counts requests and lets them all through. What protects the database?",
+          options: [
+            {
+              text: "Limits that count what a request costs, and a fixed number of reports at once.",
+              correct: true,
+              explanation:
+                "50 × 2 seconds are 100 cores' worth of work. Give each account a budget in which a report counts a thousand times as much as a page, let reports run in a small pool of their own, and set a limit on how long a query may take. The same limits help against customers who mean no harm.",
+            },
+            {
+              text: "A limit of 1,000 requests a second for each address.",
+              correct: false,
+              explanation:
+                "The attack stays far below it. Not the number is the trouble, but the price of each.",
+            },
+            {
+              text: "Twice as many cores.",
+              correct: false,
+              explanation: "32 are as busy as 16 were, and the attacker only has to ask twice as often.",
+            },
+          ],
+        },
+      },
+      {
+        title: "An address from outside",
+        body: `A messaging app shows a preview for every link: its server opens the address that a user typed and takes the title and a picture. Someone types an address that exists only inside the company's own network.`,
+        design: drawing(`
+  user u 0,0 A user
+  service p 1.1,0 Preview server
+  data i 2.4,0 Internal admin page
+  u > p : a link
+  p > i : opens it
+`),
+        question: {
+          prompt: "Why is this dangerous, and what is the safest arrangement?",
+          options: [
+            {
+              text: "The server can reach what the user cannot. Let previews run apart, on a machine that can reach the internet and nothing inside.",
+              correct: true,
+              explanation:
+                "This is called server-side request forgery. Checking the address helps, but a harmless name can lead to an internal address, and a page can forward to one. A machine that cannot reach anything inside has nothing to give away.",
+            },
+            {
+              text: "It is not, since the user only sees a title and a picture.",
+              correct: false,
+              explanation:
+                "Titles and error messages can already say a lot, and some internal addresses hand out keys to any machine that asks.",
+            },
+            {
+              text: "The server might download something large.",
+              correct: false,
+              explanation: "It might, and needs a limit for that. The larger danger is what it can reach.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A key in the code",
+        body: `A developer put the key for the payment provider into the code by mistake and removed it an hour later. The code is on a public site for sharing code.`,
+        design: drawing(`
+  service d 0,0 Developer
+  files r 1.2,0 Public code
+  user x 2.4,0 Anyone
+  d > r : key, one hour
+  r > x : keeps every version
+`),
+        question: {
+          prompt: "What has to happen first?",
+          options: [
+            {
+              text: "Make the key useless at the provider and create a new one.",
+              correct: true,
+              explanation:
+                "The old versions still hold it, and programs search public code for keys within minutes. After that, check what was done with it. Keys belong in a store for secrets, which gives them to the app when it starts, records who read them, and makes changing them routine.",
+            },
+            {
+              text: "Delete the old versions from the code's history.",
+              correct: false,
+              explanation: "That is good to do later. Whoever copied the key still has it.",
+            },
+            {
+              text: "Nothing, since it was gone after an hour.",
+              correct: false,
+              explanation: "An hour is long. Automatic searches need only minutes.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Customers who are none",
+        body: `A shop sells 1,000 pairs of rare shoes at noon. By 12:00:02 they are gone, most to a few people with programs that ordered through hundreds of accounts. Each order was valid.`,
+        design: drawing(`
+  user b 0,0 Programs
+  user p 0,1.4 People
+  service s 1.4,0.7 1,000 pairs at noon
+  b > s : in 2 seconds
+  p > s : in 30 seconds
+`),
+        question: {
+          prompt: "What makes this sale fairer?",
+          options: [
+            {
+              text: "Let everyone enter for ten minutes, draw the winners, and allow one pair for each payment card and address.",
+              correct: true,
+              explanation:
+                "As long as the fastest wins, programs win. A draw takes the value out of speed, and a limit on things that are hard to have hundreds of takes the value out of many accounts. Nothing stops all abuse: the aim is to make it cost more than it brings.",
+            },
+            {
+              text: "Faster servers, so that people have a chance.",
+              correct: false,
+              explanation: "The programs get faster along with them. People need seconds to click.",
+            },
+            {
+              text: "A limit of one order a second for each account.",
+              correct: false,
+              explanation: "Each account orders only once. The programs have hundreds of them.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
     id: "lesson-83-one-app-or-many-services",
     title: "One application or many services",
     level: 8,
@@ -1438,7 +1718,7 @@ One application can still run on many servers. Splitting the code and adding cop
           prompt: "Orders and stock now have a database each. How does an order reduce the stock safely?",
           options: [
             {
-              text: "Each service commits its own step, and a later failure is undone by another step, such as cancelling the order.",
+              text: "Each service commits its own step, and a later failure is undone by another step, such as canceling the order.",
               correct: true,
               explanation:
                 "This is a [[saga]]. For a moment, one side knows about the order and the other does not, and the product has to allow for that. An [[outbox]] makes sure that the message between the two is not lost. Reports read from copies of the data gathered in one place.",
@@ -1533,6 +1813,223 @@ In an interview, name the parts first and split only where there is a reason: a 
               correct: false,
               explanation:
                 "Then nothing works until everything does, and there is no way back for a single part.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-97-many-customers",
+    title: "Many customers in one system",
+    level: 8,
+    summary:
+      "Serving thousands of companies from one system: shared or separate databases, keeping their data apart, one that takes everything, limiting how far a failure spreads, and data that has to stay in a country.",
+    concepts: ["multi-tenancy", "isolation", "rate-limiting"],
+    unlockedComponents: [],
+    startingDesign: drawing(`
+  user a 0,0 1,997 small ones
+  user b 0,1.4 3 very large ones
+  service s 1.2,0.7 One application
+  data d 2.4,0.7 One database, or many?
+  a > s
+  b > s
+`),
+    steps: [
+      {
+        title: "Together or apart",
+        body: `A company sells accounting software to 2,000 other companies. Most have ten employees; three have more than ten thousand. Each customer, called a tenant, must see only its own data. This is [[multiTenancy|multi-tenancy]].`,
+        question: {
+          prompt: "How should the data be stored?",
+          options: [
+            {
+              text: "Shared tables with the tenant's id in every row, and a database of their own for the three largest.",
+              correct: true,
+              explanation:
+                "2,000 databases mean 2,000 backups and 2,000 schema changes for each release. Shared tables are cheap and easy to run. The largest tenants get their own, since each has as much data as hundreds of others, and often a contract that asks for it. The application reaches both in the same way.",
+            },
+            {
+              text: "A database for each tenant, since that is the safest.",
+              correct: false,
+              explanation:
+                "It separates them best and is right for a few dozen large customers. For 2,000 small ones, the work for each database is more than the customer is worth.",
+            },
+            {
+              text: "Shared tables for all, without exceptions.",
+              correct: false,
+              explanation:
+                "It is the simplest, until the import of one large tenant slows down everybody and its rows fill half the disk.",
+            },
+          ],
+        },
+      },
+      {
+        title: "One forgotten line",
+        body: `Every query has to say which tenant it is for: "where tenant = 17". There are 600 queries in the code, and a new one is added every other day.`,
+        design: drawing(`
+  user u 0,0 Tenant 17
+  service a 1,0 600 queries
+  data d 2.2,0 Rows of everybody
+  u > a
+  a > d : where tenant = ?
+`),
+        question: {
+          prompt: "What keeps a forgotten condition from showing another company's books?",
+          options: [
+            {
+              text: "One place that adds it to every query, or a rule in the database that hides all rows of other tenants.",
+              correct: true,
+              explanation:
+                "Many databases can be told, for each connection, whose rows exist at all. A query without the condition then returns too little and never too much. Tests with two tenants that try to read each other's data are a good second net.",
+            },
+            {
+              text: "Careful review of every change.",
+              correct: false,
+              explanation:
+                "People overlook things, and one miss in 600 is enough. Review is good, but it is no lock.",
+            },
+            {
+              text: "Tenant ids that cannot be guessed.",
+              correct: false,
+              explanation: "Nobody has to guess anything here: the query itself returns the rows of all.",
+            },
+          ],
+        },
+      },
+      {
+        title: "One takes everything",
+        body: `All tenants share a queue for making PDF invoices, and the workers finish 100 a second. At the end of the month, one tenant orders 50,000 at once. A moment later, another tenant wants a single one.`,
+        design: drawing(`
+  user a 0,0 Tenant 1: 50,000
+  user b 0,1.4 Tenant 2: 1
+  data q 1.2,0.7 One queue
+  service w 2.4,0.7 100 a second
+  a > q
+  b > q
+  q > w
+`),
+        question: {
+          prompt: "How long does the second tenant wait, and what would be fair?",
+          options: [
+            {
+              text: "Over eight minutes. Give each tenant a queue of its own, and take one job from each in turn.",
+              correct: true,
+              explanation:
+                "50,000 / 100 is 500 seconds. In turns, the single invoice is next or the one after, and the large order takes hardly any longer. Such a tenant is called a noisy neighbor, and a limit on jobs at once for each does the same for databases and servers.",
+            },
+            {
+              text: "Over eight minutes. Refuse orders of more than 1,000 invoices.",
+              correct: false,
+              explanation:
+                "The large tenant needs its invoices, and nobody minds if they take ten minutes. What hurts is that others have to wait for them.",
+            },
+            {
+              text: "No time, since it only wants one.",
+              correct: false,
+              explanation: "The queue does not know that. The one job stands behind 50,000 others.",
+            },
+          ],
+        },
+      },
+      {
+        title: "How far a failure spreads",
+        body: `One release with a bug, or one tenant with a strange file, can take the system down for all 2,000. More servers do not help, since they all run the same code on the same database.`,
+        design: drawing(`
+  service a 0,0 Cell 1: 200 tenants
+  service b 0,0.7 Cell 2: 200 tenants
+  service c 0,1.4 Cell 10: 200 tenants
+  note 0.8,0.2 Each cell is a whole system, with servers, a queue and a database of its own.
+`),
+        question: {
+          prompt:
+            "The company builds ten such copies, called cells, with 200 tenants each. What does it gain?",
+          options: [
+            {
+              text: "A failure in one cell reaches a tenth of the tenants, and a release can go to one cell first.",
+              correct: true,
+              explanation:
+                "Nothing is shared between cells, apart from a thin layer that knows which tenant is where, so that layer must be simple. A cell also has a known size that can be tested, and growing means adding cells. The price is ten systems to run, which only works when everything is automated.",
+            },
+            {
+              text: "Ten times the speed.",
+              correct: false,
+              explanation:
+                "Together, the cells have about as much capacity as before. The gain is in what does not fail.",
+            },
+            {
+              text: "No failures any more.",
+              correct: false,
+              explanation:
+                "There may even be more of them, since there are more parts. Each one hurts fewer people.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Data that must stay",
+        body: `Customers in the European Union ask for their data to be kept in the Union. A database in Frankfurt is quickly set up, and their rows are moved there.`,
+        design: drawing(`
+  data d 0,0 Database: Frankfurt
+  files b 1.4,0 Backups: Virginia
+  logs l 1.4,0.7 Logs: Virginia
+  warehouse w 1.4,1.4 Reports: Virginia
+  d > b
+  d > l
+  d > w
+`),
+        question: {
+          prompt: "What is left to do?",
+          options: [
+            {
+              text: "To find every copy: backups, logs, reports, caches, and the companies that send the emails.",
+              correct: true,
+              explanation:
+                "Data travels along with everything a system does. Draw a map of where it goes before promising anything, and run the whole cell in the region rather than only the database. What exactly has to stay is a question for a lawyer.",
+            },
+            {
+              text: "Nothing, since the database is what counts.",
+              correct: false,
+              explanation: "Last night's backup in Virginia holds the same rows.",
+            },
+            {
+              text: "To encrypt what lies in Virginia.",
+              correct: false,
+              explanation:
+                "It is a good idea, and may help with the rules. But the data is still there, and whoever has the key can read it.",
+            },
+          ],
+        },
+      },
+      {
+        title: "One tenant wants yesterday back",
+        body: `At noon, a tenant deletes 3,000 projects by mistake. The shared database has a backup from each night, and the log of all changes since.`,
+        design: drawing(`
+  files b 0,0 Backup: all tenants
+  data s 1.3,0 ?
+  data l 2.49,0 Live: all tenants
+  b > s
+  s > l
+  note 0,0.8 Everyone else has been working since.
+`),
+        question: {
+          prompt: "How do they get the projects back?",
+          options: [
+            {
+              text: "Restore the backup into a separate database, up to a minute before the deletion, and copy this tenant's rows from there.",
+              correct: true,
+              explanation:
+                "Restoring over the live database would take away everyone else's morning. Practice it before it is needed. For mistakes like this it is kinder to only mark things as deleted, and to remove them after 30 days.",
+            },
+            {
+              text: "Restore last night's backup into the live database.",
+              correct: false,
+              explanation:
+                "That brings back 3,000 projects, and undoes half a day of work for 1,999 other companies.",
+            },
+            {
+              text: "They cannot, since backups are for disasters.",
+              correct: false,
+              explanation: "It takes some work, but the rows are in the backup.",
             },
           ],
         },

@@ -7,7 +7,7 @@ definitions wherever a lesson or problem uses them.
 
 - **RPS / QPS**: requests (queries) per second. The basic unit of load.
 - **Throughput**: how many requests the system actually *completes* per second. If throughput < incoming RPS,
-  something is queuing or failing.
+  something is queueing or failing.
 - **Latency**: time from sending a request to getting the response.
 - **Percentiles (p50, p95, p99)**: sort all request latencies; p99 is the value 99% of requests are faster than.
   **p50** = typical user, **p99** = the unlucky 1%. At scale the 1% is a lot of people, and one page load may make 50

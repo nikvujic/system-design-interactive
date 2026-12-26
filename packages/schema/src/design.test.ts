@@ -721,12 +721,12 @@ describe("annotations", () => {
     });
     expect(linked.ok && linked.design.links).toEqual([{ from: "lb", to: "cdn-1" }]);
     // A link may carry a short label, such as what travels along it.
-    const labelled = parseDesign({
+    const labeled = parseDesign({
       ...validDesign(),
       annotations: [cdn],
       links: [{ from: "lb", to: "cdn-1", label: "images" }],
     });
-    expect(labelled.ok && labelled.design.links[0]?.label).toBe("images");
+    expect(labeled.ok && labeled.design.links[0]?.label).toBe("images");
     expect(
       errorsOf({
         ...validDesign(),

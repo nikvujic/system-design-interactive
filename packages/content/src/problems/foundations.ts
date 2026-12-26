@@ -3425,7 +3425,7 @@ They should not have to wait for the distance. Keep errors under 0.1% and get th
         guide: [
           {
             title: "Bring the articles closer",
-            body: `The 180 ms are spent travelling, so only a shorter trip helps. A [[cdn|CDN]] keeps copies of the articles at places near the readers. Comments are writes, which it passes on, so the commenters can stay connected to the server.`,
+            body: `The 180 ms are spent traveling, so only a shorter trip helps. A [[cdn|CDN]] keeps copies of the articles at places near the readers. Comments are writes, which it passes on, so the commenters can stay connected to the server.`,
             task: {
               instruction:
                 "Add a CDN. Connect readers and abroad to it instead of to the server, and the CDN to the server. Every article is the same for everyone, so set its cacheable share to 1. Then let it run for half a minute while the CDN fills; at 5× speed that takes a few seconds.",
@@ -4068,7 +4068,7 @@ The servers are the easy part. A real app also needs its data near its users, or
               { kind: "metric", metric: "latencyP99Ms", above: 100 },
             ],
           },
-          feedback: `The p99 is well over 100 ms: the European requests, 40% of all, each spend about 90 ms just travelling.`,
+          feedback: `The p99 is well over 100 ms: the European requests, 40% of all, each spend about 90 ms just traveling.`,
         },
       },
       {
@@ -4436,7 +4436,7 @@ Keep the p99 under 150 ms and errors under 1%, now for less than $2,500 a month.
     ],
     debrief: `Paying per request is cheapest when there is little work: an internal tool that two idle servers kept running for $260 a month costs about $35 as a [[serverless|serverless function]]. It also needs no servers sized for a crash, since the provider starts instances as needed.
 
-The same price works against you when the work grows. A function's price per second of work is higher than a busy server's, so at 2,000 requests a second all day it costs over $3,300 a month, and servers that are kept busy cost about $2,100. The crossover depends on how busy the servers would be: traffic that is high and steady favours machines, traffic that is low or spiky favours functions.
+The same price works against you when the work grows. A function's price per second of work is higher than a busy server's, so at 2,000 requests a second all day it costs over $3,300 a month, and servers that are kept busy cost about $2,100. The crossover depends on how busy the servers would be: traffic that is high and steady favors machines, traffic that is low or spiky favors functions.
 
 Teams often keep both: functions for the quiet or bursty parts of a system, and servers for the steady, heavy ones.`,
     guide: [
@@ -5786,7 +5786,7 @@ Answer the provider with a p99 under 500 ms and fewer than 1% errors. At most 0.
 
 A queue moves the trouble, though, and the design has to deal with it there. A failed job is lost unless it is tried again, so the queue needs retries. And an outage leaves a pile of work behind. A worker sized for the average never gets through it, and one with too much room sends more than the warehouse accepts, so that jobs are refused until their retries run out. The right size lies between the rate of new events and the limit of the service behind them.
 
-What the simulation does not show is the double booking. Both sides here try again when they hear nothing: the provider sends an event twice, and your own worker repeats a booking whose answer was lost. So the receiver keeps the ids of the events it has handled, and the worker sends the same id with each try of a booking, so that the warehouse can recognise it. That makes the work [[idempotency|idempotent]].
+What the simulation does not show is the double booking. Both sides here try again when they hear nothing: the provider sends an event twice, and your own worker repeats a booking whose answer was lost. So the receiver keeps the ids of the events it has handled, and the worker sends the same id with each try of a booking, so that the warehouse can recognize it. That makes the work [[idempotency|idempotent]].
 
 Real systems also put jobs whose retries ran out in a [[deadLetterQueue|dead-letter queue]] for a person to look at, and compare their own list of payments with the provider's once a day.`,
     guide: [

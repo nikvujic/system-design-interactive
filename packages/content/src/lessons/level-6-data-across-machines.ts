@@ -293,7 +293,7 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
               text: "An equal share of keys from every server, so all servers stay balanced.",
               correct: false,
               explanation:
-                "With one position per server, the new server takes keys only from its one neighbour. Spreading the take across all servers needs virtual nodes, the next step.",
+                "With one position per server, the new server takes keys only from its one neighbor. Spreading the take across all servers needs virtual nodes, the next step.",
             },
             {
               text: "Every key, because the ring has more servers on it now.",
@@ -312,7 +312,7 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
           prompt: "What do many positions per server (virtual nodes) improve?",
           options: [
             {
-              text: "Each server's share evens out, and a new or removed server takes or gives keys to all the others, not only one neighbour.",
+              text: "Each server's share evens out, and a new or removed server takes or gives keys to all the others, not only one neighbor.",
               correct: true,
               explanation:
                 "Many short stretches average out, so shares come close to equal. And since a server's positions are spread out, the keys it takes over come from every other server.",
@@ -346,6 +346,247 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
           note 2.2,0.7 With virtual nodes, the new machine takes a little from each. Everything else stays where it is.
           note 1.4,2 One very popular key still lives on one machine.
         `),
+      },
+    ],
+  },
+  {
+    id: "lesson-93-resharding",
+    title: "Adding shards while everyone is working",
+    level: 6,
+    summary:
+      "When to begin, why many small pieces make it easy, copying data that keeps changing, switching over without losing a write, and what to try before any of it.",
+    concepts: ["sharding", "resharding", "migrations"],
+    unlockedComponents: [],
+    startingDesign: drawing(`
+  data a 0,0 Shard 1: 2 TB
+  data b 0,0.7 Shard 2: 2 TB
+  data c 1,0 Shard 3: 2 TB
+  data d 1,0.7 Shard 4: 2 TB
+  note 2,0.2 Room for 2.5 TB each. 100 GB more on each every month.
+`),
+    steps: [
+      {
+        title: "When to begin",
+        body: `A database has four [[sharding|shards]]. Each holds 2 TB and can hold 2.5. Each grows by 100 GB a month. Copying half of the data to four new shards takes about a day.`,
+        question: {
+          prompt: "When should the team begin?",
+          options: [
+            {
+              text: "Now: the shards are full in five months, and the copying is the smallest part of the work.",
+              correct: true,
+              explanation:
+                "500 GB at 100 GB a month are five months. Before the copy come tools, tests and rehearsals, and a full shard is the worst place to learn from. Performance also suffers well before a disk is full.",
+            },
+            {
+              text: "In about five months, since the copying takes a day.",
+              correct: false,
+              explanation:
+                "Then the first try happens on shards with no room left, and any delay stops all writes.",
+            },
+            {
+              text: "When queries get slow.",
+              correct: false,
+              explanation: "By then the shards are overloaded, and copying adds even more work to them.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Many small pieces",
+        body: `The simplest rule, hash of the key modulo the number of shards, moves most keys when that number changes. So many systems put a step in between: each key belongs to one of 1,024 **buckets** for good, and a small table says which shard has which bucket.`,
+        design: drawing(`
+  service k 0,0.7 Customer 8113
+  service b 1,0.7 Bucket 417
+  data m 2.2,0.7 Table: 417 is on 2
+  k > b : hash, never changes
+  b > m : look it up
+`),
+        question: {
+          prompt: "Four shards become eight. What changes for customer 8113?",
+          options: [
+            {
+              text: "At most one entry in the table: bucket 417 may now be on another shard.",
+              correct: true,
+              explanation:
+                "The customer stays in the bucket, and the bucket moves as a whole or not at all. 512 of the 1,024 buckets move, one after another, and each move is small. It takes far more buckets than there will ever be shards.",
+            },
+            {
+              text: "The bucket, since the number of shards is part of the hash.",
+              correct: false,
+              explanation:
+                "That is the simple rule. Here the hash only knows the number of buckets, which never changes.",
+            },
+            {
+              text: "Nothing, since only new customers go to new shards.",
+              correct: false,
+              explanation: "Then the old shards would stay as full as they are.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Copying what keeps changing",
+        body: `A bucket of 8 GB takes ten minutes to copy. Its customers go on ordering meanwhile, so the copy is out of date before it is finished.`,
+        design: drawing(`
+  user u 0,0 Customers
+  data o 1.1,0 Old shard
+  data n 2.4,0 New shard
+  u > o : keep writing
+  o > n : copy, ten minutes
+  note 1.1,0.8 Some rows change after they were copied.
+`),
+        question: {
+          prompt: "How does the new shard catch up, without stopping the customers?",
+          options: [
+            {
+              text: "After the copy, it applies all changes made since the copy began, taken from the old shard's log.",
+              correct: true,
+              explanation:
+                "The changes of ten minutes are applied in seconds, and those of the seconds in less. This is how a new read replica starts too. When the new shard is only a moment behind, the switch can happen.",
+            },
+            {
+              text: "The copy is repeated until nothing has changed.",
+              correct: false,
+              explanation: "With customers at work, something always has.",
+            },
+            {
+              text: "The app writes to both shards from the start of the copy.",
+              correct: false,
+              explanation:
+                "It can work, but a write can fail on one side, and an old row that is copied later can overwrite a newer one. The log has the changes in the right order.",
+            },
+          ],
+        },
+      },
+      {
+        title: "The switch",
+        body: `The new shard is a fraction of a second behind. Now the table has to say that bucket 417 is on shard 6. But fifty app servers keep a copy of that table, and not all of them hear of the change at once.`,
+        design: drawing(`
+  service a 0,0 Server, new table
+  service b 0,1.4 Server, old table
+  data n 1.5,0 Shard 6: has 417
+  data o 1.5,1.4 Shard 2: had 417
+  a > n : write for 8113
+  b > o : write for 8113
+`),
+        question: {
+          prompt: "A server with the old table sends a write to shard 2. What must happen?",
+          options: [
+            {
+              text: "Shard 2 refuses it and says that the bucket has moved, and the server fetches the new table.",
+              correct: true,
+              explanation:
+                "The shard has to know which buckets it owns. It stops taking writes for the bucket, the last changes go over, and then the table changes. For that moment, writes to this one bucket wait or are repeated: less than a second, for a thousandth of the customers.",
+            },
+            {
+              text: "Shard 2 accepts it, since it still has the data.",
+              correct: false,
+              explanation:
+                "Then the order is on a shard that nobody reads any more: it is lost, though the customer was told that it was saved.",
+            },
+            {
+              text: "Nothing, if all servers are updated at the same moment.",
+              correct: false,
+              explanation:
+                "Fifty machines never change at exactly the same moment, and one of them may be cut off for a minute.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Proof, then deletion",
+        body: `Bucket 417 now lives on shard 6. Its old copy still takes up space on shard 2, which was the reason for the whole effort.`,
+        design: drawing(`
+  data o 0,0 Shard 2: old copy
+  data n 1.5,0 Shard 6: in use
+  o > n : the same rows?
+  note 0,0.8 Takes up 8 GB.
+`),
+        question: {
+          prompt: "When can the old copy go?",
+          options: [
+            {
+              text: "After comparing both, by the number of rows and checksums for ranges of them, and some days without trouble.",
+              correct: true,
+              explanation:
+                "Compare them at the moment of the switch, since afterwards the new one changes. A mistake in the copying shows up in the comparison and not with a customer. Deleting is the one step that cannot be taken back, so it comes last.",
+            },
+            {
+              text: "At once, since the space is needed.",
+              correct: false,
+              explanation: "If rows are missing, the old copy is the only place that has them.",
+            },
+            {
+              text: "Never, as a backup.",
+              correct: false,
+              explanation: "It is out of date after a minute, and the shard is as full as before.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Not too fast",
+        body: `The four old shards are busy with customers, and now they also have to read out 4 TB. At full speed, 200 MB a second in all, that takes under six hours.`,
+        design: drawing(`
+  data o 0,0.7 4 old shards, busy
+  data n 1.4,0.7 4 new shards
+  o > n : 4 TB at 200 MB a second
+  note 0,1.5 Customers wait longer while it runs.
+`),
+        question: {
+          prompt: "Customers notice the copying. What is the best pace?",
+          options: [
+            {
+              text: "As fast as the customers' response times allow, slowing down by itself when they rise.",
+              correct: true,
+              explanation:
+                "At 20 MB a second it takes 55 hours, which is fine: nobody is waiting for the end. A limit that follows the response times goes faster at night and steps back at noon. A move that can stop and go on at any bucket has no reason to hurry.",
+            },
+            {
+              text: "Full speed, to have it behind you.",
+              correct: false,
+              explanation:
+                "Six hours in which every customer has a slow shop, to save two days that nobody would notice.",
+            },
+            {
+              text: "Only at night, at full speed.",
+              correct: false,
+              explanation:
+                "It is better than at noon, but customers in other countries are awake, and so are the nightly jobs.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Before any of it",
+        body: `More shards mean more machines, and every question that is not about one customer has to ask all of them. So look for something simpler first.`,
+        design: drawing(`
+  data a 0,0 Orders: 5.6 TB
+  data b 0,0.7 All else: 2.4 TB
+  note 1,0.1 Three quarters of the orders are older than three years. They are opened a few times a day.
+`),
+        question: {
+          prompt: "What should this team try before it adds shards?",
+          options: [
+            {
+              text: "Move the old orders to cheaper storage, where they can still be looked up.",
+              correct: true,
+              explanation:
+                "4.2 of 8 TB leave the shards, which buys years at the present growth. Other simple steps are larger machines, dropping indexes nobody uses, and moving one large table to a database of its own. Shards stay the answer when the writes, not the old data, are too much.",
+            },
+            {
+              text: "Delete the old orders.",
+              correct: false,
+              explanation:
+                "Customers and the tax office may still ask for them. They only need a cheaper place.",
+            },
+            {
+              text: "Add read replicas.",
+              correct: false,
+              explanation: "Each replica holds all of the data. They help with reads, not with space.",
+            },
+          ],
+        },
       },
     ],
   },
@@ -916,7 +1157,7 @@ So quorums make old reads unlikely and give a clear dial between consistency and
         body: `Replicas talk over a network, and networks fail in a nasty way: a [[networkPartition|network partition]] splits machines into groups that cannot reach each other, while every machine keeps running. Each side cannot tell whether the other side is down or merely unreachable.`,
         question: {
           prompt:
-            "Two data centres hold copies of the same accounts and lose the link between them. A user on each side tries to update the same account. A system that puts consistency first will…",
+            "Two data centers hold copies of the same accounts and lose the link between them. A user on each side tries to update the same account. A system that puts consistency first will…",
           options: [
             {
               text: "Refuse the update on at least one side until the link is back, so the two copies cannot diverge.",
@@ -1605,8 +1846,7 @@ Raft and Paxos are the best-known algorithms. In an interview it is enough to sa
     id: "lesson-16-storage-engines",
     title: "Storage engines: B-trees and LSM trees",
     level: 6,
-    summary:
-      "How databases lay data out on disk, and why one design favours reads and another favours writes.",
+    summary: "How databases lay data out on disk, and why one design favors reads and another favors writes.",
     concepts: ["storage-engines", "b-trees", "lsm-trees", "write-amplification"],
     unlockedComponents: [],
     startingDesign: drawing(`
@@ -2136,6 +2376,245 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
     ],
   },
   {
+    id: "lesson-92-isolation-and-deadlocks",
+    title: "Transactions that meet each other",
+    level: 6,
+    summary:
+      "What a transaction promises, what it can see of the others, two that are each right and wrong together, and two that wait for each other forever.",
+    concepts: ["transactions", "isolation", "deadlocks"],
+    unlockedComponents: [],
+    startingDesign: drawing(`
+  service s 0,0.7 Transfer of $100
+  data a 1.4,0 Ana: 300, then 200
+  data b 1.4,1.4 Ben: 50, then 150
+  s > a : first change
+  s > b : second change
+  note 0,1.5 The power fails after the first change.
+`),
+    steps: [
+      {
+        title: "All or nothing",
+        body: `Moving $100 from one account to another takes two changes: 100 less here, 100 more there. A [[transaction]] promises that both happen or neither, even if the machine stops in between. And once the database has answered "saved", the change is there after a restart too.`,
+        question: {
+          prompt: "How can the database know after the restart that Ana's change must not stay?",
+          options: [
+            {
+              text: "Every change was first noted in a log, and the log holds no note that this transaction was finished.",
+              correct: true,
+              explanation:
+                'This is the write-ahead log. After a restart, the database repeats what belongs to finished transactions and takes back the rest. The answer "saved" is only given once the final note is on the disk.',
+            },
+            {
+              text: "It compares the sums of all accounts.",
+              correct: false,
+              explanation:
+                "It does not know that sums should stay the same. That rule exists only in the heads of the people who wrote the app.",
+            },
+            {
+              text: "Ben's row is locked.",
+              correct: false,
+              explanation:
+                "Locks live in memory and are gone after a restart. Only what was written to the disk can tell.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A report in the middle",
+        body: `Ana and Ben have $100 each. A report adds up all accounts, one after another, while $50 move from Ben to Ana. It reads Ben before the transfer and Ana after it.`,
+        design: drawing(`
+  service r 0,0.7 Report: the sum
+  data b 1.4,0 Ben: 100, later 50
+  data a 1.4,1.4 Ana: 100, later 150
+  r > b : 1. before the transfer
+  r > a : 2. after the transfer
+`),
+        question: {
+          prompt:
+            "The report says $250, though there were never more than $200. It only ever read finished changes. What does it need?",
+          options: [
+            {
+              text: "To see everything as it was at one moment, the moment it started.",
+              correct: true,
+              explanation:
+                'This is a snapshot, and the level that gives it is called [[snapshotIsolation|snapshot isolation]] (some databases say "repeatable read"). At "read committed", a common default, each query sees whatever is finished when that query starts, so two queries can see two different moments.',
+            },
+            {
+              text: "To read only finished changes.",
+              correct: false,
+              explanation: "It did. Both numbers were correct, only not at the same time.",
+            },
+            {
+              text: "To run faster.",
+              correct: false,
+              explanation:
+                "That makes the mix-up rarer. With millions of accounts and constant transfers, it would still happen every time.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Old versions",
+        body: `To give each reader its moment, many databases never overwrite a row. A change writes a new version, and the old one stays for as long as somebody may still need it. So readers do not wait for writers, and writers do not wait for readers.`,
+        design: drawing(`
+  service r 0,0 Report, since 9:00
+  service n 0,1.4 A new query, 15:00
+  data v1 1.5,0 Version of 8:55
+  data v2 1.5,0.7 Version of 11:20
+  data v3 1.5,1.4 Version of 14:59
+  r > v1 : sees
+  n > v3 : sees
+`),
+        question: {
+          prompt:
+            "Someone opens a transaction at 9:00 for a report and forgets to close it. What does the database do all day?",
+          options: [
+            {
+              text: "It keeps every old version since 9:00, so tables grow and queries get slower.",
+              correct: true,
+              explanation:
+                "Nobody else needs those versions, but the open transaction might ask for them. Close transactions soon, set a limit on how long one may stay open, and run long reports on a copy.",
+            },
+            {
+              text: "It stops all writes until the transaction is closed.",
+              correct: false,
+              explanation:
+                "Writers do not wait for readers here. Everything seems fine, which is why it takes hours to notice.",
+            },
+            {
+              text: "Nothing, since the transaction does no work.",
+              correct: false,
+              explanation: "It does none, but its moment has to be kept alive.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Each right, together wrong",
+        body: `A company has two payment cards with a shared limit of $1,000 a day. For each payment, a transaction adds up today's payments, checks the limit, and adds a row. Two payments of $600 arrive at the same moment. Both work on a snapshot.`,
+        design: drawing(`
+  service a 0,0 Card 1 pays $600
+  service b 0,1.4 Card 2 pays $600
+  data t 1.6,0.7 Payments today: none
+  a > t : adds up: 0
+  b > t : adds up: 0
+`),
+        question: {
+          prompt: "Do both go through?",
+          options: [
+            {
+              text: "Yes: each sees no payments, each adds its own row, and no row is changed twice.",
+              correct: true,
+              explanation:
+                'This is **write skew**: the rule covers rows that the two do not share, so there is no conflict to notice. At the level "serializable", the database would stop one of them. Or let both change one row, such as the company\'s total for the day: then one has to wait for the other.',
+            },
+            {
+              text: "No: a snapshot prevents lost updates.",
+              correct: false,
+              explanation: "Nothing is lost here. Both rows are stored, and together they break the rule.",
+            },
+            {
+              text: "No: the second one sees the first one's row.",
+              correct: false,
+              explanation: "Its snapshot is from before that row was finished.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Waiting for each other",
+        body: `To be safe, a transfer locks both accounts before it changes them. In the diagram, transfer X moves money from account 1 to account 2, and transfer Y from 2 to 1. Each first locks the account it takes money from. Step through it.`,
+        widget: "deadlock",
+        question: {
+          prompt: "Neither transfer does anything wrong. Why do they get stuck?",
+          options: [
+            {
+              text: "Each holds the lock that the other needs next, and gives it up only at its end.",
+              correct: true,
+              explanation:
+                "This is a [[deadlock]]. Waiting longer does not help, since each waits for the other. The database notices the circle and ends one of the two, which frees its lock.",
+            },
+            {
+              text: "The accounts have too little money.",
+              correct: false,
+              explanation: "The amounts play no part. The same happens with full accounts.",
+            },
+            {
+              text: "Two transactions may not lock rows at the same time.",
+              correct: false,
+              explanation: "They do so all the time. Here they want the same two rows in opposite order.",
+            },
+          ],
+        },
+      },
+      {
+        title: "One order for all",
+        body: `In the diagram, choose "Lower account number first". Both transfers now lock account 1 before account 2, whichever way the money goes.`,
+        widget: "deadlock",
+        question: {
+          prompt:
+            "The app has many kinds of transactions, and a deadlock still happens now and then. What should the app do with the one that was ended?",
+          options: [
+            {
+              text: "Run the whole transaction again, from its first read.",
+              correct: true,
+              explanation:
+                "Nothing of it was stored, so it is safe to repeat, and the other one is done by then. Reading again matters: the balances may have changed. A fixed order and short transactions keep such cases rare.",
+            },
+            {
+              text: "Repeat only the last statement.",
+              correct: false,
+              explanation:
+                "The transaction is gone, with everything it had done and all its locks. There is nothing left for the statement to belong to.",
+            },
+            {
+              text: "Tell the user that the transfer is not possible.",
+              correct: false,
+              explanation: "It is possible, a moment later. The user should not have to know about it.",
+            },
+          ],
+        },
+      },
+      {
+        title: "How strict?",
+        body: `The strictest level makes transactions behave as if they ran one after another. The database pays for it by making some wait and ending others.`,
+        design: drawing(`
+  data a 0,0 Read committed
+  data b 1.2,0 Snapshot
+  data c 2.4,0 Serializable
+  a > b : stricter
+  b > c : stricter
+  note 0,0.7 Each query sees what is finished by then.
+  note 1.2,0.7 The transaction sees one moment.
+  note 2.4,0.7 As if one ran after another.
+`),
+        question: {
+          prompt: "What is a sensible choice for a shop?",
+          options: [
+            {
+              text: "The database's usual level, single-statement updates and unique constraints, and the strictest level where a rule covers several rows.",
+              correct: true,
+              explanation:
+                "Most transactions touch one order or one cart and are safe that way. The few that check a rule across rows get the strict level, and code that runs them again when they are ended. Look up what the levels of your database really promise: the same name can mean different things.",
+            },
+            {
+              text: "The strictest level everywhere, so that nobody has to think about it.",
+              correct: false,
+              explanation:
+                "It is a fair start for a small app, and some databases make it cheap. In a busy one, popular rows cause many ended transactions, and every one of them has to be repeated.",
+            },
+            {
+              text: "The weakest level everywhere, since it is the fastest.",
+              correct: false,
+              explanation:
+                "Then the shared limit above breaks without an error, and nobody knows why the numbers are off.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
     id: "lesson-30-unique-ids",
     title: "Unique IDs across machines",
     level: 6,
@@ -2438,10 +2917,10 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
           prompt: "What does a saga give up compared with a single transaction?",
           options: [
             {
-              text: "Isolation: between steps, others can see a partly done booking, such as a seat that is reserved and later cancelled.",
+              text: "Isolation: between steps, others can see a partly done booking, such as a seat that is reserved and later canceled.",
               correct: true,
               explanation:
-                "Each step is visible as soon as it commits. Another customer may see the seat taken and pick a different flight, even though the reservation is cancelled a second later. Designs live with this or mark such records as pending.",
+                "Each step is visible as soon as it commits. Another customer may see the seat taken and pick a different flight, even though the reservation is canceled a second later. Designs live with this or mark such records as pending.",
             },
             {
               text: "Durability: completed steps can be lost.",
@@ -2467,7 +2946,7 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
           service card 0,1.4 Charge the card
           service room 1,1.4 Reserve the room
           note 0,0.6 Cannot be undone.
-          note 1,0.6 Undone by cancelling it. Nobody notices.
+          note 1,0.6 Undone by canceling it. Nobody notices.
           note 0,2 Undone by a refund, which the customer sees.
           note 1,2 Undone by releasing it. Nobody notices.
         `),
@@ -3410,6 +3889,289 @@ Here a job loads old orders into the database that also runs the shop. The expor
     ],
   },
   {
+    id: "lesson-95-batch-jobs",
+    title: "One job on a hundred machines",
+    level: 6,
+    summary:
+      "How a job over terabytes is split, why data then has to change machines, how to move less of it, one key that holds everything up, and slow or failed machines.",
+    concepts: ["batch-jobs", "data-pipelines", "analytics"],
+    unlockedComponents: [],
+    startingDesign: drawing(`
+  files f 0,0.7 20 TB of sales
+  service a 1.4,0 Machine 1
+  service b 1.4,0.7 Machine 2
+  service c 1.4,1.4 Machine 100
+  f > a : 200 GB
+  f > b : 200 GB
+  f > c : 200 GB
+`),
+    steps: [
+      {
+        title: "Too much for one",
+        body: `A shop wants its sales per product for the last three years. The files hold 20 TB, and one machine reads 500 MB a second. The files are spread over many machines, so a hundred can each read a part.`,
+        question: {
+          prompt: "How long does the reading take on one machine, and how long on a hundred?",
+          options: [
+            {
+              text: "About 11 hours, and about 7 minutes.",
+              correct: true,
+              explanation:
+                "20 TB / 500 MB a second is 40,000 seconds, and a hundredth of that is 400. Reading splits perfectly, since no part needs another. What comes after it does not split as easily.",
+            },
+            {
+              text: "About 11 hours, and about an hour.",
+              correct: false,
+              explanation:
+                "A hundred machines read a hundred times as fast, as long as the files are spread out too.",
+            },
+            {
+              text: "About 11 minutes, and about 7 seconds.",
+              correct: false,
+              explanation: "20 TB are 20 million MB. At 500 a second that is 40,000 seconds, which is hours.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Bringing together",
+        body: `Every machine now has some sales of every product. To add up one product, all its rows have to meet on one machine. So each row is sent to a machine chosen by a hash of its product. This step, in which every machine sends to every other, is the [[shuffle]].`,
+        design: drawing(`
+  service a 0,0 Machine 1: reads
+  service b 0,1.4 Machine 2: reads
+  service x 1.5,0 Machine 1: adds up
+  service y 1.5,1.4 Machine 2: adds up
+  a > x : tents
+  a > y : lamps
+  b > x : tents
+  b > y : lamps
+`),
+        question: {
+          prompt: "Why is this usually the slowest part of a job?",
+          options: [
+            {
+              text: "The rows go over the network and are often written to disk on both sides, while reading and adding up happen in place.",
+              correct: true,
+              explanation:
+                "The model with these steps, read and prepare, shuffle, combine, became known as MapReduce. Today's engines keep more in memory and plan the steps from an SQL query, but the shuffle is still what to look for when a job is slow.",
+            },
+            {
+              text: "Computing a hash takes long.",
+              correct: false,
+              explanation: "A hash takes nanoseconds. Moving the row takes thousands of times longer.",
+            },
+            {
+              text: "Only one machine can send at a time.",
+              correct: false,
+              explanation: "All send at once. That is why the network fills up.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Send less",
+        body: `The files hold 10 billion sales of 50,000 products. Before the shuffle, each of the 100 machines can add up its own rows for each product, and send only its sums.`,
+        design: drawing(`
+  service a 0,0.7 100 machines
+  service b 1.6,0.7 Adding up
+  a > b : rows, or sums?
+  note 0,1.5 100 million rows on each.
+`),
+        question: {
+          prompt: "How much is sent now?",
+          options: [
+            {
+              text: "At most 5 million sums instead of 10 billion rows.",
+              correct: true,
+              explanation:
+                "100 machines × 50,000 products. Sums of sums give the right total. The same works for counts, the largest and the smallest, and for an average if the sum and the count are sent.",
+            },
+            {
+              text: "50,000 sums.",
+              correct: false,
+              explanation:
+                "That is the final result. Before the shuffle, each machine has a sum of its own for nearly every product.",
+            },
+            {
+              text: "100 million rows.",
+              correct: false,
+              explanation:
+                "That is what one machine reads. After adding up, at most one line for each product is left on it.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Not everything adds up",
+        body: `Now the shop also wants the **median** price paid for each product: the price in the middle when all are sorted.`,
+        design: drawing(`
+  data a 0,0 Machine 1: 1, 2, 9
+  data b 0,1 Machine 2: 3, 4, 5
+  service c 1.5,0.5 Median of all?
+  a > c
+  b > c
+`),
+        question: {
+          prompt:
+            "Machine 1 has the prices 1, 2 and 9, machine 2 has 3, 4 and 5. Can each send only its own median?",
+          options: [
+            {
+              text: "No: the medians 2 and 4 do not tell that the middle of all six is 3.5.",
+              correct: true,
+              explanation:
+                "The middle depends on all values together. Either all of them are shuffled, or each machine sends a small summary from which the median can be estimated closely, which is enough for most reports.",
+            },
+            {
+              text: "Yes, the median of the medians is the median.",
+              correct: false,
+              explanation: "That gives 3 here. With other values, it can be far off.",
+            },
+            {
+              text: "Yes, if each also sends how many values it has.",
+              correct: false,
+              explanation: "That helps with an average. For a median, the values themselves matter.",
+            },
+          ],
+        },
+      },
+      {
+        title: "One key holds everything up",
+        body: `A job adds up page views per user on 100 machines. After 5 minutes, 99 are done. The last one runs for four more hours. Visitors who are not signed in all have the user id 0, and they make up a third of the views.`,
+        design: drawing(`
+  service a 0,0 99 machines
+  service b 0,1.4 1 machine
+  note 0.8,0 Done after 5 minutes.
+  note 0.8,1.4 Four more hours: every view of user 0.
+`),
+        question: {
+          prompt: "What helps?",
+          options: [
+            {
+              text: "Leave user 0 out, or give it a random number from 1 to 100 as part of its key, and add up those parts in a second step.",
+              correct: true,
+              explanation:
+                "A shuffle sends equal keys to one machine, so one large key makes one long wait. It is the same [[hotKey|hot key]] as in a sharded database. Empty and default values are the usual cause, and often nobody needs their total.",
+            },
+            {
+              text: "Twice as many machines.",
+              correct: false,
+              explanation: "199 would then be done early. User 0 is still one key on one machine.",
+            },
+            {
+              text: "A faster network.",
+              correct: false,
+              explanation: "The last machine is not waiting for data. It has a third of all the work.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A large table and a small one",
+        body: `Each sale holds a product id, and the report should show product groups. The sales are 5 TB, the table of products 50 MB. A join has to bring rows with the same product id together.`,
+        design: drawing(`
+  files s 0,0 Sales: 5 TB
+  data p 0,1.4 Products: 50 MB
+  service j 1.5,0.7 100 machines join
+  s > j
+  p > j
+`),
+        question: {
+          prompt: "What is the cheapest way?",
+          options: [
+            {
+              text: "Send a copy of the products to every machine, and leave the sales where they are.",
+              correct: true,
+              explanation:
+                "100 copies of 50 MB are 5 GB on the network instead of 5 TB. This is called a broadcast join. Engines choose it by themselves when they know the sizes, so out-of-date statistics can make a job a hundred times slower.",
+            },
+            {
+              text: "Shuffle both by product id.",
+              correct: false,
+              explanation:
+                "It gives the right result and moves 5 TB. That is the way when both tables are large.",
+            },
+            {
+              text: "Load both into one machine.",
+              correct: false,
+              explanation: "The products fit, the sales do not.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Slow and broken machines",
+        body: `With a hundred machines, one is often slow, and now and then one fails. The job is made of thousands of small tasks, and each writes a file of its own.`,
+        design: drawing(`
+  service c 0,0.7 Coordinator
+  service a 1.3,0 Task 1711: slow
+  service b 1.3,1.4 Task 1711: again
+  files f 2.49,0.7 Result of 1711
+  c > a : started first
+  c > b : started later
+  a > f
+  b > f
+`),
+        question: {
+          prompt:
+            "The coordinator starts a second copy of a slow task elsewhere. Both may finish. How does the result stay right?",
+          options: [
+            {
+              text: "Each copy writes to a temporary file, and only the first to finish has its file taken as the result.",
+              correct: true,
+              explanation:
+                "A task reads the same input and gives the same output, so it does not matter which one wins, and a failed task is simply run again. For this to hold, tasks must not do anything else, such as send mails or add rows to a table.",
+            },
+            {
+              text: "Both results are added up.",
+              correct: false,
+              explanation: "Then every sale in that task would count twice.",
+            },
+            {
+              text: "The first copy is stopped before the second starts.",
+              correct: false,
+              explanation:
+                "The slow machine may not answer at all, so nobody can be sure that it has stopped.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Exact later, or fresh now",
+        body: `The nightly job is exact and hours late. A stream counts within seconds and may miss late events. Some teams run both and join the results: the stream for today, the batch for all days before. This is known as a **lambda architecture**.`,
+        design: drawing(`
+  logs e 0,0.7 Events
+  service s 1.2,0 Stream: today
+  service b 1.2,1.4 Batch: until yesterday
+  user r 2.4,0.7 Report
+  e > s
+  e > b
+  s > r
+  b > r
+`),
+        question: {
+          prompt: "What is its main drawback?",
+          options: [
+            {
+              text: "The same logic exists twice, in two programs, and they slowly begin to differ.",
+              correct: true,
+              explanation:
+                "The other way is to have only the stream, and to play the kept events through it again when the logic changes, known as a **kappa architecture**. Engines that run the same code on files and on streams make the choice smaller. If nobody needs today's numbers, the batch alone is the simplest.",
+            },
+            {
+              text: "The report cannot join two results.",
+              correct: false,
+              explanation: "It can: days before today from one, today from the other.",
+            },
+            {
+              text: "The stream makes the batch slower.",
+              correct: false,
+              explanation: "They read the same events separately and do not get in each other's way.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
     id: "lesson-80-data-modeling",
     title: "Data modeling",
     level: 6,
@@ -3669,7 +4431,7 @@ Try both in the diagram, with both ways of counting sales per country.`,
               { kind: "nodeMetric", type: "database", metric: "utilization", below: 0.3 },
             ],
           },
-          feedback: `The same 4 cores are now about 5% busy. The price is that the numbers can be an hour old, that a job has to keep them right, and that a question the table does not cover still needs the raw rows. So keep both.`,
+          feedback: `The same 4 cores are now about 5% busy. The price is that the numbers can be an hour old, that a job has to keep them right, and that a question the table does not cover still needs the raw rows. So keep both. Some databases keep such a table up to date themselves, called a **materialized view**.`,
           example: dashboards({ kind: "lognormal", medianMs: 5, p99Ms: 20 }),
         },
       },
@@ -3691,7 +4453,7 @@ Try both in the diagram, with both ways of counting sales per country.`,
               text: "The conversation as the partition key, and the time of the message as the sort key.",
               correct: true,
               explanation:
-                "The messages of a conversation then lie together in order, and the question reads 50 neighbours on one machine.",
+                "The messages of a conversation then lie together in order, and the question reads 50 neighbors on one machine.",
             },
             {
               text: "A random message id.",
@@ -4049,6 +4811,267 @@ A [[nosqlDatabase|NoSQL database]] of the key-value kind promises less. It reads
               text: "Add more copies of each shard.",
               correct: false,
               explanation: "Copies answer more searches. None of them makes a change visible sooner.",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: "lesson-94-choosing-a-database",
+    title: "Choosing a database",
+    level: 6,
+    summary:
+      "Which kind of database fits which kind of question: tables, documents, wide columns, time series and graphs, and what each further one costs.",
+    concepts: ["nosql", "data-modeling", "databases"],
+    unlockedComponents: [],
+    startingDesign: drawing(`
+  user t 0,0.7 A team
+  data a 1.4,0 Relational
+  data b 1.4,0.7 Key-value, document
+  data c 1.4,1.4 Wide-column, series
+  data d 1.4,2.1 Graph
+  t > a : ?
+  t > b : ?
+  t > c : ?
+  t > d : ?
+`),
+    steps: [
+      {
+        title: "Begin with the questions",
+        body: `There are hundreds of databases and only a few kinds. What tells them apart is less how data looks than what is asked of it: how it is found, how much is read at once, how often it changes, and what must change together.`,
+        question: {
+          prompt:
+            'A team says: "We have 300 GB of data. Which database should we use?" What is the most useful thing to ask back?',
+          options: [
+            {
+              text: "Which questions the app asks most often, and how many reads and writes a second that makes.",
+              correct: true,
+              explanation:
+                "300 GB fit into any of them. Whether an item is always fetched by its key, or searched and combined in new ways each week, points to one kind or another.",
+            },
+            {
+              text: "Whether the data is structured or not.",
+              correct: false,
+              explanation:
+                "Nearly all data has a structure. If the database does not know it, the app has to.",
+            },
+            {
+              text: "Which database large companies use.",
+              correct: false,
+              explanation: "They use many, each for a problem of its own, and few teams have those problems.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Things that all look different",
+        body: `A shop sells shoes with a size and a color, laptops with memory and a screen, and wine with a year and a region. A page always shows one product with everything about it.`,
+        design: drawing(`
+  data s 0,0 Shoes: size, color
+  data l 0,0.7 Laptop: memory
+  data w 0,1.4 Wine: year, region
+  user p 1.4,0.7 Product page
+  s > p
+  l > p
+  w > p
+`),
+        question: {
+          prompt: "How can these be stored so that a page needs one read?",
+          options: [
+            {
+              text: "One document for each product, in a document store or in a JSON column of a relational table.",
+              correct: true,
+              explanation:
+                "A document holds the fields that this product has. Many relational databases store and index such columns, so prices, stock and orders can stay in ordinary tables beside them. A document store of its own pays off when most of the data looks like this and is large.",
+            },
+            {
+              text: "A table with a column for every field of every product.",
+              correct: false,
+              explanation:
+                "It works for a few kinds. With hundreds, nearly every column of every row is empty.",
+            },
+            {
+              text: "A table with one row for each field: product, name, value.",
+              correct: false,
+              explanation:
+                'Every page then gathers thirty rows, and a filter such as "over 16 GB of memory and under $900" joins the table with itself for each condition.',
+            },
+          ],
+        },
+      },
+      {
+        title: "Written all the time, read in ranges",
+        body: `A delivery company stores the position of 50,000 vans every 5 seconds, for two years. The usual question: where was van 12 on Tuesday afternoon?`,
+        design: drawing(`
+  service v 0,0 50,000 vans
+  data d 1.4,0 Positions
+  user u 2.49,0 Where was van 12?
+  v > d : 10,000 a second
+  d > u : a few hours of one
+`),
+        question: {
+          prompt: "That is 630 billion rows, written at 10,000 a second. Which kind fits?",
+          options: [
+            {
+              text: "A wide-column store, with the van and the day as the partition key and the time as the sort key.",
+              correct: true,
+              explanation:
+                "All positions of one van and day lie together in order, so the question reads one short stretch on one machine. Such stores take writes on every machine, and most are built on [[lsmTree|LSM trees]], which are good at taking in new rows. The day in the key keeps a partition from growing without end.",
+            },
+            {
+              text: "One relational database with an index on the van.",
+              correct: false,
+              explanation:
+                "10,000 writes a second are possible on a strong machine. Two years of them do not fit on one, and every shard would have to be managed by hand.",
+            },
+            {
+              text: "A graph database, since vans drive on roads.",
+              correct: false,
+              explanation:
+                "The question is about one van and a range of time, not about how things are connected.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Numbers over time",
+        body: `Now the vans also send fuel level, speed and engine temperature. People look at charts: the average fuel use of all vans per week, for a year.`,
+        design: drawing(`
+  service v 0,0.7 Vans, every 5 s
+  data t 1.2,0.7 Time series
+  user c 2.4,0 Chart: last hour
+  user y 2.4,1.4 Chart: last year
+  v > t : fuel, speed
+  t > c : every value
+  t > y : weekly averages
+`),
+        question: {
+          prompt: "What does a time-series database add for this?",
+          options: [
+            {
+              text: "It packs neighboring values tightly, keeps averages for older periods, and deletes old raw data by itself.",
+              correct: true,
+              explanation:
+                "Values next to each other are nearly the same, so they shrink to a fraction. A chart of a year reads the averages and not billions of rows. Several of these are extensions of a relational database, which saves running another system.",
+            },
+            {
+              text: "Transactions over several vans.",
+              correct: false,
+              explanation: "Measurements are only added, one by one. Nothing has to change together.",
+            },
+            {
+              text: "Exact values for all time.",
+              correct: false,
+              explanation: "Usually it is the other way round: exact for some weeks, averages after that.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Friends of friends",
+        body: `A network has 10 million people with 100 friends each. A page shows the friends of one person. A new feature should show how two people are connected, over up to five steps.`,
+        design: drawing(`
+  user a 0,0.7 Ana
+  user b 0.8,0 Friend
+  user c 0.8,1.4 Friend
+  user d 1.6,0.7 Friend of a friend
+  user e 2.4,0.7 Ben
+  a > b
+  a > c
+  b > d
+  c > d
+  d > e
+`),
+        question: {
+          prompt: "Is that a reason to use a graph database?",
+          options: [
+            {
+              text: "For the new feature, yes: each further step multiplies the people to look at by about 100. The list of friends is an ordinary table.",
+              correct: true,
+              explanation:
+                "After three steps there are up to a million people, and a relational database joins the table with itself for each step. A graph database follows links directly. It still has to visit them, so set a limit on the steps, and search from both ends.",
+            },
+            {
+              text: "Yes, all data about people belongs in one.",
+              correct: false,
+              explanation:
+                "Names, settings and messages are found by a key. Links between people are only a small part of the data.",
+            },
+            {
+              text: "No, a table can answer it as quickly.",
+              correct: false,
+              explanation:
+                "For one or two steps, yes. The fifth step would go through more pairs than the table has rows.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Several at once",
+        body: `A grown shop has its orders in a relational database, a search index for its products, a cache, and a warehouse for reports.`,
+        design: drawing(`
+  data o 0,0.7 Orders, products
+  search s 1.4,0 Search index
+  data c 1.4,0.7 Cache
+  warehouse w 1.4,1.4 Warehouse
+  o > s : a copy
+  o > c : a copy
+  o > w : a copy
+`),
+        question: {
+          prompt: "What does each further database cost, besides its machines?",
+          options: [
+            {
+              text: "One more copy that can be late or wrong, and one more system that someone must know, back up and update.",
+              correct: true,
+              explanation:
+                "So decide for each kind of data which place is the truth, and let the others be made from it, never written on their own. Add one when a question cannot be answered well enough without it.",
+            },
+            {
+              text: "Nothing, since each is the best for its purpose.",
+              correct: false,
+              explanation:
+                "Each is, and the work is in between them: keeping copies in step, and knowing four systems at three in the morning.",
+            },
+            {
+              text: "Its data has to be entered twice.",
+              correct: false,
+              explanation:
+                "Nobody should enter it twice. A stream of changes from the first one feeds the others.",
+            },
+          ],
+        },
+      },
+      {
+        title: "The ordinary choice",
+        body: `A team of six starts a booking service for sports halls. They expect 2,000 requests a second in two years, and 500 GB of data. All six know relational databases.`,
+        design: drawing(`
+  user u 0,0.7 Sports clubs
+  service a 1.1,0.7 Booking service
+  data d 2.3,0.7 Which database?
+  u > a : 2,000 a second
+  a > d : 500 GB
+`),
+        question: {
+          prompt: "What should they take, and how would they say it in an interview?",
+          options: [
+            {
+              text: "A relational database: a hall must not be booked twice, new questions will come up, and one machine with a replica carries this load.",
+              correct: true,
+              explanation:
+                "That is a reason for each part: transactions, flexible queries, size. Then say what would change your mind, such as writes growing past what one machine can take, and which data would move first.",
+            },
+            {
+              text: "A wide-column store, to be ready for growth.",
+              correct: false,
+              explanation:
+                "It gives up checking bookings across rows, which they need today, for writes that they may never have.",
+            },
+            {
+              text: "One database of each kind, and see which works best.",
+              correct: false,
+              explanation: "Six people would run five systems before the first hall is booked.",
             },
           ],
         },

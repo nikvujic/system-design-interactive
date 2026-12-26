@@ -50,7 +50,7 @@ in under 2 seconds of wall time.
 - The problem format, Check solution with visible and hidden scenarios over three seeds, and a report that names the
   bottleneck.
 - Forty-six Foundations problems, each with hints and a step-by-step guide.
-- Ninety lessons with tasks the app detects on the canvas, thirty-one of them case studies.
+- Ninety-eight lessons with tasks the app detects on the canvas, thirty-one of them case studies.
 - A glossary whose definitions appear wherever a term is used.
 - Components the content needed: queues, workers, CDNs, object storage, API gateways, external services, sharding, client
   retries, cache expiry and a network round trip.
@@ -72,7 +72,7 @@ shared as links and files. The phase keeps its number so that references to late
 
 **Goal:** failures and geography, which decide how real systems are built.
 
-| Built | Decision record | Practised in |
+| Built | Decision record | Practiced in |
 |---|---|---|
 | Circuit breakers, optional calls and outages of external services | [0008](adr/0008-circuit-breakers-and-optional-calls.md) | Problem 26 |
 | Server crashes and load balancer health checks | [0009](adr/0009-server-crashes-and-health-checks.md) | Problem 27 |
@@ -96,7 +96,7 @@ this phase.
 
 **Goal:** the remaining building blocks of large systems, and ways to pass on what was built.
 
-| Built | Decision record | Practised in |
+| Built | Decision record | Practiced in |
 |---|---|---|
 | Serverless functions | [0020](adr/0020-serverless-functions.md) | Problem 33 |
 | Event streams with partitions | [0021](adr/0021-event-streams.md) | Problem 34 |

@@ -197,7 +197,7 @@ describe("changes", () => {
 
 describe("changes on their way", () => {
   it("count as missing from searches from the moment they are saved", () => {
-    // 100 changes a second, each travelling 45 ms of the 90 ms there and back: about 5 are always on their way.
+    // 100 changes a second, each traveling 45 ms of the 90 ms there and back: about 5 are always on their way.
     const live = new LiveRun(
       searchDesign({
         rate: 100,

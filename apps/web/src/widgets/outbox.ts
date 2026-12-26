@@ -109,7 +109,7 @@ export function playOut(approach: Approach, failure: Failure): OutboxStep[] {
     step(
       "relay",
       "restarts, finds the row still unsent and publishes it again",
-      "The event arrives twice. Consumers must recognise the repeat by its event id and ignore it.",
+      "The event arrives twice. Consumers must recognize the repeat by its event id and ignore it.",
     );
   }
   step("relay", "marks the outbox row sent");

@@ -42,7 +42,7 @@ not know and finish the work anyway, so timed-out requests still load them, and 
 multiply the load on a slow system. The time includes network travel. Live runs report the tries given up on
 per second on the clients node.
 
-Network round trip: `networkRoundTripMs` (0 to 1,000 ms, default 0) is the time a request spends travelling
+Network round trip: `networkRoundTripMs` (0 to 1,000 ms, default 0) is the time a request spends traveling
 from the users to the data center and back. It is added to every request's latency without delaying its
 arrival, so it adds no load ([ADR 0004](adr/0004-cdn-object-storage-and-network-round-trips.md)). With a CDN in
 front, the edge's own shorter round trip replaces it for requests answered at the edge.

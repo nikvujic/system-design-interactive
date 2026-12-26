@@ -15,9 +15,11 @@ import { ConsistentHashingWidget } from "./ConsistentHashingWidget";
 import { ConsumerGroupWidget } from "./ConsumerGroupWidget";
 import { CountMinWidget } from "./CountMinWidget";
 import { CustomerHistoryWidget } from "./CustomerHistoryWidget";
+import { DeadlockWidget } from "./DeadlockWidget";
 import { ErasureCodingWidget } from "./ErasureCodingWidget";
 import { ErrorBudgetWidget } from "./ErrorBudgetWidget";
 import { EventSourcingWidget } from "./EventSourcingWidget";
+import { EvictionWidget } from "./EvictionWidget";
 import { ExploringWidget } from "./ExploringWidget";
 import { FanoutWidget } from "./FanoutWidget";
 import { HotKeyWidget } from "./HotKeyWidget";
@@ -144,6 +146,10 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <ExploringWidget />;
     case "httpCaching":
       return <HttpCachingWidget />;
+    case "eviction":
+      return <EvictionWidget />;
+    case "deadlock":
+      return <DeadlockWidget />;
     case "erasureCoding":
       return <ErasureCodingWidget />;
     case "consensus":

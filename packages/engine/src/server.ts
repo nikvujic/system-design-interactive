@@ -3,7 +3,7 @@ import type { Simulation } from "./simulation";
 import type { Micros } from "./time";
 import type { TraceRecorder } from "./traces";
 
-/** One request travelling through the simulated system. */
+/** One request traveling through the simulated system. */
 export interface SimRequest {
   id: number;
   /** When the client sent it. Latency is measured from here. */
