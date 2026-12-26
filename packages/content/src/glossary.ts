@@ -121,6 +121,21 @@ export const GLOSSARY = {
     definition:
       "A cloud provider's group of data centers in one geographic area, such as Frankfurt. Regions fail independently, so running in two protects against losing one.",
   },
+  writeAheadLog: {
+    term: "Write-ahead log",
+    definition:
+      "The file in which a database notes each change before it applies it, so that it can finish or undo work after a crash. Kept in a safe place, it can also bring a backup up to date.",
+  },
+  pointInTimeRecovery: {
+    term: "Point-in-time recovery",
+    definition:
+      "Restoring a database to any chosen moment, such as just before a mistake: the last full backup is loaded, and the log of changes kept since then is replayed up to that moment.",
+  },
+  signedUrl: {
+    term: "Signed URL",
+    definition:
+      "A link that lets whoever has it upload or download one file for a short time. The app signs it with its own key, and the storage service checks the signature without asking the app.",
+  },
   rpo: {
     term: "RPO",
     definition:

@@ -10,6 +10,7 @@ import { REGIONS } from "./level-7-failures/lesson-47-regions";
 import { SERVER_CRASHES } from "./level-7-failures/lesson-70-server-crashes";
 import { LOAD_TESTS_AND_DRILLS } from "./level-7-failures/lesson-89-load-tests-and-drills";
 import { FINDING_THE_FAULT } from "./level-7-failures/lesson-96-finding-the-fault";
+import { RESTORING_DATA } from "./level-7-failures/lesson-101-restoring-data";
 
 /** Level 7: When things fail. */
 export const FAILURES: Lesson[] = [
@@ -23,5 +24,6 @@ export const FAILURES: Lesson[] = [
   TAIL_LATENCY,
   FINDING_THE_FAULT,
   REGIONS,
+  RESTORING_DATA,
   LOAD_TESTS_AND_DRILLS,
 ];
