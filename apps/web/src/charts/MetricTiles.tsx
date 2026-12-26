@@ -155,7 +155,11 @@ export function MetricTiles({
         metric="latencyP99"
         value={latency ? number(latency.p99Ms, latency.p99Ms < 10 ? 1 : 0) : "–"}
         unit="ms"
-        note={latency ? `p50 ${number(latency.p50Ms, 1)} ms · slowest 1% above p99` : "no requests yet"}
+        note={
+          latency
+            ? `p50 ${number(latency.p50Ms, latency.p50Ms < 100 ? 1 : 0)} ms · slowest 1% above p99`
+            : "no requests yet"
+        }
         spark={columns.p99Ms}
         target={targetFor("latencyP99Ms", latency?.p99Ms)}
       />

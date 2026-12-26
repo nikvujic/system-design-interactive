@@ -121,6 +121,21 @@ function Bar({ value, label, className = "" }: { value: number; label: string; c
   );
 }
 
+/** A compact count, such as 950, 1.2k or 34k. */
+const compact = (count: number) =>
+  count < 1000
+    ? String(count)
+    : count < 10_000
+      ? `${(count / 1000).toFixed(1)}k`
+      : `${Math.round(count / 1000)}k`;
+
+/** The most characters that fit on a card's line of figures, both sides together. */
+const FIGURES_FIT = 25;
+
+/** Writes the thousands in a text compactly: "2,553/s served" becomes "2.6k/s served". */
+const shortened = (text: string) =>
+  text.replace(/\d{1,3}(,\d{3})+/g, (digits) => compact(Number(digits.replaceAll(",", ""))));
+
 /** Two figures on one line, left and right, either of them marked as bad. */
 function Figures({
   left,
@@ -133,10 +148,11 @@ function Figures({
   leftBad?: boolean;
   rightBad?: boolean;
 }) {
+  const fits = left.length + (right?.length ?? 0) <= FIGURES_FIT;
   return (
     <div className="node-figures">
-      <span className={leftBad ? "bad" : undefined}>{left}</span>
-      {right && <span className={rightBad ? "bad" : undefined}>{right}</span>}
+      <span className={leftBad ? "bad" : undefined}>{fits ? left : shortened(left)}</span>
+      {right && <span className={rightBad ? "bad" : undefined}>{fits ? right : shortened(right)}</span>}
     </div>
   );
 }
@@ -581,14 +597,6 @@ function queueHeat(m: LiveNodeMetrics | undefined, maxDepth: number): Heat {
   if (m.queueLength >= maxDepth) return "saturated";
   return Math.min(m.backlogAgeMs ?? 0, m.overdueMs ?? Number.POSITIVE_INFINITY) > 1000 ? "busy" : "ok";
 }
-
-/** A compact count, such as 950, 1.2k or 34k. */
-const compact = (count: number) =>
-  count < 1000
-    ? String(count)
-    : count < 10_000
-      ? `${(count / 1000).toFixed(1)}k`
-      : `${Math.round(count / 1000)}k`;
 
 /**
  * One small column per partition, filled to its unread events against the most behind, and colored from
