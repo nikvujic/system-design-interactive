@@ -106,7 +106,7 @@ export const TYPEAHEAD = LessonSchema.parse({
           {
             text: "A trie cannot be searched below a node, so whatever is needed has to be stored in it.",
             correct: false,
-            explanation: "They can; it is just slow when the part below is huge.",
+            explanation: "It can; that is just slow when the part below is huge.",
           },
           {
             text: "It saves memory, since the parts of the trie below the five best can then be left out.",

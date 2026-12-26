@@ -35,7 +35,7 @@ export const AD_CLICKS = LessonSchema.parse({
           {
             text: "A database cannot add to a number safely while others are reading the same row.",
             correct: false,
-            explanation: "They can; the trouble is how many updates hit the same rows at once.",
+            explanation: "It can; the trouble is how many updates hit the same rows at once.",
           },
           {
             text: "Nothing, as long as the database has enough disk space for a row per minute.",

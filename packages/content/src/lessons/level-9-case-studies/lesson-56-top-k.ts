@@ -74,7 +74,7 @@ export const TOP_K = LessonSchema.parse({
             text: "It locks the scores while it counts, so that no game can be saved meanwhile.",
             correct: false,
             explanation:
-              "Scores change all the time in a game, which is part of why ranks are expensive to keep.",
+              "Reading does not have to block saving. What takes long is counting millions of rows for every player who asks.",
           },
         ],
       },

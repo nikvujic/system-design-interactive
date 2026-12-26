@@ -34,7 +34,8 @@ export const SEARCH = LessonSchema.parse({
           {
             text: "Databases cannot look inside a text, only compare it with a whole value.",
             correct: false,
-            explanation: "They store it fine; finding words inside it is what they are slow at.",
+            explanation:
+              "They can, by reading every text from beginning to end, which takes far too long with 50 billion posts.",
           },
           {
             text: "It would work, but only once all of the posts are kept in a large cache.",

@@ -169,7 +169,7 @@ Machine 1 still had B, which nobody else ever received. The leader's log replace
             text: "Only good things: a crash is noticed fifty times sooner than it was before.",
             correct: false,
             explanation:
-              "They are, but so are crashes that never happened. Every false alarm costs an election.",
+              "Real crashes are, but so are ones that never happened. Every false alarm costs an election.",
           },
         ],
       },

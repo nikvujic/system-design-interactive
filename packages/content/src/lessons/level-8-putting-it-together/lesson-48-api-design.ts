@@ -118,7 +118,7 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
             text: "The load balancer, which spreads each company's traffic over all the servers.",
             correct: false,
             explanation:
-              "They spread it over the servers, but one company's flood still uses up the capacity of all of them.",
+              "It does spread it, but one company's flood still uses up the capacity of all of them.",
           },
         ],
       },

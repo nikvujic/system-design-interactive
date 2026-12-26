@@ -139,7 +139,8 @@ export const SERVERLESS = LessonSchema.parse({
           {
             text: "Functions run closer to the database, so their queries reach it all at once.",
             correct: false,
-            explanation: "They can, and often do. The connections are what need care.",
+            explanation:
+              "The distance makes little difference. What overwhelms it is the number of connections, since each instance opens its own.",
           },
         ],
       },

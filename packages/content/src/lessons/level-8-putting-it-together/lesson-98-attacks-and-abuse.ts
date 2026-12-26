@@ -135,7 +135,7 @@ export const ATTACKS_AND_ABUSE = LessonSchema.parse({
             text: "A limit of 1,000 requests a second for each of the addresses.",
             correct: false,
             explanation:
-              "The attack stays far below it. Not the number is the trouble, but the price of each.",
+              "The attack stays far below it. The trouble is the price of each request, not their number.",
           },
           {
             text: "Twice as many cores, so that the reports take half as long.",

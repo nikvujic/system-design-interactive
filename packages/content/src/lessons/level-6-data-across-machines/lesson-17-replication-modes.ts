@@ -65,7 +65,7 @@ export const REPLICATION_MODES = LessonSchema.parse({
             text: "The comment failed to save the first time, and the second reload sent it again.",
             correct: false,
             explanation:
-              "Then the second reload would not show it either; it was saved and simply not replicated yet.",
+              "Reloading a page does not send a comment again. It was saved the first time, and simply not replicated yet.",
           },
           {
             text: "The browser showed a page that it had cached before the comment was written.",

@@ -243,7 +243,7 @@ export const WEBHOOKS = LessonSchema.parse({
             text: "It runs two receivers in different zones, so that one of them is always up.",
             correct: false,
             explanation:
-              "It should, but a faulty release or a full database breaks both. How often something fails can be lowered, not made zero.",
+              "One of them usually is, but a faulty release or a full database breaks both. How often something fails can be lowered, not made zero.",
           },
         ],
       },

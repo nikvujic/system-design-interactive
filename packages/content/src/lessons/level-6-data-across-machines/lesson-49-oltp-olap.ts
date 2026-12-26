@@ -29,7 +29,7 @@ The diagram runs both against a normal, row-by-row database, and against a [[col
           {
             text: "It cannot add up numbers itself, so it sends every row to the app first.",
             correct: false,
-            explanation: "They can; they just read far more data to do it.",
+            explanation: "It can add them up; it just reads far more data to do it.",
           },
           {
             text: "It has more rows, since each value of an order is stored in one of its own.",
