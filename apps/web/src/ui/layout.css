@@ -1985,6 +1985,36 @@ button.problem-number:hover {
   stroke-dasharray: 3 2;
 }
 
+.piece-machines {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.piece-machine {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  text-align: left;
+  cursor: pointer;
+}
+.piece-machine.holds {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.piece-machine.down {
+  border-style: dashed;
+  border-color: var(--danger);
+  color: var(--text-muted);
+}
+
 .consensus-machines {
   list-style: none;
   display: grid;

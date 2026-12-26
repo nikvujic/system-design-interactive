@@ -749,6 +749,16 @@ export const GLOSSARY = {
     definition:
       "A service that stores files of any size by name and keeps several copies of each, at low cost. It suits photos, videos and backups, which are written once and read whole.",
   },
+  erasureCoding: {
+    term: "Erasure coding",
+    definition:
+      "Cutting data into pieces and computing a few spare ones, so that any large enough part of them gives the data back. It survives as many failures as copies do, in much less space.",
+  },
+  checksum: {
+    term: "Checksum",
+    definition:
+      "A short number computed from data and kept with it. Computing it again later shows whether the data has changed.",
+  },
   apiGateway: {
     term: "API gateway",
     definition:

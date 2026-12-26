@@ -286,7 +286,7 @@ and running the design the learner starts the step with must not. A task without
 concerns the run asks the learner to watch, so running the starting design must complete it. The numbers
 quoted in lesson text come from these runs.
 
-**The lessons:** eighty-nine, in `packages/content/src/lessons/`, one file per level.
+**The lessons:** ninety, in `packages/content/src/lessons/`, one file per level.
 
 | Level | Lessons | What they cover |
 |---|---|---|
@@ -298,7 +298,7 @@ quoted in lesson text come from these runs.
 | 6. Data across machines | 22 | Sharding, replication, quorums, consistency, CAP, leader election, consensus, indexes, storage engines, transactions, event sourcing, analytics, data pipelines, data modeling, NoSQL, search |
 | 7. When things fail | 10 | Availability and error budgets, crashes, retries, rate limits, circuit breakers, schema changes, bulkheads, tail latency, losing a region, load tests and failure drills |
 | 8. Putting it together | 7 | Estimates, approaching an interview, API design, how clients and services talk, webhooks, signing in and permissions, one application or many services |
-| 9. Case studies | 30 | From a URL shortener and a news feed to a stock exchange, a language model service, searching by meaning and recommendations |
+| 9. Case studies | 31 | From a URL shortener and a news feed to a stock exchange, a language model service, recommendations and object storage |
 
 Lessons whose idea the engine can show have tasks in the simulation. The others use questions and interactive diagrams.
 The canvas helps in both: a step without a task or a diagram shows a design or a **drawing** of what it describes, such

@@ -15,6 +15,7 @@ import { ConsistentHashingWidget } from "./ConsistentHashingWidget";
 import { ConsumerGroupWidget } from "./ConsumerGroupWidget";
 import { CountMinWidget } from "./CountMinWidget";
 import { CustomerHistoryWidget } from "./CustomerHistoryWidget";
+import { ErasureCodingWidget } from "./ErasureCodingWidget";
 import { ErrorBudgetWidget } from "./ErrorBudgetWidget";
 import { EventSourcingWidget } from "./EventSourcingWidget";
 import { ExploringWidget } from "./ExploringWidget";
@@ -143,6 +144,8 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <ExploringWidget />;
     case "httpCaching":
       return <HttpCachingWidget />;
+    case "erasureCoding":
+      return <ErasureCodingWidget />;
     case "consensus":
       return <ConsensusWidget />;
   }

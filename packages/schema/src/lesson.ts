@@ -233,6 +233,7 @@ export const WIDGETS = [
   "vectorSearch",
   "exploring",
   "eventSourcing",
+  "erasureCoding",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 
