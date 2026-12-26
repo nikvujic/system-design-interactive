@@ -1,4 +1,4 @@
-import type { MetricId } from "@sdi/content";
+import { type MetricId, PRODUCTS, PROVIDERS } from "@sdi/content";
 import { formatMonthly, type LiveNodeMetrics, nodeCost } from "@sdi/engine";
 import { canGoDown, canSlowDown, type JsonSchema, type Node, nodeJsonSchema } from "@sdi/schema";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -457,14 +457,34 @@ export function Inspector({
           .map(([name, field]) => renderField([name], field, (node as Record<string, unknown>)[name]))}
         {errors.get("") && <p className="field-error">{errors.get("")}</p>}
       </div>
-      <div className="section" style={{ borderBottom: 0 }}>
+      <div className="section">
         <span className="caption">Cost</span>
         <div className="cost-row" title="Representative prices (initial estimates); machines only">
           <span>{cost.explanation}</span>
           <b>{formatMonthly(cost.monthly)}</b>
         </div>
       </div>
+      {node.type !== "clients" && <InPractice type={node.type} />}
     </section>
+  );
+}
+
+/** Where such a component runs in practice, and what it is called at a few providers. */
+function InPractice({ type }: { type: Exclude<Node["type"], "clients"> }) {
+  const products = PRODUCTS[type];
+  return (
+    <div className="section" style={{ borderBottom: 0 }}>
+      <span className="caption">In practice</span>
+      <p className="hint">{products.inPractice}</p>
+      <dl className="products">
+        {PROVIDERS.map(({ key, label }) => (
+          <div key={key}>
+            <dt>{label}</dt>
+            <dd>{products[key]}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 

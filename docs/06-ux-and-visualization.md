@@ -56,7 +56,7 @@ tile for the share of jobs whose work failed in the latest window, such as write
   shifts. With a node selected it shows the node's name, live numbers, settings and cost. The name can be
   edited in place (lower-case letters, digits and dashes, unique in the design), except for components that
   come with a lesson or problem, whose steps refer to them by name; with nothing selected
-  it shows an overview of the design (cost per component and how to work with the canvas). It folds to a
+  it shows an overview of the design (cost per component, what traffic would add, and how to work with the canvas). It folds to a
   narrow strip to give the canvas the full width. Both side panels can be resized by dragging their inner border (or with the
   arrow keys once it has focus); double-clicking the border restores the default width. Widths are saved
   on the device. During a lesson the panel has a Lesson tab beside Inspect (§6.7). On screens narrower than
@@ -226,7 +226,7 @@ by having the learner build a design on an empty canvas.
   that stays the same for each question, whatever order the lesson lists them in. Choosing an option shows
   why it is right or wrong; a wrong one can be followed by another try, and a right one completes the step.
 - **Interactive diagrams:** a step can show a widget for ideas that are better played with than simulated as traffic. Each
-  computes what it shows from a small tested model in `apps/web/src/widgets`. There are fifty:
+  computes what it shows from a small tested model in `apps/web/src/widgets`. There are fifty-one:
 
   | Subject | Diagrams |
   |---|---|
@@ -235,7 +235,7 @@ by having the learner build a design on an empty canvas.
   | Storage | LSM trees, Bloom filters, row and column layouts, inverted indexes, an index over meanings, file chunking, map tiles, what a full cache drops, copies in browsers and CDNs, an object kept as copies or pieces, a customer table that keeps history |
   | Changing data safely | Lost updates, two transfers that wait for each other, booking the last seat, the outbox, an account kept as events, schema migrations, auctions, collaborative editing |
   | Failures | Retries, circuit breakers, bulkheads, losing a region, tail latency, availability of a path, error budgets, rollouts |
-  | Shaping traffic | Rate limits, jitter, fan-out of a feed, live comments, batching on a GPU, pagination |
+  | Shaping traffic | Rate limits, jitter, fan-out of a feed, live comments, batching on a GPU, pagination, a monthly bill |
   | Counting and matching | Time windows, trying products against showing the best, count-min sketches, HyperLogLog, label cardinality, nearby drivers, order books |
 
 - **Figures:** a step can show a small line chart below its text. Pointing at a point shows its values, and

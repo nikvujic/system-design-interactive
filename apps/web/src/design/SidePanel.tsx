@@ -1,12 +1,13 @@
 import { designCost, formatMonthly } from "@sdi/engine";
 import { type Design, type Node, nodePlaces, type Target } from "@sdi/schema";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useOpenProblem } from "../problems/workspace-store";
 import { Icon } from "../ui/Icon";
 import type { SideTab } from "../ui/layout-store";
 import { ConnectionInspector } from "./ConnectionInspector";
 import { Inspector } from "./Inspector";
 import { OwnTargets } from "./OwnTargets";
+import { DEFAULT_ANSWER_KB, TrafficEstimate } from "./TrafficEstimate";
 
 /**
  * The panel on the right. It is always there, so selecting a node never opens or closes anything
@@ -62,6 +63,8 @@ export function SidePanel({
     onMakeProblem?: () => void;
   };
 }) {
+  // Kept here, so that it survives selecting a component and coming back.
+  const [answerKb, setAnswerKb] = useState(DEFAULT_ANSWER_KB);
   const shown: SideTab = guide ? tab : "inspect";
   const edge = selectedEdge === undefined ? undefined : design.edges[selectedEdge];
   if (collapsed) {
@@ -151,7 +154,7 @@ export function SidePanel({
             onDelete={() => onDeleteEdge(`${edge.from}->${edge.to}`)}
           />
         ) : (
-          <Overview design={design} ownTargets={ownTargets} />
+          <Overview design={design} ownTargets={ownTargets} answerKb={answerKb} onAnswerKb={setAnswerKb} />
         )}
       </div>
     </aside>
@@ -162,8 +165,12 @@ export function SidePanel({
 function Overview({
   design,
   ownTargets,
+  answerKb,
+  onAnswerKb,
 }: {
   design: Design;
+  answerKb: number;
+  onAnswerKb: (kb: number) => void;
   ownTargets?: {
     onChange: (targets: Target[]) => void;
     onCheck: () => void;
@@ -200,10 +207,10 @@ function Overview({
           <b>{formatMonthly(cost.monthly)}</b>
         </div>
         <p className="hint" style={{ marginTop: 6 }}>
-          Machines only, at representative prices. Data transfer, storage and traffic-based fees are not
-          included, so a real bill would be higher.
+          Machines only, at representative prices. Targets are checked against this number.
         </p>
       </div>
+      <TrafficEstimate design={design} answerKb={answerKb} onAnswerKb={onAnswerKb} />
       {ownTargets && <OwnTargets targets={design.targets ?? []} {...ownTargets} />}
       {ownTargets?.onMakeProblem && (
         <div className="section">

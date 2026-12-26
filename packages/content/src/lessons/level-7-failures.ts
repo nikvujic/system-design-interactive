@@ -789,6 +789,109 @@ The diagram limits one client that normally sends 10 requests a second, with a b
         title: "Clients on the other side",
         body: `A rejected request should tell the client when to come back, for example with a Retry-After header, and well-behaved clients back off with jitter instead of retrying at once, as the retries lesson showed. Rate limits usually sit at the edge of a system, in an API gateway or load balancer, so rejected requests cost almost nothing to turn away.`,
       },
+      {
+        title: "Counting by the minute",
+        body: `A token bucket is one way to limit. A simpler one is a **fixed window**: allow 100 requests in each minute of the clock, and start again from 0 when the next minute begins.`,
+        design: drawing(`
+  user c 0,0.7 One client
+  service a 1.3,0 12:00:59 sends 100
+  service b 1.3,1.4 12:01:00 sends 100
+  service r 2.49,0.7 Limit: 100 a minute
+  c > a
+  c > b
+  a > r
+  b > r
+`),
+        question: {
+          prompt: "A client sends 100 requests at 12:00:59 and 100 more at 12:01:00. What happens?",
+          options: [
+            {
+              text: "All 200 pass within two seconds, since they count for two different minutes.",
+              correct: true,
+              explanation:
+                "Around the change of a window, twice the limit can get through. It is easy to build, one number for each client, and often good enough for a daily quota. It is a poor protection for a server that cannot take 200 at once.",
+            },
+            {
+              text: "The first 100 pass, and the others are refused until a minute has gone by.",
+              correct: false,
+              explanation: "That is what a sliding window does. A fixed one forgets everything at 12:01:00.",
+            },
+            {
+              text: "All of them are refused, since 200 are more than are allowed in a minute.",
+              correct: false,
+              explanation: "Neither minute has more than 100, and each is counted by itself.",
+            },
+          ],
+        },
+      },
+      {
+        title: "A window that moves",
+        body: `A **sliding window** looks at the last 60 seconds, whenever a request comes. Storing the time of every request is exact but takes memory. The usual shortcut keeps two numbers, for this minute and the one before, and counts the earlier one only for the part of it that lies within the last 60 seconds.`,
+        design: drawing(`
+  data p 0,0 12:00: 80 requests
+  data n 0,1 12:01: 30 requests
+  service r 1.4,0.5 Now: 12:01:15
+  p > r : for 45 seconds
+  n > r : all of them
+`),
+        question: {
+          prompt: "The limit is 100. At 12:01:15, how many requests does it count?",
+          options: [
+            {
+              text: "About 90: three quarters of the 80, and the 30",
+              correct: true,
+              explanation:
+                "The last 60 seconds cover 45 seconds of the minute before: 80 × 0.75 = 60, plus 30. It assumes that the 80 were spread evenly, so it is slightly off at times. Two numbers for each client are enough, and there is no jump at the full minute.",
+            },
+            {
+              text: "About 50: a quarter of the 80, and the 30",
+              correct: false,
+              explanation:
+                "15 seconds of the new minute have passed, so 45 seconds of the old one still count.",
+            },
+            {
+              text: "110: all of the 80, and the 30 on top",
+              correct: false,
+              explanation: "The requests from the first 15 seconds of 12:00 are more than a minute old.",
+            },
+          ],
+        },
+      },
+      {
+        title: "An even pace",
+        body: `A **leaky bucket** puts requests in a short queue and lets them out at a steady rate, however they came in. When the queue is full, more are refused.
+
+So there are four common ways: the token bucket, which allows bursts; the leaky bucket, which evens them out; the fixed window, which is the simplest; and the sliding window, which is the fairest over time.`,
+        design: drawing(`
+  user a 0,0.7 50 at once
+  data q 1.2,0.7 Queue for 100
+  service p 2.4,0.7 Partner: 10 a second
+  a > q
+  q > p : one every 100 ms
+`),
+        question: {
+          prompt: "An app calls a partner that refuses more than 10 calls in any second. Which way fits?",
+          options: [
+            {
+              text: "A leaky bucket: the calls go out one every 100 ms, and bursts wait.",
+              correct: true,
+              explanation:
+                "Here the limit is on what you send, and waiting is better than being refused. The last of 50 calls waits for 5 seconds, so it suits work in the background and not a page that someone is looking at.",
+            },
+            {
+              text: "A token bucket of 50: bursts pass at once, and the average is right.",
+              correct: false,
+              explanation:
+                "The burst would reach the partner in one go, and 40 of the calls would be refused.",
+            },
+            {
+              text: "A fixed window of 600 a minute, which is 10 a second on average.",
+              correct: false,
+              explanation: "It would let all 600 through in the first second of the minute.",
+            },
+          ],
+        },
+      },
     ],
   },
   {

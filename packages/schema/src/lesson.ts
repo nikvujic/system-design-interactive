@@ -236,6 +236,7 @@ export const WIDGETS = [
   "erasureCoding",
   "eviction",
   "deadlock",
+  "monthlyBill",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 

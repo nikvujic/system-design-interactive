@@ -48,6 +48,7 @@ export { structureKey } from "./structure";
 export { MICROS_PER_MS, MICROS_PER_SECOND, type Micros, ms, seconds } from "./time";
 export { type Trace, TraceSampler, type TraceSpan } from "./traces";
 export { RAMP_STEP, type TrafficStep, trafficSchedule } from "./traffic";
+export { TRAFFIC_PRICES, type TrafficCharge, trafficCharges } from "./traffic-cost";
 
 /** Design format versions this engine can run. */
 export const SUPPORTED_SCHEMA_VERSIONS: readonly number[] = [DESIGN_SCHEMA_VERSION];

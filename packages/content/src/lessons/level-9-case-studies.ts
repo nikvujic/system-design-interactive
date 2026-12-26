@@ -185,6 +185,40 @@ A month has about 2.6 million seconds.`,
           ],
         },
       },
+      {
+        title: "Which kind of redirect",
+        body: `A redirect is an answer without a page, only a new address. There are two kinds. After a **permanent** one (status 301), the browser may remember the address and go there by itself the next time. After a **temporary** one (302), it asks again every time.`,
+        design: drawing(`
+  app b 0,0.7 Browser
+  service s 1.3,0 Shortener
+  service l 1.3,1.4 The long address
+  b > s : first click
+  b > l : later clicks?
+`),
+        question: {
+          prompt: "The product team counts clicks and lets people change where a link leads. Which one fits?",
+          options: [
+            {
+              text: "Temporary, since every click then comes by and gets the current address.",
+              correct: true,
+              explanation:
+                "The price is more requests, which the cache answers easily. A permanent redirect saves them, but the service never hears of the second click, and a browser may keep sending people to the old address for a long time.",
+            },
+            {
+              text: "Permanent, since the browser then goes to the right page without a detour.",
+              correct: false,
+              explanation:
+                "It is faster from the second click on. But those clicks are not counted, and a changed link is not noticed.",
+            },
+            {
+              text: "Either of them, since the person sees the same page in both of the cases.",
+              correct: false,
+              explanation:
+                "They see the same page today. The difference is what the browser does the next time.",
+            },
+          ],
+        },
+      },
     ],
   },
   {
@@ -520,6 +554,72 @@ The first question is how a message reaches the recipient's app the moment it is
               correct: false,
               explanation:
                 "A few countries would carry most traffic, and a conversation between countries would be split across shards.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Who is online",
+        body: `The app shows a green dot next to friends who are online. On a train, a phone loses its connection for a few seconds, again and again.`,
+        design: drawing(`
+  app p 0,0.7 Phone on a train
+  service s 1.2,0.7 Presence service
+  user f 2.4,0.7 200 friends
+  p > s : every 5 seconds
+  s > f : on, off, on, off?
+`),
+        question: {
+          prompt: "How should the service decide that someone is offline?",
+          options: [
+            {
+              text: "When no sign of life has come for 30 seconds or so, though one is due every 5.",
+              correct: true,
+              explanation:
+                "The app sends a small **heartbeat** every few seconds, and one or two may get lost. The dot stays green through a tunnel, and turns gray half a minute late when someone really leaves, which nobody minds. Friends are told only when it changes, and in large groups only when someone opens the list of members.",
+            },
+            {
+              text: "As soon as its connection closes, since a server learns of that immediately.",
+              correct: false,
+              explanation:
+                "Each short gap would then go out to 200 friends twice. And when a phone just disappears, the server may not notice for minutes.",
+            },
+            {
+              text: "When the app says so, by sending a last message just before it is closed.",
+              correct: false,
+              explanation: "A phone with an empty battery sends nothing, and would stay online forever.",
+            },
+          ],
+        },
+      },
+      {
+        title: "One person, several devices",
+        body: `Bob reads on a phone and on a laptop. The laptop was closed for two days. Messages in each conversation have rising numbers.`,
+        design: drawing(`
+  app p 0,0 Phone: has up to 940
+  app l 0,1.2 Laptop: has up to 610
+  data m 1.4,0.6 Messages up to 940
+  p > m : nothing new
+  l > m : after 610?
+`),
+        question: {
+          prompt: "How does the laptop catch up?",
+          options: [
+            {
+              text: "It remembers the last number it has, and asks for everything after that.",
+              correct: true,
+              explanation:
+                "Each device keeps a position of its own, so any number of them can catch up independently, as readers of a log do. What the person has read is kept once for all devices, so that a message read on the phone does not show up as new on the laptop.",
+            },
+            {
+              text: "The server keeps a list for each device of the messages it has not had yet.",
+              correct: false,
+              explanation:
+                "That works, but a tablet in a drawer makes its list grow forever. One number for each device says the same.",
+            },
+            {
+              text: "It fetches the whole conversation, and leaves out what it already shows.",
+              correct: false,
+              explanation: "That is 940 messages to get 330, and it gets worse with every year.",
             },
           ],
         },
@@ -1229,7 +1329,7 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
               text: "Another machine takes the write for the absent one, and passes it on later.",
               correct: true,
               explanation:
-                "[[hintedHandoff|Hinted handoff]] keeps writes flowing during short outages. Until the handoff, the absent machine is missing those writes, so reads from it are stale.",
+                "[[hintedHandoff|Hinted handoff]] keeps writes flowing during short outages. A quorum that counts such stand-ins is called a sloppy quorum. Until the handoff, the absent machine is missing those writes, so reads from it are stale.",
             },
             {
               text: "It moves the absent machine's keys to another machine, which then keeps them.",
@@ -1907,6 +2007,44 @@ Right now a campaign is going out at 1,500 emails a second, while password-reset
               text: "Never retry a send that has failed, since it may have gone through after all.",
               correct: false,
               explanation: "Then a brief provider outage loses messages, including password-reset codes.",
+            },
+          ],
+        },
+      },
+      {
+        title: "Whether to send at all",
+        body: `People turn off marketing emails, or want no pushes at night. Ten services ask the notification service to send something, and each knows only its own reason.`,
+        design: drawing(`
+  service o 0,0 Orders
+  service m 0,0.8 Marketing
+  service f 0,1.6 Friends
+  service n 1.2,0.8 Notification service
+  external p 2.4,0.8 Providers
+  o > n
+  m > n
+  f > n
+  n > p : or not?
+`),
+        question: {
+          prompt: "Where should a person's wishes be checked?",
+          options: [
+            {
+              text: "In the notification service, just before a message goes to a provider.",
+              correct: true,
+              explanation:
+                "One place then knows the settings, and also how many messages a person has had today, whoever sent them. Checked late, it respects someone who unsubscribed while a campaign was waiting in the queue. Password codes and other messages that people asked for skip these rules.",
+            },
+            {
+              text: "In each of the ten services, which know best how important a message is.",
+              correct: false,
+              explanation:
+                "Ten copies of a rule drift apart, and none of them sees that the other nine have written today as well.",
+            },
+            {
+              text: "At the email provider, which offers a link to unsubscribe in every email.",
+              correct: false,
+              explanation:
+                "That covers emails only, all or nothing. It is a good last net, not the settings page.",
             },
           ],
         },

@@ -166,6 +166,26 @@ export const GLOSSARY = {
     definition:
       "A small request a load balancer sends to each server every few seconds. A server that fails several in a row gets no more traffic until it passes one again.",
   },
+  virtualMachine: {
+    term: "Virtual machine",
+    definition:
+      "A machine made of software: one of several on a large computer, each with its own operating system and its share of cores and memory. It is what cloud providers usually rent out as a server.",
+  },
+  container: {
+    term: "Container",
+    definition:
+      "An app packed with everything it needs to run, such as libraries and settings, so that it runs the same on any machine. Containers on one machine share its operating system.",
+  },
+  kubernetes: {
+    term: "Kubernetes",
+    definition:
+      "Software that runs containers on many machines: it decides where each one goes, replaces those that fail, and rolls out new versions. Programs of this kind are called orchestrators.",
+  },
+  stateless: {
+    term: "Stateless",
+    definition:
+      "Keeping nothing between requests that another server would need, such as files or sessions. Any stateless server can answer any request, so servers can be added, removed and replaced freely.",
+  },
   serverless: {
     term: "Serverless function",
     definition:

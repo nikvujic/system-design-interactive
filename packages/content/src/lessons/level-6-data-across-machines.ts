@@ -2733,7 +2733,7 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
       },
       {
         title: "IDs that start with the time",
-        body: `A popular middle way packs three parts into one 64-bit number: about 41 bits of milliseconds since a chosen start date (enough for roughly 69 years), 10 bits for the machine's number (up to 1,024 machines), and 12 bits for a counter within the millisecond (4,096 IDs per millisecond per machine). IDs sort by creation time, need no coordination per ID, and fit in an ordinary 64-bit column. Newer UUID versions use the same idea, putting the time in the first bits.`,
+        body: `A popular middle way packs three parts into one 64-bit number: about 41 bits of milliseconds since a chosen start date (enough for roughly 69 years), 10 bits for the machine's number (up to 1,024 machines), and 12 bits for a counter within the millisecond (4,096 IDs per millisecond per machine). IDs sort by creation time, need no coordination per ID, and fit in an ordinary 64-bit column. They are often called Snowflake IDs, after the generator that Twitter published. Newer UUID versions use the same idea, putting the time in the first bits.`,
         design: drawing(`
           data clock 0,0 41 bits: the time
           data machine 1,0 10 bits: the machine

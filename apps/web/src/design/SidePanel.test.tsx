@@ -151,3 +151,56 @@ describe("SidePanel zone outage", () => {
     expect(screen.queryByRole("button", { name: /Take zone/ })).toBeNull();
   });
 });
+
+describe("SidePanel cost of traffic", () => {
+  const users = startingNode("clients", "users");
+  const design = {
+    schemaVersion: 2,
+    nodes: [users, server("api", "none")],
+    edges: [{ from: "users", to: "api" }],
+    annotations: [],
+    links: [],
+  } as unknown as Design;
+  const show = (metrics: Partial<LiveMetrics> | undefined, selected?: Node) => {
+    const store = new LiveStore();
+    store.set(metrics as LiveMetrics | undefined, true);
+    render(
+      <LiveStoreContext value={store}>
+        <SidePanel
+          design={design}
+          selected={selected}
+          collapsed={false}
+          onCollapse={() => {}}
+          onChange={() => {}}
+          onDelete={() => {}}
+          onDeleteEdge={() => {}}
+        />
+      </LiveStoreContext>,
+    );
+  };
+  const traffic = {
+    nodes: [],
+    edges: [{ from: "users", to: "api", requestsPerSecond: 1000, rejectedPerSecond: 0 }],
+  };
+
+  it("estimates what the running traffic adds, for the size of answers that is chosen", () => {
+    show(traffic);
+    // 52,560 GB a month of 20 KB answers cost $4,479, and 5,256 GB of 2 KB answers $473.
+    expect(screen.getByText("about $4,500/month")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Average answer"), { target: { value: "2" } });
+    expect(screen.getByText("about $470/month")).toBeTruthy();
+  });
+
+  it("asks for a run while there is no traffic", () => {
+    show(undefined);
+    expect(screen.getByText(/Run the simulation to see/)).toBeTruthy();
+  });
+
+  it("names products for a selected component, and none for the users", () => {
+    show(traffic, design.nodes[1]);
+    expect(screen.getByText(/^EC2/)).toBeTruthy();
+    cleanup();
+    show(traffic, design.nodes[0]);
+    expect(screen.queryByText("In practice")).toBeNull();
+  });
+});

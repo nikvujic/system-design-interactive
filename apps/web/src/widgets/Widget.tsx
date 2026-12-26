@@ -31,6 +31,7 @@ import { LiveCommentsWidget } from "./LiveCommentsWidget";
 import { LostUpdateWidget } from "./LostUpdateWidget";
 import { LsmTreeWidget } from "./LsmTreeWidget";
 import { MigrationWidget } from "./MigrationWidget";
+import { MonthlyBillWidget } from "./MonthlyBillWidget";
 import { NearbyWidget } from "./NearbyWidget";
 import { OrderBookWidget } from "./OrderBookWidget";
 import { OrderingWidget } from "./OrderingWidget";
@@ -152,6 +153,8 @@ export function StepWidget({ widget }: { widget: Widget }): ReactNode {
       return <DeadlockWidget />;
     case "erasureCoding":
       return <ErasureCodingWidget />;
+    case "monthlyBill":
+      return <MonthlyBillWidget />;
     case "consensus":
       return <ConsensusWidget />;
   }

@@ -90,7 +90,8 @@ Being clear about this keeps the project focused and avoids misleading learners.
 ## 1.8 Non-goals
 
 - Generating infrastructure code (Terraform and similar).
-- Exact fidelity to one cloud provider: specific machine types or live prices. Prices and defaults are representative.
+- Exact fidelity to one cloud provider: specific machine types or live prices. Prices and defaults are
+  representative, and products are named only as examples.
 - Real-time collaboration on a design.
 - Editing on phones. The editor is for laptop and tablet widths.
 

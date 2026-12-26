@@ -449,13 +449,31 @@ The Sandbox shows the design's total in a metric tile under the canvas, the cost
 overview, and each component's price, with how it is made up, when it is selected. The palette lists each component's
 price at its starting settings. The command-line runner prints the total. Problems set a limit on the cost.
 
-Apart from functions, server groups and workers on a schedule, cost does not depend on traffic: data transfer, stored data and per-request
-charges are not modeled. A real bill for the same design is typically several times higher, because data sent to users,
-traffic-based load balancer fees, storage, backups, monitoring and redundant copies in other locations all add to it.
-Data transfer alone can exceed the cost of the servers at high traffic. The number is meant for comparing designs ("a
-cache adds $27, three replicas add $360"), not for predicting a bill. The interface says so wherever totals appear: the
-cost tile reads "machines only", and the overview and the palette explain that data transfer and storage are not
-included.
+Apart from functions, server groups and workers on a schedule, this cost does not depend on traffic. It is meant for
+comparing designs ("a cache adds $27, three replicas add $360"), not for predicting a bill, and it is the number that
+targets limit. The interface says "machines only" wherever totals appear.
+
+**What traffic adds** is estimated separately ([ADR 0030](adr/0030-charges-for-traffic-beside-the-price-of-the-machines.md)).
+While a simulation runs, the overview shows what a month of the measured traffic would cost on top, for an average size of
+answers that the reader picks (2 KB, 20 KB, 200 KB or 2 MB). The prices are in `TRAFFIC_PRICES`
+(`packages/engine/src/traffic-cost.ts`), and are initial estimates as well:
+
+| Charge | Price |
+|---|---|
+| Data sent to users | $0.09 per GB for the first 10 TB a month, $0.085 for the next 40, $0.07 for the next 100, then $0.05 |
+| Data sent to users by a CDN | $0.085, $0.08, $0.06 and $0.04 per GB in the same steps, and $1 per million requests |
+| Load balancer | $0.008 per GB that passes through |
+| API gateway | $1 per million requests |
+| Queue | $0.40 per million requests, three for each job |
+| Object storage | $0.40 per million reads |
+
+Stored data beyond the flat price, backups, logs, and data between zones and regions are not estimated, so a real bill is
+still higher.
+
+### Names in practice
+
+The Inspect tab also says where a component usually runs and what it is called at AWS, Google Cloud and Azure, with
+software for machines of one's own. These names are examples, kept as data in `packages/content/src/products.ts`.
 
 ---
 

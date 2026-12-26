@@ -37,7 +37,7 @@ export const METRICS = {
     definition:
       "What the design's machines would cost per month at representative prices, from each component's size.",
     consequence:
-      "Data transfer, storage and traffic-based fees are not included, so a real bill would be higher. Use it to compare designs.",
+      "Data sent to users and fees per request come on top: with nothing selected, the Inspect tab estimates them. Use this number to compare designs.",
   },
   utilization: {
     term: "Busy",

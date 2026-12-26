@@ -21,13 +21,13 @@ export const PRICES = {
   cacheItemKb: 10,
   /** A managed load balancer, at a flat price. */
   loadBalancer: 20,
-  /** A managed message queue, at a flat price; real ones also charge per message, which is not modeled. */
+  /** A managed message queue, at a flat price; the charge per message is in `TRAFFIC_PRICES`. */
   queue: 10,
-  /** A CDN at a flat price; real ones charge mostly for data delivered, which is not modeled. */
+  /** A CDN at a flat price; the charge for data is in `TRAFFIC_PRICES`. */
   cdn: 20,
-  /** A managed API gateway at a flat price; real ones charge per million requests, which is not modeled. */
+  /** A managed API gateway at a flat price; the charge per request is in `TRAFFIC_PRICES`. */
   apiGateway: 25,
-  /** Object storage at a flat price, about a terabyte stored; requests and data sent out are not modeled. */
+  /** Object storage at a flat price, about a terabyte stored; the charge for reads is in `TRAFFIC_PRICES`. */
   objectStorage: 25,
   /** A managed event stream, priced per partition; real ones also charge for data stored and sent. */
   streamPerPartition: 15,
@@ -39,7 +39,7 @@ export const PRICES = {
 } as const;
 
 /** Seconds in an average month (365 days / 12), to turn a rate per second into a monthly bill. */
-const SECONDS_PER_MONTH = 2_628_000;
+export const SECONDS_PER_MONTH = 2_628_000;
 
 export interface NodeCost {
   id: string;

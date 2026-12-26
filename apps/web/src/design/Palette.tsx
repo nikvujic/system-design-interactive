@@ -153,8 +153,8 @@ export function PriceNote() {
   return (
     <div className="section" style={{ borderTop: "1px solid var(--line)", borderBottom: 0 }}>
       <p className="hint">
-        Monthly prices for the starting size, at representative rates. Machines only: data transfer and
-        storage are not included.
+        Monthly prices for the starting size, at representative rates. Machines only: what traffic adds is
+        estimated in the Inspect tab.
       </p>
     </div>
   );

@@ -653,6 +653,28 @@
   white-space: nowrap;
 }
 
+.products {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  font: 400 12px / 17px var(--font-sans);
+}
+
+.products > div {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  gap: var(--space-2);
+}
+
+.products dt {
+  color: var(--text-muted);
+}
+
+.products dd {
+  margin: 0;
+  color: var(--text);
+}
+
 /* uPlot's legend, in the panel's type; the time column is already on the axis. */
 .time-chart .u-legend {
   font: 500 11px / 16px var(--font-sans);
