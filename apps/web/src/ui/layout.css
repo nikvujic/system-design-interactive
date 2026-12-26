@@ -1597,9 +1597,7 @@ button.problem-number:hover {
 }
 
 .pal-sketch span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
 }
 
 .annotation-sketch {

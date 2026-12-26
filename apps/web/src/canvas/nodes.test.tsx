@@ -123,7 +123,8 @@ describe("component cards", () => {
       },
     );
     expect(screen.getByText("1.5k")).toBeDefined();
-    expect(screen.getByText(/1.5k unread/)).toBeDefined();
+    expect(screen.getByText("1.5k unread")).toBeDefined();
+    expect(screen.getByText(/^4(\.0)? s behind$/)).toBeDefined();
   });
 
   it("shows a crashed server as crashed", () => {

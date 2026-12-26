@@ -72,12 +72,14 @@
   text-overflow: ellipsis;
 }
 
+/* Two lines at most: users far away who retry and give up need both. */
 .node-kind {
   font: 500 11px / 14px var(--font-sans);
   color: var(--text-muted);
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .node-state {

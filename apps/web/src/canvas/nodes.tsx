@@ -163,7 +163,7 @@ function ClientsNode({ data, id }: Props) {
   const writes = `${node.writeShare > 0 ? `${share(node.writeShare)} writes` : "reads only"}${searches}`;
   const retries = node.retries > 0 ? ` · ${node.retries} ${node.retries === 1 ? "retry" : "retries"}` : "";
   const away = node.networkRoundTripMs > 0 ? `${node.networkRoundTripMs} ms away · ` : "";
-  const timeout = node.timeoutMs > 0 ? ` · waits ${node.timeoutMs} ms` : "";
+  const timeout = node.timeoutMs > 0 ? ` · waits ${interval(node.timeoutMs)}` : "";
   return (
     <Card node={node} place={data.place} detail={`${away}${writes}${retries}${timeout}`} outputs>
       <Figures left={`${perSecond(m?.requestsPerSecond ?? node.requestsPerSecond)} sent`} />
@@ -212,7 +212,7 @@ function LoadBalancerNode({ data, id }: Props) {
   );
 }
 
-/** A health check interval for a card: "1 s", "500 ms". */
+/** A short time for a card: "1 s", "500 ms". */
 function interval(ms: number): string {
   return ms >= 1000 && ms % 100 === 0 ? `${ms / 1000} s` : `${ms} ms`;
 }
@@ -644,11 +644,10 @@ function StreamNode({ data, id }: Props) {
       />
       <Figures
         left={`${perSecond(m?.completedPerSecond)} in`}
-        right={
-          unread === 0 ? "caught up" : `${compact(unread)} unread · ${lag(m?.oldestJobAgeMs ?? 0)} behind`
-        }
+        right={`${compact(unread)} unread`}
         rightBad={unread > 0 && behindMs > 1000}
       />
+      <Figures left={unread === 0 ? "caught up" : `${lag(m?.oldestJobAgeMs ?? 0)} behind`} />
     </Card>
   );
 }
