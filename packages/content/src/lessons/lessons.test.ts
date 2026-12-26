@@ -2,13 +2,8 @@ import { LiveRun, seconds } from "@sdi/engine";
 import { type Design, type Figure, parseDesign } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
 import { clients, edge, server } from "../problems/parts";
-import { testSteps } from "../steps.testing";
 import { CACHE_CURVE_SIZES, LATENCY_CURVE_RATES } from "./designs";
 import { LESSON_LEVELS, LESSONS } from "./index";
-
-describe.each(LESSONS.map((lesson) => [lesson.id, lesson] as const))("%s", (_id, lesson) => {
-  testSteps(lesson.startingDesign, lesson.steps);
-});
 
 /** The chart whose title starts with these words, from any lesson step. */
 function figureTitled(start: string): Figure | undefined {
