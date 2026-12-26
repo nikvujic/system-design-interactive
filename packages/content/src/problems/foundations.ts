@@ -45,6 +45,13 @@ import { FRESH_OR_CHEAP } from "./foundations/found-43-fresh-or-cheap";
 import { THE_LAST_PAIR } from "./foundations/found-44-the-last-pair";
 import { TOLD_MORE_THAN_ONCE } from "./foundations/found-45-told-more-than-once";
 import { THREE_DRILLS } from "./foundations/found-46-three-drills";
+import { LOST_AT_TWO } from "./foundations/found-47-lost-at-two";
+import { CODES_AND_CAMPAIGNS } from "./foundations/found-48-codes-and-campaigns";
+import { CARS_ON_THE_MAP } from "./foundations/found-49-cars-on-the-map";
+import { UPLOADS_AND_VIEWS } from "./foundations/found-50-uploads-and-views";
+import { FILES_THROUGH_THE_FRONT_DOOR } from "./foundations/found-51-files-through-the-front-door";
+import { THE_CACHE_CAME_BACK_EMPTY } from "./foundations/found-52-the-cache-came-back-empty";
+import { FEEDS_READY_TO_READ } from "./foundations/found-53-feeds-ready-to-read";
 
 export const FOUNDATIONS: Problem[] = [
   ONE_SERVER,
@@ -93,4 +100,11 @@ export const FOUNDATIONS: Problem[] = [
   THE_LAST_PAIR,
   TOLD_MORE_THAN_ONCE,
   THREE_DRILLS,
+  LOST_AT_TWO,
+  CODES_AND_CAMPAIGNS,
+  CARS_ON_THE_MAP,
+  UPLOADS_AND_VIEWS,
+  FILES_THROUGH_THE_FRONT_DOOR,
+  THE_CACHE_CAME_BACK_EMPTY,
+  FEEDS_READY_TO_READ,
 ];

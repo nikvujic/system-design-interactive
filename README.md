@@ -16,9 +16,9 @@ simulation** to see whether the design meets its targets: latency, error rate, a
 - **Failures:** crash servers, take databases and external services down, slow components down, and watch health
   checks, outlier detection, circuit breakers, retries, DNS failover and database copies that take over respond.
 - **Regions:** place users and regions on continents, and route users by failover, nearest region or weight.
-- **Lessons:** one hundred interactive lessons, thirty-one of them case studies, teach system design step by
+- **Lessons:** one hundred and one interactive lessons, thirty-one of them case studies, teach system design step by
   step, with tasks the app detects on the canvas.
-- **Problems:** forty-six Foundations problems, three of them in three phases and two in two, each checked in the
+- **Problems:** fifty-three Foundations problems, three of them in three phases and three in two, each checked in the
   browser against hidden scenarios and several seeds, with a report on what held the design back.
 - **Your own problems:** turn Sandbox designs into a problem, prove that it can be solved, and share it as a file.
 - **Sharing:** a link carries a design, or a run with everything that happened in it, for others to replay, edit or

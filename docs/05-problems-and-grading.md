@@ -80,7 +80,9 @@ of database reads after the warm-up that a read replica answered with out-of-dat
 of calls that requests can go without which brought no answer, `lostWrites`, the confirmed writes a database copy
 never got because it took over first, over the whole run, `searchLagMs`, the longest a saved change took to show up
 in searches, `lateDroppedShare`, the share of a stream's events left out of the count of their window for coming too
-late, or `resultDelayMs`, the longest from a window's end to its count) and a `max` the value must stay below. The check runs the design through each scenario with each seed,
+late, or `resultDelayMs`, the longest from a window's end to its count) and a `max` the value must stay below. A
+`jobWaitMs` target may name a clients node (`clients`) and then counts only the jobs its users caused
+([ADR 0031](adr/0031-a-job-wait-limit-for-some-users.md)). The check runs the design through each scenario with each seed,
 measures at the clients after the warm-up, and keeps each target's worst value over the seeds. A scenario passes when
 every target holds; the design passes when every scenario does. A target with nothing to
 measure, such as latency without a finished request or the wait for jobs in a design that hands none over, counts as
@@ -135,6 +137,18 @@ system filled up can still be named. The report does not say when a node filled 
 | Counting clicks without slowing redirects | Background work | Problem 9, and the ad clicks and clickstream case studies |
 | Surviving the loss of a region | Failover | Problem 29 |
 
+Problems 47 to 53 each take the deciding part of a common interview question:
+
+| Question | The part that is simulated | Problem | Lesson |
+|---|---|---|---|
+| The database failed two hours after the nightly backup | Putting the missing hours back beside active users | 47 | 101 |
+| Design a notification system | Urgent messages stuck behind bulk ones | 48 | 52 |
+| Design Uber | Where constant position updates go | 49 | 32 |
+| Design YouTube | Converting uploads and serving views | 50 | 53 |
+| Design Dropbox | Which way the bytes take | 51 | 54 |
+| What happens when the cache fails? | A database facing the full load | 52 | 7 |
+| Design a news feed | Building feeds when posts are written | 53 | 26 |
+
 The case-study lesson puts them back together in the order an interview would.
 
 ## 5.5 The Foundations problems
@@ -187,8 +201,15 @@ The case-study lesson puts them back together in the order an interview would.
 | 44 | Thousands want the last pair | 5 | row locks, overselling, hot keys, connection limits |
 | 45 | Told more than once | 6 | webhooks, background work, retries, external services, rate limiting |
 | 46 | Three drills and an open shop | 8 | failure drills, health checks, circuit breakers, graceful degradation, background work |
+| 47 | The database is lost at 2 am (2 phases) | 6 | backups, backfills, caching, load leveling, failover |
+| 48 | The code that came too late | 5 | queues, background work, bulkheads, rate limits, priorities |
+| 49 | Every car, every four seconds | 5 | write scaling, NoSQL, choosing a database, cost |
+| 50 | A video site from nothing | 6 | building from scratch, CDN, object storage, background work, queues |
+| 51 | Files through the front door | 3 | object storage, uploads, cost, bottlenecks |
+| 52 | The cache came back empty | 4 | caching, capacity planning, read replicas, bottlenecks |
+| 53 | Forty readers for every post | 6 | fan-out, background work, denormalization, NoSQL, read scaling |
 
-Most problems start from a working design with a flaw to fix. Problems 6 and 25 are built from scratch: problem 6 starts
+Most problems start from a working design with a flaw to fix. Problems 6, 25 and 50 are built from scratch: problem 6 starts
 with only the users and a database, so it cannot run until the learner builds the rest. Components a problem sets (its
 locked nodes) must also be part of the solution: Check solution reports any that requests never reach, such as a
 database left unconnected, and any server or worker that takes requests without leading to one when all of those in
@@ -286,7 +307,7 @@ and running the design the learner starts the step with must not. A task without
 concerns the run asks the learner to watch, so running the starting design must complete it. The numbers
 quoted in lesson text come from these runs.
 
-**The lessons:** one hundred, in `packages/content/src/lessons/`, one file per lesson in a folder for each level.
+**The lessons:** one hundred and one, in `packages/content/src/lessons/`, one file per lesson in a folder for each level.
 
 | Level | Lessons | What they cover |
 |---|---|---|
@@ -296,7 +317,7 @@ quoted in lesson text come from these runs.
 | 4. Limits and trade-offs | 7 | Cache hit rates, writes and expiry, what a full cache drops, caching in browsers and CDNs, queues that wait or fail, connection limits, serverless functions |
 | 5. Doing work later | 5 | Queues and workers, delivery guarantees, backpressure, event order, streams |
 | 6. Data across machines | 26 | Sharding, adding shards to a live database, replication, quorums, consistency, CAP, leader election, consensus, indexes, storage engines, transactions, isolation and deadlocks, event sourcing, analytics, data pipelines, batch jobs, data modeling, NoSQL, search, choosing a database |
-| 7. When things fail | 11 | Availability and error budgets, crashes, retries, rate limits, circuit breakers, schema changes, bulkheads, tail latency, logs and incidents, losing a region, load tests and failure drills |
+| 7. When things fail | 12 | Availability and error budgets, crashes, retries, rate limits, circuit breakers, schema changes, bulkheads, tail latency, logs and incidents, losing a region, restoring lost data, load tests and failure drills |
 | 8. Putting it together | 11 | Estimates, approaching an interview, API design, how clients and services talk, webhooks, signing in and permissions, attacks and abuse, one application or many services, many customers in one system, where it all runs, what a system costs |
 | 9. Case studies | 31 | From a URL shortener and a news feed to a stock exchange, a language model service, recommendations and object storage |
 
