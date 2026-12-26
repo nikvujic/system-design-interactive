@@ -1,61 +1,22 @@
 export {
   type Annotation,
   AnnotationSchema,
-  type ApiGatewayNode,
-  ApiGatewayNodeSchema,
-  type CacheNode,
-  CacheNodeSchema,
-  type CdnNode,
-  CdnNodeSchema,
-  type ClientsNode,
-  ClientsNodeSchema,
-  type Consistency,
   canSendTo,
-  copiesNeeded,
-  type DatabaseNode,
-  DatabaseNodeSchema,
   DESIGN_SCHEMA_VERSION,
   type Design,
   DesignSchema,
-  type DnsNode,
-  DnsNodeSchema,
   DraftDesignSchema,
   type Edge,
   EdgeSchema,
-  type ExternalServiceNode,
-  ExternalServiceNodeSchema,
-  type FieldMeta,
   type JsonSchema,
-  LOCATION_LABELS,
-  LOCATIONS,
-  type LoadBalancerNode,
-  LoadBalancerNodeSchema,
-  type Location,
   type Node,
-  NodeIdSchema,
   NodeSchema,
-  type NosqlDatabaseNode,
-  NosqlDatabaseNodeSchema,
   nodeJsonSchema,
-  nodePlaces,
-  type ObjectStorageNode,
-  ObjectStorageNodeSchema,
   type ParseResult,
   parseDesign,
   parseDraftDesign,
-  type QueueNode,
-  roundTripBetween,
-  type SearchIndexNode,
-  SearchIndexNodeSchema,
-  type ServerGroupNode,
-  ServerGroupNodeSchema,
-  type ServerNode,
-  ServerNodeSchema,
-  ServiceTimeSchema,
-  type ServiceTimeSpec,
   SKETCH_COMPONENTS,
   type SketchComponent,
-  type WorkerNode,
 } from "./design";
 export {
   type Condition,
@@ -74,6 +35,36 @@ export {
   type Widget,
 } from "./lesson";
 export { migrateDesign } from "./migrations";
+export { type ApiGatewayNode, ApiGatewayNodeSchema } from "./nodes/api-gateway";
+export { type CacheNode, CacheNodeSchema } from "./nodes/cache";
+export { type CdnNode, CdnNodeSchema } from "./nodes/cdn";
+export { type ClientsNode, ClientsNodeSchema } from "./nodes/clients";
+export { type DatabaseNode, DatabaseNodeSchema } from "./nodes/database";
+export { type DnsNode, DnsNodeSchema } from "./nodes/dns";
+export { type ExternalServiceNode, ExternalServiceNodeSchema } from "./nodes/external-service";
+export { type LoadBalancerNode, LoadBalancerNodeSchema } from "./nodes/load-balancer";
+export {
+  type Consistency,
+  copiesNeeded,
+  type NosqlDatabaseNode,
+  NosqlDatabaseNodeSchema,
+} from "./nodes/nosql-database";
+export { type ObjectStorageNode, ObjectStorageNodeSchema } from "./nodes/object-storage";
+export {
+  type FieldMeta,
+  LOCATION_LABELS,
+  LOCATIONS,
+  type Location,
+  NodeIdSchema,
+  ServiceTimeSchema,
+  type ServiceTimeSpec,
+} from "./nodes/parts";
+export type { QueueNode } from "./nodes/queue";
+export { type SearchIndexNode, SearchIndexNodeSchema } from "./nodes/search-index";
+export { type ServerNode, ServerNodeSchema } from "./nodes/server";
+export { type ServerGroupNode, ServerGroupNodeSchema } from "./nodes/server-group";
+export type { WorkerNode } from "./nodes/worker";
+export { nodePlaces, roundTripBetween } from "./places";
 export {
   isWorkSetting,
   type Lock,

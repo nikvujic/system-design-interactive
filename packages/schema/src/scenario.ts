@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { type Design, formatPath, LOCATIONS, type Node, nodePlaces } from "./design";
+import { type Design, formatPath, type Node } from "./design";
+import { LOCATIONS } from "./nodes/parts";
+import { nodePlaces } from "./places";
 
 /**
  * A change in the traffic one clients node (or every clients node) sends, at a moment of the

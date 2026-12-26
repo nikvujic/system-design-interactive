@@ -1,15 +1,8 @@
 import { describe, expect, it } from "vitest";
-import {
-  canSendTo,
-  copiesNeeded,
-  DESIGN_SCHEMA_VERSION,
-  nodeJsonSchema,
-  nodePlaces,
-  parseDesign,
-  parseDraftDesign,
-  roundTripBetween,
-} from "./design";
+import { canSendTo, DESIGN_SCHEMA_VERSION, nodeJsonSchema, parseDesign, parseDraftDesign } from "./design";
 import { migrateDesign } from "./migrations";
+import { copiesNeeded } from "./nodes/nosql-database";
+import { nodePlaces, roundTripBetween } from "./places";
 
 const server = (id: string) => ({
   id,

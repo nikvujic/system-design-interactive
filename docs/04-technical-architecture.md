@@ -55,8 +55,9 @@ system-design-interactive/
 
 Why this split:
 - `engine` depends only on `schema`. It can be tested, benchmarked and versioned independently.
-- Components are **data-driven**: a component is its settings schema in `schema`, its behavior in `engine` and its
-  labels in the web app. The inspector forms are generated from the schemas.
+- Components are **data-driven**: a component is its settings schema in `schema` (one file each in
+  `packages/schema/src/nodes/`), its behavior in `engine` and its labels in the web app. The inspector forms are
+  generated from the schemas.
 - `content` lives in git: problems and lessons are versioned with the engine and checked by tests (every problem's
   reference solution must pass, and its starting design must fail. See [Problems & grading](05-problems-and-grading.md)).
 
