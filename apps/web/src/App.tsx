@@ -20,7 +20,7 @@ import {
   StepGuide,
   TaskBanner,
 } from "./lessons/LessonPanel";
-import { isScene, useCurrentStep } from "./lessons/use-lesson-step";
+import { drawingOf, isEmpty, isScene, useCurrentStep } from "./lessons/use-lesson-step";
 import { useGreeting, Welcome } from "./lessons/Welcome";
 import { keepsLocks, keepsName, nodeLock } from "./problems/locks";
 import { useOwnProblems } from "./problems/own-problems";
@@ -175,6 +175,12 @@ export function App() {
   const guideLabel = learning ? "Lesson" : "Guide";
   // Lessons taught without components have the canvas free, so their diagrams get the room there.
   const stageWidget = learning?.unlockedComponents?.length === 0 ? current?.step.widget : undefined;
+  // A canvas left empty at a step with a drawing gets it when the lesson is opened, and stays clear if cleared later.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only on opening
+  useEffect(() => {
+    const drawing = current && drawingOf(current.walkthrough, current.index);
+    if (drawing && isEmpty(design)) setDesign(drawing);
+  }, [walkthrough?.id]);
   // Whether the canvas shows what a step brought, which matters under a diagram and for drawings.
   const scene =
     walkthrough !== undefined &&

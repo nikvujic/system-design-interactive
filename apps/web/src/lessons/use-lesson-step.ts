@@ -51,7 +51,7 @@ export function currentStep(
 export function sceneFor(
   walkthrough: Walkthrough,
   target: number,
-  reached: number,
+  { reached, done }: Pick<StepProgress, "reached" | "done">,
   canvas: Design,
 ): Design | undefined {
   const { steps, startingDesign } = walkthrough;
@@ -60,7 +60,7 @@ export function sceneFor(
   let scene = startingDesign;
   steps.slice(0, target + 1).forEach((step, i) => {
     scene = step.design ?? scene;
-    if (i < reached) scene = step.task?.example ?? scene;
+    if (done.includes(i)) scene = step.task?.example ?? scene;
   });
   return same(scene, canvas) ? undefined : scene;
 }

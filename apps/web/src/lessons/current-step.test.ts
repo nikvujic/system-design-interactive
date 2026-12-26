@@ -77,6 +77,8 @@ describe("sceneFor", () => {
     annotations: [{ id: "note", kind: "note", text, position: { x: 0, y: 0 } }],
   });
   const [first, second] = [picture("first"), picture("second")];
+  /** Progress up to a step, with every step before it done. */
+  const at = (reached: number) => ({ reached, done: Array.from({ length: reached }, (_, i) => i) });
   const lesson = {
     id: "lesson",
     startingDesign: first,
@@ -84,18 +86,18 @@ describe("sceneFor", () => {
   };
 
   it("shows a step's own design the first time, whatever is on the canvas", () => {
-    expect(sceneFor(lesson, 1, 0, twoServers)).toBe(second);
-    expect(sceneFor(lesson, 2, 1, second)).toBeUndefined();
+    expect(sceneFor(lesson, 1, at(0), twoServers)).toBe(second);
+    expect(sceneFor(lesson, 2, at(1), second)).toBeUndefined();
   });
 
   it("brings back the design an earlier or later step was shown with", () => {
-    expect(sceneFor(lesson, 0, 2, second)).toBe(first);
-    expect(sceneFor(lesson, 2, 2, first)).toBe(second);
-    expect(sceneFor(lesson, 1, 2, second)).toBeUndefined();
+    expect(sceneFor(lesson, 0, at(2), second)).toBe(first);
+    expect(sceneFor(lesson, 2, at(2), first)).toBe(second);
+    expect(sceneFor(lesson, 1, at(2), second)).toBeUndefined();
   });
 
   it("leaves a design the learner changed alone", () => {
-    expect(sceneFor(lesson, 0, 2, picture("their own note"))).toBeUndefined();
+    expect(sceneFor(lesson, 0, at(2), picture("their own note"))).toBeUndefined();
   });
 
   it("brings back a finished task as it was solved, and the solution it was built on", () => {
@@ -103,13 +105,22 @@ describe("sceneFor", () => {
     const build = { ...read, title: "Build", task: { ...walkthrough.steps[0]!.task!, example: solved } };
     const steps = [build, { ...read, title: "Look" }, { ...read, title: "New", design: second }];
     const building = { id: "building", startingDesign: first, steps };
-    expect(sceneFor(building, 1, 2, second)).toBe(solved);
-    expect(sceneFor(building, 0, 2, second)).toBe(solved);
-    expect(sceneFor(building, 2, 2, solved)).toBe(second);
+    expect(sceneFor(building, 1, at(2), second)).toBe(solved);
+    expect(sceneFor(building, 0, at(2), second)).toBe(solved);
+    expect(sceneFor(building, 2, at(2), solved)).toBe(second);
+  });
+
+  it("brings back the furthest step solved only once its task is done", () => {
+    const solved = { ...twoServers, nodes: twoServers.nodes.slice(0, 1), edges: [] };
+    const build = { ...read, title: "Build", design: second };
+    const task = { ...walkthrough.steps[0]!.task!, example: solved };
+    const building = { id: "building", startingDesign: first, steps: [read, { ...build, task }] };
+    expect(sceneFor(building, 1, { reached: 1, done: [0] }, first)).toBe(second);
+    expect(sceneFor(building, 1, { reached: 1, done: [0, 1] }, first)).toBe(solved);
   });
 
   it("fills an empty canvas", () => {
-    expect(sceneFor(lesson, 0, 2, { ...first, annotations: [] })).toBe(first);
+    expect(sceneFor(lesson, 0, at(2), { ...first, annotations: [] })).toBe(first);
   });
 });
 

@@ -33,7 +33,7 @@ export interface StepProgress {
   done: number[];
 }
 
-const FIRST_STEP: StepProgress = { step: 0, reached: 0, done: [] };
+export const FIRST_STEP: StepProgress = { step: 0, reached: 0, done: [] };
 
 export interface WorkspaceState {
   /** What is open: the sandbox, a problem by id, or a lesson by its slot. */

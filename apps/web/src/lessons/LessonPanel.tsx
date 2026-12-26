@@ -1,6 +1,6 @@
 import { LESSON_LEVELS, LESSONS, PROBLEMS } from "@sdi/content";
 import type { Design, Lesson, Widget } from "@sdi/schema";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { type NodeKind, useDesignStore } from "../design/design-store";
 import { ComponentList, PriceNote } from "../design/Palette";
 import { conceptList } from "../learn/concept-name";
@@ -8,13 +8,13 @@ import { ListGroup } from "../learn/ListGroup";
 import { searchLessons, searchProblems } from "../learn/lesson-search";
 import { nextLesson } from "../learn/next-lesson";
 import { OtherMatches } from "../learn/OtherMatches";
-import { useWorkspaceStore } from "../problems/workspace-store";
+import { FIRST_STEP, useWorkspaceStore } from "../problems/workspace-store";
 import { Icon } from "../ui/Icon";
 import { RichText } from "../ui/RichText";
 import { StepWidget } from "../widgets/Widget";
 import { FigureChart } from "./FigureChart";
 import { QuestionCard } from "./QuestionCard";
-import { type CurrentStep, drawingOf, isEmpty, same, sceneFor } from "./use-lesson-step";
+import { type CurrentStep, drawingOf, same, sceneFor } from "./use-lesson-step";
 
 /** The levels that have lessons, in order. */
 const LEVELS = [...new Set(LESSONS.map((lesson) => lesson.level))];
@@ -245,15 +245,10 @@ export function StepGuide({
 
   const drawing = drawingOf(walkthrough, index);
   const drawingShown = useDesignStore(({ design }) => drawing !== undefined && same(drawing, design));
-  // A canvas left empty at this step, such as before the step had a drawing, gets it when the lesson is opened.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only on opening, so a canvas cleared later stays clear
-  useEffect(() => {
-    if (drawing && isEmpty(useDesignStore.getState().design)) onLoad(drawing, true);
-  }, [walkthrough.id]);
 
   const goTo = (target: number) => {
-    const reached = useWorkspaceStore.getState().progress[walkthrough.id]?.reached ?? 0;
-    const scene = sceneFor(walkthrough, target, reached, useDesignStore.getState().design);
+    const progress = useWorkspaceStore.getState().progress[walkthrough.id] ?? FIRST_STEP;
+    const scene = sceneFor(walkthrough, target, progress, useDesignStore.getState().design);
     useWorkspaceStore.getState().showStep(walkthrough.id, target);
     if (scene) onLoad(scene, true);
   };
