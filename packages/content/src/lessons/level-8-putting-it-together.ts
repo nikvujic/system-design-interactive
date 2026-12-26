@@ -207,19 +207,19 @@ A common shape for the conversation: clarify requirements, estimate the scale, s
           prompt: 'The interviewer says: "Design a URL shortener." What is the best first move?',
           options: [
             {
-              text: "Ask how many links are created and followed per day, whether links expire or are custom, and how fast and available redirects must be.",
+              text: "Ask how many links are created and followed per day, and how fast redirects must be.",
               correct: true,
               explanation:
                 "These answers decide the design: a few thousand redirects a day fit one server, billions need caching and sharding. Asking also shows you design for requirements, not for a favorite architecture.",
             },
             {
-              text: "Start drawing load balancers, caches and a sharded database right away.",
+              text: "Start drawing the load balancers, the caches and a sharded database right away.",
               correct: false,
               explanation:
                 "Without knowing the scale, you might build far too much or too little, and the interviewer cannot see why you chose any of it.",
             },
             {
-              text: "Choose the database product first.",
+              text: "Choose the database product first, since every other part of the design follows from it.",
               correct: false,
               explanation:
                 "The product follows from the requirements: read and write rates, data size and consistency needs come first.",
@@ -244,19 +244,19 @@ A common shape for the conversation: clarify requirements, estimate the scale, s
             "Redirects for a URL shortener are read about 100 times for every link created, and some links are far more popular than others. Which improvement should come first, once the basic design is drawn?",
           options: [
             {
-              text: "A cache in front of the database for redirects, since reads dominate and popular links repeat.",
+              text: "A cache in front of the database, since popular links are read again and again.",
               correct: true,
               explanation:
                 "Reads outnumber writes 100 to 1 and popularity is skewed, which is exactly what a cache serves well. It cuts database load and redirect latency cheaply, as the caching lessons showed.",
             },
             {
-              text: "Sharding the database by link id.",
+              text: "Sharding the database by link id, so that the reads are spread over machines.",
               correct: false,
               explanation:
                 "Sharding may come later for very large data, but it is costly; a cache solves the read load first.",
             },
             {
-              text: "Multi-leader replication across regions.",
+              text: "Multi-leader replication across regions, so that each read stays close to its user.",
               correct: false,
               explanation:
                 "It speeds up writes far from the leader at the cost of conflicts, and writes are the rare operation here.",
@@ -283,19 +283,19 @@ The problems in this app follow the same path: each starts with a story and targ
             "You add read replicas to take load off the database. What is the most important trade-off to mention?",
           options: [
             {
-              text: "Replicas trail the primary, so a user may not see their own change right away unless reads after a write go to the primary.",
+              text: "Replicas trail the primary, so a user may not see their own change right away.",
               correct: true,
               explanation:
                 "Replication lag is the core cost of replicas. Naming it, and how to handle read-your-writes, is what turns a list of components into a reasoned design.",
             },
             {
-              text: "Replicas make writes faster.",
+              text: "Replicas cost more, but they also make writes faster, since they share them.",
               correct: false,
               explanation:
                 "Writes still all go to the primary, and each replica must apply every one of them; replicas help reads, not writes.",
             },
             {
-              text: "Replicas remove the need for backups.",
+              text: "Replicas take up space, but they also remove the need for making backups.",
               correct: false,
               explanation:
                 "A replica copies mistakes too: a bad delete reaches every replica within moments. Backups protect against that; replicas do not.",
@@ -325,19 +325,19 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
           prompt: "With an offset, two new posts arrive between the pages. What does the reader see?",
           options: [
             {
-              text: "Two posts from page 1 again at the top of page 2, because everything moved down by two.",
+              text: "Two posts from page 1 again, because everything moved down by two.",
               correct: true,
               explanation:
                 "Skip 5 now skips the two new posts and three old ones, so posts 17 and 16 come back. A deleted post does the opposite: everything moves up and one post is never shown. Try it in the diagram.",
             },
             {
-              text: "The two new posts on page 2.",
+              text: "The two new posts at the top of page 2, and three older ones after them.",
               correct: false,
               explanation:
                 "The new posts are at the very top of the feed, on page 1, which the reader already loaded.",
             },
             {
-              text: "Exactly the next five posts.",
+              text: "Exactly the five posts that come after the ones they have read.",
               correct: false,
               explanation: "Only if nothing changed between the two requests, which on a busy feed is rare.",
             },
@@ -352,19 +352,19 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
           prompt: "Why do large services prefer cursors, besides avoiding repeats?",
           options: [
             {
-              text: "A deep offset makes the database read and throw away every row before the page; a cursor starts at the page through an index.",
+              text: "A deep offset makes the database read and throw away every row before the page.",
               correct: true,
               explanation:
-                "Page 1,000 with an offset reads 5,000 rows to show 5, and it gets slower the deeper the reader goes. With a cursor, every page costs the same.",
+                "Page 1,000 with an offset reads 5,000 rows to show 5, and it gets slower the deeper the reader goes. With a cursor, an index leads straight to the first row of the page, so every page costs the same.",
             },
             {
-              text: "Cursors let the reader jump straight to page 1,000.",
+              text: "A cursor lets the reader jump straight to page 1,000 without loading the others.",
               correct: false,
               explanation:
                 "That is the one thing offsets do better. A cursor can only continue from a page already seen, which suits infinite scrolling, not numbered pages.",
             },
             {
-              text: "Cursors use less network.",
+              text: "A cursor uses less of the network, since each page holds only what is new to the app.",
               correct: false,
               explanation: "The pages are the same size either way.",
             },
@@ -379,19 +379,19 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
           prompt: "The team wants to rename the field user_name to display_name. How is it done safely?",
           options: [
             {
-              text: "Add display_name next to user_name, move apps over, and remove user_name only once no supported app reads it.",
+              text: "Add display_name next to it, move the apps over, and remove user_name last.",
               correct: true,
               explanation:
                 "It is the same expand and contract as for a database column. Request logs show which app versions still read the old field; some APIs instead publish a new version, such as /v2/, and run both for a while.",
             },
             {
-              text: "Rename it, and ask users to update the app.",
+              text: "Rename it, and show everyone a message that asks them to update their app.",
               correct: false,
               explanation:
                 "Many users update late or never; their app would break the moment the field disappears.",
             },
             {
-              text: "Rename it in the database and keep the API as it is.",
+              text: "Rename it in the database only, and keep the API exactly as it was before.",
               correct: false,
               explanation:
                 "That changes the storage, not the API. It is often fine, but the question is how to change what apps see.",
@@ -407,19 +407,19 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
           prompt: "Many companies share one API. What stops one of them from slowing it down for everyone?",
           options: [
             {
-              text: "A quota per company, enforced by a rate limiter, so each one can use only its share.",
+              text: "A quota per company, enforced by a rate limiter, so each can use only its share.",
               correct: true,
               explanation:
                 "This is the multi-tenant version of a bulkhead: each tenant's usage is capped, so a runaway script at one company cannot use up the capacity the others need. Large tenants can buy a bigger quota.",
             },
             {
-              text: "Adding servers whenever one company sends more.",
+              text: "More servers, added automatically whenever one of the companies sends more.",
               correct: false,
               explanation:
                 "It helps until the next spike, and lets one company decide everyone's costs. A quota keeps each tenant within its share.",
             },
             {
-              text: "Nothing is needed; load balancers spread the traffic.",
+              text: "The load balancer, which spreads each company's traffic over all the servers.",
               correct: false,
               explanation:
                 "They spread it over the servers, but one company's flood still uses up the capacity of all of them.",
@@ -458,19 +458,19 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
             "A phone is 100 ms away from the server, there and back. The server answers in 5 ms. How long do a first and a second request on the same connection take?",
           options: [
             {
-              text: "About 305 ms and 105 ms.",
+              text: "About 305 ms, then 105 ms.",
               correct: true,
               explanation:
                 "The first pays three round trips, the second only its own. This is why apps and servers keep connections open and reuse them, and why a CDN helps even with answers it cannot keep: the setup happens with an edge nearby.",
             },
             {
-              text: "About 105 ms each.",
+              text: "About 105 ms for each of them.",
               correct: false,
               explanation:
                 "That leaves out setting up the connection and the encryption, which cost two more round trips the first time.",
             },
             {
-              text: "About 305 ms each.",
+              text: "About 305 ms for each of them.",
               correct: false,
               explanation:
                 "Only if the connection is closed after each request, which is what keeping it open avoids.",
@@ -503,13 +503,13 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
                 "Inside, both ends can share the definitions and gain from small, fast messages. Outside, what counts is that anyone can call it with any tool and read the answers. GraphQL earns its place when many different screens each need another mix of data.",
             },
             {
-              text: "GraphQL for both, since it can do everything.",
+              text: "GraphQL for both, since it can answer any question in one request.",
               correct: false,
               explanation:
                 "Between two services that know what they need, choosing fields adds work and no value. For the public, one request can ask for a huge amount, which makes limits harder.",
             },
             {
-              text: "gRPC for both, since it is the fastest.",
+              text: "gRPC for both, since it is the fastest and has strict definitions.",
               correct: false,
               explanation:
                 "Browsers cannot call it directly, and every outside company would need your definitions and tools.",
@@ -544,7 +544,7 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
                 "News flows one way, over ordinary HTTP, and the browser reconnects by itself. A WebSocket would work too, but its second direction goes unused, and you would write the reconnecting yourself.",
             },
             {
-              text: "A WebSocket, since the page is live.",
+              text: "A WebSocket.",
               correct: false,
               explanation:
                 "It is the right choice when both sides talk often, as in a chat, a game or a shared document. Here one side only listens.",
@@ -612,19 +612,19 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
             "Two services talk gRPC over a few connections that stay open for days, through a layer 4 load balancer. You add three servers because the old ones are full. What happens?",
           options: [
             {
-              text: "Nearly nothing: the open connections stay on the old servers, and the new ones get no requests.",
+              text: "Nearly nothing: the open connections stay where they are, on the old servers.",
               correct: true,
               explanation:
                 "A connection is assigned once. Balance the requests instead of the connections, with a layer 7 load balancer or in the client, or close connections now and then so that they are shared out again. Servers with many WebSockets have the same problem after a scale-up.",
             },
             {
-              text: "The load spreads evenly within seconds.",
+              text: "The load spreads evenly over all of the servers within a few seconds.",
               correct: false,
               explanation:
                 "It would if every request were assigned anew. At layer 4 only new connections are, and here there are none.",
             },
             {
-              text: "The connections break.",
+              text: "The connections break, and the clients open new ones to all of the servers.",
               correct: false,
               explanation:
                 "Adding servers does not touch existing connections, which is exactly the problem.",
@@ -656,13 +656,13 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
                 "A signed token stays valid until it expires, wherever it is. That is why such tokens are given minutes to live, together with a longer-lived one that is looked up each time it is used to get the next: most requests need no lookup, and a logout takes effect within minutes.",
             },
             {
-              text: "The signed token: change its expiry time.",
+              text: "The signed token: set its expiry time to now, and it is over.",
               correct: false,
               explanation:
                 "The token is on the phone, and changing it would break its signature. The server has no copy to edit.",
             },
             {
-              text: "Neither can be ended before it expires.",
+              text: "Neither: both of them stay valid until the time when they expire.",
               correct: false,
               explanation: "A session can: it lives in a store the servers read on every request.",
             },
@@ -686,19 +686,19 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
             '"What happens when you open a web page?" is a well-known interview question. Which order is right?',
           options: [
             {
-              text: "Look up the name, connect, agree on encryption, send the request, and then load what the page refers to.",
+              text: "Look up the name, connect, agree on encryption, and send the request.",
               correct: true,
               explanation:
                 "At every step, say what is kept so that it can be skipped the next time: the address, the connection, the files. The last step is often the longest, since a page refers to dozens of scripts and pictures.",
             },
             {
-              text: "Agree on encryption, look up the name, connect, send the request.",
+              text: "Agree on encryption, look up the name, connect, and send the request.",
               correct: false,
               explanation:
                 "Encryption is agreed on with the server, so its address has to be known and a connection open.",
             },
             {
-              text: "Send the request to the DNS, which passes it on to the server.",
+              text: "Send the request to the DNS, which looks up the server and passes it on.",
               correct: false,
               explanation:
                 "The DNS only answers where the server is. The request itself never goes through it.",
@@ -809,13 +809,13 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
                 "Providers give each event an id that stays the same when it is sent again. Save the id in the same transaction as the change it causes, with a unique constraint, so that two copies arriving together cannot both get through. This makes the receiver [[idempotency|idempotent]].",
             },
             {
-              text: "It skips events with the same contents as an earlier one.",
+              text: "It skips an event that has the same contents as an earlier one.",
               correct: false,
               explanation:
                 "A customer can really pay the same amount twice. Equal contents do not mean that it is the same event; the id does.",
             },
             {
-              text: "It asks the provider to send every event exactly once.",
+              text: "It asks the provider to send each of the events exactly once.",
               correct: false,
               explanation:
                 "Nobody can promise that over a network where answers get lost. The provider can only choose between maybe never and maybe twice.",
@@ -836,7 +836,7 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
                 "Whatever the order of the events, the state that is fetched is the newest. If fetching each time is too much, compare a version or time in the event with what is stored, and ignore older ones.",
             },
             {
-              text: "Store whatever the latest event to arrive says.",
+              text: "Store whatever the event that arrived last says, since it must be the newest one.",
               correct: false,
               explanation:
                 "Then the refunded payment ends as succeeded, and the shop ships an order nobody paid for.",
@@ -864,13 +864,13 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
                 "The attacker cannot change the time without breaking the signature, and the provider signs anew with every try of its own. Within those minutes, the list of handled ids catches the copy.",
             },
             {
-              text: "The signature: it is only valid once.",
+              text: "The signature, which is valid only the first time that the shop has checked it.",
               correct: false,
               explanation:
                 "The same contents and secret always give the same signature. By itself it proves who wrote the event, not that it is new.",
             },
             {
-              text: "Encryption of the connection.",
+              text: "The encryption of the connection, which keeps others from sending on the same one.",
               correct: false,
               explanation:
                 "It keeps others from reading along, which makes recording hard. But a copy that leaked in another way, such as through a log file, would be accepted.",
@@ -885,19 +885,19 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
           prompt: "How can the shop be sure that it has missed nothing, even after a longer outage?",
           options: [
             {
-              text: "Once a day, it fetches the provider's list of recent events or payments and compares it with its own.",
+              text: "Once a day, it compares the provider's list of recent payments with its own.",
               correct: true,
               explanation:
                 "This is called reconciliation. Webhooks make it fast, and the comparison makes it complete: it finds events given up on, and mistakes in the shop's own handling too. Any system that gets its news from another one needs such a safety net.",
             },
             {
-              text: "The provider's retries are enough.",
+              text: "It relies on the retries, since the provider repeats what was not confirmed.",
               correct: false,
               explanation:
                 "They cover short outages. After the last try an event is gone, and nothing on the shop's side shows that it ever existed.",
             },
             {
-              text: "The shop runs two receivers, so that it is never down.",
+              text: "It runs two receivers in different zones, so that one of them is always up.",
               correct: false,
               explanation:
                 "It should, but a faulty release or a full database breaks both. How often something fails can be lowered, not made zero.",
@@ -918,13 +918,13 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
                 "Limit how many calls each company may have open, give up on an answer after a few seconds, and after many failures in a row stop trying for a while, as a [[circuitBreaker|circuit breaker]] does. Then one broken address costs only its owner. It is the same trouble as [[bulkhead|one part that hangs]] inside a system of your own.",
             },
             {
-              text: "Nothing, because each event is a job of its own.",
+              text: "Nothing, because each of the events is a job of its own in the queue.",
               correct: false,
               explanation:
                 "The jobs are separate, but the workers are shared. 50 calls that take 30 seconds each keep all of them busy.",
             },
             {
-              text: "They get the slow company's events by mistake.",
+              text: "They get the slow company's events, since any worker takes any job.",
               correct: false,
               explanation:
                 "Each job carries its own address. The events go to the right place, only much too late.",
@@ -973,7 +973,7 @@ The diagram loads page 1 of a newest-first feed, then two new posts arrive befor
                 "Ana signed in properly, and a second factor would confirm the same person. The app has to limit what that person can reach.",
             },
             {
-              text: "Order numbers that cannot be guessed.",
+              text: "Order numbers that are long, random and cannot be guessed.",
               correct: false,
               explanation:
                 "Random ids make guessing harder, which is a useful extra. But ids end up in links, emails and logs, and whoever has one would still get in.",
@@ -1009,7 +1009,7 @@ The hash is slow on purpose. For someone who signs in, a quarter of a second is 
                 "80 × 0.25 s = 20 seconds of work every second. Signing in can cost more CPU than the rest of an app, so it often gets its own servers and a limit on attempts, which also slows down password guessing.",
             },
             {
-              text: "About 1 core, since signing in is a small request.",
+              text: "1 core",
               correct: false,
               explanation:
                 "One core finishes 4 hashes a second. The request is small, the work behind it is not.",
@@ -1044,19 +1044,19 @@ The hash is slow on purpose. For someone who signs in, a quarter of a second is 
             "Each server keeps sessions in its own memory. A load balancer sends every request to any of four servers. What do users notice?",
           options: [
             {
-              text: "They appear signed out on most requests, because three of the four servers do not know their session.",
+              text: "They appear signed out on most requests, since three servers do not know them.",
               correct: true,
               explanation:
                 "Sessions belong in a store that all servers share, usually an in-memory one. Always sending a user to the same server hides the problem, until that server restarts and signs out everyone on it.",
             },
             {
-              text: "Nothing, since the browser sends the session id every time.",
+              text: "Nothing, since the browser sends the session id along with every request.",
               correct: false,
               explanation:
                 "The id is only a key. A server that does not hold the session cannot tell whose it is.",
             },
             {
-              text: "Requests get slower, since the servers ask each other.",
+              text: "Requests get slower, since the servers have to ask each other for the session.",
               correct: false,
               explanation:
                 "Servers do not do that by themselves. A server that does not find the session treats the user as signed out.",
@@ -1079,19 +1079,19 @@ The hash is slow on purpose. For someone who signs in, a quarter of a second is 
           prompt: "The cache restarts empty. What happens, and what would prevent it?",
           options: [
             {
-              text: "Everyone is signed out at once and signs in again together. Keep the sessions in a store with a replica, or in the database behind the cache.",
+              text: "Everyone is signed out at once. Keep the sessions in a store with a replica.",
               correct: true,
               explanation:
                 "This cache is the only place that has the data, so it is not really a cache. The wave of sign-ins makes it worse, because each one costs a slow password hash.",
             },
             {
-              text: "Nothing: a cache fills itself again.",
+              text: "Nothing that users notice. A cache fills itself again as requests come in.",
               correct: false,
               explanation:
                 "It does when there is something behind it to read from. Here the sessions existed nowhere else.",
             },
             {
-              text: "Everyone stays signed in, but the first request is slower.",
+              text: "The first request of each user is slower. Fill the cache before it goes live.",
               correct: false,
               explanation:
                 "That would be the case with a database behind the cache, which is one of the ways to fix this design.",
@@ -1114,19 +1114,19 @@ The hash is slow on purpose. For someone who signs in, a quarter of a second is 
           prompt: "Why does the browser bring back a code, and not the token itself?",
           options: [
             {
-              text: "What passes through the browser can leak through history, logs or extensions. The code works once, for a short time, and only together with the server's secret.",
+              text: "What passes through the browser can leak. The code is useless without the server's secret.",
               correct: true,
               explanation:
                 "The token travels from server to server. Apps without a server of their own, such as mobile apps, cannot keep a secret and prove in another way that they are the one who asked: with a random value made for each sign-in, called PKCE.",
             },
             {
-              text: "The token is too long for an address.",
+              text: "The token is too long for an address in the browser, so a short code has to stand in for it.",
               correct: false,
               explanation:
                 "It would usually fit. An older variant did send it that way, and is no longer recommended because it leaked.",
             },
             {
-              text: "So that the app never learns who the user is.",
+              text: "The app should never learn who the user is, and the token would tell it their name.",
               correct: false,
               explanation:
                 "Learning that is the purpose. What the app never sees is the user's password at the other company.",
@@ -1190,19 +1190,19 @@ The hash is slow on purpose. For someone who signs in, a quarter of a second is 
             "Answers are cached for 10 minutes. An employee is dismissed, and their access is removed at 12:00. What is the risk, and a sensible answer to it?",
           options: [
             {
-              text: "They may keep access until 12:10. Cache for less time, and clear the entry when access is removed.",
+              text: "They may keep access until 12:10. Clear the entry when access is removed.",
               correct: true,
               explanation:
                 "A stale profile picture is harmless, a stale permission is not. The time an answer is kept is the longest time that removed access can still work, so it is a security decision as well as a performance one.",
             },
             {
-              text: "None: the cache notices the change.",
+              text: "They lose access at 12:00. The cache notices that the permission has changed.",
               correct: false,
               explanation:
                 "A cache keeps what it has until the entry expires or something clears it. Nothing tells it by itself.",
             },
             {
-              text: "They may keep access forever. Never cache permissions.",
+              text: "They may keep access for good. Permissions must never be kept in a cache.",
               correct: false,
               explanation:
                 "Access ends when the entry expires. Caching is reasonable with a short time, and the most sensitive actions can skip the cache.",
@@ -1230,19 +1230,19 @@ Services should not trust a request just because it comes from inside the networ
             "The database is encrypted at rest. An attacker finds a bug in the app that lets them run their own queries. Does the encryption help?",
           options: [
             {
-              text: "No: the database decrypts the data for any query it accepts.",
+              text: "No: the database decrypts the data for any query that it accepts.",
               correct: true,
               explanation:
                 "Encryption at rest protects a stolen disk or a copied backup. Against a broken app, what helps is an account with few rights, and encrypting the most sensitive fields with a key that this app does not hold.",
             },
             {
-              text: "Yes: the attacker sees only encrypted data.",
+              text: "Yes: the attacker gets rows, but everything in them is encrypted.",
               correct: false,
               explanation:
                 "The queries run through the app's own connection, and the database returns readable rows, as it does for the app.",
             },
             {
-              text: "Only if the connection uses TLS too.",
+              text: "Yes, as long as the app's connection to the database uses TLS too.",
               correct: false,
               explanation:
                 "TLS stops someone from listening between the app and the database. This attacker does not listen, they ask.",
@@ -1275,19 +1275,19 @@ Services should not trust a request just because it comes from inside the networ
           prompt: "The page now lists all orders of all customers. What is the right fix?",
           options: [
             {
-              text: "Send the query and the values separately, so that the database never reads a value as a command.",
+              text: "Send the query and the values separately, so that no value is read as a command.",
               correct: true,
               explanation:
                 "These are parameterized queries, and every database library has them. The rule is the same for web pages, shell commands and file names: data from outside must not end up where code is expected. The attack is called **SQL injection**, and it is decades old and still common.",
             },
             {
-              text: "Remove quotes from what users type.",
+              text: "Remove quotes and other special characters from everything that users type in.",
               correct: false,
               explanation:
                 "Then O'Brien cannot search for their own name, and there are ways around such a filter. The mistake is mixing text and commands at all.",
             },
             {
-              text: "Hide the search from visitors who are not signed in.",
+              text: "Hide the search from visitors who are not signed in, so that each user is known.",
               correct: false,
               explanation: "An attacker can sign up. Every user would still be able to read all orders.",
             },
@@ -1308,19 +1308,19 @@ Services should not trust a request just because it comes from inside the networ
           prompt: "The sign-in allows 100 tries an hour from each address. What does help?",
           options: [
             {
-              text: "Refusing passwords known to have leaked, a second factor, and watching how many sign-ins fail in all.",
+              text: "Refusing passwords known to have leaked, and asking for a second factor.",
               correct: true,
               explanation:
                 "No single address does anything unusual, so a limit for each address sees nothing. All together, failures jump from 5% to 95%, which an alert can catch. Then ask for a puzzle or a code by email, only while it lasts.",
             },
             {
-              text: "A lower limit for each address.",
+              text: "A lower limit for each address, such as ten tries an hour instead of 100.",
               correct: false,
               explanation:
                 "The attacker takes more addresses, and offices where hundreds of people share one address are locked out.",
             },
             {
-              text: "Locking an account after three wrong tries.",
+              text: "Locking an account after three wrong tries, until its owner writes in.",
               correct: false,
               explanation:
                 "Here each account is tried only once or twice. It would also let anyone lock out anyone else, by typing three wrong passwords.",
@@ -1344,19 +1344,19 @@ Services should not trust a request just because it comes from inside the networ
           prompt: "Where can this be stopped?",
           options: [
             {
-              text: "Before the line, by a network large enough to take it in and filter it, such as a CDN.",
+              text: "Before the line, by a network large enough to filter it, such as a CDN.",
               correct: true,
               explanation:
                 "A CDN spreads the flood over hundreds of places and passes on only real requests. The shop's own address must then stay secret and accept nothing but the CDN, or the attacker goes around it. Arrange this before it is needed.",
             },
             {
-              text: "At the servers, with a firewall that drops the nonsense.",
+              text: "At the servers, with a firewall in front that drops all of the nonsense.",
               correct: false,
               explanation:
                 "The servers are not the trouble. The line in front of them is full, whatever happens behind it.",
             },
             {
-              text: "With more servers.",
+              text: "At the load balancer, by adding servers until all of it can be answered.",
               correct: false,
               explanation: "They are idle already. Nothing useful reaches them.",
             },
@@ -1383,13 +1383,13 @@ Services should not trust a request just because it comes from inside the networ
                 "50 × 2 seconds are 100 cores' worth of work. Give each account a budget in which a report counts a thousand times as much as a page, let reports run in a small pool of their own, and set a limit on how long a query may take. The same limits help against customers who mean no harm.",
             },
             {
-              text: "A limit of 1,000 requests a second for each address.",
+              text: "A limit of 1,000 requests a second for each of the addresses.",
               correct: false,
               explanation:
                 "The attack stays far below it. Not the number is the trouble, but the price of each.",
             },
             {
-              text: "Twice as many cores.",
+              text: "Twice as many cores, so that the reports take half as long.",
               correct: false,
               explanation: "32 are as busy as 16 were, and the attacker only has to ask twice as often.",
             },
@@ -1410,19 +1410,19 @@ Services should not trust a request just because it comes from inside the networ
           prompt: "Why is this dangerous, and what is the safest arrangement?",
           options: [
             {
-              text: "The server can reach what the user cannot. Let previews run apart, on a machine that can reach the internet and nothing inside.",
+              text: "The server can reach what the user cannot. Run previews apart from everything inside.",
               correct: true,
               explanation:
                 "This is called server-side request forgery. Checking the address helps, but a harmless name can lead to an internal address, and a page can forward to one. A machine that cannot reach anything inside has nothing to give away.",
             },
             {
-              text: "It is not, since the user only sees a title and a picture.",
+              text: "It is not dangerous, since the user only ever gets to see a title and a small picture.",
               correct: false,
               explanation:
                 "Titles and error messages can already say a lot, and some internal addresses hand out keys to any machine that asks.",
             },
             {
-              text: "The server might download something large.",
+              text: "The server might download something very large. Stop each download after a few megabytes.",
               correct: false,
               explanation: "It might, and needs a limit for that. The larger danger is what it can reach.",
             },
@@ -1449,12 +1449,12 @@ Services should not trust a request just because it comes from inside the networ
                 "The old versions still hold it, and programs search public code for keys within minutes. After that, check what was done with it. Keys belong in a store for secrets, which gives them to the app when it starts, records who read them, and makes changing them routine.",
             },
             {
-              text: "Delete the old versions from the code's history.",
+              text: "Delete the old versions from the history of the code.",
               correct: false,
               explanation: "That is good to do later. Whoever copied the key still has it.",
             },
             {
-              text: "Nothing, since it was gone after an hour.",
+              text: "Nothing, since the key was gone after only an hour.",
               correct: false,
               explanation: "An hour is long. Automatic searches need only minutes.",
             },
@@ -1475,18 +1475,18 @@ Services should not trust a request just because it comes from inside the networ
           prompt: "What makes this sale fairer?",
           options: [
             {
-              text: "Let everyone enter for ten minutes, draw the winners, and allow one pair for each payment card and address.",
+              text: "Let everyone enter for ten minutes, draw the winners, and allow one pair per card.",
               correct: true,
               explanation:
                 "As long as the fastest wins, programs win. A draw takes the value out of speed, and a limit on things that are hard to have hundreds of takes the value out of many accounts. Nothing stops all abuse: the aim is to make it cost more than it brings.",
             },
             {
-              text: "Faster servers, so that people have a chance.",
+              text: "Use faster servers, so that people get through before the programs have it all.",
               correct: false,
               explanation: "The programs get faster along with them. People need seconds to click.",
             },
             {
-              text: "A limit of one order a second for each account.",
+              text: "Allow only one order a second for each account, which no person would exceed.",
               correct: false,
               explanation: "Each account orders only once. The programs have hundreds of them.",
             },
@@ -1561,19 +1561,19 @@ One application can still run on many servers. Splitting the code and adding cop
           prompt: "Which of these is the strongest reason to move a part into its own service?",
           options: [
             {
-              text: "Video conversion needs machines with graphics cards and sometimes uses up all the memory, which also stops the checkout.",
+              text: "Video conversion sometimes uses up all the memory, which also stops the checkout.",
               correct: true,
               explanation:
                 "It needs other hardware, grows separately and fails in a way that harms the rest. All three problems go away when it runs on its own.",
             },
             {
-              text: "The code has become messy.",
+              text: "The code has become messy, and nobody dares to change the oldest parts any more.",
               correct: false,
               explanation:
                 "Services do not tidy code. The same tangle comes back as calls over the network, which are harder to change.",
             },
             {
-              text: "Services make each request faster.",
+              text: "Each request should become faster, and small services answer sooner than a large one.",
               correct: false,
               explanation: "Usually the opposite: what was a function call becomes a trip over the network.",
             },
@@ -1604,19 +1604,19 @@ One application can still run on many servers. Splitting the code and adding cop
             "Showing a page now needs six services, and each is up 99.9% of the time, independently of the others. How often does the page work?",
           options: [
             {
-              text: "About 99.4% of the time, which is over 4 hours of failure a month.",
+              text: "About 99.4% of the time, or over 4 hours of failure a month.",
               correct: true,
               explanation:
                 "0.999 multiplied by itself six times is 0.994. One service alone would fail for about 44 minutes. This is why services need timeouts, [[fallback|fallbacks]] and [[circuitBreaker|circuit breakers]], and why a page should still work without its less important parts.",
             },
             {
-              text: "99.9%, the same as each of them.",
+              text: "About 99.9% of the time, the same as for each one of them.",
               correct: false,
               explanation:
                 "That would need all six to fail at the same moments. When they fail independently, their failures add up.",
             },
             {
-              text: "Nearly 100%, since six services back each other up.",
+              text: "Nearly 100%, since six services can stand in for each other.",
               correct: false,
               explanation:
                 "Copies of the same service do that. These six do different work, and the page needs all of them.",
@@ -1681,18 +1681,18 @@ One application can still run on many servers. Splitting the code and adding cop
             "Orders and shipping are separate services that read and write the same tables. What goes wrong first?",
           options: [
             {
-              text: "Neither can change a table without the other, so they still have to be released together.",
+              text: "Neither can change a table without the other, so they are released together.",
               correct: true,
               explanation:
                 "This is a **distributed monolith**: all the costs of the network and none of the independence. If two parts always need the same tables and change together, they are probably one service.",
             },
             {
-              text: "The database refuses connections from two applications.",
+              text: "The database refuses connections that come from two different applications.",
               correct: false,
               explanation: "It accepts them without complaint, which is why this happens so easily.",
             },
             {
-              text: "Nothing: sharing tables avoids copies, so it is the better design.",
+              text: "Nothing: sharing the tables avoids copies, so it is the better design here.",
               correct: false,
               explanation:
                 "It avoids copies and ties the services together. Inside one application, shared tables are fine; between services, they are a hidden contract that nobody wrote down.",
@@ -1718,19 +1718,19 @@ One application can still run on many servers. Splitting the code and adding cop
           prompt: "Orders and stock now have a database each. How does an order reduce the stock safely?",
           options: [
             {
-              text: "Each service commits its own step, and a later failure is undone by another step, such as canceling the order.",
+              text: "Each service commits its own step, and another step undoes it if a later one fails.",
               correct: true,
               explanation:
                 "This is a [[saga]]. For a moment, one side knows about the order and the other does not, and the product has to allow for that. An [[outbox]] makes sure that the message between the two is not lost. Reports read from copies of the data gathered in one place.",
             },
             {
-              text: "With one transaction, as before.",
+              text: "With one transaction around both changes, just as it was done in the one application.",
               correct: false,
               explanation:
                 "A database's transaction covers only its own tables. Two-phase commit can cover both, but it holds locks while waiting for the slowest side, and few systems accept that.",
             },
             {
-              text: "The order service writes to the stock database directly.",
+              text: "The order service writes to the stock database directly, right after its own database.",
               correct: false,
               explanation:
                 "That brings back the shared tables, and the two writes still do not commit together.",
@@ -1765,13 +1765,13 @@ Clients outside see none of this. They talk to an [[apiGateway|API gateway]], wh
                 "Until that happens, some calls still reach the dead copy, so callers also need a timeout and a retry on another copy.",
             },
             {
-              text: "An operator removes its address.",
+              text: "An operator notices it and removes its address.",
               correct: false,
               explanation:
                 "With copies that change many times a day, nobody could keep up. The list has to maintain itself.",
             },
             {
-              text: "The crashed copy tells the others.",
+              text: "It tells the others so, and they drop its address.",
               correct: false,
               explanation:
                 "One that is shut down properly does. One that crashes says nothing, which is why something else has to check.",
@@ -1797,19 +1797,19 @@ In an interview, name the parts first and split only where there is a reason: a 
           prompt: "Which part is a good first one to move?",
           options: [
             {
-              text: "Sending notifications: few others depend on it, and a short outage only delays messages.",
+              text: "Sending notifications: few others depend on it, and an outage only delays them.",
               correct: true,
               explanation:
                 "The first move is mostly about learning: releases, monitoring, calls that fail. A part at the edge, with little data of its own, keeps the mistakes cheap.",
             },
             {
-              text: "The orders, because they are the heart of the business.",
+              text: "The orders: they are the heart of the business, so moving them gains the most.",
               correct: false,
               explanation:
                 "Nearly everything touches them, and a mistake costs money at once. They come later, when the way of moving has been tried.",
             },
             {
-              text: "All parts together, so that the old application can be switched off sooner.",
+              text: "All of them together: the old application can then be switched off much sooner.",
               correct: false,
               explanation:
                 "Then nothing works until everything does, and there is no way back for a single part.",
@@ -1843,19 +1843,19 @@ In an interview, name the parts first and split only where there is a reason: a 
           prompt: "How should the data be stored?",
           options: [
             {
-              text: "Shared tables with the tenant's id in every row, and a database of their own for the three largest.",
+              text: "Shared tables with the tenant's id in each row, and separate databases for the largest.",
               correct: true,
               explanation:
                 "2,000 databases mean 2,000 backups and 2,000 schema changes for each release. Shared tables are cheap and easy to run. The largest tenants get their own, since each has as much data as hundreds of others, and often a contract that asks for it. The application reaches both in the same way.",
             },
             {
-              text: "A database for each tenant, since that is the safest.",
+              text: "A database for each of the tenants, since nothing else keeps their data truly apart.",
               correct: false,
               explanation:
                 "It separates them best and is right for a few dozen large customers. For 2,000 small ones, the work for each database is more than the customer is worth.",
             },
             {
-              text: "Shared tables for all, without exceptions.",
+              text: "Shared tables for all of them, without exceptions, so that there is one way to do it.",
               correct: false,
               explanation:
                 "It is the simplest, until the import of one large tenant slows down everybody and its rows fill half the disk.",
@@ -1877,19 +1877,19 @@ In an interview, name the parts first and split only where there is a reason: a 
           prompt: "What keeps a forgotten condition from showing another company's books?",
           options: [
             {
-              text: "One place that adds it to every query, or a rule in the database that hides all rows of other tenants.",
+              text: "One place that adds it to every query, or a rule in the database itself.",
               correct: true,
               explanation:
                 "Many databases can be told, for each connection, whose rows exist at all. A query without the condition then returns too little and never too much. Tests with two tenants that try to read each other's data are a good second net.",
             },
             {
-              text: "Careful review of every change.",
+              text: "A careful review of every change, by someone other than its author.",
               correct: false,
               explanation:
                 "People overlook things, and one miss in 600 is enough. Review is good, but it is no lock.",
             },
             {
-              text: "Tenant ids that cannot be guessed.",
+              text: "Tenant ids that are long and random, so that they cannot be guessed.",
               correct: false,
               explanation: "Nobody has to guess anything here: the query itself returns the rows of all.",
             },
@@ -1912,19 +1912,19 @@ In an interview, name the parts first and split only where there is a reason: a 
           prompt: "How long does the second tenant wait, and what would be fair?",
           options: [
             {
-              text: "Over eight minutes. Give each tenant a queue of its own, and take one job from each in turn.",
+              text: "Over eight minutes. Give each tenant a queue, and take one job from each in turn.",
               correct: true,
               explanation:
                 "50,000 / 100 is 500 seconds. In turns, the single invoice is next or the one after, and the large order takes hardly any longer. Such a tenant is called a noisy neighbor, and a limit on jobs at once for each does the same for databases and servers.",
             },
             {
-              text: "Over eight minutes. Refuse orders of more than 1,000 invoices.",
+              text: "Over eight minutes. Refuse orders of more than 1,000 invoices from any one tenant.",
               correct: false,
               explanation:
                 "The large tenant needs its invoices, and nobody minds if they take ten minutes. What hurts is that others have to wait for them.",
             },
             {
-              text: "No time, since it only wants one.",
+              text: "Hardly any time, since it only wants a single invoice. It is fair as it is now.",
               correct: false,
               explanation: "The queue does not know that. The one job stands behind 50,000 others.",
             },
@@ -1945,19 +1945,19 @@ In an interview, name the parts first and split only where there is a reason: a 
             "The company builds ten such copies, called cells, with 200 tenants each. What does it gain?",
           options: [
             {
-              text: "A failure in one cell reaches a tenth of the tenants, and a release can go to one cell first.",
+              text: "A failure reaches a tenth of the tenants, and a release can go to one cell first.",
               correct: true,
               explanation:
                 "Nothing is shared between cells, apart from a thin layer that knows which tenant is where, so that layer must be simple. A cell also has a known size that can be tested, and growing means adding cells. The price is ten systems to run, which only works when everything is automated.",
             },
             {
-              text: "Ten times the speed.",
+              text: "Ten times the speed, since each tenant now shares its system with fewer others.",
               correct: false,
               explanation:
                 "Together, the cells have about as much capacity as before. The gain is in what does not fail.",
             },
             {
-              text: "No failures any more.",
+              text: "No failures any more, since nine other cells can take over from a broken one.",
               correct: false,
               explanation:
                 "There may even be more of them, since there are more parts. Each one hurts fewer people.",
@@ -1981,18 +1981,18 @@ In an interview, name the parts first and split only where there is a reason: a 
           prompt: "What is left to do?",
           options: [
             {
-              text: "To find every copy: backups, logs, reports, caches, and the companies that send the emails.",
+              text: "To find every copy: backups, logs, reports, caches, and the email provider.",
               correct: true,
               explanation:
                 "Data travels along with everything a system does. Draw a map of where it goes before promising anything, and run the whole cell in the region rather than only the database. What exactly has to stay is a question for a lawyer.",
             },
             {
-              text: "Nothing, since the database is what counts.",
+              text: "Nothing, since only the database counts and all of its rows have moved.",
               correct: false,
               explanation: "Last night's backup in Virginia holds the same rows.",
             },
             {
-              text: "To encrypt what lies in Virginia.",
+              text: "To encrypt what lies in Virginia, so that nobody there can read it.",
               correct: false,
               explanation:
                 "It is a good idea, and may help with the rules. But the data is still there, and whoever has the key can read it.",
@@ -2015,19 +2015,19 @@ In an interview, name the parts first and split only where there is a reason: a 
           prompt: "How do they get the projects back?",
           options: [
             {
-              text: "Restore the backup into a separate database, up to a minute before the deletion, and copy this tenant's rows from there.",
+              text: "Restore the backup into a separate database, and copy this tenant's rows from there.",
               correct: true,
               explanation:
                 "Restoring over the live database would take away everyone else's morning. Practice it before it is needed. For mistakes like this it is kinder to only mark things as deleted, and to remove them after 30 days.",
             },
             {
-              text: "Restore last night's backup into the live database.",
+              text: "Restore last night's backup into the live database, while everyone is asleep.",
               correct: false,
               explanation:
                 "That brings back 3,000 projects, and undoes half a day of work for 1,999 other companies.",
             },
             {
-              text: "They cannot, since backups are for disasters.",
+              text: "They cannot, since a backup is meant for disasters and holds all tenants together.",
               correct: false,
               explanation: "It takes some work, but the rows are in the backup.",
             },

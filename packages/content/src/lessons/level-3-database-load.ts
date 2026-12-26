@@ -134,19 +134,19 @@ Nine in ten requests here only read, so replicas could take most of the load.`,
           prompt: "Why keep the photo itself in object storage rather than in a database row?",
           options: [
             {
-              text: "Serving large files would use up the database's memory, disk and connections, which the small, frequent queries need.",
+              text: "Large files would use up the database's memory, disk and connections, which small queries need.",
               correct: true,
               explanation:
                 "A database is tuned for many small reads and writes with [[index|indexes]] and [[transaction|transactions]]. Megabyte-sized values crowd its cache and make backups and replicas slower, while object storage serves big files cheaply and in parallel.",
             },
             {
-              text: "Databases cannot store binary data.",
+              text: "Databases can store only text and numbers, so a photo would have to be converted first.",
               correct: false,
               explanation:
                 "Most can; it just makes them slower and more expensive at what they are actually for.",
             },
             {
-              text: "Object storage is faster for every kind of read.",
+              text: "Object storage is faster for every kind of read, since it does nothing except fetch files.",
               correct: false,
               explanation:
                 "Fetching an object usually takes tens of milliseconds, slower than a cached database row. It wins on cost and on serving large files, not on speed for small ones.",
@@ -170,19 +170,19 @@ Nine in ten requests here only read, so replicas could take most of the load.`,
           prompt: "What does uploading directly to object storage with a signed link save?",
           options: [
             {
-              text: "The app servers never carry the file, so a slow upload does not tie up a server; they only issue the link and record the result.",
+              text: "The app servers never carry the file: they only issue the link and record the result.",
               correct: true,
               explanation:
-                "Object storage is built to accept huge numbers of parallel uploads. The signed link expires after a few minutes and allows only that one upload, so access stays controlled.",
+                "Object storage is built to accept huge numbers of parallel uploads. The signed link expires after a few minutes and allows only that one upload, so access stays controlled. A slow upload then ties up no server.",
             },
             {
-              text: "It skips checking who is allowed to upload.",
+              text: "It skips checking who is allowed to upload, since anyone who has the link may use it.",
               correct: false,
               explanation:
                 "The check happens when the app server signs the link; the link itself is the proof that the upload was allowed.",
             },
             {
-              text: "It makes the file smaller.",
+              text: "It makes the file smaller, since the browser packs it before sending it to storage.",
               correct: false,
               explanation:
                 "The same bytes are sent either way; the difference is which machines handle them.",
@@ -213,12 +213,12 @@ Nine in ten requests here only read, so replicas could take most of the load.`,
                 "Several round trips of 160 ms dwarf 5 ms of work. An edge server 20 ms away turns those into a few tens of milliseconds, and it also takes load off the origin.",
             },
             {
-              text: "CDN servers are faster machines.",
+              text: "CDN servers are faster machines than the origin, built only for sending files to users.",
               correct: false,
               explanation: "They are ordinary servers; being close is what makes them fast.",
             },
             {
-              text: "It compresses the files.",
+              text: "It compresses the files, so that far fewer bytes have to cross the long distance.",
               correct: false,
               explanation: "Compression helps a little, but it cannot remove round trips.",
             },
@@ -277,19 +277,19 @@ Nine in ten requests here only read, so replicas could take most of the load.`,
           prompt: "What is the most reliable way to make everyone see the new profile photo right away?",
           options: [
             {
-              text: "Store the new photo under a new name, such as one that includes a version or a hash of the contents, and point the profile at it.",
+              text: "Store it under a new name, such as one with a version in it, and point the profile at that.",
               correct: true,
               explanation:
                 "Nobody has the new name cached, so every edge fetches the new file on first request. The old file can stay cached for a year without harm, which is why files are often given very long TTLs.",
             },
             {
-              text: "Ask the CDN to delete the old file from every edge server.",
+              text: "Ask the CDN to delete the old file from every edge server as soon as the new one is stored.",
               correct: false,
               explanation:
                 "CDNs support this, but it takes time to reach every edge and browsers may still hold their own copy; a new name sidesteps all caches at once.",
             },
             {
-              text: "Give all files a TTL of one second.",
+              text: "Give all files a time to live of one second, so that no old copy can last longer than that.",
               correct: false,
               explanation:
                 "Then edges keep going back to the origin, and the CDN no longer saves time or load.",
@@ -310,13 +310,13 @@ Nine in ten requests here only read, so replicas could take most of the load.`,
                 "An edge cannot reuse one user's inbox for anyone else, and it would go stale quickly. Such requests still go to the app servers; a CDN can at most keep the connection to the user short.",
             },
             {
-              text: "The site's logo.",
+              text: "The site's logo, which is tiny, so that sending it from far away costs little time.",
               correct: false,
               explanation:
                 "The logo is the same for everyone and rarely changes: an ideal file to cache at the edge.",
             },
             {
-              text: "A popular video.",
+              text: "A popular video, which is so large that it fills the space of many smaller files.",
               correct: false,
               explanation:
                 "Large, identical for every viewer and requested by many: this is where a CDN saves the most.",

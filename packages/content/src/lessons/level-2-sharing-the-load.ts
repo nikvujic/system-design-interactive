@@ -167,19 +167,19 @@ For that you need a [[loadBalancer|load balancer]]: users send every request to 
           prompt: "Why did the group not start all the servers it needed at once?",
           options: [
             {
-              text: "100% busy only says the servers had at least as much work as they could do. The requests they turned away do not show, so it started enough for what it could see.",
+              text: "At 100% busy, it could not see the requests turned away, so it started enough for what it could see.",
               correct: true,
               explanation:
                 "Eight busy cores at a 60% target means four servers. Only when those four were full did it see more. Real groups behave the same way, which is why a group should rarely run near 100%.",
             },
             {
-              text: "It may only start two servers at a time.",
+              text: "It may only start two servers at a time, so a large rise always takes several rounds.",
               correct: false,
               explanation:
                 "It starts as many as its numbers call for, up to its most. In the second round it started three.",
             },
             {
-              text: "It waits to be sure the rise is real.",
+              text: "It waits for a few checks in a row, to be sure that the rise is real and will last.",
               correct: false,
               explanation: "It acts at the next check. What it cannot see is how far over capacity it is.",
             },
@@ -193,18 +193,18 @@ For that you need a [[loadBalancer|load balancer]]: users send every request to 
           prompt: "What does a lower target, such as 40%, cost and buy?",
           options: [
             {
-              text: "More servers all the time, so a higher bill, in return for absorbing a faster rise without errors.",
+              text: "More servers all the time, so a higher bill, but a faster rise fits without errors.",
               correct: true,
               explanation:
                 "The target is the headroom: the share of each server kept free for the minutes it takes to start more. Choose it from how fast traffic can rise and how long a server takes to start.",
             },
             {
-              text: "Fewer servers, since each does less.",
+              text: "Fewer servers and a lower bill, since each one is asked to do less work.",
               correct: false,
               explanation: "Each server doing less work means more servers for the same traffic.",
             },
             {
-              text: "Faster start-ups.",
+              text: "Faster start-ups, since a server that is less busy is ready for requests sooner.",
               correct: false,
               explanation:
                 "The start-up time is the machine's and the app's; the target only decides how many servers run.",
@@ -219,19 +219,19 @@ For that you need a [[loadBalancer|load balancer]]: users send every request to 
           prompt: "Which of these make a group cope with a rise it knows is coming every morning?",
           options: [
             {
-              text: "Raising the fewest servers on a schedule before the morning, and making servers start faster, with the app built into the machine image.",
+              text: "Raising the fewest servers on a schedule before the morning, and making servers start faster.",
               correct: true,
               explanation:
                 "Scheduled scaling starts the servers before the rise, so there is no lag at all. A faster start-up shortens the lag for rises nobody predicted. Many teams also keep a few servers started but idle, ready to join.",
             },
             {
-              text: "Checking every second instead of every 10.",
+              text: "Checking every second instead of every 10, so that the group notices the rise at once.",
               correct: false,
               explanation:
                 "That saves a few seconds of a lag that is mostly the start-up, and makes the group react to every short burst.",
             },
             {
-              text: "Raising the most servers.",
+              text: "Raising the most servers, so that the group has enough room to grow into in the morning.",
               correct: false,
               explanation:
                 "The most is only a cap. Here the group never reached it; it was late, not limited.",

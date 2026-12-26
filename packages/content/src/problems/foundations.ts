@@ -2185,17 +2185,17 @@ Here the simplest fix was to drop the replicas: one larger primary handles all t
           prompt: "With replicas, how can people at least see their own changes straight away?",
           options: [
             {
-              text: "Send each user's reads to the primary for a short time after they save a change.",
+              text: "Send each user's reads to the primary for a short time after they save.",
               correct: true,
               explanation: `Right. This gives [[readYourWrites|read-your-writes]] for the person who made the change, at the cost of a little extra load on the primary. Another way is to remember the position of their last write and read only from a replica that has applied it.`,
             },
             {
-              text: "Add more replicas until the lag is gone.",
+              text: "Add more replicas, until each has so little to do that the lag is gone.",
               correct: false,
               explanation: `The lag never reaches zero: each replica applies every write after the primary does, so there is always a moment when it is behind.`,
             },
             {
-              text: "Retry the read until it returns the new value.",
+              text: "Repeat the read on the replicas until one of them returns the new value.",
               correct: false,
               explanation: `The app does not know which value is new, so it cannot tell when to stop; and retries add load to replicas that are already behind.`,
             },
@@ -2274,19 +2274,19 @@ Other common fixes: refresh a popular item shortly before it expires (early or p
           prompt: "Why would random jitter on the TTL not fix this site's bursts?",
           options: [
             {
-              text: "The bursts come from one very popular item; jitter spreads out many items, not the views of one.",
+              text: "The bursts come from one very popular item, and jitter only spreads out many items.",
               correct: true,
               explanation:
                 "Jitter helps when many items were stored at the same moment and would all expire together. Here a single top story causes most of each burst, and its views still all miss at the moment it expires.",
             },
             {
-              text: "Jitter would make headlines more than 10 seconds old.",
+              text: "Jitter makes some TTLs longer, so headlines would be more than 10 seconds old.",
               correct: false,
               explanation:
                 "Jitter can vary the TTL downward only, keeping every item under 10 seconds old. The trouble is that it does nothing for one hot item.",
             },
             {
-              text: "The cache is too small, so items are dropped before they expire.",
+              text: "The cache is too small, so items are dropped long before their TTL has run out.",
               correct: false,
               explanation:
                 "The cache has room for 10,000 pages and the site has 2,000 articles, so nothing is dropped for lack of space.",
@@ -2365,19 +2365,19 @@ The app retries right away, 10 ms after a failure. Change how it retries so that
             "A database is down for a minute and every app retries with backoff. What else limits the harm?",
           options: [
             {
-              text: "A retry budget: once retries pass a share of the traffic, such as 10%, failures are returned at once.",
+              text: "A retry budget: once retries pass a share of the traffic, failures return at once.",
               correct: true,
               explanation:
                 "During a long outage, every retry fails anyway. A retry budget caps the extra load, so the database is not met by a wave of retries when it comes back.",
             },
             {
-              text: "More retries, so each request has more chances.",
+              text: "More retries for each request, so that it has more chances to get through.",
               correct: false,
               explanation:
                 "Every retry during the outage fails and adds load. More retries multiply the traffic just when the system is weakest.",
             },
             {
-              text: "A shorter retry delay, so requests succeed sooner once it is back.",
+              text: "A shorter delay between retries, so that requests succeed as soon as it is back.",
               correct: false,
               explanation:
                 "Shorter waits pack more retries into the outage and bring them back together, which can knock the database over again as it recovers.",
@@ -3202,7 +3202,7 @@ Limiting how many calls run at once works as long as the provider's speed is ste
                 "Ten cores send fewer than 50 a second, less than the 60 that arrive on a normal day, so the queue would grow forever.",
             },
             {
-              text: "About 64, to finish the rush quickly",
+              text: "About 64",
               correct: false,
               explanation:
                 "That is what you have now: up to 300 a second, of which the provider refuses two thirds.",
@@ -3323,19 +3323,19 @@ Two things a real shop needs are not simulated. A call can succeed and its answe
           prompt: "What would 64 cores do when a sale starts?",
           options: [
             {
-              text: "Push the whole sale onto the provider, which refuses everything above 100 calls a second, so payments use up their retries and are lost.",
+              text: "Push the sale onto the provider, which refuses all above 100 calls a second.",
               correct: true,
               explanation:
                 "A refused call fails at once and frees its core for the next one, so the worker keeps up with all 250 orders a second and the queue holds back nothing. Press **Check solution** with 34, then try 64 to see the difference.",
             },
             {
-              text: "Finish the sale's payments in half the time.",
+              text: "Finish the payments of the sale in about half of the time that 34 cores take.",
               correct: false,
               explanation:
                 "The provider decides the speed: it accepts 100 calls a second, however many are made.",
             },
             {
-              text: "Nothing different, except the cost.",
+              text: "Nothing different from now, except that the workers would cost twice as much.",
               correct: false,
               explanation:
                 "That holds on a quiet day, when the cores above those in use sit idle. In a sale they all make calls.",
@@ -3590,13 +3590,13 @@ Nearly every answer comes within 200 ms, so a [[timeout]] of 300 ms loses almost
                 "Half of the answers take longer than 60 ms, and about 7% longer than 130 ms. Together with the outage, that is more than the 20% of pages that may go without.",
             },
             {
-              text: "Nothing: the service usually answers in 60 ms.",
+              text: "Nothing, since the service usually answers in 60 ms, less than half of that.",
               correct: false,
               explanation:
                 "Sixty milliseconds is the median, so half of the answers take longer. A timeout has to leave room for the slow ones.",
             },
             {
-              text: "More errors, because every call that takes too long fails its page.",
+              text: "More errors, since every call that takes too long would make its page fail.",
               correct: false,
               explanation:
                 "The page now carries on without the answer, so it does not fail. It is the suggestions that go missing.",
@@ -3719,19 +3719,19 @@ Real crashes add one more delay: a replacement server takes a minute or more to 
           prompt: "How many requests a second can one server finish, and what does that mean here?",
           options: [
             {
-              text: "About 1,650: less than the 2,000 a second it gets alone, so it is overloaded until api-1 returns.",
+              text: "About 1,650, less than the 2,000 it gets alone, so it is overloaded for now.",
               correct: true,
               explanation:
                 "4 cores ÷ 2.4 ms ≈ 1,650 a second. Two servers had room for the traffic, but neither has room for all of it.",
             },
             {
-              text: "About 4,000, so it should cope; the errors come from the health checks.",
+              text: "About 4,000, so it should cope, and the errors come from the health checks.",
               correct: false,
               explanation:
                 "Health checks cost the servers nothing here. A core finishes about 400 requests a second (1 ÷ 2.4 ms), so 4 cores finish about 1,650.",
             },
             {
-              text: "About 400: a server works on one request at a time.",
+              text: "About 400, since a server works on one request at a time, so most of them fail.",
               correct: false,
               explanation:
                 "Each of its 4 cores works on its own request, so it finishes about four times that.",
@@ -3847,19 +3847,19 @@ The group then costs less than enough fixed servers for the peak, because at nig
           prompt: "What would a target of 30% do here?",
           options: [
             {
-              text: "It would need twice the servers of 60% for the same traffic, so it would cost more than fixed servers for the peak.",
+              text: "It would need twice as many servers as 60% does, and cost more than fixed ones.",
               correct: true,
               explanation:
                 "At the peak that is 30 servers, and more than the fewest all day. Below about 50%, the group here costs more than it saves.",
             },
             {
-              text: "Nothing, since the group only starts servers when needed.",
+              text: "It would change nothing, since the group starts servers only when it needs them.",
               correct: false,
               explanation:
                 "It starts them when the servers are busier than the target, so a lower target means more servers at every hour.",
             },
             {
-              text: "It would make the servers start faster.",
+              text: "It would make each new server start faster, so the mornings would go better.",
               correct: false,
               explanation: "The start-up time does not depend on the target.",
             },
@@ -3961,19 +3961,19 @@ And the backup was too small. A standby region is a [[redundancy]] question at t
           prompt: "How many servers does west need, so that it can carry a busier day without slowing down?",
           options: [
             {
-              text: "Four: 990 requests a second keep about 12 cores busy, three servers would be at about 100%, and four at about 75%.",
+              text: "Four: three would be fully busy with 990 requests a second, four about 75%.",
               correct: true,
               explanation:
                 "990 × 0.012 s ≈ 12 busy cores. Three servers have exactly that many, so requests would queue and the p99 would climb. Four leave room, as east's four did.",
             },
             {
-              text: "Two: a backup only has to work for a few minutes.",
+              text: "Two: a backup has to work for a few minutes only, until east is back.",
               correct: false,
               explanation:
                 "For those minutes, it carries everyone. Two servers finish about 680 requests a second, so a quarter would fail.",
             },
             {
-              text: "Eight, twice east, to be safe.",
+              text: "Eight: twice as many as east has, to be safe on the busiest days as well.",
               correct: false,
               explanation:
                 "It works, but costs four idle servers more than needed, and goes over the budget.",
@@ -4114,19 +4114,19 @@ The servers are the easy part. A real app also needs its data near its users, or
           prompt: "How many servers does the European region need for its evening?",
           options: [
             {
-              text: "Three: 650 requests a second keep about 8 cores busy, two servers would be nearly full, and three at about 65%.",
+              text: "Three: with 650 requests a second, two would be nearly full, and three about 65%.",
               correct: true,
               explanation:
                 "650 × 0.012 s ≈ 7.8 busy cores. Two servers have 8, so requests would queue and the p99 would climb. Three leave room.",
             },
             {
-              text: "Two: North America takes over whatever Europe cannot.",
+              text: "Two: North America takes over whatever the two in Europe are too busy to answer.",
               correct: false,
               explanation:
                 "The DNS sends users elsewhere only when a region fails its checks. A busy region still passes them, so its users wait there.",
             },
             {
-              text: "Four, the same as North America.",
+              text: "Four: Europe should have the same number as North America, to be treated alike.",
               correct: false,
               explanation: "It works, but costs one idle server more than needed, and goes over the budget.",
             },
@@ -4212,19 +4212,19 @@ Writes copied [[asyncReplication|asynchronously]] are confirmed before they reac
           prompt: "Why not make db-eu synchronous?",
           options: [
             {
-              text: "Every write would wait for a trip across the ocean, even on days when nothing fails, and the p99 would go over the target.",
+              text: "Every write would wait for a trip across the ocean, even when nothing has failed.",
               correct: true,
               explanation:
                 "The round trip to Europe is about 90 ms. Writes from Europe would cross it twice, and the p99 would rise from about 116 ms to over 200. Synchronous copies are kept close by, where the trip is short.",
             },
             {
-              text: "A synchronous copy cannot take over.",
+              text: "A synchronous copy is only there for safety, and cannot take over as the primary.",
               correct: false,
               explanation:
                 "It can, and it loses no confirmed writes when it does. The cost is paid on every write.",
             },
             {
-              text: "It would cost twice as much.",
+              text: "A synchronous copy costs twice as much each month as one that is a little behind.",
               correct: false,
               explanation: "The machines are the same. The cost is in how long each write takes.",
             },
@@ -4315,19 +4315,19 @@ Two things to remember. Users keep a DNS answer for its time to live, so a chang
           prompt: "What weights should east and west have?",
           options: [
             {
-              text: "3 for east and 1 for west: three servers to one, so each server gets the same share.",
+              text: "3 for east and 1 for west, so that each server gets the same share.",
               correct: true,
               explanation:
                 "East then takes 3,600 requests a second, 1,200 per server, and west 1,200: each server about 72% busy.",
             },
             {
-              text: "Equal weights, so both regions are treated the same.",
+              text: "1 for east and 1 for west, so that both regions are treated the same.",
               correct: false,
               explanation:
                 "West would get 2,400 requests a second on one server that finishes about 1,650. It would fail the rest.",
             },
             {
-              text: "2 for east and 1 for west.",
+              text: "2 for east and 1 for west, so that west is not left with too little.",
               correct: false,
               explanation:
                 "West would get 1,600 requests a second, about 96% of what its server can do, so its queue and the p99 would grow.",
@@ -4526,18 +4526,18 @@ Real streams make the partition count hard to change later, because a key's part
           prompt: "What would adding four more readers do, with the stream still at 2 partitions?",
           options: [
             {
-              text: "Nothing: each partition belongs to one reader, so the new readers would have no partition to read.",
+              text: "Nothing: both partitions have a reader already, so the new ones would have no work.",
               correct: true,
               explanation:
                 "The partitions cap the readers. The stream needs more partitions first, and then enough reader cores for them.",
             },
             {
-              text: "It would triple the payments recorded.",
+              text: "It would triple the payments recorded, as six readers do three times the work of two.",
               correct: false,
               explanation: "Only two readers would have partitions; the rest would wait for nothing.",
             },
             {
-              text: "It would mix up the order of each customer's payments.",
+              text: "It would mix up each customer's payments, as several readers would take them in turn.",
               correct: false,
               explanation:
                 "A customer's payments stay in one partition, read in order by one reader, however many readers there are.",
@@ -4891,19 +4891,19 @@ When the hot item is written a lot, neither helps. Then its data has to be split
           prompt: "What would going from 6 to 12 machines do for the phone's requests?",
           options: [
             {
-              text: "Almost nothing: the phone would still be on three machines, and they would still be full.",
+              text: "Almost nothing: the phone would still be on three machines, all of them full.",
               correct: true,
               explanation:
                 "New machines take over other products, which frees a little room on the full ones. The phone's own requests stay where its copies are.",
             },
             {
-              text: "Halve the work on each machine.",
+              text: "It would halve the work on each machine, since twice as many share the requests.",
               correct: false,
               explanation:
                 "It would if every product were equally popular. An item is on three machines however many there are.",
             },
             {
-              text: "Give the phone six copies.",
+              text: "It would give the phone six copies instead of three, so each has half the work.",
               correct: false,
               explanation: "The number of copies is a separate setting, and stays at three.",
             },
@@ -5133,18 +5133,18 @@ The same applies to any [[backfill]]. Give it a limit you can change while it ru
           prompt: "What would adding loaders do?",
           options: [
             {
-              text: "More rows would fail and the customers would wait longer, since the database is already full.",
+              text: "More rows would fail, since the database is already full.",
               correct: true,
               explanation:
                 "The database limits how fast rows are written. Beyond that, each extra loader core only adds a write that waits, in front of a customer.",
             },
             {
-              text: "The rows would be written faster.",
+              text: "The rows would be written faster, and the work done sooner.",
               correct: false,
               explanation: "Only while the database has room, and it has none left.",
             },
             {
-              text: "Nothing, because the queue holds the rows.",
+              text: "Nothing, since the queue holds the rows until there is room.",
               correct: false,
               explanation:
                 "The queue holds what the loaders have not taken yet. More loaders take more at once, and pass the pressure on to the database.",
@@ -5247,13 +5247,13 @@ This is the first step many teams take. The next is a [[dataWarehouse|data wareh
                 "Then too many reports can only slow down other reports. The shop's database just passes its changes on.",
             },
             {
-              text: "A database with more cores.",
+              text: "A database with more cores, so that there is room for both of them.",
               correct: false,
               explanation:
                 "It moves the limit, but customers and reports still share one queue. Enough cores for the end of the month would cost more than a second database.",
             },
             {
-              text: "A cache in front of the database.",
+              text: "A cache in front of the database, which answers the customers.",
               correct: false,
               explanation:
                 "It answers many of the customers' reads, but their other reads and every order still wait behind the reports.",
@@ -5372,18 +5372,18 @@ Systems that need both a quick result and an exact one often publish twice: a fi
           prompt: "What would a wait of 4 seconds after each round do?",
           options: [
             {
-              text: "Save most of the votes dropped now, but not all: some are much later than the average.",
+              text: "Save most of the votes that are dropped now, but not the very late ones.",
               correct: true,
               explanation:
                 "About a third of them would still come too late, which is 1.4% of all votes. To get under 1%, the wait must be longer than the average delay.",
             },
             {
-              text: "Save all of them, since late votes are 4 seconds late.",
+              text: "Save all of the votes that are dropped now, since they are 4 seconds late.",
               correct: false,
               explanation: "That is the average. A vote can also be 10 seconds late.",
             },
             {
-              text: "Save half of them.",
+              text: "Save half of the votes that are dropped now, since 4 seconds is the average.",
               correct: false,
               explanation:
                 "It does better than that. Most delays are shorter than the average, which a few long ones pull up, and many late votes were cast early in the round.",
@@ -5564,19 +5564,19 @@ A small loader that is always on could also empty the queue after each plane. Wi
           prompt: "The reports may be 10 minutes old. Which schedule fits best?",
           options: [
             {
-              text: "Every 5 minutes: well within the 10 minutes, with few starts to pay for.",
+              text: "Every 5 minutes: well within the 10, with few starts to pay for.",
               correct: true,
               explanation:
                 "A scan waits up to 5 minutes for a run, and after a plane also for the scans before it. That leaves room for both.",
             },
             {
-              text: "Every minute, to be on the safe side.",
+              text: "Every minute: the reports are then as fresh as they can be.",
               correct: false,
               explanation:
                 "Every run pays for 20 seconds of starting, so a third of each minute would be paid for before any work is done.",
             },
             {
-              text: "Every 10 minutes, since that is what is allowed.",
+              text: "Every 10 minutes: that is allowed, and has the fewest starts.",
               correct: false,
               explanation:
                 "A scan that just misses a run would wait the whole 10 minutes, and then for the scans before it.",
@@ -5722,19 +5722,19 @@ Two other ways are common. Orders can go into a queue that one worker takes in b
           prompt: "What should the shop do?",
           options: [
             {
-              text: "Try the other rows, and say the shoe is sold out only when all are empty.",
+              text: "Try the other rows, and say it is sold out only when all are empty.",
               correct: true,
               explanation:
                 "Every row refuses to go below zero, so nothing is oversold, and no pair is left behind. It costs a few more tries for the last pairs, which is why nobody uses a thousand rows. Press **Check solution**.",
             },
             {
-              text: "Say the shoe is sold out.",
+              text: "Say that the shoe is sold out, since this order's row has none left.",
               correct: false,
               explanation:
                 "Other rows may still have pairs. The shop would turn buyers away with stock left.",
             },
             {
-              text: "Let the row go below zero, since the total is still positive.",
+              text: "Let the row go below zero, since the total is still above it.",
               correct: false,
               explanation:
                 "Two orders can each see the same last pair in the total and both take it. A sale is only safe if the row an order changes has a pair to give.",
@@ -5861,13 +5861,13 @@ Real systems also put jobs whose retries ran out in a [[deadLetterQueue|dead-let
                 "New events keep coming, so only 13 of the 63 bookings a second go to the pile, and 1,500 / 13 is about 115 seconds. 200 cores could make about 210 calls a second, and the warehouse accepts 100. The refused jobs are tried again into the same crowd, and many run out of tries.",
             },
             {
-              text: "About 24 seconds, and with 200 cores about 7.",
+              text: "About 24 seconds. With 200 cores, it would take only 7 seconds or so.",
               correct: false,
               explanation:
                 "That would be true if no new events came while the worker catches up, and if the warehouse accepted any number of calls. It gets 50 new ones a second and accepts 100.",
             },
             {
-              text: "They never catch up, with 60 cores or with 200.",
+              text: "They never catch up, since new events arrive as fast as they can work.",
               correct: false,
               explanation:
                 "63 bookings a second are more than the 50 new events, so the pile shrinks, only slowly.",
@@ -5903,19 +5903,19 @@ Real systems also put jobs whose retries ran out in a [[deadLetterQueue|dead-let
           prompt: "How do you keep the parcel from being booked twice?",
           options: [
             {
-              text: "Send the event's id with every try, so that the warehouse can see that it is the same booking.",
+              text: "Send the event's id with every try, so that the warehouse sees it is the same one.",
               correct: true,
               explanation:
                 "The warehouse remembers the ids it has booked and answers a repeat with the first result. Many services accept such a key for this reason. Now both directions are safe: the receiver skips events it has seen, and the warehouse skips bookings it has made. Press **Check solution**.",
             },
             {
-              text: "Turn the retries off.",
+              text: "Turn the worker's retries off, so that the warehouse is called once for each event.",
               correct: false,
               explanation:
                 "Then no parcel is booked twice, and one in fifty is never booked. The worker cannot tell a lost answer from a lost call.",
             },
             {
-              text: "Skip events that the receiver has seen before.",
+              text: "Let the receiver skip events whose id it has seen before, and keep the retries.",
               correct: false,
               explanation:
                 "That catches what the provider repeats. This repeat starts behind the receiver, with a single event.",
@@ -6085,13 +6085,13 @@ A page without reviews is still a page. So give up on them early, and after a ru
                 "600 × 0.2 = 120 pages are open at any time ([[littlesLaw|Little's law]]). Two servers have 200 places, one has 100. With the breaker, most pages do not wait at all, so one server is enough even then.",
             },
             {
-              text: "Yes, since the timeout limits every wait.",
+              text: "Yes, with one server or two, since it limits every wait.",
               correct: false,
               explanation:
                 "It limits how long a page is open, not how many are. 120 open pages do not fit in the one server that is left after a crash.",
             },
             {
-              text: "No, not even with two servers.",
+              text: "No, not even with two servers, since too many pages are open.",
               correct: false,
               explanation: "The two servers have 200 places together, and 120 pages are open at any time.",
             },

@@ -102,19 +102,19 @@ Here the server now does only the quick part, about 2 ms, and a 4-core worker is
             "A worker sends a welcome email, then crashes before acknowledging the job. What happens next?",
           options: [
             {
-              text: "Another worker gets the job and sends the email again.",
+              text: "Another worker gets the job, and the email is sent a second time.",
               correct: true,
               explanation:
                 "The queue never heard the job was done, so it delivers it again, and the user gets two welcome emails.",
             },
             {
-              text: "The job is lost, and the email was sent once.",
+              text: "The job is gone from the queue, and the email was sent exactly once.",
               correct: false,
               explanation:
                 "With at-least-once delivery, an unacknowledged job is never dropped; it is delivered again.",
             },
             {
-              text: "The queue knows the email was sent and skips it.",
+              text: "The queue knows that the email was sent, so it skips the job.",
               correct: false,
               explanation:
                 "The queue only knows what workers acknowledge, and this one crashed before saying anything.",
@@ -143,13 +143,13 @@ Here the server now does only the quick part, about 2 ms, and a 4-core worker is
                 "A duplicate finds its id recorded and does nothing. The record and the work should be saved together where possible, or a crash between them leaves the same small gap.",
             },
             {
-              text: "Acknowledge the job before sending the email.",
+              text: "Acknowledge the job before sending the email, so that it cannot be delivered again.",
               correct: false,
               explanation:
                 "Then a crash after acknowledging but before sending loses the email entirely: that is at-most-once delivery.",
             },
             {
-              text: "Use a faster worker, so crashes are less likely.",
+              text: "Use a faster worker, so that a crash in the middle of a job becomes very unlikely.",
               correct: false,
               explanation:
                 "Crashes, restarts and network drops happen regardless; the worker has to cope with duplicates, not hope to avoid them.",
@@ -174,19 +174,19 @@ Here the server now does only the quick part, about 2 ms, and a 4-core worker is
           prompt: "Why do most queues default to at-least-once rather than at-most-once delivery?",
           options: [
             {
-              text: "For most work, doing a job twice is easier to make harmless than never doing it at all.",
+              text: "For most work, doing a job twice is easier to make harmless than never doing it.",
               correct: true,
               explanation:
                 "A duplicate can be detected and skipped; a lost job is simply gone. At-most-once suits work where a loss does not matter, such as some metrics.",
             },
             {
-              text: "At-most-once is impossible to build.",
+              text: "At-most-once is impossible to build, since the queue cannot know what a worker did.",
               correct: false,
               explanation:
                 "It is easy: acknowledge before processing. It just loses jobs when a worker crashes.",
             },
             {
-              text: "At-least-once never produces duplicates in practice.",
+              text: "In practice, at-least-once delivers each job once; the name is only a precaution.",
               correct: false,
               explanation: "Duplicates are its known cost; that is why workers need idempotency.",
             },
@@ -207,19 +207,19 @@ Here the server now does only the quick part, about 2 ms, and a 4-core worker is
           prompt: "What stops a job that always fails from being retried forever?",
           options: [
             {
-              text: "A retry limit, after which the job is moved to a dead-letter queue for someone to inspect.",
+              text: "A retry limit, after which the job goes to a dead-letter queue to be inspected.",
               correct: true,
               explanation:
                 "The [[deadLetterQueue|dead-letter queue]] keeps the job and its error for later, and normal jobs flow again. Teams watch its size, since a sudden rise usually means a bug.",
             },
             {
-              text: "Deleting jobs that fail once.",
+              text: "A rule that deletes any job that has failed once, before it can do more harm.",
               correct: false,
               explanation:
                 "Many failures are temporary, such as a database restarting; deleting at the first failure loses jobs that a retry would complete.",
             },
             {
-              text: "Adding more workers.",
+              text: "More workers, so that a job which keeps failing no longer holds up the others.",
               correct: false,
               explanation: "More workers just fail the same job more often.",
             },
@@ -329,19 +329,19 @@ The usual answer is to count delivery attempts, and after a few, say five, move 
           prompt: "What should happen to jobs in the dead-letter queue?",
           options: [
             {
-              text: "Someone is alerted, finds out why they failed, fixes the cause, and sends them back to be processed.",
+              text: "Someone is alerted, finds and fixes the cause, and sends them back to be processed.",
               correct: true,
               explanation:
                 "A dead-letter queue is a holding area, not a bin. Its size is worth an alert, and after a fix its jobs can be replayed so no work is lost.",
             },
             {
-              text: "They are deleted automatically after a day.",
+              text: "They are deleted automatically after a day, since nobody can do anything with them.",
               correct: false,
               explanation:
                 "Some of those jobs may be real orders or uploads that failed because of a bug. Deleting them silently loses the work.",
             },
             {
-              text: "They are retried every few seconds forever.",
+              text: "They are retried every few seconds until they succeed, now out of the others' way.",
               correct: false,
               explanation: "That is the endless retrying the dead-letter queue exists to stop.",
             },
@@ -361,13 +361,13 @@ The usual answer is to count delivery attempts, and after a few, say five, move 
                 "An unsupported format is permanent. Retrying burns five attempts and delays the alert, with no chance of success.",
             },
             {
-              text: "Retry it with backoff, as with any failure.",
+              text: "Retry it with backoff, as with any failure, since the next try may well succeed.",
               correct: false,
               explanation:
                 "Backoff helps when the cause may go away. An unsupported file format will not change between attempts.",
             },
             {
-              text: "Confirm it as done so the queue stops sending it.",
+              text: "Confirm it as done, so that the queue stops sending it and the others can go on.",
               correct: false,
               explanation:
                 "That hides the failure: the user never gets thumbnails and nobody finds out why. Failures should end somewhere people can see them.",
@@ -403,13 +403,13 @@ The log keeps events in order **within** a partition. Across partitions, nothing
                 "A2 (paid) sits on one partition for 4 time units while A3 (shipped), on another, is done in 1. Each consumer is in order on its own; together they are not.",
             },
             {
-              text: "The log stored the events in the wrong order.",
+              text: "The log stored the two events in the wrong order, so they were also read that way.",
               correct: false,
               explanation:
                 "The log stored them in the order they were written. The order broke when two consumers handled one order's events at the same time.",
             },
             {
-              text: "There are too few partitions.",
+              text: "There are too few partitions, so events of different orders got into each other's way.",
               correct: false,
               explanation: "More partitions would spread one order's events even further apart.",
             },
@@ -426,18 +426,18 @@ Pick "By order id" in the diagram. Order A's events now share one partition, and
           prompt: "Why not put every event on one partition, so everything is in order?",
           options: [
             {
-              text: "One consumer then handles every event alone, so the log can go no faster than that one consumer.",
+              text: "One consumer then handles every event, and the log can go no faster than it does.",
               correct: true,
               explanation:
                 "Pick it in the diagram: the nine events take 15 time units instead of 10. A total order across everything is rarely needed and costs all the parallelism.",
             },
             {
-              text: "A single partition loses events.",
+              text: "A single partition fills up, and then it has to drop events that were not read yet.",
               correct: false,
               explanation: "It keeps every event; it is just slow, because nothing runs in parallel.",
             },
             {
-              text: "It is not possible to read a log with one consumer.",
+              text: "A log needs at least two consumers, since one of them has to take over if the other fails.",
               correct: false,
               explanation:
                 "It is possible, and common for small logs. It does not scale past one consumer's speed.",
@@ -453,19 +453,19 @@ Pick "By order id" in the diagram. Order A's events now share one partition, and
           prompt: "Events are keyed by seller id, and one seller makes 40% of all sales. What happens?",
           options: [
             {
-              text: "That seller's partition gets 40% of the events, so its consumer falls behind while the others wait for work.",
+              text: "That seller's partition gets 40% of the events, and its consumer falls behind.",
               correct: true,
               explanation:
                 "Every event with one key goes to one partition, and one consumer reads it. Keying by order id instead keeps each order in sequence and spreads the busy seller's orders out.",
             },
             {
-              text: "The log moves the busy seller's events to idle partitions.",
+              text: "The log moves the busy seller's events to partitions that have nothing to do.",
               correct: false,
               explanation:
                 "It does not: that would break the promise that one key's events stay in order. Moving them is the application's choice, by picking a different key.",
             },
             {
-              text: "Nothing: partitions share their events when one is busy.",
+              text: "Nothing: partitions share their events with the others when one is busy.",
               correct: false,
               explanation: "Partitions are independent; a busy one does not hand work to the others.",
             },
@@ -480,19 +480,19 @@ Pick "By order id" in the diagram. Order A's events now share one partition, and
           prompt: "Handling A2 (paid) fails for a moment. What keeps A3 from being handled first?",
           options: [
             {
-              text: "Retry A2 before moving on, or have each event carry the order's version so a consumer can tell A3 arrived early and wait for A2.",
+              text: "Retry A2 before moving on, or give each event a version, so that a gap is noticed.",
               correct: true,
               explanation:
                 "Either the consumer blocks the partition until A2 succeeds, which holds up other orders on it for a while, or events carry a version number per order so handling can be [[idempotency|idempotent]] and spot gaps. Setting A2 aside and carrying on trades order for progress.",
             },
             {
-              text: "More partitions.",
+              text: "More partitions, so that A2 and A3 no longer have to wait in the same line.",
               correct: false,
               explanation:
                 "A2 and A3 share a partition because of the key; more partitions do not change what this consumer does.",
             },
             {
-              text: "Nothing is needed: the log guarantees order.",
+              text: "Nothing is needed: the log guarantees the order, whatever happens to an event.",
               correct: false,
               explanation:
                 "It guarantees the order events are delivered in. What the consumer does with a failed event is up to the consumer.",
@@ -519,19 +519,19 @@ Pick "By order id" in the diagram. Order A's events now share one partition, and
           prompt: "Orders must be processed in the order each customer placed them. Which fits?",
           options: [
             {
-              text: "A stream keyed by customer: each customer's orders stay in one partition, read in order.",
+              text: "A stream keyed by customer: each customer's orders stay in one partition.",
               correct: true,
               explanation:
                 "A queue would let two workers take one customer's orders at the same time and finish them in either order. A stream gives up some parallelism to keep each key in order.",
             },
             {
-              text: "A queue, since it is first in, first out.",
+              text: "A queue with several workers, since it is first in, first out by its nature.",
               correct: false,
               explanation:
                 "Jobs leave a queue in order, but several workers process them at once, so they can finish out of order.",
             },
             {
-              text: "Either: order cannot be kept once work is spread over machines.",
+              text: "Either: order cannot be kept anyway once work is spread over several machines.",
               correct: false,
               explanation: "It can, per key: that is what a stream's partitions are for.",
             },
@@ -577,18 +577,18 @@ Pick "By order id" in the diagram. Order A's events now share one partition, and
           prompt: "When is a queue the better choice?",
           options: [
             {
-              text: "When jobs are independent, such as sending emails: any worker can take any job, and adding workers adds speed at once.",
+              text: "When jobs are independent, such as sending emails: any worker can take any job.",
               correct: true,
               explanation:
                 "With no order to keep, a queue spreads work freely and retries a failed job on its own. A stream is for order per key, and for several services reading the same events, each at its own pace.",
             },
             {
-              text: "When the same events must be read by several services.",
+              text: "When the same events have to be read by several services, each at its own pace.",
               correct: false,
               explanation: "That is a strength of a stream, which keeps events after they are read.",
             },
             {
-              text: "When events with the same key must stay in order.",
+              text: "When events with the same key must stay in order, whichever worker handles them.",
               correct: false,
               explanation: "That is what partitions in a stream are for.",
             },

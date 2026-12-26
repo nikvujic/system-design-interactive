@@ -92,12 +92,12 @@ export const DATA_ACROSS_MACHINES: Lesson[] = [
                 "Reads of one item are exactly what a cache is good at: the item stays in memory and the shard sees only the few reads that miss.",
             },
             {
-              text: "Double the number of shards.",
+              text: "Double the number of shards, so each one gets half of the reads.",
               correct: false,
               explanation: "The profile still lives on one shard, which still gets every read of it.",
             },
             {
-              text: "Give every shard more cores.",
+              text: "Give every shard more cores, so the busy one can keep up.",
               correct: false,
               explanation:
                 "That would work, but it pays for extra cores on every shard to help the one that is hot. Caching the item costs far less.",
@@ -156,19 +156,19 @@ Start with **user id**: 100,000 users, some much more active than others, as on 
             "Sharded by country, even 32 shards leave one shard with about a quarter of all traffic. Why do more shards not help?",
           options: [
             {
-              text: "All of the busiest country's traffic goes to the one shard holding it, and a shard cannot be split below one key value.",
+              text: "The busiest country's traffic all goes to one shard, and one key value cannot be split.",
               correct: true,
               explanation:
                 "The busiest country alone is about 25% of the traffic, so its shard carries at least that much, however many shards there are. The biggest single key value decides the worst shard.",
             },
             {
-              text: "Hashing works badly with country names.",
+              text: "Hashing works badly with short text such as country names, which end up close together.",
               correct: false,
               explanation:
                 "The hash spreads values fine. The problem is that there are few values and one of them is huge.",
             },
             {
-              text: "32 shards are too few; with 100 shards the busiest would get 1%.",
+              text: "32 shards are still too few; with 100 shards the busiest one would get about 1%.",
               correct: false,
               explanation:
                 "The busiest country's quarter of the traffic still lands on one shard, whatever their number.",
@@ -184,19 +184,19 @@ Start with **user id**: 100,000 users, some much more active than others, as on 
           prompt: "During the sale, one product's shard is overwhelmed. What helps that shard?",
           options: [
             {
-              text: "Split that product's traffic: serve its reads from a cache, or store it under several keys (product-1#a to product-1#h) on different shards and combine them on read.",
+              text: "Split that product's traffic: a cache for its reads, or several keys on different shards.",
               correct: true,
               explanation:
                 "A hot key needs its own treatment. A cache takes the reads off the shard, and spreading one item over several keys spreads its writes, at the cost of combining them when reading.",
             },
             {
-              text: "Add more shards.",
+              text: "Add more shards, so that the busy one has fewer products and gets less of the traffic.",
               correct: false,
               explanation:
                 "The hot product is still one key value on one shard; more shards only make every other shard quieter.",
             },
             {
-              text: "Shard by product name instead of product id.",
+              text: "Shard by product name instead of product id, so that the sale is hashed to another place.",
               correct: false,
               explanation:
                 "It is still one product with a third of the traffic, so whatever key identifies it, its shard gets that third.",
@@ -254,7 +254,7 @@ The simplest rule hashes the key, turning it into a number that looks random, an
             "Four shards hold 1 TB each, placed by hash mod N. You add a fifth shard. About how much data has to move?",
           options: [
             {
-              text: "About 0.8 TB, a fifth of the data, moved onto the new shard.",
+              text: "About 0.8 TB, a fifth of the data.",
               correct: false,
               explanation:
                 "That is what the new shard should end up with, but hash mod 5 sends most keys somewhere different from hash mod 4, not only to the new shard.",
@@ -266,7 +266,7 @@ The simplest rule hashes the key, turning it into a number that looks random, an
                 "A key stays put only when its hash gives the same remainder for 4 and 5, about 1 key in 5. The rest, 3.2 of 4 TB, moves, while the system is serving traffic.",
             },
             {
-              text: "Nothing: existing data stays where it is, and only new keys go to the fifth shard.",
+              text: "None: only new keys go to the fifth shard.",
               correct: false,
               explanation:
                 "Then reads would look for existing keys on the shard hash mod 5 points to, and not find them there.",
@@ -284,19 +284,19 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
           prompt: "On a hash ring, which keys move when a server is added?",
           options: [
             {
-              text: "Only the keys between the new server's position and the position before it, all of them to the new server.",
+              text: "Only the keys between the new server and the position before it, all to the new server.",
               correct: true,
               explanation:
                 "Those keys now meet the new server first going round the ring. For every other key, the next server along has not changed.",
             },
             {
-              text: "An equal share of keys from every server, so all servers stay balanced.",
+              text: "An equal share of keys from every server, so that all of the servers stay balanced.",
               correct: false,
               explanation:
                 "With one position per server, the new server takes keys only from its one neighbor. Spreading the take across all servers needs virtual nodes, the next step.",
             },
             {
-              text: "Every key, because the ring has more servers on it now.",
+              text: "Every key, because the ring now has more servers on it and each hash has to be redone.",
               correct: false,
               explanation:
                 "That is the hash mod N problem. On the ring, a key's server changes only if the new server lands right before it.",
@@ -312,19 +312,19 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
           prompt: "What do many positions per server (virtual nodes) improve?",
           options: [
             {
-              text: "Each server's share evens out, and a new or removed server takes or gives keys to all the others, not only one neighbor.",
+              text: "Each server's share evens out, and a new server takes keys from all of the others.",
               correct: true,
               explanation:
                 "Many short stretches average out, so shares come close to equal. And since a server's positions are spread out, the keys it takes over come from every other server.",
             },
             {
-              text: "Fewer keys move when a server is added.",
+              text: "Fewer keys move when a server is added, since each position covers a smaller range.",
               correct: false,
               explanation:
                 "On average about 1 key in N + 1 moves either way. With one position, the number depends on where the new server happens to land, which can be far from average; with many positions it stays close to that average. Mostly, virtual nodes change where the moved keys come from.",
             },
             {
-              text: "Keys no longer need to be hashed.",
+              text: "Keys no longer need to be hashed, since every server is found all over the ring.",
               correct: false,
               explanation:
                 "Keys are still hashed to find their place on the ring; virtual nodes only change where servers sit.",
@@ -378,13 +378,13 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
                 "500 GB at 100 GB a month are five months. Before the copy come tools, tests and rehearsals, and a full shard is the worst place to learn from. Performance also suffers well before a disk is full.",
             },
             {
-              text: "In about five months, since the copying takes a day.",
+              text: "In about five months, since the copying takes a day and work done early is wasted.",
               correct: false,
               explanation:
                 "Then the first try happens on shards with no room left, and any delay stops all writes.",
             },
             {
-              text: "When queries get slow.",
+              text: "When queries get slow, since that is the first sign that the shards are really full.",
               correct: false,
               explanation: "By then the shards are overloaded, and copying adds even more work to them.",
             },
@@ -411,13 +411,13 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
                 "The customer stays in the bucket, and the bucket moves as a whole or not at all. 512 of the 1,024 buckets move, one after another, and each move is small. It takes far more buckets than there will ever be shards.",
             },
             {
-              text: "The bucket, since the number of shards is part of the hash.",
+              text: "The bucket, since the number of shards is part of the hash and has just doubled.",
               correct: false,
               explanation:
                 "That is the simple rule. Here the hash only knows the number of buckets, which never changes.",
             },
             {
-              text: "Nothing, since only new customers go to new shards.",
+              text: "Nothing, since the new shards are for new customers and the old ones stay in place.",
               correct: false,
               explanation: "Then the old shards would stay as full as they are.",
             },
@@ -445,12 +445,12 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
                 "The changes of ten minutes are applied in seconds, and those of the seconds in less. This is how a new read replica starts too. When the new shard is only a moment behind, the switch can happen.",
             },
             {
-              text: "The copy is repeated until nothing has changed.",
+              text: "The copy is repeated until nothing has changed since the time before.",
               correct: false,
               explanation: "With customers at work, something always has.",
             },
             {
-              text: "The app writes to both shards from the start of the copy.",
+              text: "The app writes to both shards from the moment that the copy starts, so none is missed.",
               correct: false,
               explanation:
                 "It can work, but a write can fail on one side, and an old row that is copied later can overwrite a newer one. The log has the changes in the right order.",
@@ -479,13 +479,13 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
                 "The shard has to know which buckets it owns. It stops taking writes for the bucket, the last changes go over, and then the table changes. For that moment, writes to this one bucket wait or are repeated: less than a second, for a thousandth of the customers.",
             },
             {
-              text: "Shard 2 accepts it, since it still has the data.",
+              text: "Shard 2 accepts it, since it still has the data, and passes it on when it has time.",
               correct: false,
               explanation:
                 "Then the order is on a shard that nobody reads any more: it is lost, though the customer was told that it was saved.",
             },
             {
-              text: "Nothing, if all servers are updated at the same moment.",
+              text: "Nothing, if all of the servers are updated with the new table at the same moment.",
               correct: false,
               explanation:
                 "Fifty machines never change at exactly the same moment, and one of them may be cut off for a minute.",
@@ -506,18 +506,18 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
           prompt: "When can the old copy go?",
           options: [
             {
-              text: "After comparing both, by the number of rows and checksums for ranges of them, and some days without trouble.",
+              text: "After comparing rows and checksums of both, and some days without trouble.",
               correct: true,
               explanation:
                 "Compare them at the moment of the switch, since afterwards the new one changes. A mistake in the copying shows up in the comparison and not with a customer. Deleting is the one step that cannot be taken back, so it comes last.",
             },
             {
-              text: "At once, since the space is needed.",
+              text: "At once, since space is the reason for the whole move and the copy is finished.",
               correct: false,
               explanation: "If rows are missing, the old copy is the only place that has them.",
             },
             {
-              text: "Never, as a backup.",
+              text: "Never, since a second copy on another shard is a backup that costs nothing.",
               correct: false,
               explanation: "It is out of date after a minute, and the shard is as full as before.",
             },
@@ -543,13 +543,13 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
                 "At 20 MB a second it takes 55 hours, which is fine: nobody is waiting for the end. A limit that follows the response times goes faster at night and steps back at noon. A move that can stop and go on at any bucket has no reason to hurry.",
             },
             {
-              text: "Full speed, to have it behind you.",
+              text: "Full speed, since a short slow time is better for them than a long one.",
               correct: false,
               explanation:
                 "Six hours in which every customer has a slow shop, to save two days that nobody would notice.",
             },
             {
-              text: "Only at night, at full speed.",
+              text: "Only at night, but then at full speed, when hardly any customer is awake.",
               correct: false,
               explanation:
                 "It is better than at noon, but customers in other countries are awake, and so are the nightly jobs.",
@@ -575,13 +575,13 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
                 "4.2 of 8 TB leave the shards. At 400 GB a month in all, that buys more than ten months, and it can be repeated. Other simple steps are larger machines, dropping indexes nobody uses, and moving one large table to a database of its own. Shards stay the answer when the writes, not the old data, are too much.",
             },
             {
-              text: "Delete the old orders.",
+              text: "Delete the old orders, since hardly anyone ever opens them.",
               correct: false,
               explanation:
                 "Customers and the tax office may still ask for them. They only need a cheaper place.",
             },
             {
-              text: "Add read replicas.",
+              text: "Add read replicas, so that the data is spread over more machines.",
               correct: false,
               explanation: "Each replica holds all of the data. They help with reads, not with space.",
             },
@@ -651,13 +651,13 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
                 "The comment was saved. The read just came from a lagging replica, which caught up by the second reload. To the user it looks like the comment vanished.",
             },
             {
-              text: "The comment failed to save the first time.",
+              text: "The comment failed to save the first time, and the second reload sent it again.",
               correct: false,
               explanation:
                 "Then the second reload would not show it either; it was saved and simply not replicated yet.",
             },
             {
-              text: "The browser cached the old page.",
+              text: "The browser showed a page that it had cached before the comment was written.",
               correct: false,
               explanation:
                 "Possible in general, but here the app read from a replica, and replicas trail the primary.",
@@ -684,19 +684,19 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
           prompt: "Which fix gives the author read-your-writes without slowing the whole system down?",
           options: [
             {
-              text: "For a short time after a user writes, send that user's reads to the primary; everyone else keeps reading from replicas.",
+              text: "For a short time after a user writes, send that user's reads to the primary.",
               correct: true,
               explanation:
                 "Only the few reads that need the newest data go to the primary. Apps do this by remembering when each user last wrote, or the position of their write in the replication log.",
             },
             {
-              text: "Make every write wait until all replicas have it.",
+              text: "Make every write wait until all of the replicas have confirmed that they have it.",
               correct: false,
               explanation:
                 "That works, but every write then waits for the slowest replica, and a single unreachable replica stops all writes.",
             },
             {
-              text: "Add more replicas.",
+              text: "Add more replicas, so that each of them has less to do and catches up sooner.",
               correct: false,
               explanation:
                 "More replicas share the reads, but each still trails the primary; a read can still land on one that has not caught up.",
@@ -713,18 +713,18 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
             "With synchronous replication, what happens to writes when one follower falls 2 seconds behind?",
           options: [
             {
-              text: "Every write waits about 2 seconds for that follower, and if it stops answering, writes stop altogether.",
+              text: "Every write waits about 2 seconds for it, and if it stops answering, writes stop.",
               correct: true,
               explanation:
                 "Synchronous replication makes every copy current at the cost of tying write latency, and [[availability]], to the slowest follower. Semi-synchronous replication is the usual compromise: one follower is always current, so a confirmed write survives the leader failing, while a slow follower only lags.",
             },
             {
-              text: "Nothing: synchronous replication is always fast.",
+              text: "Nothing: a synchronous follower cannot fall behind, since it gets each write at once.",
               correct: false,
               explanation: "The confirmation cannot come before the slowest follower has the write.",
             },
             {
-              text: "Readers see stale data from that follower.",
+              text: "Writes go on as before, but readers of that follower see data that is 2 seconds old.",
               correct: false,
               explanation:
                 "That is the asynchronous trade-off. Synchronous replication avoids stale reads by making the writer wait instead.",
@@ -749,13 +749,13 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
             "A user in Europe and one in America rename the same shared document at the same moment. What happens?",
           options: [
             {
-              text: "Both leaders accept their rename, and the system has to resolve the conflict, often by keeping the later one and dropping the other.",
+              text: "Both leaders accept their rename, and the system has to resolve the conflict afterwards.",
               correct: true,
               explanation:
                 "Neither leader knew about the other's write when it accepted its own. Systems resolve such conflicts by [[lastWriteWins|last-write-wins]] (losing one rename), by merging, or by keeping both and asking a user.",
             },
             {
-              text: "The second rename is refused, just as with one leader.",
+              text: "The second rename is refused, just as it would be with only one leader.",
               correct: false,
               explanation:
                 "Refusing it would need the leaders to check with each other before accepting a write, which is the delay multi-leader is meant to avoid.",
@@ -792,13 +792,13 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
                 "Replicas still hold the data, so reads go on. Only the primary takes writes, so they stop until a new one is chosen, usually seconds to a minute when automated.",
             },
             {
-              text: "Nothing changes: a replica takes writes automatically the instant the primary fails.",
+              text: "Nothing changes: a replica takes over the writes in the instant the primary fails.",
               correct: false,
               explanation:
                 "The failure first has to be detected and a replica chosen and promoted; during that window there is no primary.",
             },
             {
-              text: "All data written since the last backup is lost.",
+              text: "Reads and writes both stop, and what was written since the last backup is lost.",
               correct: false,
               explanation:
                 "Replicas have nearly everything. With [[asyncReplication|asynchronous replication]], the last writes the failed primary had not yet passed on can be lost, which is the price of not waiting for replicas on every write.",
@@ -842,19 +842,19 @@ Replicas can be slow or down, so a client does not wait for all of them. A write
             "N is 3, a write waits for W = 1 confirmation, and a read asks R = 1 replica. A user changes their profile picture and immediately reloads the page. What can happen?",
           options: [
             {
-              text: "They always see the new picture.",
+              text: "They always see the new picture at once.",
               correct: false,
               explanation:
                 "The write was confirmed by just one replica, and the read may ask a different one that has not received it yet.",
             },
             {
-              text: "They may see the old picture.",
+              text: "They may still see the old picture.",
               correct: true,
               explanation:
                 "With R + W = 2, not above 3, the replica the read asks can be one the write has not reached yet, so it returns the old value.",
             },
             {
-              text: "The write fails because two replicas did not confirm it.",
+              text: "The write fails, with only one confirmation.",
               correct: false,
               explanation: "W = 1 means one confirmation is enough for the write to succeed.",
             },
@@ -976,13 +976,13 @@ So quorums make old reads unlikely and give a clear dial between consistency and
                 "Linearizability is about real time: once a write has finished, no later read anywhere may return the older value. That is what makes it feel like one copy.",
             },
             {
-              text: "Either name, depending on the replica.",
+              text: "Either name: it depends on which replica he happens to reach and how far it has come.",
               correct: false,
               explanation:
                 "That is allowed under weaker models. Linearizability forbids it once the write has finished.",
             },
             {
-              text: "The old name until Alice's replica sends the change, usually within a second.",
+              text: "The old name until Alice's replica has sent the change, usually within a second.",
               correct: false,
               explanation: '"Usually" is not a guarantee; linearizability rules out the old name entirely.',
             },
@@ -1006,19 +1006,19 @@ So quorums make old reads unlikely and give a clear dial between consistency and
           prompt: "What does eventual consistency promise about a read made right after a write?",
           options: [
             {
-              text: "Nothing: it may return the new value or an old one. The promise is only that replicas converge once writes stop.",
+              text: "Nothing: it may return the new value or an old one, until the replicas have converged.",
               correct: true,
               explanation:
                 'There is no bound on "eventually" in the guarantee itself. In practice lag is often milliseconds, but under load or after a failure it can be seconds or more, and the application has to cope.',
             },
             {
-              text: "It returns the new value within one second.",
+              text: "That it returns the new value within one second, or whatever limit the system has set.",
               correct: false,
               explanation:
                 "That would be a bounded-staleness guarantee; plain eventual consistency gives no time bound.",
             },
             {
-              text: "It returns an error until the replicas agree.",
+              text: "That it returns an error until the replicas agree, rather than a value that may be old.",
               correct: false,
               explanation:
                 "Eventually consistent systems answer from whatever the replica has; refusing would make them less available.",
@@ -1042,19 +1042,19 @@ So quorums make old reads unlikely and give a clear dial between consistency and
           prompt: "What happened, and what guarantee prevents it?",
           options: [
             {
-              text: "The second refresh went to a replica further behind than the first. Monotonic reads, often done by sending each user to the same replica, prevents it.",
+              text: "The second refresh reached a replica further behind. Monotonic reads prevent it.",
               correct: true,
               explanation:
                 "With monotonic reads, once a user has seen a value they never see an older one. Pinning a user to one replica gives this, as long as that replica stays up.",
             },
             {
-              text: "The comment was deleted, and nothing could have prevented it.",
+              text: "The comment was deleted between the two refreshes, and no guarantee prevents that.",
               correct: false,
               explanation:
                 "That is possible, but the same pattern appears with no deletion at all, whenever successive reads hit replicas with different lag.",
             },
             {
-              text: "Read-your-writes prevents it.",
+              text: "The comment had not been saved everywhere yet. Read-your-writes prevents it.",
               correct: false,
               explanation:
                 "Read-your-writes covers a user's own writes. Bob never wrote the comment; he only read it.",
@@ -1078,19 +1078,19 @@ So quorums make old reads unlikely and give a clear dial between consistency and
           prompt: "Which guarantee makes sure everyone sees the question before the reply?",
           options: [
             {
-              text: "Causal consistency: if one write depends on another, everyone sees them in that order.",
+              text: "Causal consistency: a write that depends on another is seen after it.",
               correct: true,
               explanation:
                 "[[causalConsistency|Causal consistency]] tracks which writes a write could have depended on, and holds a write back on a replica until its causes are there. Unrelated writes may still appear in different orders, which keeps it cheaper than a single copy.",
             },
             {
-              text: "Read-your-writes.",
+              text: "Read-your-writes: everyone sees the posts in the order they were written.",
               correct: false,
               explanation:
                 "Erin wrote neither post; the problem is the order between two other people's writes.",
             },
             {
-              text: "Only linearizability can do it.",
+              text: "Only linearizability, since nothing weaker says anything about order.",
               correct: false,
               explanation:
                 "Linearizability would, but it is more than needed: causal consistency orders exactly the writes that depend on each other.",
@@ -1119,13 +1119,13 @@ So quorums make old reads unlikely and give a clear dial between consistency and
                 'Two replicas that each say "free" would hand the same name to two people. Uniqueness needs one authority that every claim goes through, such as a single leader or a store backed by [[consensus]].',
             },
             {
-              text: "Showing how many likes a post has.",
+              text: "Showing how many likes a post has, since the number changes every second.",
               correct: false,
               explanation:
                 "A like count that is a few seconds behind harms no one; eventual consistency is fine and much cheaper.",
             },
             {
-              text: "Showing a user's profile photo to their friends.",
+              text: "Showing a user's new profile photo to all their friends as soon as it is there.",
               correct: false,
               explanation:
                 "Friends seeing the old photo for a moment is harmless; the owner seeing their own change is read-your-writes, not linearizability.",
@@ -1160,19 +1160,19 @@ So quorums make old reads unlikely and give a clear dial between consistency and
             "Two data centers hold copies of the same accounts and lose the link between them. A user on each side tries to update the same account. A system that puts consistency first will…",
           options: [
             {
-              text: "Refuse the update on at least one side until the link is back, so the two copies cannot diverge.",
+              text: "Refuse the update on at least one side until the link is back, so the copies cannot diverge.",
               correct: true,
               explanation:
                 "Only a side that can be sure it holds the authoritative copy, such as the one with a majority of replicas, may accept the write. The other side returns errors: it chooses consistency over availability.",
             },
             {
-              text: "Accept both updates and merge them later.",
+              text: "Accept both updates, and merge the two copies as soon as the link between them is back.",
               correct: false,
               explanation:
                 "That keeps both sides available, but for a while the copies disagree; that is the availability choice.",
             },
             {
-              text: "Carry on as usual: partitions do not affect a well-built system.",
+              text: "Carry on as usual, since a partition does not affect a system that is well built.",
               correct: false,
               explanation:
                 "No design avoids the choice. While the sides cannot talk, each must either refuse some requests or risk disagreeing.",
@@ -1191,19 +1191,19 @@ Try both choices on the diagram, with a customer on each side of the partition b
             "Which of these is best kept available during a partition, accepting that copies may briefly disagree?",
           options: [
             {
-              text: "A shopping cart",
+              text: "What a customer has put in a shopping cart",
               correct: true,
               explanation:
                 "Letting people keep adding items is worth more than a perfectly consistent cart; if two sides disagree, merging the carts is easy and the user checks the cart before paying.",
             },
             {
-              text: "A bank account's balance during transfers",
+              text: "The balance of a bank account in a transfer",
               correct: false,
               explanation:
                 "Two sides each allowing a withdrawal could spend the same money twice; refusing some requests is safer.",
             },
             {
-              text: "The last seat on a flight",
+              text: "Who gets the last free seat on a flight",
               correct: false,
               explanation: "Both sides could sell it, and only one passenger can sit there.",
             },
@@ -1226,19 +1226,19 @@ Try both choices on the diagram, with a customer on each side of the partition b
           prompt: "What does the choice in CAP actually apply to?",
           options: [
             {
-              text: "Only to what happens during a partition; the rest of the time a system can be both consistent and available, though consistency still costs some speed.",
+              text: "Only to what happens during a partition; the rest of the time a system can have both.",
               correct: true,
               explanation:
                 "Partitions are not optional for a system spread over a network, so the real question is how it behaves when one happens. Without a partition, the trade-off is subtler: keeping replicas in step makes requests wait longer.",
             },
             {
-              text: "To every request, all the time.",
+              text: "To every request, all the time: a system is built as one or the other and stays that way.",
               correct: false,
               explanation:
                 "When the network is healthy, nothing forces a system to give up consistency or availability.",
             },
             {
-              text: "Systems can drop partition tolerance to get both of the others.",
+              text: "To systems that chose partition tolerance; one that drops it can have both of the others.",
               correct: false,
               explanation:
                 "That only works on one machine; once data is on several, the network between them can fail, and the system must decide what to do then.",
@@ -1282,13 +1282,13 @@ Try both choices on the diagram, with a customer on each side of the partition b
                 "This is [[splitBrain|split brain]]: each leader believes it is in charge, takes writes the other never sees, and reconciling them later can mean losing some.",
             },
             {
-              text: "No leader is left, so all writes stop.",
+              text: "No leader is left that everyone accepts, so all writes stop until the link is repaired.",
               correct: false,
               explanation:
                 "The opposite: there are now two, the old one still running on its side of the partition.",
             },
             {
-              text: "The new leader is missing the old one's data forever.",
+              text: "The new leader never gets the old one's data, which is lost once the old one stops.",
               correct: false,
               explanation:
                 "Missing the last few writes is possible, but the bigger danger is two leaders accepting writes at once.",
@@ -1314,19 +1314,19 @@ Try both choices on the diagram, with a customer on each side of the partition b
             "A 5-node cluster splits into a group of 2 and a group of 3. Which side can elect a leader and keep accepting writes?",
           options: [
             {
-              text: "Only the group of 3.",
+              text: "Only the group of 3, which has a majority.",
               correct: true,
               explanation:
                 "3 of 5 is a majority; 2 of 5 is not. The smaller side stops accepting writes until the partition heals, so the data cannot diverge.",
             },
             {
-              text: "Both, each electing its own leader.",
+              text: "Both of them, each with a leader of its own.",
               correct: false,
               explanation:
                 "That is the split brain majorities prevent: the group of 2 cannot gather 3 votes.",
             },
             {
-              text: "Neither, until all 5 nodes can talk again.",
+              text: "Neither, until all 5 can talk again.",
               correct: false,
               explanation:
                 "Needing all nodes would make one failure stop the cluster; a majority is enough, and only one side can have it.",
@@ -1353,19 +1353,19 @@ Try both choices on the diagram, with a customer on each side of the partition b
           prompt: "Why is a 4-node cluster no better than a 3-node one at surviving failures?",
           options: [
             {
-              text: "A majority of 4 is 3, so it still survives only one failed node, like a cluster of 3, while costing a node more.",
+              text: "A majority of 4 is 3, so it still survives only one failed node and costs one more.",
               correct: true,
               explanation:
                 "3 nodes need 2 for a majority and survive 1 failure; 4 need 3 and also survive 1. Five survive 2. Even sizes add a machine without adding tolerance, and a 2–2 split leaves neither side with a majority.",
             },
             {
-              text: "Even numbers make votes slower to count.",
+              text: "An even number of nodes makes each vote slower, since ties have to be broken by hand.",
               correct: false,
               explanation:
                 "Counting is trivial; what matters is how many nodes can fail while a majority remains.",
             },
             {
-              text: "It is better: more nodes always survive more failures.",
+              text: "It is better: with every node that is added, a cluster survives one more failure.",
               correct: false,
               explanation:
                 "Going from 3 to 4 raises the majority from 2 to 3, so the number of failures survived stays at one.",
@@ -1388,19 +1388,19 @@ Try both choices on the diagram, with a customer on each side of the partition b
           prompt: "How does a fencing token protect the data from an old leader that wakes up?",
           options: [
             {
-              text: "Storage remembers the highest token it has seen and rejects writes carrying a lower one, so the old leader's writes fail.",
+              text: "Storage remembers the highest token it has seen and rejects writes with a lower one.",
               correct: true,
               explanation:
                 "The new leader's writes carry a higher number, so once storage has seen them, anything from the old leader is refused even if the old leader never learns it was replaced.",
             },
             {
-              text: "The old leader checks the token and steps down on its own.",
+              text: "The old leader compares its token with the new one when it wakes up, and steps down.",
               correct: false,
               explanation:
                 "A paused node cannot be relied on to notice in time; the protection has to sit with the storage that accepts the writes.",
             },
             {
-              text: "The token encrypts writes so only the leader can make them.",
+              text: "The token encrypts each write, so that only the current leader can make valid ones.",
               correct: false,
               explanation:
                 "It is a counter, not a key; its job is ordering leaders, not authenticating them.",
@@ -1460,13 +1460,13 @@ The usual way is a shared log. The leader adds each write to the end of its own 
                 "Having all the writes is not enough: the last one applied wins. This is why the machines agree on a log, which fixes the order as well as the contents.",
             },
             {
-              text: "Nothing: it has the same writes, so it has the same data.",
+              text: "Nothing: it has received the same writes, so it ends up with the same data.",
               correct: false,
               explanation:
                 "That holds only for writes whose order does not matter, such as adding to a counter. Setting a value depends on which write comes last.",
             },
             {
-              text: "It notices the wrong order and swaps them.",
+              text: "It notices that the two came in the wrong order, and swaps them.",
               correct: false,
               explanation:
                 "Without an agreed order there is nothing to compare with. The position in the log is what tells a machine which write comes first.",
@@ -1484,19 +1484,19 @@ Try it: write A and copy the log. Then write B and stop machine 1 **before** cop
           prompt: "Why can the new leader be trusted to have every confirmed write?",
           options: [
             {
-              text: "The write is on a majority, the leader needs votes from a majority, and nobody votes for a log older than their own.",
+              text: "A majority has each write and a majority elects, and nobody votes for an older log.",
               correct: true,
               explanation:
                 "Any two majorities share at least one machine. That machine has the write and refuses to vote for a candidate without it, so a candidate that is missing the write cannot win.",
             },
             {
-              text: "Every machine has every confirmed write.",
+              text: "Every machine has every confirmed write, so it does not matter which one is elected.",
               correct: false,
               explanation:
                 "Only a majority does. A machine that was stopped during the copy can be missing it, and must not become the leader until it has caught up.",
             },
             {
-              text: "The old leader sends its log to the new one before it stops.",
+              text: "The old leader sends its log to the new one before it stops, as part of the election.",
               correct: false,
               explanation:
                 "A crash gives no time for that. The guarantee has to hold even if the old leader never comes back.",
@@ -1514,19 +1514,19 @@ Machine 1 still had B, which nobody else ever received. The leader's log replace
           prompt: "B is gone. Did the cluster break its promise to the user who wrote it?",
           options: [
             {
-              text: "No: B was never confirmed, so the user's app got an error or a timeout and has to check or try again.",
+              text: "No: B was never confirmed, so the user's app has to check or try again.",
               correct: true,
               explanation:
                 "The promise covers confirmed writes only. An unconfirmed write may survive or disappear, so the app cannot assume either. Retrying is safe when the write carries an [[idempotency|idempotency key]].",
             },
             {
-              text: "Yes: a leader had accepted B, so it had to be kept.",
+              text: "Yes: a leader had accepted B and written it down, so it had to be kept.",
               correct: false,
               explanation:
                 "Being on the leader alone is not enough, because that machine may never return. This is why the leader waits for a majority before it confirms.",
             },
             {
-              text: "No: B is added again at the end of the log later.",
+              text: "No: B is not gone, it is added again at the end of the log a little later.",
               correct: false,
               explanation: "The cluster does not bring it back. Whoever sent the write has to send it again.",
             },
@@ -1547,13 +1547,13 @@ Machine 1 still had B, which nobody else ever received. The leader's log replace
                 "Two of five is not a majority, and the two cannot tell whether the other three crashed or are carrying on without them. Consensus chooses to stop rather than to risk two different logs.",
             },
             {
-              text: "They continue as a cluster of two.",
+              text: "They go on as a cluster of two, in which both have to confirm each write.",
               correct: false,
               explanation:
                 "If the other three were only cut off, both groups would confirm writes and the logs would split.",
             },
             {
-              text: "They accept writes and confirm them once the others return.",
+              text: "They accept writes as before, and confirm them once the others have returned.",
               correct: false,
               explanation:
                 "A leader may hold such writes for a while, but the user waits without a confirmation, and in practice the request times out.",
@@ -1584,13 +1584,13 @@ Machine 1 still had B, which nobody else ever received. The leader's log replace
                 "A slow message looks the same as a stopped leader. The wait has to be well above the usual delay between the machines. A longer wait means fewer false alarms and a longer pause after a real crash.",
             },
             {
-              text: "Two leaders confirm different writes.",
+              text: "Two leaders are elected at the same time and confirm different writes.",
               correct: false,
               explanation:
                 "The data stays safe: each election still needs a majority, and so does each confirmed write. What suffers is availability.",
             },
             {
-              text: "Only good things: crashes are noticed fifty times sooner.",
+              text: "Only good things: a crash is noticed fifty times sooner than it was before.",
               correct: false,
               explanation:
                 "They are, but so are crashes that never happened. Every false alarm costs an election.",
@@ -1667,13 +1667,13 @@ Raft and Paxos are the best-known algorithms. In an interview it is enough to sa
                 "It is small, changes rarely, and two different answers would mean two primaries. That is worth a slower write.",
             },
             {
-              text: "Page view counters, with 200,000 updates a second.",
+              text: "The page view counters of a large site, with 200,000 updates a second.",
               correct: false,
               explanation:
                 "One leader would have to order every update, and a counter that is briefly wrong does little harm. Counting in several places and adding up later fits better.",
             },
             {
-              text: "Uploaded videos.",
+              text: "The videos that users upload, so that no copy of them can ever be lost.",
               correct: false,
               explanation:
                 "Large files belong in object storage. Sending each one through a log would fill it, and only the record that points to the file needs agreement.",
@@ -1706,19 +1706,19 @@ Raft and Paxos are the best-known algorithms. In an interview it is enough to sa
             "A query finds orders by customer id in a table of 50 million rows and takes seconds. What is the usual fix?",
           options: [
             {
-              text: "Add an index on the customer id column.",
+              text: "Add an index on the customer id, so that it need not read every row.",
               correct: true,
               explanation:
                 "The database then reads a few pages of the index and the matching rows, instead of all 50 million rows.",
             },
             {
-              text: "Add read replicas.",
+              text: "Add read replicas, so that the reading is shared by several machines.",
               correct: false,
               explanation:
                 "Each replica would still read all 50 million rows for this query; replicas share load, they do not make a query cheaper.",
             },
             {
-              text: "Cache the whole table.",
+              text: "Cache the whole table, so that its rows are read from memory instead.",
               correct: false,
               explanation:
                 "Scanning 50 million rows in memory is faster than on disk, but still far slower than an index lookup.",
@@ -1746,18 +1746,18 @@ Raft and Paxos are the best-known algorithms. In an interview it is enough to sa
           prompt: "Why not add an index on every column?",
           options: [
             {
-              text: "Every write must update every index, so writes slow down and storage grows; indexes are worth it only for queries that run often.",
+              text: "Every write must update every index, so writes slow down and storage grows.",
               correct: true,
               explanation:
-                "Indexes trade write speed and space for read speed. Unused indexes are pure cost.",
+                "Indexes trade write speed and space for read speed. Unused indexes are pure cost. Add them for the queries that run often.",
             },
             {
-              text: "Databases allow only one index per table.",
+              text: "Databases allow only one index per table, so it has to be chosen with care.",
               correct: false,
               explanation: "Tables commonly have several; the limit is the cost each one adds to writes.",
             },
             {
-              text: "Indexes can return wrong results.",
+              text: "With many indexes, some lag behind the table and can return wrong results.",
               correct: false,
               explanation:
                 "The database keeps indexes exactly in step with the table; the cost is work, not correctness.",
@@ -1821,19 +1821,19 @@ Raft and Paxos are the best-known algorithms. In an interview it is enough to sa
           prompt: "How do large systems usually show each post's author name cheaply?",
           options: [
             {
-              text: "Store a copy of the author's name with each post, and update the copies when an author renames, which is rare.",
+              text: "Store a copy of the name with each post, and update the copies on the rare rename.",
               correct: true,
               explanation:
                 "This [[denormalization]] makes the common read one lookup, at the cost of updating many copies on a rare write and accepting that they may briefly disagree.",
             },
             {
-              text: "Join the posts and users tables across shards on every read.",
+              text: "Join the posts with the users across the shards, each time that a page is read.",
               correct: false,
               explanation:
                 "A join across shards means extra network requests on the hottest path, the reading of posts.",
             },
             {
-              text: "Show the author's id instead of their name.",
+              text: "Show the author's id with the post, and load the name when someone clicks on it.",
               correct: false,
               explanation: "It avoids the problem by making the product worse; users expect names.",
             },
@@ -1883,19 +1883,19 @@ Raft and Paxos are the best-known algorithms. In an interview it is enough to sa
           prompt: "Why does a B-tree lookup stay fast even with a billion keys?",
           options: [
             {
-              text: "Each page points to hundreds of others, so the tree is only a few levels deep and a lookup reads only a few pages.",
+              text: "Each page points to hundreds of others, so only a few pages have to be read.",
               correct: true,
               explanation:
                 "With hundreds of children per page, each level narrows the search a hundredfold or more: four levels of 500 already cover over 60 billion keys.",
             },
             {
-              text: "It keeps every key in memory.",
+              text: "It keeps every key in memory, so that a lookup never has to wait for the disk.",
               correct: false,
               explanation:
                 "The upper levels are small enough to stay cached, but the tree as a whole lives on disk; it is the shallow shape that makes lookups cheap.",
             },
             {
-              text: "It searches all pages at the same time.",
+              text: "It searches all of its pages at the same time, so their number does not matter.",
               correct: false,
               explanation: "It follows one path from the top page down, reading one page per level.",
             },
@@ -1921,19 +1921,19 @@ Raft and Paxos are the best-known algorithms. In an interview it is enough to sa
           prompt: "Why are writes cheap on an LSM tree?",
           options: [
             {
-              text: "A write only touches memory and appends to a log; data reaches disk later in large sequential files.",
+              text: "A write touches memory and appends to a log; larger files are written later.",
               correct: true,
               explanation:
                 "Appending and writing big sorted files is the cheapest thing a disk does. There is no page to find, read and rewrite for each individual write.",
             },
             {
-              text: "It skips saving data until compaction runs.",
+              text: "It keeps new data in memory only, and saves nothing until compaction runs.",
               correct: false,
               explanation:
                 "Each write is in the append-only log right away, so it survives a crash; compaction only reorganizes files that are already on disk.",
             },
             {
-              text: "It compresses each write very heavily.",
+              text: "It compresses each write very heavily, so that hardly any bytes reach the disk.",
               correct: false,
               explanation:
                 "Compression helps both designs. The difference is appending and batching instead of updating pages in place.",
@@ -1951,19 +1951,19 @@ Try it: press **Write 4** a few times, then read a key that was written early, a
           prompt: "Why can reading a key cost more on an LSM tree than on a B-tree?",
           options: [
             {
-              text: "The key may be in memory or in any of several files, so a read may check them from newest to oldest; filters let it skip most files.",
+              text: "The key may be in memory or in any of several files, checked from newest to oldest.",
               correct: true,
               explanation:
                 "A B-tree has one place for each key. An LSM tree keeps a small [[bloomFilter|Bloom filter]] per file to rule files out without opening them, and compaction keeps the number of files down, but reads still do more work, especially for keys that do not exist.",
             },
             {
-              text: "LSM files are not sorted.",
+              text: "The files of an LSM tree are not sorted, so each one has to be read from its start.",
               correct: false,
               explanation:
                 "Each file is sorted; the extra work comes from having several files that might hold the key.",
             },
             {
-              text: "Compaction locks the files while it runs.",
+              text: "Compaction locks the files while it runs, and a read has to wait until it is done.",
               correct: false,
               explanation:
                 "Files are never modified, so reads continue during compaction; it costs disk bandwidth rather than blocking reads.",
@@ -1979,18 +1979,18 @@ Try it: press **Write 4** a few times, then read a key that was written early, a
           prompt: "What did compaction change?",
           options: [
             {
-              text: "Reads now check a single file, but every entry kept was written to disk again, so each write ends up written more than once.",
+              text: "Reads now check a single file, but every entry kept was written to disk again.",
               correct: true,
               explanation:
                 "This rewriting is called write amplification. Real LSM trees compact in levels so that each entry is rewritten a bounded number of times, and they schedule compaction so it does not starve normal reads and writes of disk bandwidth.",
             },
             {
-              text: "It made writes cheaper.",
+              text: "It made writes cheaper, since there are fewer files that a new entry must go into.",
               correct: false,
               explanation: "Writes still go to memory first; compaction adds disk work on top of them.",
             },
             {
-              text: "It lost the older values, so data was deleted that should have been kept.",
+              text: "It threw away older values, so some data was deleted that should have been kept.",
               correct: false,
               explanation:
                 "Only values that a newer write had replaced were dropped; a read could never have returned them anyway.",
@@ -2026,7 +2026,7 @@ Try it: press **Write 4** a few times, then read a key that was written early, a
                 "Each of millions of writes a second would find and rewrite a page somewhere on disk; the reads it would speed up are rare.",
             },
             {
-              text: "It makes no difference.",
+              text: "Either of them.",
               correct: false,
               explanation:
                 "At millions of writes a second, how a write reaches disk is exactly where the two differ most.",
@@ -2056,19 +2056,19 @@ It is an array of bits, all 0 at first, and a few hash functions. Adding an item
           prompt: "The filter says a name is definitely not in the set. Can that be wrong?",
           options: [
             {
-              text: "No. Had the name been added, all its bits would have been set, and bits are never cleared.",
+              text: "No. Had the name been added, all of its bits would have been set.",
               correct: true,
               explanation:
                 'A single 0 among an item\'s bits proves it was never added. That is what makes the filter useful: a "no" can be trusted and the expensive lookup skipped.',
             },
             {
-              text: "Yes, if two names have the same hash.",
+              text: "Yes, if another name has the same hash and has taken its bits.",
               correct: false,
               explanation:
                 "Shared bits can only make a missing name look present, never a present one look missing.",
             },
             {
-              text: "Yes, about as often as it gives false positives.",
+              text: "Yes, about as often as the filter gives a false positive.",
               correct: false,
               explanation: "Bloom filters have false positives but no false negatives.",
             },
@@ -2089,12 +2089,12 @@ It is an array of bits, all 0 at first, and a few hash functions. Adding an item
                 "The more bits are set, the likelier a new name lands only on 1s. That is a false positive, and it costs only the lookup the filter was meant to save.",
             },
             {
-              text: "The filter remembers names that were looked up.",
+              text: "The filter also remembers names that were only looked up.",
               correct: false,
               explanation: "Looking up never changes any bit; only adding does.",
             },
             {
-              text: "The hash function is broken.",
+              text: "The hash function is broken, since a good one is never wrong.",
               correct: false,
               explanation:
                 "Even perfect hash functions give false positives: the filter has far fewer bits than it would need to tell every possible name apart.",
@@ -2110,18 +2110,18 @@ It is an array of bits, all 0 at first, and a few hash functions. Adding an item
           prompt: "At 4 bits per name, why do 6 hash functions give more false positives than 3?",
           options: [
             {
-              text: "Each name sets more bits, so the array fills up and new names land on 1s more often.",
+              text: "Each name sets more bits, so the array fills up with 1s sooner.",
               correct: true,
               explanation:
                 "More hash functions mean more bits must all be 1 for a false positive, but also many more 1s. The best number is about 0.7 times the bits per item. At 10 bits per item and 7 hash functions, false positives are under 1%: a million keys need about 1.2 MB.",
             },
             {
-              text: "Computing more hashes takes longer.",
+              text: "Computing twice as many hashes for each name leads to more mistakes.",
               correct: false,
               explanation: "That costs time, not accuracy; the rate itself goes up because the bits fill.",
             },
             {
-              text: "Hash functions start to collide with each other.",
+              text: "With so many of them, the hash functions collide with each other.",
               correct: false,
               explanation:
                 "They can share a position for one item, but that is rare and minor; the main effect is the array filling with 1s.",
@@ -2144,18 +2144,18 @@ It is an array of bits, all 0 at first, and a few hash functions. Adding an item
           prompt: "Why can't a name be removed by setting its bits back to 0?",
           options: [
             {
-              text: "Other names may share those bits; clearing them would make those names look absent, a false negative.",
+              text: "Other names may share those bits and would then look as if they were absent.",
               correct: true,
               explanation:
                 "The filter would then lie in the one direction it promises never to. Variants that keep a small counter per position instead of a bit support removal, at several times the memory.",
             },
             {
-              text: "Bits in memory cannot be changed once written.",
+              text: "Bits in memory cannot be changed one by one after they have been written.",
               correct: false,
               explanation: "They can; the problem is that bits are shared between items.",
             },
             {
-              text: "It would take too long to find the bits.",
+              text: "It would take too long to find out which of the bits belong to the name.",
               correct: false,
               explanation: "Finding them is as quick as a lookup; it is clearing them that is unsafe.",
             },
@@ -2179,18 +2179,18 @@ It is an array of bits, all 0 at first, and a few hash functions. Adding an item
           prompt: "How can a Bloom filter help here?",
           options: [
             {
-              text: 'Keep a filter of every existing product ID; when it says an ID is definitely absent, answer "not found" without asking the database.',
+              text: 'A filter of all existing IDs answers "not found" without asking the database.',
               correct: true,
               explanation:
                 "Nearly all random IDs get a definite no from memory. The few false positives still reach the database, which answers them correctly. The filter has to learn new IDs as products are added.",
             },
             {
-              text: "Store the products themselves in the filter.",
+              text: "Store the products themselves in the filter, so that it answers every lookup.",
               correct: false,
               explanation: "A filter holds no data, only bits saying whether something might be present.",
             },
             {
-              text: 'Cache the "not found" answers instead; a filter adds nothing.',
+              text: 'It does not: caching the "not found" answers does the same with less effort.',
               correct: false,
               explanation:
                 "Caching misses helps when the same missing IDs repeat. Random IDs rarely repeat, so each one would still miss once and fill the cache with junk.",
@@ -2220,18 +2220,18 @@ In the diagram, transaction A adds 50 to a balance of 100 and B adds 20, at the 
           prompt: "The balance ends at 120 instead of 170. What went wrong?",
           options: [
             {
-              text: "Both read 100 before either wrote, so B wrote a total computed from a value that A had already changed.",
+              text: "Both read 100 before either wrote, so B's total left out what A had added.",
               correct: true,
               explanation:
                 "B's 120 is based on the 100 it read earlier, and overwrites A's 150. A's +50 disappears without any error: a [[lostUpdate|lost update]].",
             },
             {
-              text: "A's write failed.",
+              text: "A's write failed without an error, so only the change made by B was stored.",
               correct: false,
               explanation: "A's write succeeded and the balance was 150 for a moment, until B overwrote it.",
             },
             {
-              text: "The database added the numbers wrongly.",
+              text: "The database added the two numbers wrongly, since both arrived at once.",
               correct: false,
               explanation:
                 "The database stored exactly what each transaction wrote; the transactions computed from a stale value.",
@@ -2300,7 +2300,7 @@ The strictest level, **serializable**, makes transactions behave as if they ran 
             "A ticket site shows a seat as free; the user spends two minutes filling in a form, then confirms. How should the site make sure two users cannot both get the seat?",
           options: [
             {
-              text: "When the user confirms, write the booking only if the seat is still free, and otherwise tell them it was taken.",
+              text: "On confirming, write the booking only if the seat is still free, and otherwise say so.",
               correct: true,
               explanation:
                 "A conditional write, such as UPDATE … WHERE seat is free, holds nothing during the two minutes and lets exactly one confirmation succeed. Many sites also hold a seat for a few minutes on purpose, with an expiry, which is the same idea with a timeout.",
@@ -2312,7 +2312,7 @@ The strictest level, **serializable**, makes transactions behave as if they ran 
                 "A database lock held for minutes blocks everyone else who touches that row, and users who abandon the form leave it locked until a timeout.",
             },
             {
-              text: "Nothing: two users confirming in the same instant is too unlikely to matter.",
+              text: "Nothing: two users confirming the same seat in one instant is too unlikely to matter.",
               correct: false,
               explanation:
                 "Popular events make exactly that likely: thousands of people try the best seats in the first seconds.",
@@ -2359,13 +2359,13 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
                 "The lock ends with the transaction, not with the update. Reserve the pair in a short transaction, call the provider outside it, and confirm or release the reservation in a second one.",
             },
             {
-              text: "Nothing special: the database does no work during the call.",
+              text: "Nothing special: the database has no work to do during the call to the provider.",
               correct: false,
               explanation:
                 "It does no work, but the row stays locked and the connection stays taken. Other orders for the product wait, each holding a connection too, until none is left for anybody.",
             },
             {
-              text: "Two orders may take the same pair.",
+              text: "Two orders may take the same pair, since the stock is not saved before the end.",
               correct: false,
               explanation:
                 "The lock prevents that. The stock stays right; the trouble is how few orders get through.",
@@ -2399,19 +2399,19 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
           prompt: "How can the database know after the restart that Ana's change must not stay?",
           options: [
             {
-              text: "Every change was first noted in a log, and the log holds no note that this transaction was finished.",
+              text: "Changes are first noted in a log, which has no note that this one was finished.",
               correct: true,
               explanation:
                 'This is the write-ahead log. After a restart, the database repeats what belongs to finished transactions and takes back the rest. The answer "saved" is only given once the final note is on the disk.',
             },
             {
-              text: "It compares the sums of all accounts.",
+              text: "It compares the sum of all accounts with the sum that it had before the restart.",
               correct: false,
               explanation:
                 "It does not know that sums should stay the same. That rule exists only in the heads of the people who wrote the app.",
             },
             {
-              text: "Ben's row is locked.",
+              text: "Ben's row is still locked, which shows that something was in the middle of it.",
               correct: false,
               explanation:
                 "Locks live in memory and are gone after a restart. Only what was written to the disk can tell.",
@@ -2440,12 +2440,12 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
                 'This is a snapshot, and the level that gives it is called [[snapshotIsolation|snapshot isolation]] (some databases say "repeatable read"). At "read committed", a common default, each query sees whatever is finished when that query starts, so two queries can see two different moments.',
             },
             {
-              text: "To read only finished changes.",
+              text: "To read only changes that are finished, and never one in the middle.",
               correct: false,
               explanation: "It did. Both numbers were correct, only not at the same time.",
             },
             {
-              text: "To run faster.",
+              text: "To run faster, so that no transfer can happen in between.",
               correct: false,
               explanation:
                 "That makes the mix-up rarer. With millions of accounts and constant transfers, it would still happen every time.",
@@ -2476,13 +2476,13 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
                 "Nobody else needs those versions, but the open transaction might ask for them. Close transactions soon, set a limit on how long one may stay open, and run long reports on a copy.",
             },
             {
-              text: "It stops all writes until the transaction is closed.",
+              text: "It stops all writes to the tables it has read until the transaction is closed.",
               correct: false,
               explanation:
                 "Writers do not wait for readers here. Everything seems fine, which is why it takes hours to notice.",
             },
             {
-              text: "Nothing, since the transaction does no work.",
+              text: "Nothing, since the transaction only waits and has no more work to do.",
               correct: false,
               explanation: "It does none, but its moment has to be kept alive.",
             },
@@ -2509,12 +2509,12 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
                 'This is **write skew**: the rule covers rows that the two do not share, so there is no conflict to notice. At the level "serializable", the database would stop one of them. Or let both change one row, such as the company\'s total for the day: then one has to wait for the other.',
             },
             {
-              text: "No: a snapshot prevents lost updates.",
+              text: "No: a snapshot prevents that one change overwrites the other.",
               correct: false,
               explanation: "Nothing is lost here. Both rows are stored, and together they break the rule.",
             },
             {
-              text: "No: the second one sees the first one's row.",
+              text: "No: the second one sees the first one's row and stops at the limit.",
               correct: false,
               explanation: "Its snapshot is from before that row was finished.",
             },
@@ -2535,12 +2535,12 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
                 "This is a [[deadlock]]. Waiting longer does not help, since each waits for the other. The database notices the circle and ends one of the two, which frees its lock.",
             },
             {
-              text: "The accounts have too little money.",
+              text: "The accounts have too little money, so each waits for the other's to come in.",
               correct: false,
               explanation: "The amounts play no part. The same happens with full accounts.",
             },
             {
-              text: "Two transactions may not lock rows at the same time.",
+              text: "Two transactions may not lock rows of the same table at the same time.",
               correct: false,
               explanation: "They do so all the time. Here they want the same two rows in opposite order.",
             },
@@ -2562,7 +2562,7 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
                 "Nothing of it was stored, so it is safe to repeat, and the other one is done by then. Reading again matters: the balances may have changed. A fixed order and short transactions keep such cases rare.",
             },
             {
-              text: "Repeat only the last statement.",
+              text: "Repeat only the last statement, the one that failed.",
               correct: false,
               explanation:
                 "The transaction is gone, with everything it had done and all its locks. There is nothing left for the statement to belong to.",
@@ -2592,19 +2592,19 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
           prompt: "What is a sensible choice for a shop?",
           options: [
             {
-              text: "The database's usual level, single-statement updates and unique constraints, and the strictest level where a rule covers several rows.",
+              text: "The usual level, and the strictest one only where a rule covers several rows.",
               correct: true,
               explanation:
                 "Most transactions touch one order or one cart and are safe that way. The few that check a rule across rows get the strict level, and code that runs them again when they are ended. Look up what the levels of your database really promise: the same name can mean different things.",
             },
             {
-              text: "The strictest level everywhere, so that nobody has to think about it.",
+              text: "The strictest level everywhere, so that nobody ever has to think about it.",
               correct: false,
               explanation:
                 "It is a fair start for a small app, and some databases make it cheap. In a busy one, popular rows cause many ended transactions, and every one of them has to be repeated.",
             },
             {
-              text: "The weakest level everywhere, since it is the fastest.",
+              text: "The weakest level everywhere, since it is the fastest and problems are rare.",
               correct: false,
               explanation:
                 "Then the shared limit above breaks without an error, and nobody knows why the numbers are off.",
@@ -2640,19 +2640,19 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
           prompt: "Two shards each number their new orders 1, 2, 3 on their own. What goes wrong?",
           options: [
             {
-              text: "Both shards hand out order 1, order 2 and so on, so the same ID means two different orders.",
+              text: "The same ID, such as order 1, now means two different orders in the system.",
               correct: true,
               explanation:
                 "IDs leak out of the database into links, emails and other systems. If two orders share an ID, anything that looks an order up by ID can find the wrong one.",
             },
             {
-              text: "Nothing, as long as each shard has its own table.",
+              text: "Nothing, as long as each shard keeps its own orders in a table of its own.",
               correct: false,
               explanation:
                 "Each shard is fine on its own, but the IDs are used across the whole system: when shards are merged or split, or an ID shows up in a URL, the duplicates collide.",
             },
             {
-              text: "The numbers grow too fast and run out.",
+              text: "The numbers grow twice as fast as before and will run out much sooner.",
               correct: false,
               explanation:
                 "A 64-bit number lasts practically forever at any realistic rate; the problem is duplicates, not size.",
@@ -2675,19 +2675,19 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
           prompt: "What does handing out ranges of 1,000 IDs give up, compared with asking for every ID?",
           options: [
             {
-              text: "IDs are no longer in the order things were created: a server that took 1,000–1,999 may create a row after another server's 2,000.",
+              text: "IDs no longer follow the order of creation: 1,000 may be used after 2,000.",
               correct: true,
               explanation:
                 "Each server works through its own range, so the IDs stay unique but only roughly follow time. A server that restarts also skips the rest of its range, leaving gaps. Both are usually acceptable.",
             },
             {
-              text: "IDs can now be duplicated.",
+              text: "IDs are no longer unique: two servers can be given ranges that overlap.",
               correct: false,
               explanation:
                 "Ranges never overlap, because the counter hands each range to exactly one server.",
             },
             {
-              text: "The central counter is asked more often.",
+              text: "Less load: the central counter now has to be asked more often than before.",
               correct: false,
               explanation: "It is asked once per 1,000 IDs instead of once per ID, which is the whole point.",
             },
@@ -2712,18 +2712,18 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
           prompt: "Why can random UUIDs as the primary key make inserts slower in a B-tree index?",
           options: [
             {
-              text: "Each new key lands on a random page of the index, so inserts touch pages all over the tree instead of always the last one.",
+              text: "Each new key lands on a random page, so inserts touch pages all over the tree.",
               correct: true,
               explanation:
                 "With increasing IDs, inserts all go to the rightmost page, which stays in memory. With random IDs, the pages being written are spread over the whole [[bTree|B-tree]], so far more of it must be kept in memory or read from disk, and pages split half-empty.",
             },
             {
-              text: "Comparing random keys takes longer than comparing numbers.",
+              text: "Comparing long random keys takes the index much longer than comparing numbers.",
               correct: false,
               explanation: "Comparing 16 bytes is cheap either way; the cost is in which pages are touched.",
             },
             {
-              text: "The database has to check every existing row for a collision.",
+              text: "The database has to check every row that exists for a collision with the new key.",
               correct: false,
               explanation:
                 "The index already finds a duplicate key in a few page reads, the same as for any key; collisions are too rare to matter.",
@@ -2749,19 +2749,19 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
             "Time synchronization moves a machine's clock back by 5 milliseconds. What must its ID generator do?",
           options: [
             {
-              text: "Wait until the clock passes the last time it used, or refuse to issue IDs until then.",
+              text: "Wait until the clock passes the last time it used, and issue no IDs until then.",
               correct: true,
               explanation:
                 "With the clock behind, the generator would reuse milliseconds it has already issued IDs in, and its counter would start over, producing duplicates. Remembering the last timestamp and waiting is the standard guard.",
             },
             {
-              text: "Nothing: the machine number keeps IDs unique.",
+              text: "Nothing: the machine number in each ID keeps it different from all of the others.",
               correct: false,
               explanation:
                 "The machine number separates this machine from others, but this machine's own earlier IDs used the same machine number and the same milliseconds.",
             },
             {
-              text: "Switch to a random machine number.",
+              text: "Switch to a random machine number, so that none of the old IDs can come up again.",
               correct: false,
               explanation:
                 "A random machine number could equal another machine's, which trades one way of making duplicates for another.",
@@ -2787,19 +2787,19 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
             "A mobile app lets users write notes while offline and syncs them later. Which IDs fit best?",
           options: [
             {
-              text: "UUIDs generated on the phone, preferably a time-ordered version.",
+              text: "UUIDs made on the phone, best of a kind that is ordered by time.",
               correct: true,
               explanation:
                 "The phone cannot reach a counter while offline, and it has no assigned machine number. Random or time-ordered UUIDs can be made anywhere and never need renumbering when the note syncs.",
             },
             {
-              text: "Ranges from a central counter.",
+              text: "Ranges from a central counter, which the phone fetches ahead of time.",
               correct: false,
               explanation:
                 "A phone could prefetch a range, but it runs out while offline and leaves gaps when the app is deleted; UUIDs avoid both.",
             },
             {
-              text: "Let the server assign the ID when the note syncs.",
+              text: "IDs that the server assigns at the moment when the note syncs.",
               correct: false,
               explanation:
                 "Then the note has no ID while offline, so other offline data cannot refer to it, and a retried sync can create the note twice.",
@@ -2840,19 +2840,19 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
           prompt: "The seat is reserved, then the hotel turns out to be full. What has to happen?",
           options: [
             {
-              text: "The seat reservation must be undone, or the customer holds a flight for a trip that is not happening.",
+              text: "The seat must be released, or the customer holds a flight without a trip.",
               correct: true,
               explanation:
                 "Within one database, a failed step rolls back the whole transaction. Across services nothing does that for free: the design has to either make all three agree before anything is final, or undo the steps that already happened.",
             },
             {
-              text: "Nothing: the flights database rolls back on its own.",
+              text: "Nothing: the flights database rolls its change back when the hotel fails.",
               correct: false,
               explanation:
                 "The flights service already committed its reservation in its own database. It has no idea the hotel step failed unless someone tells it.",
             },
             {
-              text: "Retry the hotel until a room frees up.",
+              text: "The hotel has to be tried again and again until somebody gives up a room.",
               correct: false,
               explanation:
                 "A full hotel is a real answer, not a passing glitch; retrying only delays the moment the seat has to be released.",
@@ -2879,19 +2879,19 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
             "Every participant has prepared, and then the coordinator crashes before sending its decision. What happens?",
           options: [
             {
-              text: "The participants are stuck holding their locks: they promised to obey the decision and cannot decide alone until the coordinator returns.",
+              text: "They are stuck with their locks: they cannot decide until the coordinator returns.",
               correct: true,
               explanation:
                 "A prepared participant may neither commit (another may have voted no) nor roll back (the coordinator may have decided to commit). Rows stay locked meanwhile, which is why two-phase commit is used sparingly across services.",
             },
             {
-              text: "They all roll back after a short timeout.",
+              text: "They all roll back after a short timeout, since no decision has reached any of them.",
               correct: false,
               explanation:
                 "If the coordinator had decided to commit and told one participant before crashing, the others rolling back would leave the databases disagreeing.",
             },
             {
-              text: "They all commit, since everyone said yes.",
+              text: "They all commit, since a prepared participant knows that everyone has said yes.",
               correct: false,
               explanation:
                 "A participant only knows its own vote. Another may have voted no, in which case committing would be wrong.",
@@ -2917,19 +2917,19 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
           prompt: "What does a saga give up compared with a single transaction?",
           options: [
             {
-              text: "Isolation: between steps, others can see a partly done booking, such as a seat that is reserved and later canceled.",
+              text: "Isolation: between the steps, others can see a booking that is only partly done.",
               correct: true,
               explanation:
                 "Each step is visible as soon as it commits. Another customer may see the seat taken and pick a different flight, even though the reservation is canceled a second later. Designs live with this or mark such records as pending.",
             },
             {
-              text: "Durability: completed steps can be lost.",
+              text: "Durability: a step that was completed can still be lost before the last one is.",
               correct: false,
               explanation:
                 "Each step is a normal committed transaction in its service's database, as durable as any other.",
             },
             {
-              text: "Nothing: compensations make it the same as a transaction.",
+              text: "Nothing: with a compensation for each step, the result is that of a transaction.",
               correct: false,
               explanation:
                 "The end state matches, but the steps in between are visible, and a compensation is a new action, not a rollback that erases what happened.",
@@ -2954,19 +2954,19 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
           prompt: "In which order should the trip's steps run?",
           options: [
             {
-              text: "Reserve the seat and the room first, charge the card once both succeed, and send the confirmation email last.",
+              text: "Reserve the seat and the room, then charge the card, and send the email last.",
               correct: true,
               explanation:
                 "Reservations are cheap to cancel, so they go first. The charge comes once the trip is certain, so a refund is rarely needed, and the step that cannot be undone at all comes when nothing can fail after it.",
             },
             {
-              text: "Charge the card first, so the money is secured.",
+              text: "Charge the card first, so that the money is secured before anything is reserved.",
               correct: false,
               explanation:
                 "Then every failed reservation needs a refund, which the customer sees and which costs fees.",
             },
             {
-              text: "The order does not matter, because every step has a compensation.",
+              text: "In any order, since every step has a compensation that can undo it later on.",
               correct: false,
               explanation:
                 "Compensations are not free or invisible, and some steps have none. Running the easily undone steps first keeps the damage of a failure small.",
@@ -2997,19 +2997,19 @@ For most rows nobody notices. But when a shop sells a single popular product, ev
           prompt: "Which is a fair reason to prefer orchestration?",
           options: [
             {
-              text: "The whole flow and the state of each booking are in one place, which makes it easier to follow, change and debug.",
+              text: "The flow and the state of each booking are in one place, easier to follow and debug.",
               correct: true,
               explanation:
                 "With choreography, the flow exists only as the sum of which service reacts to which event, which is hard to see once there are more than a few steps. The orchestrator is one more service to run, but it can be scaled and replicated like any other.",
             },
             {
-              text: "It removes the need for compensating actions.",
+              text: "It removes the need for compensating actions, since the orchestrator checks first.",
               correct: false,
               explanation:
                 "The orchestrator still has to run compensations when a step fails; it only decides when.",
             },
             {
-              text: "It makes the saga atomic.",
+              text: "It makes the saga atomic, since one service decides whether all the steps commit.",
               correct: false,
               explanation:
                 "Neither style makes the steps commit together; that is what a saga gave up in the first place.",
@@ -3039,7 +3039,7 @@ That makes placing an order two writes to two different systems, the database an
           prompt: "The service saves the order, then crashes before publishing the event. What is left?",
           options: [
             {
-              text: "An order in the database that no other service ever hears about: no email, nothing shipped.",
+              text: "An order in the database that no other service ever hears about.",
               correct: true,
               explanation:
                 "The database committed and the queue never got the event. Nothing in the system notices, because each part is consistent on its own. Pick the crash in the diagram to watch it happen.",
@@ -3051,7 +3051,7 @@ That makes placing an order two writes to two different systems, the database an
                 "The database committed before the publish was attempted; it has no idea a queue exists, so it has nothing to roll back for.",
             },
             {
-              text: "The queue publishes the event when the service restarts.",
+              text: "Both: the queue publishes the event once the service has restarted.",
               correct: false,
               explanation:
                 "The queue never received the event. After a restart the service has forgotten it was in the middle of anything.",
@@ -3067,19 +3067,19 @@ That makes placing an order two writes to two different systems, the database an
           prompt: "Why can't the service simply undo the first step when the second one fails?",
           options: [
             {
-              text: "It may never get the chance: a crash between the steps stops it before it can undo anything.",
+              text: "A crash between the two steps stops it before it can undo anything.",
               correct: true,
               explanation:
                 "Undoing only works if the service is still running to do it. A crash, a deploy or a lost network connection at the wrong moment leaves the first step done and nobody remembering to undo it.",
             },
             {
-              text: "Databases do not allow deleting a row once it is committed.",
+              text: "Databases do not allow a row to be deleted once it has been committed.",
               correct: false,
               explanation:
                 "They do. The problem is not that the undo is impossible, but that nothing is left to run it after a crash.",
             },
             {
-              text: "Undoing would take too long.",
+              text: "Undoing takes too long, and other services may have read the row by then.",
               correct: false,
               explanation:
                 "Speed is not the issue. Any undo step can itself be interrupted, exactly like the step it is undoing.",
@@ -3097,19 +3097,19 @@ A separate process, the **relay**, reads outbox rows that are not yet sent, publ
           prompt: "What does the outbox give up compared with publishing straight away?",
           options: [
             {
-              text: "A little time: the event goes out when the relay next picks up the row, not the instant the order is saved.",
+              text: "A little time: the event goes out only when the relay picks up the row.",
               correct: true,
               explanation:
                 "A relay that checks every few hundred milliseconds adds that much delay. For emails and shipping that is fine; the event is never lost, only slightly later.",
             },
             {
-              text: "Durability: an outbox row can be lost if the database crashes.",
+              text: "Durability: an outbox row can be lost if the database crashes before it is sent.",
               correct: false,
               explanation:
                 "The outbox row is committed in the same transaction as the order, so it is exactly as durable as the order itself.",
             },
             {
-              text: "Nothing at all.",
+              text: "Nothing at all: the same event goes to the same queue, only from another place.",
               correct: false,
               explanation:
                 "There is a cost: a table to maintain, a relay to run, a small delay, and, as the next step shows, the occasional repeated event.",
@@ -3127,19 +3127,19 @@ The fix is on the receiving side. Each event carries a unique id, and each consu
           prompt: "The shipping service gets the same “order placed” event twice. What should it do?",
           options: [
             {
-              text: "Look up the event's id among the ones it has handled, find it, and do nothing the second time.",
+              text: "Find the event's id among those it has handled, and do nothing this time.",
               correct: true,
               explanation:
                 "Recording handled ids, ideally in the same transaction as the work they caused, makes a repeat harmless. The order ships once however often the event arrives.",
             },
             {
-              text: "Ship it twice: the queue would not send it twice by mistake.",
+              text: "Ship it twice, since the queue would not send an event twice by mistake.",
               correct: false,
               explanation:
                 "Queues and relays that never lose a message do sometimes repeat one. Consumers that assume otherwise ship duplicate parcels.",
             },
             {
-              text: "Reject the event and ask the relay to stop sending duplicates.",
+              text: "Reject the event, and ask the relay to stop sending duplicates of it.",
               correct: false,
               explanation:
                 "The relay cannot know whether its first publish got through before it crashed. Repeats are the price of never losing an event.",
@@ -3192,12 +3192,12 @@ In the diagram, add a few events, then press "balance here" on an earlier one.`,
                 "The row only knows today. The events hold the whole story, so any moment can be worked out again. This is why banks and accountants have written entries, not totals, for centuries.",
             },
             {
-              text: "The balance now, which the row may have wrong.",
+              text: "What the balance is now, in case the row has it wrong.",
               correct: false,
               explanation: "Both know the balance now. The events add how it came about.",
             },
             {
-              text: "Nothing, since the row is backed up every night.",
+              text: "Nothing more, since the row is in the backup of every night.",
               correct: false,
               explanation:
                 "A backup shows the balance at midnight. It says nothing about what happened on Tuesday at noon, or why.",
@@ -3216,18 +3216,18 @@ In the diagram, withdraw some money and look at the page's view before you updat
             "A customer withdraws $80, and the next page still shows the old balance. Why, and what helps?",
           options: [
             {
-              text: "The view has not taken in the event yet. Show the customer the result from the write itself, or wait for the view to reach that event.",
+              text: "The view is behind. Show the result from the write itself, or wait for the view.",
               correct: true,
               explanation:
                 "The view follows the events, usually by milliseconds, sometimes by much more. It is the same trouble as with a [[readReplica|read replica]] that is behind, with the same cures. For other people's pages the short delay rarely matters.",
             },
             {
-              text: "The withdrawal failed, so the customer should try again.",
+              text: "The withdrawal failed without an error. Ask the customer to try it once more.",
               correct: false,
               explanation: "It went through. Trying again would withdraw another $80.",
             },
             {
-              text: "The view is broken and must be made again.",
+              text: "The view is broken. Delete it, and make it again from all of the events.",
               correct: false,
               explanation: "It is only behind. The next update brings it up to date.",
             },
@@ -3249,13 +3249,13 @@ In the diagram, withdraw some money and look at the page's view before you updat
                 "The second is refused, adds up the events again, now with the first withdrawal, and finds too little. It is a version check, as against any [[lostUpdate|lost update]], and it needs no lock. Accounts do not get in each other's way, because each has its own numbers.",
             },
             {
-              text: "Nothing has to: events are only added, so they cannot conflict.",
+              text: "Nothing has to: events are only ever added, so two of them cannot conflict.",
               correct: false,
               explanation:
                 "The two events do not overwrite each other, but together they take $160 from an account with $100. Adding is safe for the data, not for the rule.",
             },
             {
-              text: "The view, which is checked before each withdrawal.",
+              text: "The view, in which each of the servers checks the balance before a withdrawal.",
               correct: false,
               explanation:
                 "The view may be behind, and shows $100 to both. Decisions have to be made from the events.",
@@ -3279,19 +3279,19 @@ In the diagram, withdraw some money and look at the page's view before you updat
           prompt: "After a year, how long does it take to add up that account, and what helps?",
           options: [
             {
-              text: "About 7 seconds. Store the balance now and then with the number of its last event, and add only what came after.",
+              text: "About 7 seconds. Store the balance now and then, and add only what came after.",
               correct: true,
               explanation:
                 "20,000 × 365 is 7.3 million events. Such a stored balance is called a **snapshot**. It is only a shortcut: it can be thrown away and made again, and the events stay the truth. Starting a new account period each year, with the old balance as its first event, works too.",
             },
             {
-              text: "About 7 seconds. Delete events older than a month.",
+              text: "About 7 seconds. Delete events older than a month, which nobody needs any more.",
               correct: false,
               explanation:
                 "Then the balance can no longer be worked out, and the history is gone, which was the reason to keep events.",
             },
             {
-              text: "About 20 milliseconds, so nothing is needed.",
+              text: "About 20 milliseconds, as for a day of events, so there is nothing to improve.",
               correct: false,
               explanation: "That is one day's events. The balance depends on all of them.",
             },
@@ -3307,19 +3307,19 @@ In the diagram, withdraw some money and look at the page's view before you updat
             "One of the programs that read the events sends an email for every withdrawal. What happens when it reads them all again?",
           options: [
             {
-              text: "Customers get an email for every withdrawal they ever made, unless the program keeps such actions out of a replay.",
+              text: "Every customer gets all those emails again, unless a replay leaves them out.",
               correct: true,
               explanation:
                 "Making a table again is harmless, because it ends up the same. An email, a payment or a call to another company is not. Keep them in readers of their own that are never replayed, and that remember which events they have handled.",
             },
             {
-              text: "Nothing, since the emails were already sent.",
+              text: "Nothing, since the emails were already sent and the events carry a note of it.",
               correct: false,
               explanation:
                 "The events do not know that. For the program, a replayed event looks like a new one.",
             },
             {
-              text: "The withdrawals are made again.",
+              text: "The withdrawals are made a second time, and the emails tell customers about it.",
               correct: false,
               explanation:
                 "The events say what has happened. Reading them does not make it happen again; what the reader does with them may.",
@@ -3352,13 +3352,13 @@ In the diagram, withdraw some money and look at the page's view before you updat
                 "Every reader gets the correction the same way as any event, and the history shows both the mistake and its repair. In the same way, old events keep their old form when the format changes: the code that reads them has to understand every version there ever was.",
             },
             {
-              text: "By editing the event and making all views again.",
+              text: "By editing the wrong event, and making all of the views again.",
               correct: false,
               explanation:
                 "It can be done for your own views. Emails that were sent, reports that were printed and other systems that read the event still have the old number, and nothing shows why they differ.",
             },
             {
-              text: "By changing the balance in the view.",
+              text: "By changing the balance in the view, which is what everyone reads.",
               correct: false,
               explanation: "The next time the view is made again, the mistake is back.",
             },
@@ -3382,18 +3382,18 @@ In the diagram, withdraw some money and look at the page's view before you updat
           prompt: "Which way lets the events stay and the personal data go?",
           options: [
             {
-              text: "Keep personal data out of the events, or encrypt it with a key per customer and delete the key.",
+              text: "Keep it out of the events, or encrypt it with a key per customer and delete the key.",
               correct: true,
               explanation:
                 "An event can hold a customer number that leads to a row which can be deleted. Or without the key, the name in the event becomes unreadable everywhere at once, backups included. Either way it has to be planned before the first event is stored. What the law asks for exactly is a question for a lawyer.",
             },
             {
-              text: "Leave the data out of all views, so that nobody sees it.",
+              text: "Leave the data out of all of the views, so that nobody can see it any more.",
               correct: false,
               explanation: "It is still stored, and anyone who reads the events finds it.",
             },
             {
-              text: "Nothing can be done, because events are never changed.",
+              text: "None: events are never changed, and the law makes an exception for such logs.",
               correct: false,
               explanation:
                 "That rule is one of the design, and the law comes first. It is why the design must have an answer.",
@@ -3423,13 +3423,13 @@ In the diagram, withdraw some money and look at the page's view before you updat
                 "That answers the question for a small part of the effort. Separate read models are not tied to event sourcing either: a [[searchIndex|search index]] or a [[summaryTable|summary table]] fed from ordinary tables is one. Keep event sourcing for the parts where the history is the business, such as money, stock or insurance claims.",
             },
             {
-              text: "Event sourcing for the whole site, to be safe.",
+              text: "Event sourcing for the whole site, since the question is about history.",
               correct: false,
               explanation:
                 "Every form and list would pay for it. It is rarely right for a whole system, and moving away from it later is hard.",
             },
             {
-              text: "Ordinary tables, and nightly backups to look things up.",
+              text: "Ordinary tables, and the nightly backups to look up what has changed.",
               correct: false,
               explanation:
                 "Backups miss whatever changed twice in a day, and do not say who did it. Nobody wants to restore one to answer a question.",
@@ -3459,18 +3459,18 @@ The diagram runs both against a normal, row-by-row database, and against a [[col
           prompt: "Why does the row store read ten times as much for the sales total?",
           options: [
             {
-              text: "It keeps each order's 20 values together, so to get country and amount it has to read all 20 columns of every row.",
+              text: "It keeps each order's 20 values together, so it has to read all of them.",
               correct: true,
               explanation:
                 "The column store keeps each column together and reads just the two it needs: 160 MB instead of 1.6 GB. Values in one column are also alike, so they compress well, which shrinks the read further.",
             },
             {
-              text: "Row stores cannot add up numbers.",
+              text: "It cannot add up numbers itself, so it sends every row to the app first.",
               correct: false,
               explanation: "They can; they just read far more data to do it.",
             },
             {
-              text: "The row store has more rows.",
+              text: "It has more rows, since each value of an order is stored in one of its own.",
               correct: false,
               explanation: "Both hold the same 10 million orders, laid out differently on disk.",
             },
@@ -3485,18 +3485,18 @@ The diagram runs both against a normal, row-by-row database, and against a [[col
           prompt: "Why don't apps simply use a column store for everything?",
           options: [
             {
-              text: "Fetching or saving one whole order means visiting every column's file, 20 places instead of one.",
+              text: "Saving or fetching one whole order means visiting 20 places instead of one.",
               correct: true,
               explanation:
                 "The small, frequent queries of an app touch whole rows, which a row store keeps in one place. Writes are worse still: a column store prefers large batches over many single-row inserts.",
             },
             {
-              text: "Column stores cannot hold text.",
+              text: "Column stores hold only numbers and dates, and orders also have text in them.",
               correct: false,
               explanation: "They hold any type. The issue is how one row's values are spread out.",
             },
             {
-              text: "Column stores are always slower.",
+              text: "Column stores are slower for every kind of query, but need far less space.",
               correct: false,
               explanation:
                 "For the sales total it read a tenth as much. Each layout wins for its own kind of query.",
@@ -3512,19 +3512,19 @@ The diagram runs both against a normal, row-by-row database, and against a [[col
           prompt: "How does production data usually reach the warehouse?",
           options: [
             {
-              text: "By ETL jobs or a stream of changes (change data capture) that copy it over, minutes to hours behind.",
+              text: "Jobs or a stream of changes copy it over, minutes to hours behind.",
               correct: true,
               explanation:
                 "[[etl|ETL]] copies and reshapes data in batches; [[changeDataCapture|change data capture]] streams each change as it happens. Either way, reports see slightly old data, which is fine for analysis.",
             },
             {
-              text: "The app writes every order to both databases in the same request.",
+              text: "The app writes every order to both databases, in the same request.",
               correct: false,
               explanation:
                 "That is a dual write: if one write fails, the two disagree, as the outbox lesson showed. Copying from the production database's log avoids it.",
             },
             {
-              text: "Analysts query a read replica of production instead.",
+              text: "Analysts query a read replica of production, which is the warehouse.",
               correct: false,
               explanation:
                 "That keeps reports off the primary, and small teams often start there, but a replica is still a row store, so large scans stay slow.",
@@ -3616,13 +3616,13 @@ A batch is simpler to build, to test and to run again. A stream gives newer resu
                 "Nothing changes for finance if the numbers are ready at 3 or at 7 in the morning, so the simple solution wins. A stolen card found the next day is found too late, and that is worth the extra work of a stream.",
             },
             {
-              text: "A stream for both, so there is only one system.",
+              text: "A stream for both, so that there is only one system to build and look after.",
               correct: false,
               explanation:
                 "It would work, but finance would pay for freshness nobody uses, and a day's total is easier to check and to run again as a batch.",
             },
             {
-              text: "A batch every night for both.",
+              text: "A batch every night for both, since the amounts are the same in the end.",
               correct: false,
               explanation: "The card would be used all day before the job noticed.",
             },
@@ -3651,19 +3651,19 @@ A batch is simpler to build, to test and to run again. A stream gives newer resu
             "A bug in the reshaping step has dropped refunds for a month. What does keeping the raw data change?",
           options: [
             {
-              text: "The fixed step can run again over the raw data of that month, without asking the source for it.",
+              text: "The fixed step can run again over that month, without asking the source for it.",
               correct: true,
               explanation:
                 "The source may no longer have it: apps overwrite and delete rows. Raw data that is never changed is what makes mistakes later in the pipeline repairable. It also holds personal data, so it needs an expiry date and limited access.",
             },
             {
-              text: "The bug could not have happened.",
+              text: "The bug could not have happened, since the refunds would still be in the raw data.",
               correct: false,
               explanation:
                 "The same mistake can be made inside the warehouse. What changes is how it is repaired.",
             },
             {
-              text: "Reports become faster.",
+              text: "Reports become faster, since they can read the raw data and skip the reshaping step.",
               correct: false,
               explanation: "Reports read the reshaped tables either way.",
             },
@@ -3695,12 +3695,12 @@ Say an orders table holds a shipping fee per order. An analyst joins it with the
                 "The total looks plausible, so nobody notices. Keep values at the grain they belong to: add up fees in a table with one row per order, or split the fee over the items when building the table.",
             },
             {
-              text: "$5, because it is one order.",
+              text: "$5, because it is one order and the database counts its fee once.",
               correct: false,
               explanation: "The database adds up rows, and after the join the order is on three of them.",
             },
             {
-              text: "Nothing: tables of different grain cannot be joined.",
+              text: "Nothing: tables of different grain cannot be joined at all.",
               correct: false,
               explanation:
                 "They can, and the result is often useful. The danger is in adding up values that got repeated.",
@@ -3724,19 +3724,19 @@ Say an orders table holds a shipping fee per order. An analyst joins it with the
             "A table holds 730 days in 50 columns of similar size. A query needs 5 columns of the last 7 days. About how much of the table does it read?",
           options: [
             {
-              text: "About 0.1%: 7 of 730 days, and 5 of 50 columns of those.",
+              text: "About 0.1%: 7 of the 730 days, and 5 of the 50 columns.",
               correct: true,
               explanation:
                 "7/730 is about 1%, and a tenth of that is 0.1%. Many warehouses charge by the data read, so this is also the difference in cost. A query that forgets the date reads a hundred times more.",
             },
             {
-              text: "About 1%, the days it needs.",
+              text: "About 1%: the 7 days it needs, with all of their columns.",
               correct: false,
               explanation:
                 "That is what the partitions save. Reading only 5 of the 50 columns saves another nine tenths.",
             },
             {
-              text: "All of it, since any row could match.",
+              text: "All of it, since any of the rows could match the query.",
               correct: false,
               explanation: "Rows of other days are in other pieces, which the query never opens.",
             },
@@ -3831,19 +3831,19 @@ Here a job loads old orders into the database that also runs the shop. The expor
             "Loading the refunds usually takes 20 minutes, so the sales table is built an hour later. Tonight the load takes 90 minutes. What should happen?",
           options: [
             {
-              text: "The sales table waits for the load to succeed, because the scheduler knows that it depends on it.",
+              text: "The sales table waits for the load, since the scheduler knows that it depends on it.",
               correct: true,
               explanation:
                 "This is [[orchestration]]: jobs start when what they need is ready, failed ones are retried, and what depends on them waits. Yesterday's correct dashboard is better than today's wrong one, as long as it says how old it is.",
             },
             {
-              text: "The sales table is built on time, and is corrected the next night.",
+              text: "The sales table is built on time, and the missing refunds are added the next night.",
               correct: false,
               explanation:
                 "For a day, everyone would trust numbers without refunds, and nothing would tell them.",
             },
             {
-              text: "The gap should be made two hours.",
+              text: "The gap between the two is made two hours, which is enough for a night like this one.",
               correct: false,
               explanation:
                 "That only moves the problem to a slower night, and makes every other night later.",
@@ -3867,18 +3867,18 @@ Here a job loads old orders into the database that also runs the shop. The expor
           prompt: "Which check would catch that half of the phones stopped sending events?",
           options: [
             {
-              text: "Comparing the day's number of rows with the same weekday in recent weeks, and holding the report back when it is far off.",
+              text: "Comparing the day's number of rows with the same weekday in recent weeks.",
               correct: true,
               explanation:
                 "The usual checks are few: is the data fresh, is the number of rows normal, are keys unique, are required columns filled. Run them before publishing a table, not after someone has used it.",
             },
             {
-              text: "Checking that every job succeeded.",
+              text: "Checking that every job of the night has succeeded, with none started twice.",
               correct: false,
               explanation: "They did: half the usual rows load without any error.",
             },
             {
-              text: "Checking that no required column is empty.",
+              text: "Checking that no required column is empty in any of the rows that arrived.",
               correct: false,
               explanation:
                 "The rows that did arrive are complete. It would catch the missing country, though.",
@@ -3949,18 +3949,18 @@ Here a job loads old orders into the database that also runs the shop. The expor
           prompt: "Why is this usually the slowest part of a job?",
           options: [
             {
-              text: "The rows go over the network and are often written to disk on both sides, while reading and adding up happen in place.",
+              text: "The rows cross the network, while reading and adding up happen in place.",
               correct: true,
               explanation:
                 "The model with these steps, read and prepare, shuffle, combine, became known as MapReduce. Today's engines keep more in memory and plan the steps from an SQL query, but the shuffle is still what to look for when a job is slow.",
             },
             {
-              text: "Computing a hash takes long.",
+              text: "A hash has to be computed for every one of the rows before it can be sent.",
               correct: false,
               explanation: "A hash takes nanoseconds. Moving the row takes thousands of times longer.",
             },
             {
-              text: "Only one machine can send at a time.",
+              text: "Only one machine can send at a time, so all of the others wait their turn.",
               correct: false,
               explanation: "All send at once. That is why the network fills up.",
             },
@@ -3986,13 +3986,13 @@ Here a job loads old orders into the database that also runs the shop. The expor
                 "100 machines × 50,000 products. Sums of sums give the right total. The same works for counts, the largest and the smallest, and for an average if the sum and the count are sent.",
             },
             {
-              text: "50,000 sums.",
+              text: "50,000 sums, one for each of the products that were sold.",
               correct: false,
               explanation:
                 "That is the final result. Before the shuffle, each machine has a sum of its own for nearly every product.",
             },
             {
-              text: "100 million rows.",
+              text: "100 million rows, the share of one of the machines.",
               correct: false,
               explanation:
                 "That is what one machine reads. After adding up, at most one line for each product is left on it.",
@@ -4021,12 +4021,12 @@ Here a job loads old orders into the database that also runs the shop. The expor
                 "The middle depends on all values together. Either all of them are shuffled, or each machine sends a small summary from which the median can be estimated closely, which is enough for most reports.",
             },
             {
-              text: "Yes, the median of the medians is the median.",
+              text: "Yes: the median of the two medians is the median of all six prices.",
               correct: false,
               explanation: "That gives 3 here. With other values, it can be far off.",
             },
             {
-              text: "Yes, if each also sends how many values it has.",
+              text: "Yes, if each also sends how many values it has, as for an average.",
               correct: false,
               explanation: "That helps with an average. For a median, the values themselves matter.",
             },
@@ -4046,18 +4046,18 @@ Here a job loads old orders into the database that also runs the shop. The expor
           prompt: "What helps?",
           options: [
             {
-              text: "Leave user 0 out, or give it a random number from 1 to 100 as part of its key, and add up those parts in a second step.",
+              text: "Leave user 0 out, or split it into 100 keys and add those up in a second step.",
               correct: true,
               explanation:
                 "A shuffle sends equal keys to one machine, so one large key makes one long wait. It is the same [[hotKey|hot key]] as in a sharded database. Empty and default values are the usual cause, and often nobody needs their total.",
             },
             {
-              text: "Twice as many machines.",
+              text: "Twice as many machines, so that each of them has half as many users to add up.",
               correct: false,
               explanation: "199 would then be done early. User 0 is still one key on one machine.",
             },
             {
-              text: "A faster network.",
+              text: "A faster network, so that the rows of the last machine reach it in less time.",
               correct: false,
               explanation: "The last machine is not waiting for data. It has a third of all the work.",
             },
@@ -4084,13 +4084,13 @@ Here a job loads old orders into the database that also runs the shop. The expor
                 "100 copies of 50 MB are 5 GB on the network instead of 5 TB. This is called a broadcast join. Engines choose it by themselves when they know the sizes, so out-of-date statistics can make a job a hundred times slower.",
             },
             {
-              text: "Shuffle both by product id.",
+              text: "Shuffle both by product id, so that rows with the same product meet.",
               correct: false,
               explanation:
                 "It gives the right result and moves 5 TB. That is the way when both tables are large.",
             },
             {
-              text: "Load both into one machine.",
+              text: "Load both into one large machine, so that no row has to be sent twice.",
               correct: false,
               explanation: "The products fit, the sales do not.",
             },
@@ -4115,18 +4115,18 @@ Here a job loads old orders into the database that also runs the shop. The expor
             "The coordinator starts a second copy of a slow task elsewhere. Both may finish. How does the result stay right?",
           options: [
             {
-              text: "Each copy writes to a temporary file, and only the first to finish has its file taken as the result.",
+              text: "Each writes to a temporary file, and only the first one's becomes the result.",
               correct: true,
               explanation:
                 "A task reads the same input and gives the same output, so it does not matter which one wins, and a failed task is simply run again. For this to hold, tasks must not do anything else, such as send mails or add rows to a table.",
             },
             {
-              text: "Both results are added up.",
+              text: "Both results are added up, and the coordinator then divides the sum by two.",
               correct: false,
               explanation: "Then every sale in that task would count twice.",
             },
             {
-              text: "The first copy is stopped before the second starts.",
+              text: "The first copy is stopped, and only then does the second one start its work.",
               correct: false,
               explanation:
                 "The slow machine may not answer at all, so nobody can be sure that it has stopped.",
@@ -4157,12 +4157,12 @@ Here a job loads old orders into the database that also runs the shop. The expor
                 "The other way is to have only the stream, and to play the kept events through it again when the logic changes, known as a **kappa architecture**. Engines that run the same code on files and on streams make the choice smaller. If nobody needs today's numbers, the batch alone is the simplest.",
             },
             {
-              text: "The report cannot join two results.",
+              text: "The report cannot join two results that come from different systems.",
               correct: false,
               explanation: "It can: days before today from one, today from the other.",
             },
             {
-              text: "The stream makes the batch slower.",
+              text: "The stream makes the batch slower, since both read the same events.",
               correct: false,
               explanation: "They read the same events separately and do not get in each other's way.",
             },
@@ -4204,18 +4204,18 @@ Here a job loads old orders into the database that also runs the shop. The expor
           prompt: "A shop stored the customer's email in every order instead. What goes wrong first?",
           options: [
             {
-              text: "A customer changes their email, some orders keep the old one, and nobody can tell which is right.",
+              text: "A customer changes it, some orders keep the old one, and nobody knows which is right.",
               correct: true,
               explanation:
                 "One change now has to reach many rows, and any that are missed disagree with the rest. Stored once, the email changes in one row, and every order leads to the new one.",
             },
             {
-              text: "The orders table takes up too much space.",
+              text: "The orders table takes up too much space, since the same text is stored many times.",
               correct: false,
               explanation: "It grows a little, but storage is cheap. Copies that disagree are the real cost.",
             },
             {
-              text: "Orders can no longer be found by customer.",
+              text: "Orders can no longer be found by customer, since an email is not a proper key.",
               correct: false,
               explanation: "They can, with an index on the email, until the email changes.",
             },
@@ -4236,18 +4236,18 @@ Here a job loads old orders into the database that also runs the shop. The expor
           prompt: "Is that a copy to remove?",
           options: [
             {
-              text: "No: what the customer paid is a fact of its own, which must stay when the product's price changes.",
+              text: "No: what the customer paid is a fact of its own, which the product's price is not.",
               correct: true,
               explanation:
                 "The two values start out equal but mean different things: the price now, and the price agreed that day. Before removing a copy, ask whether it should change along with the original.",
             },
             {
-              text: "Yes: the order can look the price up in the product's row.",
+              text: "Yes: the order can always look the price up in the product's row when it is needed.",
               correct: false,
               explanation: "After a price change, every old invoice would show an amount nobody paid.",
             },
             {
-              text: "Yes, unless the copy makes the page faster.",
+              text: "Yes, unless the copy makes the page so much faster that it is worth the space.",
               correct: false,
               explanation:
                 "Speed can be a reason to copy, but here the order would be wrong without its own price, however fast the lookup.",
@@ -4276,19 +4276,19 @@ In the middle is a **fact table** with one row per thing that happened. Around i
           prompt: "A shop wants sales by product group, country and week. Which fact table fits?",
           options: [
             {
-              text: "One row per item of an order, with the amount, the quantity, and the keys of the product, the customer and the day.",
+              text: "One row per item of an order, with its amount and the keys of product, customer and day.",
               correct: true,
               explanation:
                 "Every question is then the same shape: join a dimension or two, group, and add up. The finest grain can also answer questions nobody has asked yet, which totals cannot.",
             },
             {
-              text: "One row per order, with its total.",
+              text: "One row per order, with its total and the keys of the customer, the country and the day.",
               correct: false,
               explanation:
                 "An order can hold products of several groups, and its total cannot be split between them afterwards.",
             },
             {
-              text: "One row per customer, with their total sales so far.",
+              text: "One row per customer, with their country and the total of what they have bought so far.",
               correct: false,
               explanation: "The products and the days are gone, and the row changes with every order.",
             },
@@ -4306,19 +4306,19 @@ Try both in the diagram, with both ways of counting sales per country.`,
             "Last year's sales per country were already published. Which way of storing changes keeps them the same?",
           options: [
             {
-              text: "Adding a row for each change, since old orders still point to where the customer lived then.",
+              text: "Adding a row for each change, since old orders still point to the old country.",
               correct: true,
               explanation:
                 "It also still answers the other question, by looking up each customer's current row. The price is more rows, and more care: counting the table's rows no longer counts customers.",
             },
             {
-              text: "Overwriting, since there is one clear row per customer.",
+              text: "Overwriting, since there is then one clear row per customer and nothing is double.",
               correct: false,
               explanation:
                 "Every move then changes the past: in the diagram, $100 of old sales go from Serbia to Germany. Overwriting is right for corrections, such as a misspelled name.",
             },
             {
-              text: "Both, as long as orders are never changed.",
+              text: "Both keep them the same, as long as the orders themselves are never changed.",
               correct: false,
               explanation: "The orders stay the same. What changes is the country they are joined to.",
             },
@@ -4343,18 +4343,18 @@ Try both in the diagram, with both ways of counting sales per country.`,
           prompt: "The week had 1,000 visitors each day. How many different visitors did the week have?",
           options: [
             {
-              text: "It cannot be told from this table: anywhere from 1,000 to 7,000.",
+              text: "It cannot be told: anywhere from 1,000 to 7,000.",
               correct: true,
               explanation:
                 "Someone who came every day is in all seven numbers. Count the week from the visits themselves, or keep something for each day that can be merged, such as a [[hyperLogLog|HyperLogLog]].",
             },
             {
-              text: "7,000.",
+              text: "7,000, since each day adds 1,000 visitors.",
               correct: false,
               explanation: "Only if nobody came on two days of the week.",
             },
             {
-              text: "1,000, the average of the days.",
+              text: "1,000, since that is the average of the days.",
               correct: false,
               explanation: "Only if the same 1,000 people came every day.",
             },
@@ -4382,13 +4382,13 @@ Try both in the diagram, with both ways of counting sales per country.`,
                 "($1,000 + $1,800) / 100 orders is $28. Store the parts that can be added, and work out averages, shares and rates last.",
             },
             {
-              text: "The average, so the dashboard can average the two.",
+              text: "The average, so that the dashboard can take the average of the two.",
               correct: false,
               explanation:
                 "That gives $60, more than twice the real average, because 10 orders count as much as 90.",
             },
             {
-              text: "The average, rounded to whole dollars.",
+              text: "The average, rounded to whole dollars so that no digits get lost.",
               correct: false,
               explanation:
                 "Rounding is not the trouble. The number of orders behind each average is missing.",
@@ -4456,7 +4456,7 @@ Try both in the diagram, with both ways of counting sales per country.`,
                 "The messages of a conversation then lie together in order, and the question reads 50 neighbors on one machine.",
             },
             {
-              text: "A random message id.",
+              text: "The id of the message as the partition key, and the time as the sort key.",
               correct: false,
               explanation:
                 "One message is found quickly by its id, but a conversation's messages are spread over every machine.",
@@ -4487,18 +4487,18 @@ Try both in the diagram, with both ways of counting sales per country.`,
           prompt: "What is the usual answer in such a database?",
           options: [
             {
-              text: "A second table with the user as the partition key and the time as the sort key, written along with each message that mentions someone.",
+              text: "A second table with the user as the partition key, written along with each such message.",
               correct: true,
               explanation:
                 "This is [[denormalization]]: one copy for each question. Reads stay quick, writes do more work, and something has to keep the copies in step. Some databases maintain such a table themselves and call it a secondary index.",
             },
             {
-              text: "Reading every conversation and keeping the messages that mention the user.",
+              text: "Reading every conversation of the user, and keeping the messages that mention them.",
               correct: false,
               explanation: "That reads the whole table for each page view.",
             },
             {
-              text: "Changing the first table's key to the user.",
+              text: "Changing the first table's key to the user, so that one table is enough for both.",
               correct: false,
               explanation: "Then the mentions are quick to find and the conversations are not.",
             },
@@ -4662,13 +4662,13 @@ A [[nosqlDatabase|NoSQL database]] of the key-value kind promises less. It reads
                 "One machine carries far more than this, and free-form queries help most while features change. Data with a clear key and heavy traffic can move later.",
             },
             {
-              text: "A NoSQL database from the first day, since it scales further.",
+              text: "A NoSQL database from the first day, since it scales further than one machine.",
               correct: false,
               explanation:
                 "It pays now for growth that may never come: each new question about the data needs its own key or its own copy, worked out in advance.",
             },
             {
-              text: "It does not matter: both do the same with different syntax.",
+              text: "Either of them: both do the same, and only the syntax of the queries differs.",
               correct: false,
               explanation:
                 "They promise different things. Joins and transactions across items on one side, and spreading writes over machines and losing one unnoticed on the other.",
@@ -4696,18 +4696,18 @@ A [[nosqlDatabase|NoSQL database]] of the key-value kind promises less. It reads
             "Why does an ordinary index on the product name not help a search for a word in the middle of it?",
           options: [
             {
-              text: "It is sorted by the whole name, so names containing the word are scattered through it and every row must be read.",
+              text: "It is sorted by the start of the name, so names with the word are all over it.",
               correct: true,
               explanation:
                 "Like a phone book when you only know the first name. A search needs a structure that goes from each word to the items containing it: an [[invertedIndex|inverted index]].",
             },
             {
-              text: "Databases cannot store text long enough to search.",
+              text: "Databases shorten long text in an index, so words at the end of a name are lost.",
               correct: false,
               explanation: "They store it without trouble. Finding rows by a word inside it is what is slow.",
             },
             {
-              text: "It does help: the database jumps straight to the word.",
+              text: "It does help, since the database can just jump to the word wherever it stands.",
               correct: false,
               explanation:
                 "That works only for words the name starts with, since the index is sorted by the start of the name.",
@@ -4796,19 +4796,19 @@ A [[nosqlDatabase|NoSQL database]] of the key-value kind promises less. It reads
             'A seller saves a new product, goes back to "My products", which uses the search index, and does not see it. What is the best fix?',
           options: [
             {
-              text: "Read a seller's own list from the database, by seller id, and keep the index for searches by shoppers.",
+              text: "Read a seller's own list from the database, and keep the index for shoppers.",
               correct: true,
               explanation:
                 "A list by seller has a key, so the database answers it quickly and always has the latest. Shoppers do not know about the new product yet, so a second's delay does not confuse them.",
             },
             {
-              text: "Make every save wait until the index has worked the change in.",
+              text: "Make every save wait until the search index has worked the change in.",
               correct: false,
               explanation:
                 "Saving would then be as slow as the index, and would fail whenever the index is down, although the product was stored safely.",
             },
             {
-              text: "Add more copies of each shard.",
+              text: "Add more copies of each shard, so that the index takes in changes sooner.",
               correct: false,
               explanation: "Copies answer more searches. None of them makes a change visible sooner.",
             },
@@ -4851,13 +4851,13 @@ A [[nosqlDatabase|NoSQL database]] of the key-value kind promises less. It reads
                 "300 GB fit into any of them. Whether an item is always fetched by its key, or searched and combined in new ways each week, points to one kind or another.",
             },
             {
-              text: "Whether the data is structured or not.",
+              text: "Whether the data is structured or not, since that decides between SQL and NoSQL.",
               correct: false,
               explanation:
                 "Nearly all data has a structure. If the database does not know it, the app has to.",
             },
             {
-              text: "Which database large companies use.",
+              text: "Which database large companies with that much data use, since it is proven there.",
               correct: false,
               explanation: "They use many, each for a problem of its own, and few teams have those problems.",
             },
@@ -4886,13 +4886,13 @@ A [[nosqlDatabase|NoSQL database]] of the key-value kind promises less. It reads
                 "A document holds the fields that this product has. Many relational databases store and index such columns, so prices, stock and orders can stay in ordinary tables beside them. A document store of its own pays off when most of the data looks like this and is large.",
             },
             {
-              text: "A table with a column for every field of every product.",
+              text: "In one table with a column for every field that any of the products has.",
               correct: false,
               explanation:
                 "It works for a few kinds. With hundreds, nearly every column of every row is empty.",
             },
             {
-              text: "A table with one row for each field: product, name, value.",
+              text: "In a table with one row for each field: the product, its name and its value.",
               correct: false,
               explanation:
                 'Every page then gathers thirty rows, and a filter such as "over 16 GB of memory and under $900" joins the table with itself for each condition.',
@@ -4914,19 +4914,19 @@ A [[nosqlDatabase|NoSQL database]] of the key-value kind promises less. It reads
           prompt: "That is 630 billion rows, written at 10,000 a second. Which kind fits?",
           options: [
             {
-              text: "A wide-column store, with the van and the day as the partition key and the time as the sort key.",
+              text: "A wide-column store, with van and day as the partition key and time as the sort key.",
               correct: true,
               explanation:
                 "All positions of one van and day lie together in order, so the question reads one short stretch on one machine. Such stores take writes on every machine, and most are built on [[lsmTree|LSM trees]], which are good at taking in new rows. The day in the key keeps a partition from growing without end.",
             },
             {
-              text: "One relational database with an index on the van.",
+              text: "One relational database on a strong machine, with an index on the van and the time.",
               correct: false,
               explanation:
                 "10,000 writes a second are possible on a strong machine. Two years of them do not fit on one, and every shard would have to be managed by hand.",
             },
             {
-              text: "A graph database, since vans drive on roads.",
+              text: "A graph database, since vans drive on roads and roads connect places to each other.",
               correct: false,
               explanation:
                 "The question is about one van and a range of time, not about how things are connected.",
@@ -4950,18 +4950,18 @@ A [[nosqlDatabase|NoSQL database]] of the key-value kind promises less. It reads
           prompt: "What does a time-series database add for this?",
           options: [
             {
-              text: "It packs neighboring values tightly, keeps averages for older periods, and deletes old raw data by itself.",
+              text: "It packs values tightly, keeps averages for old periods, and deletes old raw data.",
               correct: true,
               explanation:
                 "Values next to each other are nearly the same, so they shrink to a fraction. A chart of a year reads the averages and not billions of rows. Several of these are extensions of a relational database, which saves running another system.",
             },
             {
-              text: "Transactions over several vans.",
+              text: "Transactions over several vans, so that a chart never shows only half of a change.",
               correct: false,
               explanation: "Measurements are only added, one by one. Nothing has to change together.",
             },
             {
-              text: "Exact values for all time.",
+              text: "Exact values for all time, since it has the space for every single measurement.",
               correct: false,
               explanation: "Usually it is the other way round: exact for some weeks, averages after that.",
             },
@@ -4987,19 +4987,19 @@ A [[nosqlDatabase|NoSQL database]] of the key-value kind promises less. It reads
           prompt: "Is that a reason to use a graph database?",
           options: [
             {
-              text: "For the new feature, yes: each further step multiplies the people to look at by about 100. The list of friends is an ordinary table.",
+              text: "For the new feature, yes: each step multiplies the people to look at by about 100.",
               correct: true,
               explanation:
                 "After three steps there are up to a million people, and a relational database joins the table with itself for each step. A graph database follows links directly. It still has to visit them, so set a limit on the steps, and search from both ends.",
             },
             {
-              text: "Yes, all data about people belongs in one.",
+              text: "Yes, for everything: data about people belongs in one, since people are connected.",
               correct: false,
               explanation:
                 "Names, settings and messages are found by a key. Links between people are only a small part of the data.",
             },
             {
-              text: "No, a table can answer it as quickly.",
+              text: "No: a table with an index on both people answers either question just as quickly.",
               correct: false,
               explanation:
                 "For one or two steps, yes. The fifth step would go through more pairs than the table has rows.",
@@ -5023,19 +5023,19 @@ A [[nosqlDatabase|NoSQL database]] of the key-value kind promises less. It reads
           prompt: "What does each further database cost, besides its machines?",
           options: [
             {
-              text: "One more copy that can be late or wrong, and one more system that someone must know, back up and update.",
+              text: "One more copy that can be late or wrong, and one more system to know and look after.",
               correct: true,
               explanation:
                 "So decide for each kind of data which place is the truth, and let the others be made from it, never written on their own. Add one when a question cannot be answered well enough without it.",
             },
             {
-              text: "Nothing, since each is the best for its purpose.",
+              text: "Nothing, since each of them is the best for its purpose and saves work elsewhere.",
               correct: false,
               explanation:
                 "Each is, and the work is in between them: keeping copies in step, and knowing four systems at three in the morning.",
             },
             {
-              text: "Its data has to be entered twice.",
+              text: "Twice the typing: whatever goes into the first has to be entered in the next as well.",
               correct: false,
               explanation:
                 "Nobody should enter it twice. A stream of changes from the first one feeds the others.",
@@ -5057,19 +5057,19 @@ A [[nosqlDatabase|NoSQL database]] of the key-value kind promises less. It reads
           prompt: "What should they take, and how would they say it in an interview?",
           options: [
             {
-              text: "A relational database: a hall must not be booked twice, new questions will come up, and one machine with a replica carries this load.",
+              text: "A relational one: a hall must not be booked twice, and one machine carries the load.",
               correct: true,
               explanation:
                 "That is a reason for each part: transactions, flexible queries, size. Then say what would change your mind, such as writes growing past what one machine can take, and which data would move first.",
             },
             {
-              text: "A wide-column store, to be ready for growth.",
+              text: "A wide-column store: it spreads writes over many machines, so it is ready for growth.",
               correct: false,
               explanation:
                 "It gives up checking bookings across rows, which they need today, for writes that they may never have.",
             },
             {
-              text: "One database of each kind, and see which works best.",
+              text: "One of each kind at first: after a year, the numbers show which one works the best.",
               correct: false,
               explanation: "Six people would run five systems before the first hall is booked.",
             },

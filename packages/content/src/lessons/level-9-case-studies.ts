@@ -85,18 +85,18 @@ A month has about 2.6 million seconds.`,
           prompt: "Over 10 years at 100 million links a month, how many characters does the code need?",
           options: [
             {
-              text: "5",
+              text: "5 characters",
               correct: false,
               explanation: "62⁵ is about 916 million codes, used up in under a year at 100 million a month.",
             },
             {
-              text: "6",
+              text: "6 characters",
               correct: true,
               explanation:
                 "10 years × 12 months × 100 million = 12 billion links, and 62⁶ ≈ 57 billion codes leaves plenty of room. Codes can come from a counter turned into base 62, or from a hash of the link, which then has to handle the rare collision.",
             },
             {
-              text: "10",
+              text: "10 characters",
               correct: false,
               explanation:
                 "It works, but 62¹⁰ is far more than needed, and the point of the service is short links.",
@@ -139,19 +139,19 @@ A month has about 2.6 million seconds.`,
             "A celebrity shares one short link, and it suddenly gets 20% of all redirects. What happens to this design?",
           options: [
             {
-              text: "Very little: one very popular link is the easiest case for the cache, which answers it from memory every time.",
+              text: "Very little: one very popular link is the easiest case for the cache.",
               correct: true,
               explanation:
                 "A hot key hurts when it all lands on one shard of a database. Here the link stays in the cache, so the database never sees those redirects. If even one cache node could not keep up, the link could be copied to several caches or kept in each server's memory.",
             },
             {
-              text: "The database is overloaded by that one link.",
+              text: "The database is overloaded, since a fifth of all redirects now asks for one row.",
               correct: false,
               explanation:
                 "After the first redirect the link is in the cache, so later redirects for it never reach the database.",
             },
             {
-              text: "Redirects for every other link slow down, because the cache fills with copies of the viral one.",
+              text: "Other redirects slow down, since the cache fills with copies of the viral link.",
               correct: false,
               explanation: "The cache stores each link once, however often it is read.",
             },
@@ -165,19 +165,19 @@ A month has about 2.6 million seconds.`,
           prompt: "Where should clicks be counted?",
           options: [
             {
-              text: "Each redirect puts a click event on a queue; workers add them up and write totals to the database in batches.",
+              text: "Each redirect puts an event on a queue, and workers write totals in batches.",
               correct: true,
               explanation:
                 "The redirect stays as fast as before, the counting happens in the background, and batching turns thousands of tiny writes into a few larger ones. Counts appear a few seconds late, which is fine for analytics.",
             },
             {
-              text: "Each redirect also writes +1 to the link's row in the database before answering.",
+              text: "Each redirect adds 1 to the link's row in the database before it answers.",
               correct: false,
               explanation:
                 "That adds 6,000 writes a second to the database that the cache just protected, and every redirect waits for its write. Popular links would also see many writes to the same row at once.",
             },
             {
-              text: "Count clicks in the cache only.",
+              text: "Each redirect adds 1 to a number in the cache, where it costs almost nothing.",
               correct: false,
               explanation:
                 "Caches can drop items at any time to make room, so counts kept only there would be lost.",
@@ -206,19 +206,19 @@ The first approach precomputes feeds: when someone posts, the post is copied int
           prompt: "With fan-out on write, what happens when a celebrity with 5 million followers posts?",
           options: [
             {
-              text: "One post triggers 5 million feed writes, which take a while to finish, so some followers see it minutes later and the system gets a sudden burst of work.",
+              text: "One post triggers 5 million feed writes, so some followers see it minutes later.",
               correct: true,
               explanation:
                 "Average costs look fine, around 46,000 feed writes a second, but celebrities make the work very uneven: one post equals a day of posting by thousands of ordinary users.",
             },
             {
-              text: "Nothing special: each post costs the same.",
+              text: "Nothing special: a post is written once, so each one costs the same as any other.",
               correct: false,
               explanation:
                 "Each post costs one write per follower, so a post by someone with 5 million followers costs 5 million writes.",
             },
             {
-              text: "The celebrity's followers have to load their feed twice.",
+              text: "The celebrity's followers have to load their feeds twice before the post shows up.",
               correct: false,
               explanation: "Feed loads stay one read; the cost is on the writing side.",
             },
@@ -233,18 +233,18 @@ The first approach precomputes feeds: when someone posts, the post is copied int
           prompt: "Why is pure fan-out on read expensive for this app?",
           options: [
             {
-              text: "Feed loads are ten times more frequent than posts, and each one fetches from 200 accounts, so the most common operation became the most expensive.",
+              text: "Loads are ten times more frequent than posts, and each fetches from 200 accounts.",
               correct: true,
               explanation:
                 "About 2,300 loads a second × 200 accounts is over 460,000 lookups a second, all on the path a user is waiting for. Posting became cheap, but posting is the rarer operation.",
             },
             {
-              text: "Posts have to be written to every follower.",
+              text: "Each post has to be written into the feed of every follower as soon as it is made.",
               correct: false,
               explanation: "That is fan-out on write; with fan-out on read, a post is written once.",
             },
             {
-              text: "It cannot show celebrity posts.",
+              text: "The posts of a celebrity cannot be fetched this way, so they need a second system.",
               correct: false,
               explanation: "It shows them fine: a celebrity is just one of the 200 accounts fetched.",
             },
@@ -259,19 +259,19 @@ The first approach precomputes feeds: when someone posts, the post is copied int
           prompt: "How does the hybrid keep both costs down?",
           options: [
             {
-              text: "Ordinary accounts' posts are pushed into followers' feeds; the few celebrities' posts are fetched at load time and merged in.",
+              text: "Ordinary posts are pushed into feeds; the celebrities' are merged in at load time.",
               correct: true,
               explanation:
                 "Ordinary posts have few followers, so pushing them is cheap and loads stay one read. Celebrities are few, so merging their posts at load time adds only a handful of lookups, and a celebrity post costs one write.",
             },
             {
-              text: "It pushes during the day and pulls at night.",
+              text: "Posts are pushed during the day, when people read, and pulled together at night.",
               correct: false,
               explanation:
                 "The split is by account, not by time: whether pushing a post is cheap depends on how many followers its author has.",
             },
             {
-              text: "It stops showing celebrity posts.",
+              text: "The posts of celebrities are left out of feeds, and shown only on their profiles.",
               correct: false,
               explanation:
                 "They are still shown; they are just added when the feed is loaded instead of copied in advance.",
@@ -295,19 +295,19 @@ The first approach precomputes feeds: when someone posts, the post is copied int
           prompt: "Where should each user's precomputed feed be kept?",
           options: [
             {
-              text: "In a fast in-memory store keyed by user, keeping only the most recent few hundred entries; older posts are fetched from the database when someone scrolls that far.",
+              text: "In memory, keyed by user, with only the most recent few hundred entries.",
               correct: true,
               explanation:
-                "Almost all loads want the newest posts, so a short list per user covers them from memory. Users who stop visiting can have their feed dropped and rebuilt when they return.",
+                "Almost all loads want the newest posts, so a short list per user covers them from memory. Users who stop visiting can have their feed dropped and rebuilt when they return. Older posts come from the database when someone scrolls that far.",
             },
             {
-              text: "As rows in the main database, one row per feed entry, kept forever.",
+              text: "In the main database, with one row for every feed entry, kept forever.",
               correct: false,
               explanation:
                 "Tens of thousands of writes a second and the most frequent reads would all land on the database, mostly for old entries nobody looks at.",
             },
             {
-              text: "On each user's phone only.",
+              text: "On each user's phone only, which has enough room for everything they follow.",
               correct: false,
               explanation:
                 "A phone can cache a feed, but the posts still have to be gathered on the server; and users switch devices.",
@@ -357,19 +357,19 @@ The first question is how a message reaches the recipient's app the moment it is
           prompt: "How should the recipient's app learn about new messages?",
           options: [
             {
-              text: "Keep a connection open to a chat server, such as a WebSocket, and let the server send messages down it as they arrive.",
+              text: "Keep a connection open to a chat server, which sends messages as they arrive.",
               correct: true,
               explanation:
                 "With a [[webSocket|WebSocket]], the server pushes each message the moment it has it. Millions of mostly idle open connections are the cost, which chat servers are built to hold.",
             },
             {
-              text: "Have every app ask the server for new messages every second.",
+              text: "Ask the server for new messages every second, which is fast enough for people.",
               correct: false,
               explanation:
                 'With 50 million users that is tens of millions of requests a second, nearly all answered "nothing new", and messages still arrive up to a second late.',
             },
             {
-              text: "Send messages directly between phones.",
+              text: "Let phones send their messages to each other directly, without any server.",
               correct: false,
               explanation:
                 "Phones go offline, change networks and sit behind firewalls; a server in the middle is what makes delivery and history reliable.",
@@ -394,19 +394,19 @@ The first question is how a message reaches the recipient's app the moment it is
             "Alice's app is connected to chat server 1 and Bob's to server 7. How does Alice's message reach Bob?",
           options: [
             {
-              text: "A shared registry records which server holds each user's connection; server 1 looks Bob up and passes the message to server 7, which sends it down Bob's connection.",
+              text: "A shared registry says which server holds Bob's connection; server 1 passes it on there.",
               correct: true,
               explanation:
                 "The registry, often kept in a fast in-memory store, maps users to servers, and servers forward messages to each other, directly or through a publish-subscribe system.",
             },
             {
-              text: "Server 1 sends the message to every chat server, and the one holding Bob delivers it.",
+              text: "Server 1 sends the message to every chat server, and the one that has Bob delivers it.",
               correct: false,
               explanation:
                 "It works for a handful of servers, but with hundreds, every message would be sent hundreds of times.",
             },
             {
-              text: "Bob's app reconnects to server 1 to receive it.",
+              text: "Bob's app is told to reconnect to server 1, and receives the message over there.",
               correct: false,
               explanation:
                 "Apps would be constantly reconnecting to whichever server each sender happened to use.",
@@ -433,19 +433,19 @@ The first question is how a message reaches the recipient's app the moment it is
           prompt: "How should the order of a group's messages be decided?",
           options: [
             {
-              text: "Give each message the next number in its conversation at one place that handles that conversation, and sort by that number.",
+              text: "Give each message the next number in its conversation, all at one place.",
               correct: true,
               explanation:
                 "One place per conversation, such as the shard or server responsible for it, gives a single agreed order. Different conversations can still be handled in parallel.",
             },
             {
-              text: "Sort by the time on each sender's phone.",
+              text: "Sort by the time on each sender's phone, which the app sends along.",
               correct: false,
               explanation:
                 "Phone clocks differ by seconds or more, so replies could appear before the messages they answer.",
             },
             {
-              text: "Sort by the time each message reached its chat server.",
+              text: "Sort by the time at which each message reached its chat server.",
               correct: false,
               explanation:
                 "Different servers have slightly different clocks, so two servers can disagree about which of two messages came first.",
@@ -467,19 +467,19 @@ The first question is how a message reaches the recipient's app the moment it is
           prompt: "What happens to a message for someone who is offline?",
           options: [
             {
-              text: "It is stored first, in any case; the app fetches everything after its last received message when it reconnects, and a push notification tells the person something arrived.",
+              text: "It is stored first, and the app fetches what it has missed when it reconnects.",
               correct: true,
               explanation:
-                "Storing every message before delivering it means nothing is lost if a server or connection fails, and reconnecting apps catch up from where they stopped.",
+                "Storing every message before delivering it means nothing is lost if a server or connection fails, and reconnecting apps catch up from where they stopped. A push notification tells the person that something has arrived.",
             },
             {
-              text: "It is dropped, since nobody was connected to receive it.",
+              text: "It is dropped, since nobody was connected to receive it, and the sender is told.",
               correct: false,
               explanation:
                 "Chat apps promise delivery; losing messages to someone briefly offline would break that.",
             },
             {
-              text: "The sender's app keeps retrying until the recipient comes online.",
+              text: "The sender's app keeps it, and tries again until the recipient comes online.",
               correct: false,
               explanation:
                 "The sender may go offline too; the server is what holds the message until it can be delivered.",
@@ -549,19 +549,19 @@ The first question is how a message reaches the recipient's app the moment it is
           prompt: "Which part of the traffic is largest?",
           options: [
             {
-              text: "Location updates: 1 million drivers every 4 seconds is 250,000 writes a second.",
+              text: "Location updates: 1 million drivers, one every 4 seconds each.",
               correct: true,
               explanation:
                 '20 million rides a day is only about 230 bookings a second on average. A quick [[backOfTheEnvelope|estimate]] shows the design is mostly about absorbing location updates and answering "who is near here?".',
             },
             {
-              text: "Ride bookings: 20 million a day.",
+              text: "Ride bookings: 20 million of them a day, each with a payment.",
               correct: false,
               explanation:
                 "Spread over 86,400 seconds that is about 230 a second, tiny next to a quarter of a million location updates.",
             },
             {
-              text: "Riders opening the app.",
+              text: "Riders who open the app: far more people look than book.",
               correct: false,
               explanation:
                 "That matters too, but each opening is one request, while every online driver sends an update every few seconds all shift long.",
@@ -584,19 +584,19 @@ The first question is how a message reaches the recipient's app the moment it is
           prompt: "Where should the latest driver positions live?",
           options: [
             {
-              text: "In memory, one entry per driver that each update overwrites, spread over several machines.",
+              text: "In memory, one entry per driver that each update overwrites.",
               correct: true,
               explanation:
                 "Overwriting an in-memory entry is cheap, and losing a few seconds of positions in a crash costs nothing: the next update arrives within 4 seconds. If trip history is needed, updates can also go to a log or queue and be stored in bulk.",
             },
             {
-              text: "As a new row in the main database for every update.",
+              text: "In the main database, as a new row for each of the updates.",
               correct: false,
               explanation:
                 "That is 250,000 durable writes a second, almost all of which are never read again, kept in the same database that holds bookings and payments.",
             },
             {
-              text: "Only on the drivers' phones, asked when a rider requests a ride.",
+              text: "On the drivers' phones, which are asked when a ride is requested.",
               correct: false,
               explanation:
                 "Asking every phone nearby at request time is slow and unreliable on mobile networks, and the server would not know which phones are nearby to ask.",
@@ -612,18 +612,18 @@ The first question is how a message reaches the recipient's app the moment it is
           prompt: "Why does the search also look at the eight cells around the rider's cell?",
           options: [
             {
-              text: "A rider near the edge of a cell can be closer to a driver just across the edge than to anyone inside the same cell.",
+              text: "A rider near an edge can be closer to a driver just across it than to any inside.",
               correct: true,
               explanation:
                 "Cell edges are arbitrary lines. Two people 50 m apart can sit in different cells, and their geohashes may not even share a prefix, so the neighbors must be checked explicitly.",
             },
             {
-              text: "To show the rider more cars on the map.",
+              text: "A rider should see many cars on the map, and one cell alone often looks too empty.",
               correct: false,
               explanation: "That is a side effect; the reason is correctness at cell edges.",
             },
             {
-              text: "Because each driver is stored in nine cells.",
+              text: "A driver is stored in nine cells at once, so all nine have to be read each time.",
               correct: false,
               explanation:
                 "Each driver is in exactly one cell, which keeps updates cheap; searching nine cells is the price paid at query time.",
@@ -649,18 +649,18 @@ The first question is how a message reaches the recipient's app the moment it is
           prompt: "How can one design serve both a dense city center and an empty rural area?",
           options: [
             {
-              text: "Search outward, widening the area until enough drivers are found, or use cells that split where drivers are dense.",
+              text: "Widen the search until enough drivers are found, or split the cells that are dense.",
               correct: true,
               explanation:
                 "Widening the search by shortening the geohash prefix finds the few rural drivers. A quadtree goes further and keeps splitting a cell into four whenever it holds too many drivers, so busy areas get small cells and empty areas big ones.",
             },
             {
-              text: "Make all cells very small.",
+              text: "Make all of the cells very small, so that a search in the city finds only a few.",
               correct: false,
               explanation: "Then a rural search has to check thousands of empty cells to find anyone.",
             },
             {
-              text: "Make all cells very large.",
+              text: "Make all of the cells very large, so that a search in the country finds someone.",
               correct: false,
               explanation:
                 "Then a downtown search returns thousands of drivers that must each be checked for distance, which is the slow scan the cells were meant to avoid.",
@@ -687,19 +687,19 @@ The first question is how a message reaches the recipient's app the moment it is
           prompt: "How should a matcher claim a driver so that only one rider gets them?",
           options: [
             {
-              text: "With one conditional write: set the driver to busy for this ride only if they are still available, and try the next driver if that fails.",
+              text: "With one conditional write: set the driver to busy only if they are still available.",
               correct: true,
               explanation:
                 "The check and the change happen as one step on the store that owns the driver's state, so exactly one claim succeeds. The losing matcher offers the next nearest driver instead.",
             },
             {
-              text: "Read the driver's status twice before assigning.",
+              text: "By reading the driver's status twice, once before and once just after the matching.",
               correct: false,
               explanation:
                 'Both matchers can read twice and still both see "available"; reading more does not close the gap.',
             },
             {
-              text: "Let the driver's app reject the second ride.",
+              text: "By letting the driver's app reject the second ride, since it knows about the first.",
               correct: false,
               explanation:
                 "Then a rider is told they have a car that is not coming, and the phone becomes the place where consistency is decided.",
@@ -724,19 +724,19 @@ The first question is how a message reaches the recipient's app the moment it is
             "A stadium empties after a concert and 40,000 people request rides in the same few cells. What is this, in sharding terms?",
           options: [
             {
-              text: "A hot key: one region's shard gets far more load than the others, however many shards exist.",
+              text: "A hot key: one shard gets far more load than all of the others.",
               correct: true,
               explanation:
                 "As with any [[hotKey|hot key]], adding shards elsewhere does not help. The busy region needs its own capacity, finer cells so its load can be split, or limits on how fast requests are taken in.",
             },
             {
-              text: "A replication lag problem.",
+              text: "A replication lag: the copies cannot keep up with the requests.",
               correct: false,
               explanation:
                 "Nothing here waits for copies to catch up; one shard simply receives too much traffic.",
             },
             {
-              text: "A problem that consistent hashing solves on its own.",
+              text: "An uneven ring, which consistent hashing solves on its own.",
               correct: false,
               explanation:
                 "[[consistentHashing|Consistent hashing]] spreads many keys evenly, but all these requests are for the same few keys, so they still land together.",
@@ -803,19 +803,19 @@ The first question is how a message reaches the recipient's app the moment it is
           prompt: "The request to charge the card timed out. What do you know?",
           options: [
             {
-              text: "Nothing about the outcome: the charge may have failed, or succeeded with the answer lost on the way back.",
+              text: "Nothing about the outcome: it may have failed, or only the answer was lost.",
               correct: true,
               explanation:
                 "A [[timeout]] only says no answer arrived in time. Treating it as a failure and charging again risks charging twice; treating it as success risks shipping unpaid orders. The design has to find out, or make a repeat harmless.",
             },
             {
-              text: "The charge failed, so it is safe to try again.",
+              text: "The charge failed, since no answer came, so it is safe to try it again.",
               correct: false,
               explanation:
                 "The processor may have charged the card and only the reply was lost. A plain retry would then charge the customer a second time.",
             },
             {
-              text: "The charge succeeded, because the processor received the request.",
+              text: "The charge succeeded, since the processor had already received the request.",
               correct: false,
               explanation:
                 "The request may have been lost on the way there, or rejected; there is no way to tell from silence.",
@@ -839,19 +839,19 @@ The first question is how a message reaches the recipient's app the moment it is
           prompt: "When should the idempotency key for a payment be created?",
           options: [
             {
-              text: "Once, when the payment attempt is created, and stored so every retry of that attempt sends the same key.",
+              text: "Once, when the attempt is created, so that every retry sends the same key.",
               correct: true,
               explanation:
                 "The key names the intended payment, not one request. Storing it with the order before the first call means even a payment service that crashes and restarts retries with the same key.",
             },
             {
-              text: "Fresh for every request, so each one is unique.",
+              text: "Fresh for every request, so that no two requests can ever have the same one.",
               correct: false,
               explanation:
                 "Then a retry looks like a brand-new payment to the processor, which charges again: exactly what the key was meant to prevent.",
             },
             {
-              text: "After the charge succeeds, to record it.",
+              text: "After the charge has succeeded, so that it records what was really charged.",
               correct: false,
               explanation:
                 "By then it is too late: the key has to travel with the request that might be repeated.",
@@ -877,19 +877,19 @@ The first question is how a message reaches the recipient's app the moment it is
             'Both servers check "have we seen this key?", both find no, and both charge. How is this prevented?',
           options: [
             {
-              text: "Insert the key first, in a table where keys must be unique, marked as in progress. Only the server whose insert succeeds goes on to charge.",
+              text: "Insert the key first, where keys must be unique. Only one insert succeeds.",
               correct: true,
               explanation:
                 "Checking and then acting is the same gap as a [[lostUpdate|lost update]]. A unique constraint makes claiming the key a single step: the second insert fails, and that server waits for the first one's result or reports that the payment is in progress.",
             },
             {
-              text: "Check for the key twice before charging.",
+              text: "Check for the key twice before charging, with a short pause in between.",
               correct: false,
               explanation:
                 "Both servers can check twice before either one writes; more reads never close the gap.",
             },
             {
-              text: "Ask apps never to retry.",
+              text: "Ask the apps never to retry, so that a key cannot arrive a second time.",
               correct: false,
               explanation:
                 "Then a dropped connection leaves the customer not knowing whether they paid. Retries are needed; the server must make them safe.",
@@ -913,19 +913,19 @@ The first question is how a message reaches the recipient's app the moment it is
           prompt: "Why add entries instead of updating a balance column in place?",
           options: [
             {
-              text: "Every change stays on record: balances can be recomputed and checked, and a mistake is fixed by a new entry that shows what happened.",
+              text: "Every change stays on record, and a mistake is fixed by a new entry.",
               correct: true,
               explanation:
                 "With only a balance column, a bug or a lost update silently changes money and leaves no trace. An append-only record lets the system, auditors and support staff see how every balance came about.",
             },
             {
-              text: "Appending is the only way to store money values exactly.",
+              text: "Only entries can store exact amounts; a balance has rounding errors.",
               correct: false,
               explanation:
                 "Exact amounts come from storing whole cents (or decimals), not floating point; that applies to either design.",
             },
             {
-              text: "It uses less storage.",
+              text: "It uses less storage, since an entry is smaller than an account row.",
               correct: false,
               explanation: "It uses more; the history is worth the space.",
             },
@@ -950,19 +950,19 @@ The first question is how a message reaches the recipient's app the moment it is
             "How can the record and the message never disagree, even if the service crashes between them?",
           options: [
             {
-              text: "Write the message into an outbox table in the same transaction as the payment; a separate process publishes outbox rows and marks them sent.",
+              text: "Write the message into an outbox table, in the same transaction as the payment.",
               correct: true,
               explanation:
-                "The [[transaction]] makes the payment and its message appear together or not at all. If the publisher crashes after sending but before marking a row, it sends again, so delivery is [[atLeastOnce|at least once]] and the warehouse ignores messages it has already handled.",
+                "A separate process publishes the rows of that table and marks them as sent. The [[transaction]] makes the payment and its message appear together or not at all. If the publisher crashes after sending but before marking a row, it sends again, so delivery is [[atLeastOnce|at least once]] and the warehouse ignores messages it has already handled.",
             },
             {
-              text: "Publish the message first, then record the payment.",
+              text: "Publish the message first, and record the payment once the queue has confirmed it.",
               correct: false,
               explanation:
                 "A crash after publishing leaves the warehouse shipping an order whose payment was never recorded.",
             },
             {
-              text: "Record the payment, then publish, and retry publishing if it fails.",
+              text: "Record the payment, then publish the message, and retry that until it succeeds.",
               correct: false,
               explanation:
                 "Retrying covers a failed publish, but not a crash right after the record is saved: the retry dies with the process, and the message is never sent.",
@@ -1036,19 +1036,19 @@ The first question is how a message reaches the recipient's app the moment it is
           prompt: "How does an idempotency key stop the second charge?",
           options: [
             {
-              text: "The app sends the same key with every try of one checkout; the provider remembers the keys it has seen and returns the first result instead of charging again.",
+              text: "Every try sends the same key, and the provider returns the first result again.",
               correct: true,
               explanation:
                 "The key is made once per checkout, before the first try, and travels with every retry. Payment providers accept such a key on charge requests for exactly this reason.",
             },
             {
-              text: "The server stops working on a request once the app gives up.",
+              text: "The server sees that the app has given up, and stops working on the request.",
               correct: false,
               explanation:
                 "It does not know the app gave up, and even if it did, the provider may already be charging. The charge itself has to be safe to repeat.",
             },
             {
-              text: "A longer timeout makes double charges impossible.",
+              text: "It gives the first charge more time, so that no try is made while it is running.",
               correct: false,
               explanation:
                 "It makes them rarer, since fewer checkouts time out, but any timeout still leaves some.",
@@ -1085,19 +1085,19 @@ The first question is how a message reaches the recipient's app the moment it is
           prompt: "How should keys be assigned to machines?",
           options: [
             {
-              text: "Consistent hashing with many virtual positions per machine, so adding a machine moves only a small share of keys and load stays even.",
+              text: "Consistent hashing with many virtual positions for each of the machines.",
               correct: true,
               explanation:
                 "With [[consistentHashing|consistent hashing]], a new machine takes over only the ranges next to its positions. Virtual positions spread each machine's ranges around the ring, so no machine gets a much larger share.",
             },
             {
-              text: "hash(key) mod the number of machines.",
+              text: "The hash of the key, modulo the number of machines that are running.",
               correct: false,
               explanation:
                 "Adding one machine changes the result for most keys, so most of the data would have to move.",
             },
             {
-              text: "Ranges of keys in alphabetical order.",
+              text: "Ranges of keys in alphabetical order, one range for each machine.",
               correct: false,
               explanation:
                 "Ranges keep neighboring keys together, which helps range scans, but popular prefixes make [[hotKey|hot spots]], and a key-value store does not need scans.",
@@ -1124,19 +1124,19 @@ The first question is how a message reaches the recipient's app the moment it is
             "Why walk on to the next **distinct** machine, skipping virtual positions of a machine already chosen?",
           options: [
             {
-              text: "Several virtual positions in a row can belong to one machine; three copies on one machine would all be lost together.",
+              text: "Several positions in a row can belong to one machine, and copies on it are lost together.",
               correct: true,
               explanation:
                 "Copies only protect data if they fail independently. Real systems go further and place the copies in different racks or zones, so one power or network failure cannot take all three.",
             },
             {
-              text: "To keep the ring balanced.",
+              text: "The ring stays balanced only if each of the machines gets the same number of the copies.",
               correct: false,
               explanation:
                 "Balance comes from the virtual positions themselves; skipping is about failing independently.",
             },
             {
-              text: "Because a machine cannot store two copies of a key.",
+              text: "A machine cannot store two copies of one key, since the second overwrites the first.",
               correct: false,
               explanation: "It could, but the second copy would be useless when that machine fails.",
             },
@@ -1161,19 +1161,19 @@ The first question is how a message reaches the recipient's app the moment it is
             "Shopping-cart writes should succeed even when two of the three machines for a key are unreachable. Which setting allows that?",
           options: [
             {
-              text: "W = 1: one confirmation is enough, accepting that a read may miss the newest write until the copies catch up.",
+              text: "W = 1: one confirmation is enough, though a read may miss the newest write.",
               correct: true,
               explanation:
                 "With W = 1 and R = 1, R + W is not above N, so reads can be stale and two writes can land on different copies. The store chooses availability, so it must handle the conflicts that follow.",
             },
             {
-              text: "W = 3, so the write is safe everywhere.",
+              text: "W = 3: the write is safe everywhere, even if a machine then stops for good.",
               correct: false,
               explanation:
                 "Then a single unreachable machine makes the write fail, the opposite of the goal.",
             },
             {
-              text: "R = 3, so reads are always correct.",
+              text: "R = 3: a read asks all of the copies, so it does not matter who has the write.",
               correct: false,
               explanation: "The read setting does not decide whether a write is accepted.",
             },
@@ -1190,18 +1190,18 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
           prompt: "Why not keep the version with the later timestamp?",
           options: [
             {
-              text: 'That silently drops one of the additions, and machine clocks can disagree, so "later" may not even be later.',
+              text: "It silently drops one of the additions, and the machines' clocks can disagree.",
               correct: true,
               explanation:
                 '[[lastWriteWins|Last write wins]] is simple but loses data whenever writes are concurrent. A [[versionVector|version vector]] can tell "one replaced the other" from "they happened independently", and in the second case the store keeps both and lets the application merge them: here, a cart with both items.',
             },
             {
-              text: "Timestamps take too much space.",
+              text: "A timestamp for each version takes up too much space in so small a cart.",
               correct: false,
               explanation: "A timestamp is a few bytes; the problem is which data it throws away.",
             },
             {
-              text: "The later write is always the right one, so there is nothing wrong with it.",
+              text: "Nothing is wrong with it: the later write is always the one that is right.",
               correct: false,
               explanation:
                 "Neither write knew about the other; keeping only one discards something the customer did.",
@@ -1226,19 +1226,19 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
           prompt: "What does hinted handoff do?",
           options: [
             {
-              text: "Another machine accepts the write on the absent machine's behalf, with a note of who it belongs to, and passes it on when that machine returns.",
+              text: "Another machine takes the write for the absent one, and passes it on later.",
               correct: true,
               explanation:
                 "[[hintedHandoff|Hinted handoff]] keeps writes flowing during short outages. Until the handoff, the absent machine is missing those writes, so reads from it are stale.",
             },
             {
-              text: "It moves the absent machine's keys permanently to another machine.",
+              text: "It moves the absent machine's keys to another machine, which then keeps them.",
               correct: false,
               explanation:
                 "That is what happens when a machine is removed for good. A short outage only needs temporary cover.",
             },
             {
-              text: "It refuses writes until the machine returns.",
+              text: "It refuses writes for the absent machine's keys, until that one has returned.",
               correct: false,
               explanation: "That is exactly what an always-writable store must avoid.",
             },
@@ -1260,18 +1260,18 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
           prompt: "How can two machines find the few keys where they differ without sending everything?",
           options: [
             {
-              text: "Each builds a tree of hashes over its key ranges and they compare from the top down, descending only into ranges whose hashes differ.",
+              text: "They compare trees of hashes from the top down, only where the hashes differ.",
               correct: true,
               explanation:
                 "With a [[merkleTree|Merkle tree]], equal top hashes mean the whole range matches, so only differing branches are explored, down to the few keys that need copying. Stores also repair copies when a read notices that they disagree.",
             },
             {
-              text: "Compare the number of keys each one has.",
+              text: "They compare the number of keys that each has, range by range, until one differs.",
               correct: false,
               explanation: "Two copies can have the same number of keys and still hold different values.",
             },
             {
-              text: "Copy everything from the machine that was up longest.",
+              text: "They copy everything from the one that was up longest, since it has missed the least.",
               correct: false,
               explanation:
                 "That sends all the data and overwrites writes the other machine has and this one lacks.",
@@ -1299,19 +1299,19 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
           prompt: "How long does it take until nearly all 1,000 know that machine 7 is gone?",
           options: [
             {
-              text: "Under ten seconds, since the number who know it multiplies with every round.",
+              text: "Under ten seconds, since the number multiplies with every round.",
               correct: true,
               explanation:
                 "At best 1, 4, 16, 64, 256, then all; some are told twice, so it takes a few rounds more. Each machine sends three messages a second, however large the store is. The price is that for some seconds machines disagree, so the store must cope with a request sent to a machine that is gone.",
             },
             {
-              text: "About 1,000 seconds, one machine after another.",
+              text: "About 1,000 seconds, since it goes from one machine to the next.",
               correct: false,
               explanation:
                 "That would be a chain. Here everyone who knows it passes it on in the same second.",
             },
             {
-              text: "One second, since every machine sends every second.",
+              text: "One second, since every machine sends a message every second.",
               correct: false,
               explanation:
                 "Each one reaches only three others. Telling all of them at once would take a million messages a second.",
@@ -1344,18 +1344,18 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
           prompt: "Roughly how many suggestion requests is that per second, on average?",
           options: [
             {
-              text: "About 7,000: 100 million searches × 6 keystrokes is 600 million requests a day.",
+              text: "About 7,000: a search takes about 6 keystrokes.",
               correct: true,
               explanation:
-                "600,000,000 ÷ 86,400 ≈ 7,000 a second, with peaks a few times higher. Apps usually wait until typing pauses for 100 ms or so before asking, which removes many of these requests.",
+                "100 million searches × 6 keystrokes is 600 million requests a day, and 600,000,000 ÷ 86,400 ≈ 7,000 a second, with peaks a few times higher. Apps usually wait until typing pauses for 100 ms or so before asking, which removes many of these requests.",
             },
             {
-              text: "About 1,200: one per search.",
+              text: "About 1,200: there is one for each of the searches.",
               correct: false,
               explanation: "That counts searches, but suggestions are fetched as each character is typed.",
             },
             {
-              text: "About 70,000.",
+              text: "About 70,000: there are 600 million of them a day.",
               correct: false,
               explanation: "That is ten times too many: 600 million a day is about 7,000 a second.",
             },
@@ -1384,18 +1384,18 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
             "Why store the top five completions in every node, instead of searching below the node on each request?",
           options: [
             {
-              text: 'Below a short prefix such as "s" lie millions of searches; ranking them on every keystroke would be far too slow.',
+              text: "Below a short prefix lie millions of searches, far too many to rank on every keystroke.",
               correct: true,
               explanation:
                 "Precomputing the answer for every node makes a request a short walk plus reading five stored entries. It costs memory and a rebuild whenever popularity changes, which is the trade this design makes.",
             },
             {
-              text: "Tries cannot be searched below a node.",
+              text: "A trie cannot be searched below a node, so whatever is needed has to be stored in it.",
               correct: false,
               explanation: "They can; it is just slow when the part below is huge.",
             },
             {
-              text: "To save memory.",
+              text: "It saves memory, since the parts of the trie below the five best can then be left out.",
               correct: false,
               explanation: "Storing five entries per node uses more memory, not less; it buys speed.",
             },
@@ -1417,19 +1417,19 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
           prompt: "How should the trie learn about new searches?",
           options: [
             {
-              text: "Count searches from the logs in batches, say hourly, build a new trie and swap it in.",
+              text: "Count the searches in batches, such as hourly, and swap in a new trie.",
               correct: true,
               explanation:
                 "Serving machines only read, which keeps them fast and simple. Suggestions an hour old are fine for most searches; trending topics can get a separate, faster path that counts only the last few minutes.",
             },
             {
-              text: "Update the counts in the trie on every search.",
+              text: "Update the counts in the trie on every search, so that it is always right.",
               correct: false,
               explanation:
                 "That is over a thousand writes a second, each changing the stored top five of every node along the path, on the same machines that must answer in milliseconds.",
             },
             {
-              text: "Never update it; popular searches rarely change.",
+              text: "Build it once with great care, since popular searches rarely change.",
               correct: false,
               explanation: "News, seasons and new products change what people search for every day.",
             },
@@ -1451,19 +1451,19 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
           prompt: "Which requests gain most from caching?",
           options: [
             {
-              text: "Those for one- and two-character prefixes: there are few of them, and nearly every search starts with one.",
+              text: "Those for one and two letters: they are few, and nearly every search starts with one.",
               correct: true,
               explanation:
                 "With a few dozen letters there are only about a thousand two-character prefixes, and every typed search passes through them, so their [[hitRate|hit rate]] is very high. Long prefixes are many and rarely repeated.",
             },
             {
-              text: "Those for long prefixes, since they take longest to look up.",
+              text: "Those for long prefixes: they take the longest to look up, so a hit saves the most.",
               correct: false,
               explanation:
                 "A lookup takes one step per character, which is quick either way; long prefixes are too varied to be found in a cache often.",
             },
             {
-              text: "None: suggestions are different for every user.",
+              text: "None of them: suggestions depend on the user, so no two people get the same answer.",
               correct: false,
               explanation:
                 "Basic suggestions are the same for everyone who typed the same prefix; that is what makes them cacheable. Personalized ones are added on top.",
@@ -1488,18 +1488,18 @@ Try it on the diagram: add an item on A and another on B, then sync. Each versio
           prompt: "What goes wrong with one shard per first letter?",
           options: [
             {
-              text: 'Letters are very uneven: far more searches start with "s" than with "x", so a few shards carry most of the load.',
+              text: 'Far more searches start with "s" than with "x", so a few shards do most of the work.',
               correct: true,
               explanation:
                 'As with any [[shardKey|shard key]], the split has to follow the data. Shards are given ranges of prefixes sized by measured traffic, such as "sa–sh" on one and "x–z" on another.',
             },
             {
-              text: "A prefix could be found on two shards.",
+              text: 'A prefix such as "st" could be found on two shards, and the answers would have to be merged.',
               correct: false,
               explanation: "Each prefix starts with exactly one letter, so it belongs to exactly one shard.",
             },
             {
-              text: "Nothing; it is the standard split.",
+              text: "Nothing: with 26 shards, each of them gets about one twenty-sixth of all the searches.",
               correct: false,
               explanation:
                 "It is a common first idea, and the uneven load is the flaw an interviewer will look for.",
@@ -1570,19 +1570,19 @@ Spread over ten minutes, half a million fans are about 830 a second, each loadin
           prompt: "Which part of the system needs the most care?",
           options: [
             {
-              text: "Booking a seat: thousands of fans try to claim the same rows, and each seat may go to only one of them.",
+              text: "Booking a seat: thousands of fans try to claim the same few rows.",
               correct: true,
               explanation:
                 "Showing pages can be scaled with copies and caches, because a slightly old seat map does little harm. Claiming a seat cannot: two fans must never both be told a seat is theirs.",
             },
             {
-              text: "Storing the seats: 20,000 rows are a lot of data.",
+              text: "Storing the seats: 20,000 rows for each concert are a lot of data.",
               correct: false,
               explanation:
                 "20,000 rows fit easily on one database. The difficulty is many writers wanting the same rows at once.",
             },
             {
-              text: "Serving images of the venue.",
+              text: "Serving images of the venue: every fan loads them again and again.",
               correct: false,
               explanation: "Static files go through a CDN and barely touch the booking system.",
             },
@@ -1597,19 +1597,19 @@ Spread over ten minutes, half a million fans are about 830 a second, each loadin
           prompt: "Why does checking first not stop a double booking?",
           options: [
             {
-              text: "Both checks can run before either insert, so both see a free seat. The check and the write must be one step the database enforces.",
+              text: "Both checks can run before either insert, so both see a free seat.",
               correct: true,
               explanation:
                 "A unique constraint makes the database refuse the second booking; a conditional update claims the seat only where it is still free, in a single statement. Either way the database, not the timing, decides.",
             },
             {
-              text: "The check was too slow.",
+              text: "The check was too slow. A faster database would have closed the gap.",
               correct: false,
               explanation:
                 "Speed only makes the gap smaller. Under load, two requests will land in it eventually.",
             },
             {
-              text: "The fans clicked at exactly the same millisecond, which is too rare to worry about.",
+              text: "It does stop it, except when two fans click in the same millisecond.",
               correct: false,
               explanation:
                 "With thousands of fans trying the same seats, overlapping requests happen constantly.",
@@ -1625,19 +1625,19 @@ Spread over ten minutes, half a million fans are about 830 a second, each loadin
           prompt: "How do held seats come back on sale when a fan walks away?",
           options: [
             {
-              text: "Each hold stores its expiry time, and a seat counts as free once that time has passed; a background job can tidy expired holds later.",
+              text: "Each hold stores its expiry time, and a seat counts as free once that has passed.",
               correct: true,
               explanation:
                 "The conditional update then claims a seat if it is free or its hold has expired, so a seat comes back the moment its time runs out, even if the tidy-up job is behind.",
             },
             {
-              text: "The fan's browser releases the seat when they close the tab.",
+              text: "The fan's browser releases the seat as soon as the tab is closed or left alone.",
               correct: false,
               explanation:
                 "Browsers crash, phones lose signal, and tabs stay open. The server cannot rely on the client to tidy up.",
             },
             {
-              text: "An administrator releases them after the sale.",
+              text: "An administrator releases them all together, once the first rush of the sale is over.",
               correct: false,
               explanation: "By then the sale is over; the seats would sit unsold during the rush.",
             },
@@ -1652,19 +1652,19 @@ Spread over ten minutes, half a million fans are about 830 a second, each loadin
           prompt: "Besides protecting the database, what does a waiting room do for fans?",
           options: [
             {
-              text: "It replaces a race won by whoever retries fastest with a fair order, and fans inside get a fast site.",
+              text: "It gives them a fair order instead of a race, and a fast site once they are in.",
               correct: true,
               explanation:
                 "Without it, scripts and fast refreshers win, and everyone suffers errors that cause yet more retries. With it, fans wait in a known place, often with their position shown.",
             },
             {
-              text: "It sells more tickets.",
+              text: "It sells more tickets to them, since no seat is lost to errors during the rush.",
               correct: false,
               explanation:
                 "The number of seats is fixed. It changes who gets them and how the experience feels.",
             },
             {
-              text: "Nothing: fans would rather try immediately.",
+              text: "Nothing: they would rather try at once, and the waiting serves only the site.",
               correct: false,
               explanation:
                 "Trying immediately against an overloaded system means errors and retries, which overload it further, as the retries lesson showed.",
@@ -1680,19 +1680,19 @@ Spread over ten minutes, half a million fans are about 830 a second, each loadin
           prompt: "How can the seat map be served without slowing the bookings?",
           options: [
             {
-              text: "From a cache refreshed every second or two. A seat may show as free just after it was taken; the booking's own check catches that.",
+              text: "From a cache refreshed every second or two; the booking makes its own check.",
               correct: true,
               explanation:
                 "The map can be slightly out of date because it only guides fans. The decision is made by the unique constraint or conditional update, which always sees the truth, and the fan is offered another seat.",
             },
             {
-              text: "It must be read from the booking database every time, or fans will see wrong seats.",
+              text: "From the booking database, each time, or else fans will see the wrong seats.",
               correct: false,
               explanation:
                 "A slightly old map is fine as long as the booking step checks for real. Reading the database for every map view spends its capacity on pages instead of bookings.",
             },
             {
-              text: "Do not show a map; assign seats at random.",
+              text: "Not at all: the site assigns seats at random, so that nobody needs a map.",
               correct: false,
               explanation:
                 "Some sites do assign the best available seats, which reduces contention, but fans usually want to choose, and the map can be served cheaply.",
@@ -1746,19 +1746,19 @@ A crawler works like the background jobs earlier: each newly found link is put i
           prompt: "How can the frontier stay fast overall while sending each site only a few requests?",
           options: [
             {
-              text: "Keep a separate queue per website, and let fetchers take from a site's queue only when its next allowed time has come.",
+              text: "Keep a queue per website, and take from it only when the site's next time has come.",
               correct: true,
               explanation:
                 "With millions of sites waiting, there is always some site ready, so the fetchers stay busy while each site sees a slow, steady trickle. It is per-site [[rateLimiting|rate limiting]] built into the queue.",
             },
             {
-              text: "Fetch every site as fast as possible, but in random order.",
+              text: "Fetch as fast as possible, but in random order, so that no site gets many in a row.",
               correct: false,
               explanation:
                 "Random order still sends bursts to popular sites with many links, and some sites block crawlers that do.",
             },
             {
-              text: "Use fewer fetchers.",
+              text: "Use fewer fetchers, so that all of them together stay under what one site can take.",
               correct: false,
               explanation:
                 "That slows the whole crawl, but one site can still receive all the requests at once.",
@@ -1774,19 +1774,19 @@ A crawler works like the background jobs earlier: each newly found link is put i
           prompt: "What does a Bloom filter's occasional wrong yes cost a crawler?",
           options: [
             {
-              text: "A few new pages are skipped as if already seen; no page is ever fetched twice because of the filter.",
+              text: "A few new pages are skipped, as if they had already been seen.",
               correct: true,
               explanation:
                 "Missing a small share of pages is usually acceptable, and they are often found again through other links. Sizing the filter (bits per entry, hash functions) sets how small that share is.",
             },
             {
-              text: "Some pages are fetched twice.",
+              text: "Some pages are fetched twice, since the filter forgets them.",
               correct: false,
               explanation:
                 "A Bloom filter never answers no for something that was added, so seen pages are always recognized. Its mistakes go the other way.",
             },
             {
-              text: "It slows every check down.",
+              text: "Every check gets slower, since it has to be repeated.",
               correct: false,
               explanation:
                 "A check is a few hash calculations and memory reads, much faster than a lookup in a large table.",
@@ -1801,18 +1801,18 @@ A crawler works like the background jobs earlier: each newly found link is put i
           prompt: "Which pair of defenses handles both?",
           options: [
             {
-              text: "Limit how deep and how many pages a crawler fetches per site, and hash each page's content to spot copies at different addresses.",
+              text: "Limit the pages fetched per site, and hash the content of pages to spot copies.",
               correct: true,
               explanation:
                 "Per-site limits stop endless sites from eating the crawl; a content hash, compared against hashes already stored, catches the same page under a new address.",
             },
             {
-              text: "Only crawl pages that load quickly.",
+              text: "Crawl only pages that load quickly, and skip a site after the first slow one.",
               correct: false,
               explanation: "Trap pages and duplicates usually load quickly; speed tells nothing about them.",
             },
             {
-              text: "Fetch each page twice and compare.",
+              text: "Fetch each page twice and compare the two, and drop those that have changed.",
               correct: false,
               explanation: "That doubles the work and still follows the trap's endless links.",
             },
@@ -1866,19 +1866,19 @@ Right now a campaign is going out at 1,500 emails a second, while password-reset
           prompt: "How should the senders deal with a provider's limit of 1,000 messages a second?",
           options: [
             {
-              text: "Rate-limit the senders to stay under it, let the queue hold the rest, and retry refused messages with backoff.",
+              text: "Stay under it with a rate limit, and let the queue hold the rest.",
               correct: true,
               explanation:
-                "The queue absorbs the difference: the campaign takes longer, but nothing is refused or lost. This is [[rateLimiting|rate limiting]] on the sending side, the mirror image of the provider's.",
+                "The queue absorbs the difference: the campaign takes longer, but nothing is refused or lost. This is [[rateLimiting|rate limiting]] on the sending side, the mirror image of the provider's. A message that is refused anyway is tried again, with backoff.",
             },
             {
-              text: "Send as fast as possible and drop what the provider refuses.",
+              text: "Send as fast as possible, and drop whatever the provider refuses.",
               correct: false,
               explanation:
                 "Dropped messages are lost, and providers penalize customers who keep hitting their limit.",
             },
             {
-              text: "Add more senders.",
+              text: "Add more senders, so that the messages are spread over more of them.",
               correct: false,
               explanation: "The limit is the provider's, not the senders'. More senders only hit it harder.",
             },
@@ -1892,19 +1892,19 @@ Right now a campaign is going out at 1,500 emails a second, while password-reset
           prompt: "How does the service avoid sending the same notification twice?",
           options: [
             {
-              text: "Give each notification an id, and have the sender record which ids it has sent and skip repeats; many providers also accept an idempotency key.",
+              text: "Give each notification an id, and have the sender skip ids that it has sent.",
               correct: true,
               explanation:
                 "The id travels with the message from the service that requested it, so a retry anywhere along the way is recognized. This is [[idempotency]] applied to sending.",
             },
             {
-              text: "Use a queue that delivers exactly once.",
+              text: "Use a queue that delivers every message exactly once, so no repeats can occur.",
               correct: false,
               explanation:
                 "Between a queue and an outside provider, exactly-once delivery cannot be guaranteed; the sender can always crash between sending and recording it. [[deduplication|Deduplication]] makes repeats harmless instead.",
             },
             {
-              text: "Never retry failed sends.",
+              text: "Never retry a send that has failed, since it may have gone through after all.",
               correct: false,
               explanation: "Then a brief provider outage loses messages, including password-reset codes.",
             },
@@ -1957,19 +1957,19 @@ Here segments arrive at 100 a second, and converting one into every quality take
           prompt: "The connection slows suddenly. What does an adaptive player do?",
           options: [
             {
-              text: "It asks for the next segments in a lower quality, so playback continues from the buffer without stopping.",
+              text: "It asks for the next segments in a lower quality, and goes on from its buffer.",
               correct: true,
               explanation:
                 "The picture gets softer for a while instead of freezing. When downloads speed up again, the player steps back up. Short segments let it react within seconds.",
             },
             {
-              text: "It pauses until the connection is fast again.",
+              text: "It pauses until the connection is fast again, and then goes on where it was.",
               correct: false,
               explanation:
                 "That is the freeze adaptive streaming exists to avoid, by switching to a quality the connection can carry.",
             },
             {
-              text: "The server re-encodes the video for this viewer.",
+              text: "It asks the server to encode the rest of the video again for this connection.",
               correct: false,
               explanation:
                 "Every quality was made once, at upload. Choosing among them costs the server nothing.",
@@ -1984,19 +1984,19 @@ Here segments arrive at 100 a second, and converting one into every quality take
           prompt: "Where does that traffic come from?",
           options: [
             {
-              text: "From CDN servers close to the viewers, which cache popular segments; the site's own storage serves only the misses.",
+              text: "From CDN servers close to the viewers, which keep popular segments.",
               correct: true,
               explanation:
                 "A popular video is fetched from the origin once per CDN location, then served to everyone nearby. The few very popular videos make up most of the views, so CDN caches answer the great majority.",
             },
             {
-              text: "From the object storage the transcoders wrote to, scaled up.",
+              text: "From the object storage that the transcoders wrote to, scaled up.",
               correct: false,
               explanation:
                 "Storage holds every segment, but serving every view from one place would need that place's network to carry terabits, and viewers far away would wait.",
             },
             {
-              text: "From the upload servers.",
+              text: "From the upload servers, which already have a copy of each video.",
               correct: false,
               explanation: "Upload servers only receive videos; viewing never touches them.",
             },
@@ -2010,19 +2010,19 @@ Here segments arrive at 100 a second, and converting one into every quality take
           prompt: "How can the site keep its storage bill down?",
           options: [
             {
-              text: "Move segments of rarely watched videos to cheaper, slower storage, and drop qualities almost nobody watches for old videos.",
+              text: "Move rarely watched videos to cheaper storage, and drop their least used qualities.",
               correct: true,
               explanation:
                 "Popular videos stay on fast storage and in CDN caches; the long tail can take a moment longer to start. Some sites even re-create a missing quality on demand.",
             },
             {
-              text: "Delete videos nobody watched this month.",
+              text: "Delete the videos that nobody watched this month, after a warning to the uploader.",
               correct: false,
               explanation:
                 "Users expect their uploads to stay; old videos are sometimes watched again in bursts.",
             },
             {
-              text: "Keep only the 4K version and shrink it for each viewer.",
+              text: "Keep only the 4K version of each video, and shrink it for each viewer who asks.",
               correct: false,
               explanation:
                 "That would mean transcoding for every view, which costs far more computing than the storage it saves.",
@@ -2057,19 +2057,19 @@ Here segments arrive at 100 a second, and converting one into every quality take
           prompt: "Where should each live?",
           options: [
             {
-              text: "Metadata in a database that answers queries and keeps changes consistent; the bytes in object storage, each piece under its own key.",
+              text: "Metadata in a database, and the bytes in object storage, each piece under its own key.",
               correct: true,
               explanation:
                 "Listing a folder or recording a new version is a small transaction, which databases do well. The bytes only need to be stored durably and fetched by key, which [[objectStorage|object storage]] does cheaply at any size.",
             },
             {
-              text: "Both in the database, so a file and its metadata always change together.",
+              text: "Both in the database, so that a file and its metadata always change together.",
               correct: false,
               explanation:
                 "Petabytes of file contents would make the database huge, slow to back up and expensive, for data it never needs to query.",
             },
             {
-              text: "Both in object storage, as one object per file with its metadata inside.",
+              text: "Both in object storage, as one object for each file that has its metadata inside.",
               correct: false,
               explanation:
                 "Then listing a folder or finding a file's latest version would mean reading many objects; object storage cannot answer queries.",
@@ -2088,19 +2088,19 @@ The diagram cuts a short note into chunks; highlighted ones are new and get uplo
             "With fixed-size chunks, the user types one word at the start of the note. What is uploaded?",
           options: [
             {
-              text: "Almost every chunk, because every later boundary shifts and every chunk's contents change.",
+              text: "Almost every chunk, because every later boundary shifts.",
               correct: true,
               explanation:
                 "Fixed boundaries sit at the same byte offsets, so an insert pushes every byte after it into a different chunk. Try content-defined chunking: its boundaries follow the text, so only the chunks around the insert change.",
             },
             {
-              text: "Only the first chunk, where the word went.",
+              text: "Only the first chunk, which is where the new word went.",
               correct: false,
               explanation:
                 "That holds for changing a word in place, not for inserting one: the rest of the file moves along by the inserted length.",
             },
             {
-              text: "Nothing until the file is closed.",
+              text: "Nothing at all, until the note is closed.",
               correct: false,
               explanation:
                 "When it is sent is a separate choice; whatever is sent is decided by which chunks changed.",
@@ -2124,19 +2124,19 @@ The diagram cuts a short note into chunks; highlighted ones are new and get uplo
           prompt: "Two users upload the same 1 GB video. What does the second upload send?",
           options: [
             {
-              text: "Only the list of chunk hashes: the server already has every chunk, so it just records the file for the second user.",
+              text: "Only the list of chunk hashes, since the server already has every chunk.",
               correct: true,
               explanation:
                 "The client asks which hashes are missing before sending bytes. Because that answer reveals whether someone else stored a file, many services deduplicate only within one user's or one company's files.",
             },
             {
-              text: "The whole video, since each user's files are kept apart.",
+              text: "The whole video, since the files of different users have to be kept apart.",
               correct: false,
               explanation:
                 "Keeping the metadata apart does not require separate copies of identical bytes, though some services choose that for privacy.",
             },
             {
-              text: "A compressed copy of the video.",
+              text: "A compressed copy of the video, which the server then compares with the first.",
               correct: false,
               explanation:
                 "Compression helps for new chunks; deduplication avoids sending chunks that already exist at all.",
@@ -2169,19 +2169,19 @@ The diagram cuts a short note into chunks; highlighted ones are new and get uplo
           prompt: "How can devices hear about changes quickly without that flood of empty answers?",
           options: [
             {
-              text: "Each device keeps one request open that the server answers only when something changes (long polling) or a WebSocket; the device then fetches the new metadata.",
+              text: "The server answers a waiting request only when something changes; the device then fetches it.",
               correct: true,
               explanation:
                 "With [[longPolling|long polling]] or a [[webSocket|WebSocket]], idle devices cost an open connection, not a stream of requests. The notification only says that something changed; the device asks the metadata service what, and downloads the chunks it lacks.",
             },
             {
-              text: "Send the changed file to every device as soon as it is saved.",
+              text: "The server sends the changed file itself to every device, as soon as the file has been saved.",
               correct: false,
               explanation:
                 "Devices may be offline, on mobile data or not interested in that folder; a small notice lets each device decide what to download and when.",
             },
             {
-              text: "Ask every 30 seconds anyway; it is only metadata.",
+              text: "Each device goes on asking every 30 seconds, since a question about metadata is very small.",
               correct: false,
               explanation:
                 "That is the 1.7 million mostly useless requests a second, and changes still take up to 30 seconds to appear.",
@@ -2196,18 +2196,18 @@ The diagram cuts a short note into chunks; highlighted ones are new and get uplo
           prompt: "What should the service do?",
           options: [
             {
-              text: "Keep the version that reached the server first, and save the other as a separate conflicted copy for the user to merge.",
+              text: "Keep the version that arrived first, and save the other as a conflicted copy.",
               correct: true,
               explanation:
                 "The client sends the version it started from with every change, so the server can tell the second edit was based on an older version. It cannot merge arbitrary files safely, so it keeps both and lets a person decide. Editors built for this, such as shared documents, merge edits as they happen instead.",
             },
             {
-              text: "Keep whichever reached the server last.",
+              text: "Keep the version that arrived last, since it holds the most recent work.",
               correct: false,
               explanation: "Then the earlier edit disappears without anyone noticing: a lost update.",
             },
             {
-              text: "Lock the file whenever someone opens it.",
+              text: "Lock a file while someone has it open, so that a conflict cannot arise.",
               correct: false,
               explanation:
                 "A device that is offline cannot take or release a lock, so the file would stay locked for everyone.",
@@ -2242,18 +2242,18 @@ The diagram cuts a short note into chunks; highlighted ones are new and get uplo
             'Each click could update a row "ad 42, minute 12:07" in a database, adding 1. What goes wrong?',
           options: [
             {
-              text: "Tens of thousands of updates a second land on a few rows, and every update to the same row has to wait for the one before it.",
+              text: "Many updates land on a few rows, and each has to wait for the one before it.",
               correct: true,
               explanation:
                 "A popular ad's current minute is one row that every one of its clicks must lock and change. Updates queue on it however many machines the database has. Counting in memory and writing one total per ad per minute turns thousands of updates into one.",
             },
             {
-              text: "Databases cannot add numbers.",
+              text: "A database cannot add to a number safely while others are reading the same row.",
               correct: false,
               explanation: "They can; the trouble is how many updates hit the same rows at once.",
             },
             {
-              text: "Nothing, as long as the database has enough disk space.",
+              text: "Nothing, as long as the database has enough disk space for a row per minute.",
               correct: false,
               explanation: "Space is not the limit here: contention on the busiest rows is.",
             },
@@ -2286,18 +2286,18 @@ The diagram cuts a short note into chunks; highlighted ones are new and get uplo
           prompt: "Why partition the log by ad id?",
           options: [
             {
-              text: "All clicks for one ad then reach the same counter, which can total them alone, while different ads are counted in parallel.",
+              text: "One counter gets all clicks for an ad, while other ads are counted in parallel.",
               correct: true,
               explanation:
                 "Each counter owns some ads and needs no coordination with the others. Adding partitions and counters scales the counting out.",
             },
             {
-              text: "So every counter sees every click.",
+              text: "Every counter then sees every click, so that any of them can take over.",
               correct: false,
               explanation: "That would make every counter do all the work; partitioning gives each a share.",
             },
             {
-              text: "It keeps the clicks in the order they happened.",
+              text: "The clicks then stay in the order in which people really made them.",
               correct: false,
               explanation:
                 "A partition keeps the order in which clicks arrived, which is not always the order they happened, as the next step shows.",
@@ -2315,19 +2315,19 @@ The diagram counts twelve clicks; the letters are the clicks, in the minute they
           prompt: "Counting by the minute users clicked, what does waiting 30 seconds instead of 0 change?",
           options: [
             {
-              text: "No click is dropped as late, but the first minute's count is published at 12:01:46 instead of 12:01:08.",
+              text: "No click is dropped as late, but the first minute's count appears 38 seconds later.",
               correct: true,
               explanation:
                 "Waiting trades freshness for completeness. Counting by arrival time needs no waiting at all, but puts delayed clicks in the wrong minute, which is wrong for billing.",
             },
             {
-              text: "More clicks are counted in the wrong minute.",
+              text: "More clicks are counted in the wrong minute, since the counter mixes two of them.",
               correct: false,
               explanation:
                 "By [[eventTime|event time]], every click counted is in the minute it happened; waiting only decides whether late ones are counted at all.",
             },
             {
-              text: "Nothing: the counts are the same either way.",
+              text: "Nothing: the counts are the same either way, and only the time of publishing differs.",
               correct: false,
               explanation:
                 "Without waiting, clicks d, h and j arrive after their minute was published and are dropped.",
@@ -2351,18 +2351,18 @@ The diagram counts twelve clicks; the letters are the clicks, in the minute they
           prompt: "How can the counts stay right?",
           options: [
             {
-              text: "Give each click an id when it is made, and have the counter save its totals together with how far it has read, in one step; duplicates of an id seen recently are skipped.",
+              text: "Give each click an id, skip repeated ids, and save totals and position in one step.",
               correct: true,
               explanation:
                 "Saving the totals and the read position together means a restart resumes exactly where the saved totals left off. The click id catches the app's own repeats. Together they make counting effectively once, which billing needs.",
             },
             {
-              text: "Make sure the network never delivers anything twice.",
+              text: "Use a network connection that never delivers anything twice, and trust the totals.",
               correct: false,
               explanation: "No network promises that; duplicates have to be handled by the receiver.",
             },
             {
-              text: "Count clicks only once a day, in a batch.",
+              text: "Count the clicks only once a day, in a batch, when all of them have surely arrived.",
               correct: false,
               explanation:
                 "A daily batch still meets duplicates, and advertisers want to see their numbers within minutes.",
@@ -2389,18 +2389,18 @@ The diagram counts twelve clicks; the letters are the clicks, in the minute they
           prompt: "How can the hot ad's clicks be spread out?",
           options: [
             {
-              text: "Partition its clicks by ad id plus a small random number, say 0 to 9, so ten counters share them, and add their ten totals when the minute is published.",
+              text: "Add a random number from 0 to 9 to its key, and sum the ten totals at the end.",
               correct: true,
               explanation:
                 "Counts can be added in any order, so splitting and adding back gives the same total. Only hot ads need the split, which keeps the rest simple.",
             },
             {
-              text: "Give that counter more memory.",
+              text: "Give the counter that has the hot ad much more memory than the others have.",
               correct: false,
               explanation: "The limit is how many clicks one counter can process a second, not memory.",
             },
             {
-              text: "Count only every tenth click of the hot ad and multiply by ten.",
+              text: "Count only every tenth click of the hot ad, and multiply the total by ten.",
               correct: false,
               explanation: "Advertisers are billed on these counts; sampling would make them approximate.",
             },
@@ -2424,19 +2424,19 @@ The diagram counts twelve clicks; the letters are the clicks, in the minute they
           prompt: "How do ad systems usually make sure the billed numbers are right?",
           options: [
             {
-              text: "A batch job recounts each day from the raw clicks kept in the log or storage, and corrects any minute where the stream's count differs.",
+              text: "A batch job recounts each day from the stored raw clicks and corrects any difference.",
               correct: true,
               explanation:
                 "The stream gives fresh numbers within a minute; the batch gives final numbers once all late clicks are in. Advertisers see the fresh numbers and are billed on the final ones.",
             },
             {
-              text: "Trust the stream; it saw every click.",
+              text: "They trust the stream, since it has seen every click and counted each of them once.",
               correct: false,
               explanation:
                 "It saw every click that arrived in time, and only if the code had no bugs; raw data lets you check.",
             },
             {
-              text: "Ask advertisers to report their own clicks.",
+              text: "They ask the advertisers for their own numbers, and use the average where they differ.",
               correct: false,
               explanation: "They cannot see the clicks; the network is the only one that can count them.",
             },
@@ -2513,18 +2513,18 @@ The diagram counts twelve clicks; the letters are the clicks, in the minute they
           prompt: "Why does that query struggle when millions of players ask often?",
           options: [
             {
-              text: "Counting higher scores reads a large part of the score index every time, so each rank costs work proportional to how many players are ahead.",
+              text: "It counts everyone with a higher score, which reads a large part of the index.",
               correct: true,
               explanation:
                 "An index finds where a score sits quickly, but counting everything above it still walks that part of the index. A [[sortedSet|sorted set]] keeps counts inside its structure, so a rank takes a few steps however many players are ahead.",
             },
             {
-              text: "Databases cannot sort numbers.",
+              text: "It sorts the whole table each time, since a database cannot keep scores in order.",
               correct: false,
               explanation: "Sorting is not the problem; counting millions of rows on every request is.",
             },
             {
-              text: "Scores change too rarely to rank.",
+              text: "It locks the scores while it counts, so that no game can be saved meanwhile.",
               correct: false,
               explanation:
                 "Scores change all the time in a game, which is part of why ranks are expensive to keep.",
@@ -2549,19 +2549,19 @@ The diagram counts twelve clicks; the letters are the clicks, in the minute they
           prompt: "How do you get the overall top 10?",
           options: [
             {
-              text: "Take the top 10 from each shard and keep the best 10 of those 100.",
+              text: "Take the top 10 of each shard, and keep the best 10 of those 100.",
               correct: true,
               explanation:
                 "Any player in the overall top 10 is in the top 10 of their own shard, so the merge cannot miss anyone. A player's exact overall rank is harder: it needs the count above their score from every shard.",
             },
             {
-              text: "Take the top shard's top 10.",
+              text: "Find the shard with the best player, and take the top 10 from it.",
               correct: false,
               explanation:
                 "Shards are split by player id, not by score, so every shard holds some of the best players.",
             },
             {
-              text: "Take the top 1 from each shard.",
+              text: "Take the best player of each shard, which makes 10 players.",
               correct: false,
               explanation:
                 "Two of the best ten players may well sit on the same shard; one per shard would miss the second.",
@@ -2579,19 +2579,19 @@ The diagram feeds 50,000 plays of 5,000 songs into a sketch.`,
           prompt: "Which shape finds the real top 5 here, with fewer counters than songs?",
           options: [
             {
-              text: "500 counters per row and 2 rows: 1,000 counters, a fifth of one per song.",
+              text: "500 counters in each of 2 rows, a fifth of one per song.",
               correct: true,
               explanation:
                 "Each estimate is a few percent high at most, because few plays share each counter, and taking the smallest of two rows removes most of the rest. The popular songs stand far enough apart that the order comes out right.",
             },
             {
-              text: "20 counters in one row: as small as possible.",
+              text: "20 counters in a single row, which is as small as possible.",
               correct: false,
               explanation:
                 "Every counter collects plays of about 250 songs, so estimates come out double or triple and the order goes wrong.",
             },
             {
-              text: "None: only exact counting finds the top songs.",
+              text: "None of them: only exact counting can find the top songs.",
               correct: false,
               explanation:
                 "An estimate that is never too low and rarely much too high is enough to rank songs that are far more popular than the rest.",
@@ -2609,19 +2609,19 @@ In the diagram every listener plays the song twice; pick the number of listeners
           prompt: "What counts a million different listeners to within about 2%?",
           options: [
             {
-              text: "4,096 registers: about 3 kB, where a list of ids takes 8 MB.",
+              text: "4,096 registers: about 3 kB, where a list takes 8 MB.",
               correct: true,
               explanation:
                 "The typical error is about 1.04 divided by the square root of the register count, 1.6% for 4,096 registers, whether the song has a thousand listeners or a billion. A listener who plays again changes nothing, and two days' sketches merge by taking each register's larger value.",
             },
             {
-              text: "16 registers: the fewer, the faster.",
+              text: "16 registers: the fewer there are, the faster it is.",
               correct: false,
               explanation:
                 "With 16 registers the typical error is about 26%; a single unlucky hash moves the estimate a lot.",
             },
             {
-              text: "A register for every listener.",
+              text: "A register for each listener, or else some are missed.",
               correct: false,
               explanation:
                 "That is as big as the list of ids. The register count sets the accuracy, not the number of listeners.",
@@ -2645,19 +2645,19 @@ In the diagram every listener plays the song twice; pick the number of listeners
           prompt: "How can the service keep it up to date cheaply?",
           options: [
             {
-              text: "Keep one sketch per minute and add the last 60 together, counter by counter; drop the oldest each minute.",
+              text: "Keep one sketch for each minute, and add up the last 60 of them.",
               correct: true,
               explanation:
-                "Sketches of the same shape add up counter by counter, so a window of any length is a sum of small sketches. Where exact numbers matter, such as royalties, a batch job counts precisely afterwards.",
+                "Each minute, the newest sketch joins the sum and the oldest leaves it. Sketches of the same shape add up counter by counter, so a window of any length is a sum of small sketches. Where exact numbers matter, such as royalties, a batch job counts precisely afterwards.",
             },
             {
-              text: "Rebuild one sketch from all of the last hour's plays every minute.",
+              text: "Build a new sketch every minute, from all plays of the last hour.",
               correct: false,
               explanation:
                 "That reads an hour of plays sixty times an hour; per-minute sketches read each play once.",
             },
             {
-              text: "Subtract old plays from a single sketch.",
+              text: "Keep a single sketch, and subtract the plays that are over an hour old.",
               correct: false,
               explanation:
                 "That would need every play of the hour kept to subtract it later, which is the memory the sketch was meant to save.",
@@ -2746,18 +2746,18 @@ In the diagram every listener plays the song twice; pick the number of listeners
           prompt: "Why not lock the document while someone types, or keep whichever copy was saved last?",
           options: [
             {
-              text: "A lock lets only one person type at a time, and keeping the last saved copy throws away everyone else's typing since they loaded it.",
+              text: "A lock lets one person type at a time, and the last copy erases everyone else's work.",
               correct: true,
               explanation:
                 "Both lose what makes the document shared. The system has to accept everyone's edits as they happen and merge them.",
             },
             {
-              text: "Locks are too slow for databases.",
+              text: "Locks are too slow: taking one for every letter would cost a database far too much.",
               correct: false,
               explanation: "The trouble is what a lock means for the people, not its speed.",
             },
             {
-              text: "Both work well for small documents.",
+              text: "Both work well for a small document, and only go wrong when it grows to many pages.",
               correct: false,
               explanation:
                 "Even two people in a one-line note would block each other or lose each other's words.",
@@ -2781,19 +2781,19 @@ In the diagram every listener plays the song twice; pick the number of listeners
             "What does applying your own edit at once, before the server confirms it, mean for other people's edits?",
           options: [
             {
-              text: "An edit from someone else can arrive for a version of the text without your latest edit, so it may point at the wrong position.",
+              text: "They may arrive for a text without your edit, and point at the wrong position.",
               correct: true,
               explanation:
                 "Positions are only right for the text the edit was made on. The next step shows what goes wrong and how to fix it.",
             },
             {
-              text: "Nothing; positions are the same for everyone.",
+              text: "Nothing: a position means the same place in the text on everybody's screen.",
               correct: false,
               explanation:
                 "Once your own edit is in, everything after it has moved; positions differ between copies.",
             },
             {
-              text: "Other people's edits must wait until yours is confirmed.",
+              text: "They have to wait on the server until your own edit has been confirmed.",
               correct: false,
               explanation:
                 "That would make everyone's typing wait for the network, the delay this design avoids.",
@@ -2810,19 +2810,19 @@ In the diagram every listener plays the song twice; pick the number of listeners
             'Ana adds \'s\' at position 3 of "cat" while Ben types "the " at the start. Without transformation, what does Ben\'s copy end up as?',
           options: [
             {
-              text: "\"thes cat\": Ana's 's' lands at position 3 of his already changed text.",
+              text: "\"thes cat\": the 's' lands at position 3 of his changed text.",
               correct: true,
               explanation:
                 'Ana\'s copy reads "the cats", Ben\'s "thes cat", and they stay different. Transforming moves Ana\'s edit along by the 4 characters Ben inserted, to position 7, and both read "the cats".',
             },
             {
-              text: '"the cats", the same as Ana\'s.',
+              text: '"the cats": the same as Ana\'s, since both edits are applied.',
               correct: false,
               explanation:
                 "That needs Ana's edit moved along by Ben's four characters first; as sent, it lands at position 3.",
             },
             {
-              text: '"cats": Ben\'s edit is lost.',
+              text: "\"cats\": Ben's own edit is lost when Ana's arrives.",
               correct: false,
               explanation: "Nothing is lost; the trouble is where Ana's letter lands in Ben's copy.",
             },
@@ -2843,18 +2843,18 @@ In the diagram every listener plays the song twice; pick the number of listeners
           prompt: "How do they merge edits?",
           options: [
             {
-              text: 'With a CRDT: every character gets a permanent id, and an edit says "insert after character X" instead of a position, so edits merge the same way in any order.',
+              text: "Every character gets a permanent id, and edits refer to ids instead of positions.",
               correct: true,
               explanation:
-                "A [[crdt|CRDT]] needs no central order, which suits offline work, at the cost of keeping ids (and markers for deleted characters) for every character. Many editors use transformation with a server; others use CRDTs.",
+                'An edit says "insert after character X", so the edits give the same text in any order. A [[crdt|CRDT]] needs no central order, which suits offline work, at the cost of keeping ids (and markers for deleted characters) for every character. Many editors use transformation with a server; others use CRDTs.',
             },
             {
-              text: "Whoever saves last wins.",
+              text: "The one who comes back online last wins, since their copy has the newest edits.",
               correct: false,
               explanation: "That loses the other person's typing, as the first step showed.",
             },
             {
-              text: "They cannot; offline editing is impossible.",
+              text: "They cannot be merged: an editor has to stay read-only while it is offline.",
               correct: false,
               explanation: "It is possible, and CRDTs are one of the main ways to do it.",
             },
@@ -2883,19 +2883,19 @@ In the diagram every listener plays the song twice; pick the number of listeners
           prompt: "Why route everyone editing one document to the same server?",
           options: [
             {
-              text: "That server can order the document's edits and pass them on from memory, without agreeing with other servers on every keystroke.",
+              text: "It can order the document's edits and pass them on from memory, without asking others.",
               correct: true,
               explanation:
                 "Routing by document id (a consistent hash, say) spreads documents over many servers while each document lives on one. If that server fails, editors reconnect and another server loads the document from storage.",
             },
             {
-              text: "One server is faster than many.",
+              text: "One large server is faster than many small ones, and it is also much simpler to run.",
               correct: false,
               explanation:
                 "There are many servers in total; the point is that one document's edits meet in one place.",
             },
             {
-              text: "WebSockets cannot reach more than one server.",
+              text: "An edit that comes in over a WebSocket cannot be passed on to any other server.",
               correct: false,
               explanation:
                 "Any server can hold WebSockets; keeping one document's editors together is the design choice.",
@@ -2918,19 +2918,19 @@ In the diagram every listener plays the song twice; pick the number of listeners
           prompt: "A document has a million edits in its log. How does it open quickly?",
           options: [
             {
-              text: "Save a snapshot of the whole text every so often; opening loads the latest snapshot and replays only the edits after it.",
+              text: "Load the latest saved snapshot, and replay only the edits made after it.",
               correct: true,
               explanation:
                 "Snapshots bound the replay to a few hundred edits. Old edits can move to cheaper storage for the version history.",
             },
             {
-              text: "Replay all million edits each time; computers are fast.",
+              text: "Replay all of the million edits each time, on a computer that is fast enough.",
               correct: false,
               explanation:
                 "It works, but it gets slower with every edit ever made, and popular documents are opened constantly.",
             },
             {
-              text: "Keep only the latest text and drop the log.",
+              text: "Keep only the latest text, and drop each edit once it has been applied.",
               correct: false,
               explanation: "Then there is no history and nothing to recover a lost edit from.",
             },
@@ -2965,19 +2965,19 @@ In the diagram every listener plays the song twice; pick the number of listeners
           prompt: "What kind of storage suits that?",
           options: [
             {
-              text: "A time-series store: appends samples per series in time order, compresses neighboring values together, and reads ranges fast.",
+              text: "A time-series store, which appends samples in time order and compresses them.",
               correct: true,
               explanation:
                 "Consecutive samples of a [[timeSeries|time series]] are close in time and value, so storing only the differences squeezes them to a byte or two each. Appending in order makes writes cheap, and charts read one contiguous range.",
             },
             {
-              text: "A relational table with one row per sample and an index on time.",
+              text: "A relational table with one row for each sample, and an index on the time.",
               correct: false,
               explanation:
                 "It works at small scale, but 500,000 indexed row inserts a second, at tens of bytes each, costs far more disk and work than compressed appends.",
             },
             {
-              text: "A cache, since the data is read so often.",
+              text: "A cache, since the same recent numbers are read again and again by dashboards.",
               correct: false,
               explanation:
                 "Recent data is often cached, but the history has to be stored durably somewhere first.",
@@ -3002,19 +3002,19 @@ In the diagram every listener plays the song twice; pick the number of listeners
           prompt: "What does pulling give the monitoring system?",
           options: [
             {
-              text: "It controls the pace and notices at once when a machine stops answering; pushing suits short jobs that may end before the next fetch.",
+              text: "It sets the pace itself, and notices at once when a machine stops answering.",
               correct: true,
               explanation:
                 "A collector that pulls cannot be flooded by a misbehaving machine, and a failed fetch is itself a signal. A batch job that runs for 20 seconds may finish between fetches, so it pushes its results, often to a small gateway that is pulled in turn.",
             },
             {
-              text: "Pulling is always faster.",
+              text: "It gets its numbers faster, since nothing has to wait for a machine to send.",
               correct: false,
               explanation:
                 "Speed is similar; the differences are who sets the pace and what a silence means.",
             },
             {
-              text: "Machines do not need to expose their numbers.",
+              text: "It needs nothing from the machines, which do not have to offer their numbers.",
               correct: false,
               explanation:
                 "With pulling they must: each serves its current numbers for the collector to fetch.",
@@ -3031,18 +3031,18 @@ In the diagram every listener plays the song twice; pick the number of listeners
             "A developer wants to add the user id as a label, to see each customer's latency. What happens?",
           options: [
             {
-              text: "The series multiply by the number of users, into the hundreds of millions, and the store's index and memory give out.",
+              text: "The series multiply by the number of users, and the index and its memory give out.",
               correct: true,
               explanation:
                 "Labels should have a small, bounded set of values. Per-user detail belongs in logs or traces, which are stored per event and searched when needed, not kept as a series per user.",
             },
             {
-              text: "One more series, for the new label.",
+              text: "One more series is stored for the new label, next to those that already exist.",
               correct: false,
               explanation: "A label multiplies the series by its number of values; it does not add one.",
             },
             {
-              text: "Nothing, since most users are inactive at any moment.",
+              text: "Nothing much, since most of the users are not active at any given moment.",
               correct: false,
               explanation:
                 "Every user who sends even one request creates a series, and series stay in the index long after their last sample.",
@@ -3065,19 +3065,19 @@ In the diagram every listener plays the song twice; pick the number of listeners
           prompt: "How do metrics systems keep long history affordable?",
           options: [
             {
-              text: "Keep raw samples for a couple of weeks, then only minute summaries for months and hour summaries for years.",
+              text: "Keep raw samples for weeks, minute summaries for months, and hour summaries for years.",
               correct: true,
               explanation:
                 "[[downsampling|Downsampling]] keeps the average, maximum, minimum and count for each period, so year-long charts stay accurate enough at a sliver of the space. Old summaries can move to cheaper storage.",
             },
             {
-              text: "Keep every raw sample forever; disks are cheap.",
+              text: "Keep every raw sample forever, since disks are cheap and samples are only a few bytes.",
               correct: false,
               explanation:
                 "At half a million samples a second, raw history grows by terabytes a month, and long-range charts would read billions of points.",
             },
             {
-              text: "Delete everything older than a week.",
+              text: "Delete everything that is older than a week, since nobody debugs last month's problems.",
               correct: false,
               explanation: "Then nobody can compare with last month or plan capacity for next year.",
             },
@@ -3099,18 +3099,18 @@ In the diagram every listener plays the song twice; pick the number of listeners
           prompt: "Which alert is most useful?",
           options: [
             {
-              text: "One on what users feel, such as the error rate staying above the SLO's budget for 5 minutes, linked to a dashboard and a runbook.",
+              text: "One on what users feel, such as too many errors for 5 minutes, with a runbook.",
               correct: true,
               explanation:
                 "Alerting on symptoms users notice, sustained for a few minutes, avoids flapping on brief spikes. Causes such as high CPU go on dashboards for diagnosis instead of paging anyone.",
             },
             {
-              text: "One for every metric that crosses any threshold, to be safe.",
+              text: "One for every metric that crosses its threshold, so that nothing can be missed.",
               correct: false,
               explanation: "That buries the alert that matters under dozens that do not.",
             },
             {
-              text: "No alerts; engineers can watch dashboards.",
+              text: "None: the engineers on duty watch the dashboards, and judge for themselves.",
               correct: false,
               explanation: "Nobody watches dashboards at 3 a.m.; alerts are how problems find people.",
             },
@@ -3133,19 +3133,19 @@ In the diagram every listener plays the song twice; pick the number of listeners
           prompt: "What should not happen?",
           options: [
             {
-              text: "The monitoring system running on the same machines, network or region as what it watches, so it goes down with them.",
+              text: "It runs in the same place as what it watches, and goes down together with it.",
               correct: true,
               explanation:
                 "Monitoring is usually kept in a separate failure domain, and a small outside check confirms that it is itself alive, so silence never looks like good news.",
             },
             {
-              text: "Monitoring using more than one server.",
+              text: "It runs on more than one server, so that two of them may show different numbers.",
               correct: false,
               explanation:
                 "It should be replicated like anything critical; the issue is what it shares with the systems it watches.",
             },
             {
-              text: "Engineers looking at it during an outage.",
+              text: "Engineers open its dashboards during an outage, and add to the load on it.",
               correct: false,
               explanation: "That is exactly when it is needed.",
             },
@@ -3180,18 +3180,18 @@ In the diagram every listener plays the song twice; pick the number of listeners
             "Why do schedulers usually only put due jobs into a [[messageQueue|queue]], and leave running them to separate workers?",
           options: [
             {
-              text: "Finding due jobs is light and must be on time; running them is heavy and varies. Apart, a slow job never delays the next one being noticed, and workers scale on their own.",
+              text: "Finding due jobs is light and must be on time; running them is heavy and varies.",
               correct: true,
               explanation:
-                "The scheduler only reads schedules and hands out work. The queue absorbs bursts, and the number of workers follows the backlog.",
+                "A slow job then never delays noticing the next one. The scheduler only reads schedules and hands out work. The queue absorbs bursts, and the number of workers follows the backlog.",
             },
             {
-              text: "Queues make jobs run faster.",
+              text: "A job that has gone through a queue runs faster than one that is started directly.",
               correct: false,
               explanation: "A queue adds a short wait; what it buys is separation and absorbing bursts.",
             },
             {
-              text: "Workers cannot read schedules.",
+              text: "Workers have no way to read the schedules, so something has to do it for them.",
               correct: false,
               explanation:
                 "They could, but then every worker would compete to scan schedules instead of doing work.",
@@ -3212,18 +3212,18 @@ In the diagram every listener plays the song twice; pick the number of listeners
           prompt: "How does the scheduler find them without reading all 50 million each second?",
           options: [
             {
-              text: "Store each job's next run time with an index on it, ask for the jobs due by now, and after handing one out, compute and save its next run time.",
+              text: "Keep each job's next run time in an index, and ask for the jobs that are due by now.",
               correct: true,
               explanation:
-                'The [[index]] turns "due by now" into reading only the few rows that are due. Large systems split the jobs over several schedulers by job id, each scanning its share.',
+                'The [[index]] turns "due by now" into reading only the few rows that are due. Large systems split the jobs over several schedulers by job id, each scanning its share. After handing out a job, the scheduler works out its next run time and saves it.',
             },
             {
-              text: "Check every job's schedule every second.",
+              text: "Go through the schedules of all jobs once a second, split over many machines.",
               correct: false,
               explanation: 'That is 50 million schedule checks a second, almost all answering "not yet".',
             },
             {
-              text: "Start a timer per job in memory.",
+              text: "Start a timer in memory for each of the jobs, and let it go off at the right time.",
               correct: false,
               explanation:
                 "Fine for a few thousand jobs on one machine, but the timers vanish when it restarts, and 50 million do not fit.",
@@ -3241,18 +3241,18 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "What does starting each job after a random delay of up to a minute change?",
           options: [
             {
-              text: "The busiest moment drops from 1,200 jobs at once to about 50, so far fewer workers cover the peak, at the cost of jobs starting up to a minute late.",
+              text: "The busiest moment has far fewer jobs at once, so far fewer workers are enough.",
               correct: true,
               explanation:
-                "This is [[jitter]] again, as with retries: the same total work, spread out. Jobs that must start at an exact second are rare, and can be marked so.",
+                "The peak falls from 1,200 jobs at once to about 50, and the price is that a job may start up to a minute late. This is [[jitter]] again, as with retries: the same total work, spread out. Jobs that must start at an exact second are rare, and can be marked so.",
             },
             {
-              text: "The jobs finish sooner.",
+              text: "Each of the jobs finishes sooner, since it has a worker to itself for longer.",
               correct: false,
               explanation: "Each job takes as long as before; only when they start changes.",
             },
             {
-              text: "Nothing, since the total work is the same.",
+              text: "Nothing, since the same jobs still have to be done, with the same total work.",
               correct: false,
               explanation: "The total is the same, but the workers needed depend on the peak, not the total.",
             },
@@ -3275,19 +3275,19 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "How do you keep a job from running twice?",
           options: [
             {
-              text: 'Have a scheduler claim each due job with one conditional update, such as "set next run to 3:00 where it is still 2:00"; only one update succeeds.',
+              text: "A scheduler claims each job with a conditional update, and only one of them succeeds.",
               correct: true,
               explanation:
                 "The database decides the race, and the loser skips the job. Another way is for one scheduler to hold a [[lease|lease]] and do all the scheduling while the other waits to take over.",
             },
             {
-              text: "Make the two schedulers start at different times.",
+              text: "The two schedulers look for due jobs at different times, half a second apart.",
               correct: false,
               explanation:
                 "Clocks drift and machines pause; timing alone does not stop both from picking the same job.",
             },
             {
-              text: "Run only one scheduler and restart it quickly when it fails.",
+              text: "Only one scheduler runs, and it is restarted quickly whenever it has failed.",
               correct: false,
               explanation: "Every job due while it is down runs late, and the restart itself can fail.",
             },
@@ -3309,19 +3309,19 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "How does the job still get done?",
           options: [
             {
-              text: "The worker holds the job under a lease it renews while working; when the lease runs out, the job goes back to the queue and another worker runs it, so jobs must be safe to run twice.",
+              text: "The worker's lease on the job runs out, and another worker runs the job again.",
               correct: true,
               explanation:
-                "That is [[atLeastOnce|at-least-once]] delivery: a crash after the work but before reporting it means a second run. Writing the export to a fixed name, or recording a run id, makes the repeat harmless ([[idempotency|idempotent]]).",
+                "The worker renews its lease while it works, so a lease that runs out means that the worker is gone. That is [[atLeastOnce|at-least-once]] delivery: a crash after the work but before reporting it means a second run. Writing the export to a fixed name, or recording a run id, makes the repeat harmless ([[idempotency|idempotent]]).",
             },
             {
-              text: "It is lost; the customer should schedule it again.",
+              text: "It is marked as failed, and the customer is asked to schedule it once more.",
               correct: false,
               explanation:
                 "Losing jobs on every crash is exactly what a scheduling service is paid to avoid.",
             },
             {
-              text: "The scheduler waits for the worker to restart.",
+              text: "The scheduler waits until the worker has restarted and can go on with it.",
               correct: false,
               explanation: "The machine may never come back; another worker should take the job.",
             },
@@ -3344,19 +3344,19 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "What should happen when it comes back?",
           options: [
             {
-              text: "Let each job choose: run once now for the missed runs (most jobs), run every missed one (such as hourly billing), or skip them.",
+              text: "Let each job choose: run once for the missed runs, run each of them, or skip them.",
               correct: true,
               explanation:
                 "An hourly cleanup only needs to run once; billing needs every hour accounted for. Running everything missed at once also creates its own burst, so catch-up runs are spread out like the top of the hour.",
             },
             {
-              text: "Run every missed run immediately, all at once.",
+              text: "Run every missed run of every job at once, so that nothing is left out.",
               correct: false,
               explanation:
                 "Some jobs make no sense to repeat, and three hours of catch-up starting together is a burst the workers cannot take.",
             },
             {
-              text: "Skip everything missed; the next run will catch up.",
+              text: "Skip everything that was missed, since the next run of each job will catch up.",
               correct: false,
               explanation: "Fine for some jobs, but a daily report would silently be missing a day.",
             },
@@ -3389,18 +3389,18 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "Why does that not work here?",
           options: [
             {
-              text: "Every search would read all 50 billion posts, which takes far too long however the work is split.",
+              text: "Every search would read all 50 billion posts, however the work is split.",
               correct: true,
               explanation:
                 "A normal index cannot help with a word in the middle of a text, so the database checks every row. Search needs a structure that goes from words to posts directly.",
             },
             {
-              text: "Databases cannot store text.",
+              text: "Databases cannot look inside a text, only compare it with a whole value.",
               correct: false,
               explanation: "They store it fine; finding words inside it is what they are slow at.",
             },
             {
-              text: "It works if the posts are cached.",
+              text: "It would work, but only once all of the posts are kept in a large cache.",
               correct: false,
               explanation: "Reading 50 billion posts from memory is still far too slow for one search.",
             },
@@ -3415,19 +3415,19 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "Why does this stay fast with billions of posts?",
           options: [
             {
-              text: "A search reads only its words' lists, whose length depends on how common the words are, not on how many posts exist; lists are kept sorted so they can be merged in one pass.",
+              text: "A search reads only the lists of its words, not the posts, however many exist.",
               correct: true,
               explanation:
-                'Rare words have short lists, and common ones ("the", "and") are often skipped or handled specially. Sorted lists let two lists be intersected by walking both at once.',
+                'How long a list is depends on how common its word is. Rare words have short lists, and common ones ("the", "and") are often skipped or handled specially. Sorted lists let two lists be intersected by walking both at once.',
             },
             {
-              text: "It stores every post twice.",
+              text: "It stores every post twice, so that two machines can search at the same time.",
               correct: false,
               explanation:
                 "The index stores post numbers per word; the speed comes from reading only the relevant lists.",
             },
             {
-              text: "It only searches recent posts.",
+              text: "It searches only the recent posts, and leaves out those that nobody reads.",
               correct: false,
               explanation: "It covers every indexed post; recency is a ranking choice, covered later.",
             },
@@ -3452,19 +3452,19 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "Why do most search systems split by post?",
           options: [
             {
-              text: "Every shard does an equal share of every search and the results are merged; split by word, a popular word overloads one shard, and a two-word search must combine lists from different machines.",
+              text: "Each shard does an equal share of every search; by word, a popular one overloads its shard.",
               correct: true,
               explanation:
-                "Asking all shards costs more calls per search, but each answers quickly from its smaller index, and adding posts spreads evenly. Replicas of each shard share the search load.",
+                "Asking all shards costs more calls per search, but each answers quickly from its smaller index, and adding posts spreads evenly. Replicas of each shard share the search load. Split by word, a search for two words would also have to combine lists from different machines.",
             },
             {
-              text: "Splitting by word is impossible.",
+              text: "Splitting by word is not possible, since a post has many words and would be in many shards.",
               correct: false,
               explanation:
                 "It is possible and saves calls per search, but popular words and multi-word queries make it hard to balance.",
             },
             {
-              text: "Searches then only need one shard.",
+              text: "A search then needs only one of the shards, namely the one that has the matching posts.",
               correct: false,
               explanation: "Split by post, any shard may hold a match, so searches go to all of them.",
             },
@@ -3486,18 +3486,18 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "How do search systems add new posts quickly?",
           options: [
             {
-              text: "New posts go through a queue into a small in-memory index that is searched alongside the big one, and is merged into it in the background.",
+              text: "Into a small index in memory, searched along with the big one and merged into it later.",
               correct: true,
               explanation:
                 "It is the same idea as an [[lsmTree|LSM tree]]: write small and fast, merge later. The delay from publishing to being searchable, the indexing lag, is usually a second or two.",
             },
             {
-              text: "Rebuild the whole index every night.",
+              text: "Into the big index, which is built again from all of the posts during every night.",
               correct: false,
               explanation: "Then a post would not be searchable for up to a day.",
             },
             {
-              text: "Search the new posts by scanning them.",
+              text: "Into a plain list of new posts, which each search reads from beginning to end.",
               correct: false,
               explanation: "Fine for a handful, but thousands of posts arrive every second.",
             },
@@ -3521,18 +3521,18 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "How does a search split by post find the best ten overall?",
           options: [
             {
-              text: "Each shard scores its matches (how well the words fit, how recent, how popular) and returns its own top ten; the results are merged and the best ten kept.",
+              text: "Each shard scores its matches and returns its own top ten, and these are merged.",
               correct: true,
               explanation:
-                "It is the same merge as a leaderboard's top ten across shards: the overall best are always in some shard's own top ten.",
+                "The score combines how well the words fit, how recent the post is and how popular. It is the same merge as a leaderboard's top ten across shards: the overall best are always in some shard's own top ten.",
             },
             {
-              text: "Return the matches in the order they were posted.",
+              text: "Each shard returns its ten newest matches, since people want recent posts most.",
               correct: false,
               explanation: "Recency is one signal, but the newest post is rarely the most useful.",
             },
             {
-              text: "Each shard returns all its matches for the server to sort.",
+              text: "Each shard returns all its matches, and one server scores and sorts them.",
               correct: false,
               explanation: "That sends millions of results across the network to keep ten.",
             },
@@ -3555,18 +3555,18 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "What should happen if the index is lost or a bug corrupts it?",
           options: [
             {
-              text: "Rebuild it from the posts, the source of truth, while the old index or replicas keep serving.",
+              text: "Rebuild it from the posts, while the old index or its replicas keep serving.",
               correct: true,
               explanation:
                 "Because the index can always be rebuilt, it can be tuned for speed rather than durability, and changing how posts are indexed is a rebuild, not a migration of precious data.",
             },
             {
-              text: "Restore it from the users' memory of their posts.",
+              text: "Restore last night's backup of it, and leave out the posts made since then.",
               correct: false,
               explanation: "The database already has every post; the index only needs to be computed again.",
             },
             {
-              text: "Treat the index as the only copy and back it up hourly.",
+              text: "Treat it as the main copy of the posts, and back it up every hour.",
               correct: false,
               explanation: "Posts belong in a durable store; the index is derived data.",
             },
@@ -3655,18 +3655,18 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "What does keeping messages after they are read make possible?",
           options: [
             {
-              text: "A new service can start by reading the last week's messages, and a service with a bug can rewind and process them again once it is fixed.",
+              text: "A new service can read last week's messages, and a fixed one can process them again.",
               correct: true,
               explanation:
                 "Rewinding is just moving the offset back. A queue cannot do either: its messages are gone once handled.",
             },
             {
-              text: "Messages are processed faster.",
+              text: "Messages are processed faster, since nothing has to be deleted after each of them.",
               correct: false,
               explanation: "Speed is similar; what changes is that reading no longer removes anything.",
             },
             {
-              text: "Readers no longer need to keep track of anything.",
+              text: "Readers no longer have to keep track of anything, since the log does it for them.",
               correct: false,
               explanation:
                 "The opposite: each reader keeps its own offset, since the log does not delete what it has read.",
@@ -3692,18 +3692,18 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "What do partitions give besides room for more writes?",
           options: [
             {
-              text: "Readers can work in parallel, one partition each, while every order's messages still arrive in order.",
+              text: "Readers can work in parallel, while each order's messages still arrive in order.",
               correct: true,
               explanation:
                 "Order is kept within a partition, not across them. That is enough when the key groups everything that must stay in order, like one order's events.",
             },
             {
-              text: "Every message arrives in the order it was written, across the whole topic.",
+              text: "All of the topic's messages arrive in the order in which they were written.",
               correct: false,
               explanation: "Only within one partition; two partitions are read independently.",
             },
             {
-              text: "Messages are copied to every partition for safety.",
+              text: "Each message is copied to every partition, so that none is lost with a broker.",
               correct: false,
               explanation:
                 "Each message is in one partition; copies for safety are replicas of that partition, on other brokers.",
@@ -3719,19 +3719,19 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "The topic has 3 partitions and the service runs 6 consumers. What happens?",
           options: [
             {
-              text: "Three consumers read one partition each and three sit idle: the number of partitions caps how many consumers can share the work.",
+              text: "Three of them read one partition each, and the other three have nothing to do.",
               correct: true,
               explanation:
                 "To read faster with more consumers, the topic needs more partitions, which is why topics are often created with more partitions than first needed: adding them later moves keys to different partitions.",
             },
             {
-              text: "Each partition is shared by two consumers.",
+              text: "Two consumers share each partition, and take turns with its messages.",
               correct: false,
               explanation:
                 "A partition has one reader per group, or its messages would be processed out of order.",
             },
             {
-              text: "Every consumer reads every partition.",
+              text: "Every consumer reads all three partitions, and each does a sixth of the work.",
               correct: false,
               explanation: "Then every message would be processed six times by the same service.",
             },
@@ -3753,19 +3753,19 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "It records the offset only after processing. What happens after a crash?",
           options: [
             {
-              text: "It restarts from the last recorded offset and processes some messages a second time, so processing must be safe to repeat.",
+              text: "It goes on from the last recorded offset, and processes some messages twice.",
               correct: true,
               explanation:
                 "That is [[atLeastOnce|at-least-once]] processing, the usual choice, paired with [[idempotency|idempotent]] handling. Recording the offset before processing would lose the messages in flight instead.",
             },
             {
-              text: "Nothing is repeated or lost.",
+              text: "It goes on exactly where it stopped, so nothing is repeated and nothing lost.",
               correct: false,
               explanation:
                 "Messages processed after the last recorded offset are processed again; avoiding that needs the result and the offset saved together.",
             },
             {
-              text: "The messages in the batch are lost.",
+              text: "It goes on after the batch it was working on, whose messages are then lost.",
               correct: false,
               explanation: "That is what recording the offset before processing would do.",
             },
@@ -3789,19 +3789,19 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "How can a producer make sure a confirmed message survives the leader's machine dying?",
           options: [
             {
-              text: "Wait for the leader to confirm only after the followers that are keeping up have the message too.",
+              text: "The leader confirms only once the followers that keep up have the message too.",
               correct: true,
               explanation:
                 "If the leader dies, one of those followers takes over with every confirmed message. Waiting only for the leader is faster but can lose its last messages.",
             },
             {
-              text: "Write the message to every partition.",
+              text: "The producer writes each message to every one of the topic's partitions.",
               correct: false,
               explanation:
                 "Safety comes from replicas of the one partition, not from copies in other partitions.",
             },
             {
-              text: "Make the leader's disk faster.",
+              text: "The leader gets a faster disk, and confirms once the message is safely on it.",
               correct: false,
               explanation:
                 "A dead machine's disk is unreachable however fast it was; the copy has to be elsewhere.",
@@ -3825,19 +3825,19 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "A topic holds each customer's latest address, updated now and then. Which retention fits?",
           options: [
             {
-              text: "Compaction: keep only the newest message for each key, however old, so a new reader can rebuild every customer's current address.",
+              text: "Compaction: keep the newest message for each key, however old it is.",
               correct: true,
               explanation:
                 "Deleting by age would lose customers who have not moved in a week. Compaction drops older messages for the same key and keeps the latest forever.",
             },
             {
-              text: "Delete messages after 7 days.",
+              text: "By time: delete every message once it is more than 7 days old.",
               correct: false,
               explanation:
                 "Then a customer whose address last changed a month ago would vanish from the topic.",
             },
             {
-              text: "Keep every message forever.",
+              text: "No limit: keep every message forever, and let readers skip the old ones.",
               correct: false,
               explanation:
                 "That works but stores every old address too; compaction keeps what a reader needs.",
@@ -3901,19 +3901,19 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "What would let the big customer's orders keep up?",
           options: [
             {
-              text: "Split its key, such as customer plus a number from 1 to 8, so its orders spread over several partitions, giving up strict order among them; or make each event quicker to process.",
+              text: "Split its key into several, so that its orders spread over more partitions.",
               correct: true,
               explanation:
-                "Order only holds within a partition, so spreading one key means accepting that its events may be processed out of order, which is often fine for orders that do not depend on each other.",
+                "The new key could be the customer plus a number from 1 to 8. Order only holds within a partition, so spreading one key means accepting that its events may be processed out of order, which is often fine for orders that do not depend on each other.",
             },
             {
-              text: "Add more readers.",
+              text: "Add more readers to the service, so that several can share its partition.",
               correct: false,
               explanation:
                 "A partition is read by one reader at a time, so extra readers have nothing to take.",
             },
             {
-              text: "Add more partitions.",
+              text: "Add more partitions to the topic, and leave the keys just as they are.",
               correct: false,
               explanation: "The key still maps to one partition, however many there are.",
             },
@@ -3940,18 +3940,18 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "Why not draw every tile, down to street level, ahead of time?",
           options: [
             {
-              text: "Tiles quadruple at each level: street level alone runs to tens of billions of tiles and petabytes, most of them empty sea or fields nobody looks at.",
+              text: "Street level alone has tens of billions of tiles, most of which nobody looks at.",
               correct: true,
               explanation:
-                "The low levels are small enough to draw completely. The deep levels are drawn ahead only where people actually look, and the rest when first requested.",
+                "Every level has four times as many tiles as the one above it. The low levels are small enough to draw completely. The deep levels are drawn ahead only where people actually look, and the rest when first requested.",
             },
             {
-              text: "Tiles change every minute.",
+              text: "Streets change so often that most tiles would be out of date within a few minutes.",
               correct: false,
               explanation: "Roads and buildings change slowly; the cost is the sheer number of tiles.",
             },
             {
-              text: "Phones cannot show pre-drawn images.",
+              text: "Phones cannot show images drawn beforehand, since every screen has its own size.",
               correct: false,
               explanation: "They show images all the time; the issue is how many there would be.",
             },
@@ -4010,19 +4010,19 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "How do route planners answer in milliseconds?",
           options: [
             {
-              text: "They precompute shortcuts between important junctions, such as motorway exits, so a long route mostly hops along a small network of shortcuts.",
+              text: "They compute shortcuts between important junctions beforehand, and search among those.",
               correct: true,
               explanation:
                 "Precomputing takes hours but is done ahead of time; each query then explores only thousands of junctions. Live traffic adjusts the travel times on top.",
             },
             {
-              text: "They cache every possible route.",
+              text: "They keep the routes between all pairs of places in a cache, and only look them up.",
               correct: false,
               explanation:
                 "There are far too many pairs of places; shortcuts make every route quick without storing them all.",
             },
             {
-              text: "They search on faster computers.",
+              text: "They search all junctions in the usual way, on many fast computers at the same time.",
               correct: false,
               explanation:
                 "Exploring millions of junctions per route would still be too slow at millions of routes a minute.",
@@ -4037,19 +4037,19 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: 'How do those reports become "traffic is slow on this road"?',
           options: [
             {
-              text: "A stream processor matches each report to a road segment and keeps a moving average of speeds per segment, updating the map and route times every minute or so.",
+              text: "A stream processor matches reports to road segments, and keeps an average speed for each.",
               correct: true,
               explanation:
                 "It is the same pattern as counting ad clicks: a stream partitioned by segment, windows of time, and only aggregates kept, which also protects each driver's privacy.",
             },
             {
-              text: "Store every report in a database and query it for each route.",
+              text: "Each report is stored in a database, and every route request reads the ones on its way.",
               correct: false,
               explanation:
                 "Billions of rows a day queried on every route request would be slow and expensive; routes need per-road averages, not raw points.",
             },
             {
-              text: "Ask drivers to report jams.",
+              text: "Drivers report a jam in the app, and a road counts as slow once enough of them have.",
               correct: false,
               explanation: "Some apps do, but most traffic data comes from measured speeds.",
             },
@@ -4085,19 +4085,19 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
             "Why do exchanges usually match each stock on a single thread, rather than spreading one stock's orders over many machines?",
           options: [
             {
-              text: "Fairness needs one exact order of arrival per stock, and a single thread processes orders one after another without any locks or coordination between machines.",
+              text: "Fairness needs one exact order of arrival, which a single thread keeps without locks.",
               correct: true,
               explanation:
                 "One thread handling one stock's orders in memory can do millions a second. Different stocks are independent, so the exchange scales by giving each engine its own set of stocks.",
             },
             {
-              text: "Matching is too complicated to run in parallel.",
+              text: "The rules for matching are too complicated to be written as a program for many machines.",
               correct: false,
               explanation:
                 "The rules are simple; what matters is that everyone agrees on one order of events for each stock.",
             },
             {
-              text: "Exchanges have few orders.",
+              text: "Even a busy stock has only a few orders a second, so more than one would be a waste.",
               correct: false,
               explanation:
                 "Busy stocks see huge volumes; a single in-memory thread is simply very fast when it never waits.",
@@ -4120,13 +4120,13 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
                 "A1 was first at that price, so it fills completely before A3 gets anything. A3 keeps its other 10 shares in the book.",
             },
             {
-              text: "20 shares with each.",
+              text: "20 shares with each of A1 and A3, both at 101.",
               correct: false,
               explanation:
                 "Orders at the same price are not shared equally here; the earlier one goes first.",
             },
             {
-              text: "40 shares with A2 at 102.",
+              text: "40 shares with A2, at 102, in a single trade.",
               correct: false,
               explanation: "102 is above the buyer's limit of 101, and cheaper shares are available.",
             },
@@ -4152,18 +4152,18 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
             "What does that log, together with matching that always gives the same result for the same orders, make possible?",
           options: [
             {
-              text: "A standby engine reads the same log and holds the same book, ready to take over at once, and any day can be replayed exactly to check a dispute.",
+              text: "A standby can read it and hold the same book, and any day can be replayed exactly.",
               correct: true,
               explanation:
                 "Because matching is deterministic, the log of orders is the whole truth: the book and every trade can be rebuilt from it. This is the same idea as replaying an [[eventLog|event log]].",
             },
             {
-              text: "Orders can skip the queue if they pay more.",
+              text: "Orders that pay a higher fee can be moved ahead of the others before matching.",
               correct: false,
               explanation: "The sequence number is what makes arrival order fair and visible to all.",
             },
             {
-              text: "The engine no longer needs memory.",
+              text: "The engine needs no memory of its own, since it can look up everything in the log.",
               correct: false,
               explanation: "The book still lives in memory for speed; the log is how it survives a crash.",
             },
@@ -4186,18 +4186,18 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "How do exchanges stay that fast without losing orders?",
           options: [
             {
-              text: "Persist the sequenced log quickly (appending to fast storage and replicating it to the standby), and keep the book only in memory, rebuilt from the log after a crash.",
+              text: "Append each order to a fast, replicated log, and keep the book only in memory.",
               correct: true,
               explanation:
                 "Appending to a log is far cheaper than updating database rows, and copies on other machines protect it. Trades and balances flow to databases afterwards, outside the time-critical path.",
             },
             {
-              text: "Skip saving orders; exchanges rarely crash.",
+              text: "Keep the orders only in memory, since an exchange has very reliable machines.",
               correct: false,
               explanation: "Losing an order is unacceptable; the log is what makes recovery exact.",
             },
             {
-              text: "Use a bigger database.",
+              text: "Commit each order to a database that is large enough to do it in microseconds.",
               correct: false,
               explanation: "A commit per order still costs far more than the matching itself.",
             },
@@ -4221,19 +4221,19 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "How does an exchange publish market data fairly to all of them?",
           options: [
             {
-              text: "Publish one stream of sequenced updates that every subscriber receives the same way, often by network multicast, so nobody gets an earlier view than anyone else.",
+              text: "Send one numbered stream of updates that reaches all subscribers the same way.",
               correct: true,
               explanation:
                 "It is fan-out at its most demanding: the same data to many, at the same moment. Sequence numbers let a subscriber notice a missed update and ask for it again.",
             },
             {
-              text: "Let each firm query the order book when it wants.",
+              text: "Let each firm ask for the order book whenever it wants, as often as it likes.",
               correct: false,
               explanation:
                 "Thousands of firms polling would slow the engine and give whoever polls fastest an edge.",
             },
             {
-              text: "Email a summary at the end of the day.",
+              text: "Send each firm a summary at the end of the day, to all of them at the same time.",
               correct: false,
               explanation: "Traders need each update within microseconds, not hours.",
             },
@@ -4283,19 +4283,19 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "What can an exchange do when one stock alone needs more than its single core can match?",
           options: [
             {
-              text: "Make each order take less time: keep the book in memory, never wait for a disk or the network inside the engine, and do the checks before orders reach it.",
+              text: "Make each order take less time, with no disk, network or checks inside the engine.",
               correct: true,
               explanation:
-                "That is why matching engines are built so carefully for speed. Splitting one stock over several engines would need them to agree on the order of every event, which costs more time than it saves.",
+                "The book stays in memory, and the checks are done before an order reaches the engine. That is why matching engines are built so carefully for speed. Splitting one stock over several engines would need them to agree on the order of every event, which costs more time than it saves.",
             },
             {
-              text: "Put a load balancer in front of several engines for that stock.",
+              text: "Put a load balancer in front of several engines, which share that stock's orders.",
               correct: false,
               explanation:
                 "Each engine would see only part of the orders, so a buyer on one and a seller on another would never be matched, and the order of arrival would no longer be one sequence.",
             },
             {
-              text: "Accept that its orders wait longer.",
+              text: "Accept that this stock's orders wait longer, since only the busiest one is affected.",
               correct: false,
               explanation:
                 "Close to full, waits grow very quickly, as the p99 above showed at 90%. Exchanges plan for headroom instead.",
@@ -4321,19 +4321,19 @@ The diagram runs 1,200 jobs scheduled for 2:00, each taking 2 seconds of a worke
           prompt: "How should the judge run a submission?",
           options: [
             {
-              text: "In a sandbox (a container or small virtual machine) with no network, limits on time, memory and processes, and a fresh copy for every run.",
+              text: "In a sandbox without a network, with limits on time and memory, new for every run.",
               correct: true,
               explanation:
                 "The limits turn an endless loop into a time limit verdict instead of a stuck machine, and the fresh copy means nothing one program writes is seen by the next. Judges run on separate machines from the website, so even an escape reaches little.",
             },
             {
-              text: "Directly on the web servers, to answer quickly.",
+              text: "Directly on the web servers, so that the contestant gets the answer without delay.",
               correct: false,
               explanation:
                 "One endless loop or memory hog would slow the site for everyone, and the program could read anything the web server can.",
             },
             {
-              text: "Check the source code for dangerous calls first, then run it normally.",
+              text: "On a normal server, after a check that its source code has no dangerous calls.",
               correct: false,
               explanation:
                 "There are too many ways to hide a dangerous call, and a harmless-looking loop can still run forever. Limits enforced from outside the program are the dependable part.",
@@ -4376,19 +4376,19 @@ During this contest 150 submissions arrive a second. Each takes about 2 seconds 
           prompt: "How should the judges be scaled for a contest?",
           options: [
             {
-              text: "Start enough judges before the contest, from the registrations and past contests, and add more automatically when the oldest submission in the queue waits too long.",
+              text: "Start enough before the contest, and add more when the oldest submission waits too long.",
               correct: true,
               explanation:
                 "New machines take minutes to start, which is a large part of a short contest, so the known peak is prepared for in advance. Scaling on queue wait covers what the estimate missed; the queue holds the rest in order meanwhile.",
             },
             {
-              text: "Scale on the judges' processor use alone, as for a website.",
+              text: "Start more when the judges' processors are busy, just as one would for a website.",
               correct: false,
               explanation:
                 "By the time busy judges trigger new machines, the queue is already long, and the machines arrive minutes later, near the end of the contest.",
             },
             {
-              text: "Reject submissions while the queue is long.",
+              text: "Keep the usual number, and refuse new submissions for as long as the queue is long.",
               correct: false,
               explanation:
                 "A contestant's final attempt is exactly what must not be lost. A queue is cheap; waiting a minute is acceptable, refusing is not.",
@@ -4403,19 +4403,19 @@ During this contest 150 submissions arrive a second. Each takes about 2 seconds 
           prompt: "Which time counts for the ranking?",
           options: [
             {
-              text: "The time the api server accepted the submission, recorded with it before it goes into the queue.",
+              text: "The time the api server accepted it, stored before it goes into the queue.",
               correct: true,
               explanation:
                 'Then a slow judge costs nobody a place, and a submission accepted before the end counts even if it is judged after. The scoreboard can freeze or show "pending" until the queue is empty.',
             },
             {
-              text: "The time the verdict was ready.",
+              text: "The time the verdict was ready, since only then is it known to be correct.",
               correct: false,
               explanation:
                 "That would rank people partly by how long their submission waited in the queue, which they cannot control.",
             },
             {
-              text: "The time on the contestant's own computer.",
+              text: "The time on the contestant's computer, since that is when they pressed the button.",
               correct: false,
               explanation: "Clocks on people's computers are wrong or can be set to anything.",
             },
@@ -4429,19 +4429,19 @@ During this contest 150 submissions arrive a second. Each takes about 2 seconds 
           prompt: "Where should a judge get the tests from?",
           options: [
             {
-              text: "Keep the tests in object storage, and have each judge download a problem's tests once and keep them on its local disk.",
+              text: "From object storage once per problem, and then from its own local disk.",
               correct: true,
               explanation:
                 "Object storage holds every problem durably and cheaply; the local copy means a contest's few problems are read from disk thousands of times instead of across the network. A version number on the tests tells judges when to fetch them again.",
             },
             {
-              text: "Download them from object storage for every submission.",
+              text: "From object storage for each submission, so that they are never out of date.",
               correct: false,
               explanation:
                 "Hundreds of megabytes per submission, at 150 submissions a second, is tens of gigabytes a second of the same files.",
             },
             {
-              text: "Put the tests in the database next to the submissions.",
+              text: "From the database, where they are kept right next to the submissions.",
               correct: false,
               explanation:
                 "Large files make a database slow and expensive to back up, and every judge would still read them over the network each time.",
@@ -4476,19 +4476,19 @@ During this contest 150 submissions arrive a second. Each takes about 2 seconds 
           prompt: "How can the app feel fast when a full answer takes 6 seconds?",
           options: [
             {
-              text: "Send each piece of the answer as soon as it is written, so reading starts almost at once.",
+              text: "Send each piece of the answer as soon as it has been written.",
               correct: true,
               explanation:
                 "This is streaming, over a connection that stays open. People read more slowly than the model writes, so what they notice is the time to the first token, often under a second. It also lets them stop an answer that is going wrong, which saves the rest of the work.",
             },
             {
-              text: "Split the answer over many GPUs, each writing a part.",
+              text: "Let many GPUs write one part of the answer each, all at once.",
               correct: false,
               explanation:
                 "Each token depends on the ones before it, so the parts cannot be written at the same time.",
             },
             {
-              text: "Cache the answers to all questions.",
+              text: "Keep the answers to all questions in a cache, and reuse them.",
               correct: false,
               explanation:
                 "Most conversations are different from any before, so a whole answer can rarely be reused. Parts of the work can, as a later step shows.",
@@ -4506,19 +4506,19 @@ The diagram has 12 requests waiting. Watch the gaps, then turn on [[continuousBa
           prompt: "With 4 answers at once, why do fixed batches leave about half of the GPU's places unused?",
           options: [
             {
-              text: "Answers differ in length, and the places of the short ones stay empty until the longest is done.",
+              text: "Short answers leave their places empty until the longest one is done.",
               correct: true,
               explanation:
                 "Nobody knows beforehand how long an answer will be. Handing each free place to the next request finishes all twelve in 13 seconds instead of 24, on the same GPU.",
             },
             {
-              text: "The GPU is too slow for 4 answers.",
+              text: "The GPU is too slow for 4 answers, so it works on only two at a time.",
               correct: false,
               explanation:
                 "It writes at the same speed in both cases; with fixed batches it has less to write.",
             },
             {
-              text: "There are not enough requests.",
+              text: "There are not enough requests waiting to fill all four of the places.",
               correct: false,
               explanation: "Requests are waiting the whole time; they are just not let in.",
             },
@@ -4582,19 +4582,19 @@ The diagram has 12 requests waiting. Watch the gaps, then turn on [[continuousBa
             "Several GPU servers sit behind a load balancer. How should it pick one for the next message of a conversation?",
           options: [
             {
-              text: "Prefer the server that answered the last one, unless it is much busier than the others.",
+              text: "Prefer the server that gave the last answer, unless it is far busier than others.",
               correct: true,
               explanation:
                 "That server probably still holds the earlier work, so the answer starts sooner and costs less. It must stay a preference: if the server is full or gone, any other can read the conversation again from the database and carry on.",
             },
             {
-              text: "Take turns, so the load is even.",
+              text: "Take the next server in turn, so that all of them get the same number of messages.",
               correct: false,
               explanation:
                 "With eight servers, the next message would usually land on one that has to read the whole conversation again.",
             },
             {
-              text: "Always use the same server, and fail if it is down.",
+              text: "Always take the server that gave the last answer, and fail if it is down.",
               correct: false,
               explanation:
                 "What it holds is only a shortcut. The conversation itself is in the database, so there is no reason to fail.",
@@ -4618,19 +4618,19 @@ The diagram has 12 requests waiting. Watch the gaps, then turn on [[continuousBa
           prompt: "What should each user's limit count?",
           options: [
             {
-              text: 'Tokens read and written per minute, with a short queue and a clear "try again later" beyond it.',
+              text: 'Tokens read and written per minute, with a clear "try again later" beyond it.',
               correct: true,
               explanation:
                 "The work grows with the tokens, so that is what [[rateLimiting|rate limiting]] has to count. When the service is full, refusing at once is kinder than a minute of silence, and paying or interactive users can go ahead of background jobs.",
             },
             {
-              text: "Requests per minute.",
+              text: "Requests per minute, the same number for every user, whatever they ask for.",
               correct: false,
               explanation:
                 "The book and the short question would count the same, though one is thousands of times more work.",
             },
             {
-              text: "Nothing: let all requests wait in a long queue.",
+              text: "Nothing: every request is accepted, and waits in a queue until its turn comes.",
               correct: false,
               explanation:
                 "In overload the queue only grows, until people give up before their answers start, and the GPUs write for nobody.",
@@ -4692,19 +4692,19 @@ The diagram has 12 requests waiting. Watch the gaps, then turn on [[continuousBa
           prompt: "How should new comments reach the viewers' screens?",
           options: [
             {
-              text: "The server pushes them over a connection each viewer keeps open.",
+              text: "The server pushes them over a connection that each viewer keeps open.",
               correct: true,
               explanation:
                 "Viewers almost only receive, so server-sent events, a one-way stream over HTTP, are enough; a WebSocket works too. Writing a comment is an ordinary request to the API.",
             },
             {
-              text: "Each viewer's app asks for new comments every second.",
+              text: "Each viewer's app asks the server for new comments once every second.",
               correct: false,
               explanation:
                 "That is a million requests a second, most of which would return the same comments. It is a fine fallback for small streams or when a connection cannot stay open.",
             },
             {
-              text: "Reload the page when there is something new.",
+              text: "The page is loaded again whenever there is something new to show.",
               correct: false,
               explanation: "The app has no way of knowing when that is, and it would interrupt the video.",
             },
@@ -4721,19 +4721,19 @@ The diagram counts what that takes. Try both options, one at a time and together
           prompt: "A million viewers, 500 comments a second. What does each option save?",
           options: [
             {
-              text: "Pushing once a second cuts only the messages; showing fewer comments cuts the data as well.",
+              text: "Pushing once a second cuts only the messages; showing fewer comments also cuts the data.",
               correct: true,
               explanation:
                 "Batching cuts the pushes from 500 million a second to 1 million, but the same 800 Gbit/s still has to go out, which takes 40 servers. Showing ten comments a second cuts the data to 16 Gbit/s. With both, the servers have little to do but hold the connections.",
             },
             {
-              text: "Both save the same thing, so one is enough.",
+              text: "Both save the same thing, so either of them is enough, and the second adds nothing.",
               correct: false,
               explanation:
                 "Try them one at a time: batching leaves the data sent unchanged, while showing fewer comments cuts it fifty times.",
             },
             {
-              text: "Neither matters; only the number of viewers does.",
+              text: "Neither saves much, since the number of servers depends only on the number of viewers.",
               correct: false,
               explanation:
                 "With both off, the pushes take 500 servers. With both on, ten are enough for the same viewers.",
@@ -4760,19 +4760,19 @@ The diagram counts what that takes. Try both options, one at a time and together
           prompt: "How should a comment find the right connection servers?",
           options: [
             {
-              text: "Each server subscribes only to the streams its own viewers watch, and the load balancer tends to send one stream's viewers to the same servers.",
+              text: "Each server subscribes only to the streams that its own viewers are watching.",
               correct: true,
               explanation:
-                "A small stream's viewers then share one or two servers, and its comments go nowhere else. A huge stream still spreads over many servers, which is what it needs.",
+                "The load balancer also tends to send the viewers of one stream to the same servers. A small stream's viewers then share one or two servers, and its comments go nowhere else. A huge stream still spreads over many servers, which is what it needs.",
             },
             {
-              text: "Every server receives every comment and drops the ones it does not need.",
+              text: "Every server gets every comment, and drops those that none of its viewers need.",
               correct: false,
               explanation:
                 "That is simple and fine with a few servers, but each server added then receives everything too, so the waste grows with the system.",
             },
             {
-              text: "Put each stream on exactly one server.",
+              text: "Each stream is put on exactly one server, which then has all of its viewers.",
               correct: false,
               explanation: "That works for small streams, but a million viewers do not fit on one server.",
             },
@@ -4794,18 +4794,18 @@ The diagram counts what that takes. Try both options, one at a time and together
           prompt: "How do they get what they missed?",
           options: [
             {
-              text: "The app opens the push first, then fetches the latest comments and drops any it has twice; after a gap it fetches what it missed.",
+              text: "The app opens the push first, then fetches the latest comments and drops repeats.",
               correct: true,
               explanation:
                 "Opening the push first leaves no moment in between where a comment is in neither. The messages pushed to a viewer are also numbered, so the app notices when one is missing and fetches it. The numbers count what was sent to that viewer, not every comment written, so comments left out on purpose do not look like gaps.",
             },
             {
-              text: "Each connection server keeps every viewer's missed comments until they return.",
+              text: "The connection server keeps what each viewer missed, and sends it when they return.",
               correct: false,
               explanation: "Most never return, and the server would have to hold a list for each of them.",
             },
             {
-              text: "They do not; only new comments matter.",
+              text: "They do not get it: with live comments, only those that arrive from now on matter.",
               correct: false,
               explanation:
                 "An empty list for someone who just joined looks broken, and the recent comments are one cheap read, the same for everyone and easy to cache.",
@@ -4829,19 +4829,19 @@ The diagram counts what that takes. Try both options, one at a time and together
           prompt: "What should give way first?",
           options: [
             {
-              text: "The comments: keep saving them, but show each viewer a sample, and limit how often one person can post.",
+              text: "The comments: save them all, but show each viewer only a sample of them.",
               correct: true,
               explanation:
-                "Nobody can read 20,000 comments a second, so a sample looks the same to a viewer. This is [[gracefulDegradation|graceful degradation]]: the extra gets simpler so the main thing keeps working. The writer's own app should always show their comment.",
+                "Nobody can read 20,000 comments a second, so a sample looks the same to a viewer. This is [[gracefulDegradation|graceful degradation]]: the extra gets simpler so the main thing keeps working. The writer's own app should always show their comment. A limit on how often one person can post helps too.",
             },
             {
-              text: "Nothing: every comment must reach every viewer.",
+              text: "Nothing: every comment has to reach every viewer, whatever that costs.",
               correct: false,
               explanation:
                 "At a million viewers that is 20 billion comments a second to deliver, for something no one could read.",
             },
             {
-              text: "New viewers: refuse them until it calms down.",
+              text: "New viewers: refuse them for a while, so that the others are not disturbed.",
               correct: false,
               explanation:
                 "They came for the stream. Turning them away protects the least important part of the page.",
@@ -4915,19 +4915,19 @@ The diagram counts what that takes. Try both options, one at a time and together
           prompt: "What can go wrong, and what prevents it?",
           options: [
             {
-              text: "The $60 can be written last and replace the $65. Update the price only if the new bid is still higher, in one step in the database.",
+              text: "The $60 is written last and replaces the $65. Update only if the new bid is higher.",
               correct: true,
               explanation:
                 'This is a [[lostUpdate|lost update]]. A conditional update, "set the price to 60 where the price is below 60", makes the database compare and write as one action, so the late $60 changes nothing and its bidder is told they were outbid.',
             },
             {
-              text: "Nothing: the database keeps both bids, so the highest wins.",
+              text: "Nothing goes wrong: the database has kept both bids, and the higher one will win.",
               correct: false,
               explanation:
                 "It keeps both if each bid is a row of its own, but the shown price was overwritten, and the next bidders act on the wrong one.",
             },
             {
-              text: "The servers' clocks may differ, so compare times instead of amounts.",
+              text: "The servers' clocks differ. Compare the times of the two bids, not their amounts.",
               correct: false,
               explanation:
                 "The amounts decide here. Clocks on different machines disagree by milliseconds, which is the very difference in question.",
@@ -4945,19 +4945,19 @@ Place some bids in the diagram. Try the same maximum from two people, in both or
           prompt: "Why must one item's bids be handled strictly one after another?",
           options: [
             {
-              text: "The result depends on the order: with equal maximums the first one leads, and each bid's effect depends on the leader's secret maximum.",
+              text: "The result depends on the order, as each bid is judged against the leader's maximum.",
               correct: true,
               explanation:
-                "Reading the leader and their maximum, comparing, and writing the new price is one decision. A lock on the item's row, or one worker that takes all bids of an item in order, keeps two of them from being made at once.",
+                "When two maximums are equal, the first one leads. Reading the leader and their maximum, comparing, and writing the new price is one decision. A lock on the item's row, or one worker that takes all bids of an item in order, keeps two of them from being made at once.",
             },
             {
-              text: "So the site can charge the highest possible price.",
+              text: "The site can then charge the highest price that any of the bidders would have paid.",
               correct: false,
               explanation:
                 "The price follows the second highest maximum, not the highest. A fixed order is about every bid being judged against the price that really stood when it came in.",
             },
             {
-              text: "The database can handle only one bid at a time.",
+              text: "A database can handle only one bid at a time, whichever item the bid is meant for.",
               correct: false,
               explanation:
                 "It handles thousands at once for different items. Only bids on the same item have to wait for each other.",
@@ -4982,19 +4982,19 @@ Place some bids in the diagram. Try the same maximum from two people, in both or
           prompt: "How does the site keep up with the guitar?",
           options: [
             {
-              text: "Put bids in a log split by item, and let one worker per part decide them in memory, saving results in batches.",
+              text: "Put bids in a log split by item, and let one worker decide each part's in memory.",
               correct: true,
               explanation:
                 "All bids of one item land in the same part, in order, and need no locks; in memory one worker decides far more than 3,000 a second. The log keeps every bid, so a replacement worker can read it again after a crash. This is how a stock exchange does it too.",
             },
             {
-              text: "Add read replicas to the database.",
+              text: "Add several read replicas, so that the bids are spread over more than one database.",
               correct: false,
               explanation:
                 "Replicas answer reads. Every bid is a write to the same row, which all still meet in one place.",
             },
             {
-              text: "Split the guitar's bids over several shards by bidder.",
+              text: "Split the guitar's bids over several shards, by the bidder that each came from.",
               correct: false,
               explanation:
                 "Then each shard knows only some of the bids, and finding the leader means asking all of them for every bid.",
@@ -5016,19 +5016,19 @@ Place some bids in the diagram. Try the same maximum from two people, in both or
           prompt: "What should their pages show, and how exact must it be?",
           options: [
             {
-              text: "A price pushed about once a second, possibly a moment old; the real check happens when a bid is placed.",
+              text: "A price pushed about once a second; the real check comes with the bid.",
               correct: true,
               explanation:
                 "Nobody can read changes faster than that, and pushing only the latest price keeps the messages few. A bid based on an old price is compared with the real one and gets a clear answer: accepted, or outbid.",
             },
             {
-              text: "The exact price at every moment, so nobody bids too little.",
+              text: "The exact price at every moment, so that nobody ever bids too little.",
               correct: false,
               explanation:
                 "By the time any price reaches a screen, it may have changed. Only the place that decides the bids knows the current one.",
             },
             {
-              text: "No price during the last minute.",
+              text: "No price at all in the last minute, so that nobody can be misled by it.",
               correct: false,
               explanation:
                 "That would be simple, but watching the price is what brings people to an auction.",
@@ -5053,19 +5053,19 @@ Place some bids in the diagram. Try the same maximum from two people, in both or
           prompt: "How should an auction be closed?",
           options: [
             {
-              text: "The worker that decides the item's bids closes it too: bids placed in its log after the closing entry are late. A bid in the last minutes can push the end back.",
+              text: "The worker that decides the item's bids also closes it, with an entry in the same log.",
               correct: true,
               explanation:
-                "One place then decides both what counts as in time and who won, so they cannot disagree. Extending the end after a late bid gives others the chance to answer, which takes away the reason to bid in the very last second. Payment follows as a job that can be retried, with an [[idempotency|idempotency key]].",
+                "A bid that comes after that entry is late. One place then decides both what counts as in time and who won, so they cannot disagree. Extending the end after a late bid gives others the chance to answer, which takes away the reason to bid in the very last second. Payment follows as a job that can be retried, with an [[idempotency|idempotency key]].",
             },
             {
-              text: "Each server stops taking bids when its own clock says 20:00:00.",
+              text: "Each of the servers stops accepting bids when its own clock says that it is 20:00:00.",
               correct: false,
               explanation:
                 "Their clocks differ a little, so one server would accept a bid that another refuses.",
             },
             {
-              text: "A job checks all auctions once a minute and closes those past their time.",
+              text: "A job looks at all auctions once a minute, and closes those that are past their time.",
               correct: false,
               explanation:
                 "Bids could still be accepted for up to a minute after the end. Such a job is a useful safety net for auctions that were missed, not the rule.",
@@ -5098,19 +5098,19 @@ Place some bids in the diagram. Try the same maximum from two people, in both or
           prompt: "How many machines does it take, and what decides it?",
           options: [
             {
-              text: "At least 16, decided by memory.",
+              text: "At least 16, decided by the memory they need.",
               correct: true,
               explanation:
                 "2 TB / 128 GB is 16, while the lookups alone would need only 5. Plan for some more than that, so the cache still fits when a machine is lost. Asking which limit comes first is the point of the estimate.",
             },
             {
-              text: "5, decided by the lookups.",
+              text: "5, decided by the lookups they have to answer.",
               correct: false,
               explanation:
                 "Five machines could answer that many lookups, but they hold 640 GB, a third of the data.",
             },
             {
-              text: "1, with a disk for the rest.",
+              text: "1, with a disk for whatever does not fit.",
               correct: false,
               explanation:
                 "Reading from disk takes far longer than a lookup in memory, and one machine could answer only a fifth of the lookups.",
@@ -5135,19 +5135,19 @@ Place some bids in the diagram. Try the same maximum from two people, in both or
           prompt: "How should an app server find the machine for a key?",
           options: [
             {
-              text: "Work it out from the key with consistent hashing, using a list of machines that all app servers share.",
+              text: "Work it out from the key, with consistent hashing over a shared list of machines.",
               correct: true,
               explanation:
                 "Finding the machine takes no extra trip. With [[consistentHashing|consistent hashing]], adding or losing one machine of sixteen moves about a sixteenth of the keys; the rest stay where they are.",
             },
             {
-              text: "Hash the key and take the remainder after dividing by the number of machines.",
+              text: "Hash the key, divide by the number of machines, and take the remainder as its number.",
               correct: false,
               explanation:
                 "That finds it too, but when the number changes, nearly every key moves at once. The cache is as good as empty, and the database gets all the lookups.",
             },
             {
-              text: "Ask a central directory for every lookup.",
+              text: "Ask a central directory for every lookup, which knows where each key is stored.",
               correct: false,
               explanation:
                 "That adds a trip to every lookup, and the directory itself would have to answer 500,000 questions a second.",
@@ -5165,18 +5165,18 @@ Try adding cache nodes in the diagram first, then the other two controls.`,
           prompt: "Why do more cache nodes not help the overloaded one?",
           options: [
             {
-              text: "The hot key still lives on one node, and its 100,000 lookups a second all go there.",
+              text: "The hot key still lives on one node, and all of its lookups go there.",
               correct: true,
               explanation:
                 "More nodes only take away the other keys. A [[hotKey|hot key]] needs more places that can answer it: copies on several nodes, or, simplest, on every app server for a second, which turns 100,000 lookups into 50.",
             },
             {
-              text: "The new nodes are empty at first.",
+              text: "The new nodes are empty at first, so they cannot answer anything yet.",
               correct: false,
               explanation: "They are, but they fill up in a while. This overload stays.",
             },
             {
-              text: "The app servers do not know about the new nodes.",
+              text: "The app servers do not know about the new nodes, and never ask them.",
               correct: false,
               explanation:
                 "They do, from the shared list. Look at the nodes without the hot key: their load does go down.",
@@ -5201,19 +5201,19 @@ Try adding cache nodes in the diagram first, then the other two controls.`,
           prompt: "What protects the database in that moment?",
           options: [
             {
-              text: "A copy of each key on a second machine that takes over, and app servers that fetch each missing item only once at a time.",
+              text: "A second copy that takes over, and only one fetch at a time for each missing item.",
               correct: true,
               explanation:
                 "The copy keeps most of the hits. Without one, the misses come as a [[cacheStampede|stampede]], and fetching each item once at a time ([[requestCoalescing|request coalescing]]) keeps a popular one from reaching the database a thousand times. Copies cost memory, so some systems accept the misses instead and size the database for them.",
             },
             {
-              text: "Nothing is needed; a cache can always be filled again.",
+              text: "Nothing has to: what is lost from a cache can always be read from the database again.",
               correct: false,
               explanation:
                 "It can, from the database, which is sized for a few misses and now gets a sixteenth of all lookups at once: over 30,000 a second.",
             },
             {
-              text: "Write the cache to disk, and wait for the machine to come back.",
+              text: "A copy of the cache on disk, from which the machine starts once it is back again.",
               correct: false,
               explanation:
                 "Until it is back, every lookup for its keys still misses. A disk copy helps a machine start full again, not while it is gone.",
@@ -5238,19 +5238,19 @@ Try adding cache nodes in the diagram first, then the other two controls.`,
           prompt: "What should the cache promise about old values?",
           options: [
             {
-              text: "That they disappear after a short time at the latest, and usually at once, because a write to the database also deletes the key.",
+              text: "They are usually gone at once, and after a short time at the latest.",
               correct: true,
               explanation:
-                "Deleting is safer than updating, since two writers could otherwise leave the older value in place. Deletes can get lost and local copies do not hear of them, so a time to live ([[ttl|TTL]]) puts an upper limit on how long any value stays wrong.",
+                "A write to the database also deletes the key from the cache. Deleting is safer than updating, since two writers could otherwise leave the older value in place. Deletes can get lost and local copies do not hear of them, so a time to live ([[ttl|TTL]]) puts an upper limit on how long any value stays wrong.",
             },
             {
-              text: "That it is never out of date.",
+              text: "There are none: the cache always has the same value as the database.",
               correct: false,
               explanation:
                 "That would need the cache and the database to change together on every write, which costs the speed the cache is there for. Where a stale value does real harm, such as a balance being charged, read the database.",
             },
             {
-              text: "Nothing; whoever needs the right price can wait.",
+              text: "Nothing: whoever needs the right price has to wait until it appears.",
               correct: false,
               explanation:
                 "Without any limit, a wrong price could stay for days. An upper limit is cheap and makes the behavior something others can plan with.",
@@ -5327,19 +5327,19 @@ Try adding cache nodes in the diagram first, then the other two controls.`,
           prompt: "What should be sent to the servers?",
           options: [
             {
-              text: "The one package that was built and tested, stored under a version that never changes.",
+              text: "The one package that was built and tested, under a version that never changes.",
               correct: true,
               explanation:
                 "Every server then runs exactly what was tested, and going back means running an earlier package that is still there. Builds are jobs in a [[queue]], done by workers, so a busy morning makes them wait rather than fail.",
             },
             {
-              text: "The source code, which each server builds for itself.",
+              text: "The source code, so that every server builds a version that fits it exactly.",
               correct: false,
               explanation:
                 "Thousands of servers would each spend 10 minutes on it, and a newer library on one of them could make its build differ from the tested one.",
             },
             {
-              text: "A new build for each data center.",
+              text: "A new build for each data center, made from the same version of the code.",
               correct: false,
               explanation:
                 "Then what runs in one place is not quite what was tested in another, and a bug may show in only some of them.",
@@ -5364,18 +5364,18 @@ Try adding cache nodes in the diagram first, then the other two controls.`,
           prompt: "How do all servers get it within a minute or two?",
           options: [
             {
-              text: "Servers pass pieces of it on to each other, so each copy made helps to make the next ones.",
+              text: "Servers pass pieces of it on to each other, so every copy helps make the next.",
               correct: true,
               explanation:
                 "From the storage alone it takes over four minutes, and a second deployment at the same time doubles that. When servers share pieces, the sending capacity grows with the number of servers. A cache in each data center is a simpler step in the same direction.",
             },
             {
-              text: "Each server downloads it from the storage, all at the same time.",
+              text: "All of the servers download it from the storage directly, at the same moment.",
               correct: false,
               explanation: "2,500 GB at 10 GB a second is 250 seconds, with nothing left for anyone else.",
             },
             {
-              text: "One after the other, so the storage is never busy.",
+              text: "The servers download it one after the other, so that the storage is never busy.",
               correct: false,
               explanation:
                 "It would be just as many bytes through the same storage, and most servers would wait longer.",
@@ -5393,18 +5393,18 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
           prompt: "What does trying one server first cost, and what does it buy?",
           options: [
             {
-              text: "Time: the rollout takes ten minutes instead of one, and a rare bug takes longer to show. In return, about twenty times fewer requests fail with a bad bug.",
+              text: "It costs time. In return, about twenty times fewer requests fail with a bad bug.",
               correct: true,
               explanation:
-                "This is a canary release. The new version is compared with the old one under the same traffic. With few requests on it, a bug that fails 1% of them takes a few minutes to tell from chance, so the watch must be long enough.",
+                "The rollout takes ten minutes instead of one. This is a canary release. The new version is compared with the old one under the same traffic. With few requests on it, a bug that fails 1% of them takes a few minutes to tell from chance, so the watch must be long enough.",
             },
             {
-              text: "Nothing: it is better in every way.",
+              text: "It costs nothing: trying one server first is better in every line of the table.",
               correct: false,
               explanation: "Compare the last line of the table, and how long it takes to notice the 1% bug.",
             },
             {
-              text: "Money, for the extra server.",
+              text: "It costs money, since an additional server is needed to try the new version on.",
               correct: false,
               explanation: "The first server is one of the twenty; nothing is added.",
             },
@@ -5428,19 +5428,19 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
           prompt: "What should happen next?",
           options: [
             {
-              text: "The system stops the rollout and puts the previous version back by itself, then tells the team.",
+              text: "The system puts the previous version back by itself, then tells the team.",
               correct: true,
               explanation:
                 "Going back to a version that worked is nearly always safe, and needs nobody awake. It works only if the old version can still run, so database changes are made in steps that both versions can live with.",
             },
             {
-              text: "It tells the team and waits for someone to decide.",
+              text: "The system tells the team, and waits until someone has found the cause.",
               correct: false,
               explanation:
                 "Every minute of waiting fails more requests, and at night it can take many. Looking for the cause can wait until the old version is back.",
             },
             {
-              text: "It carries on, since the next version will fix it.",
+              text: "The system carries on, since the next version will repair the problem.",
               correct: false,
               explanation:
                 "That puts the bug on every server, and the fix still has to be found, built and rolled out.",
@@ -5466,19 +5466,19 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
           prompt: "How does it make sure every server ends up right?",
           options: [
             {
-              text: "It records which version each group should run, and an agent on each server keeps comparing that with what is running and corrects it.",
+              text: "An agent on each server compares what runs with what should run, and corrects it.",
               correct: true,
               explanation:
                 "It no longer matters which messages got lost or who crashed: a server that comes back an hour later sees the difference and catches up. Doing it twice changes nothing ([[idempotency]]). Systems that run containers work this way.",
             },
             {
-              text: "It sends every server a command, and records that as done.",
+              text: "It sends every server a command to install the version, and records that as done.",
               correct: false,
               explanation:
                 "A server that was restarting never got it, and nothing would notice. It would go on running the old version.",
             },
             {
-              text: "It starts the deployment over whenever something fails.",
+              text: "It starts the whole deployment over whenever one of the servers has failed.",
               correct: false,
               explanation: "With thousands of machines something always fails, so it might never finish.",
             },
@@ -5548,18 +5548,18 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
           prompt: "How much is that?",
           options: [
             {
-              text: "200 million events and 100 GB a day: about 2,300 a second on average, several times that at the evening peak.",
+              text: "200 million events and 100 GB a day, about 2,300 events a second on average.",
               correct: true,
               explanation:
                 "5 million × 40 = 200 million; × 500 bytes = 100 GB; / 86,400 seconds is about 2,300. One stream handles that easily. The storage adds up more: 36 TB a year before compression, so how long raw events are kept is a real decision.",
             },
             {
-              text: "200 million events a second.",
+              text: "200 million events a second, which is about 100 GB of data in every second.",
               correct: false,
               explanation: "That is a whole day's events.",
             },
             {
-              text: "5 million events and 2.5 GB a day.",
+              text: "5 million events and 2.5 GB a day, which is about 58 events a second.",
               correct: false,
               explanation: "That counts one event per reader instead of 40.",
             },
@@ -5584,18 +5584,18 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
           prompt: "Why not let the collector write straight into the warehouse?",
           options: [
             {
-              text: "The stream keeps accepting events while the warehouse is slow, down or being changed, and several readers can use the same events.",
+              text: "The stream keeps accepting events while the warehouse is down, and others can read it too.",
               correct: true,
               explanation:
                 "A warehouse prefers large loads over single rows, and it goes down for maintenance. With the stream in between, readers fall behind and catch up, and no event is lost as long as they catch up before the stream deletes old ones.",
             },
             {
-              text: "Warehouses cannot store events.",
+              text: "A warehouse has no way to store events, only tables that were computed from them before.",
               correct: false,
               explanation: "They store them well, when they arrive in large pieces.",
             },
             {
-              text: "A stream removes duplicates.",
+              text: "A stream removes the duplicates, so that each event reaches the warehouse exactly once.",
               correct: false,
               explanation:
                 "It does not: an app that retries sends the same event twice, and both are kept. A later step removes them by the event's id.",
@@ -5617,19 +5617,19 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
           prompt: "How can one pipeline serve both?",
           options: [
             {
-              text: "Two readers of the same stream: one counts the last minutes for the editors, the other writes files for the warehouse every few minutes, where exact tables are built.",
+              text: "Two readers of one stream: one counts the last minutes, one writes files for the warehouse.",
               correct: true,
               explanation:
                 "The live count may miss late events or count one twice, and nobody minds. The warehouse has all raw events and can be recomputed. Agree which one is right when they differ: it is the warehouse.",
             },
             {
-              text: "Let the editors query the warehouse once a second.",
+              text: "One reader that fills the warehouse, which the editors' page then asks once every second.",
               correct: false,
               explanation:
                 "Its data is minutes old, and running a large query each second is an expensive way to count.",
             },
             {
-              text: "Two separate sets of events sent by the app.",
+              text: "Two sets of events from the app: one for the editors, and one for the exact tables.",
               correct: false,
               explanation:
                 "Twice the data from every phone, and two definitions of a view that slowly drift apart.",
@@ -5659,19 +5659,19 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
           prompt: "What helps?",
           options: [
             {
-              text: "A job that regularly merges the small files of each hour into a few large ones.",
+              text: "A job that merges each hour's small files into a few large ones.",
               correct: true,
               explanation:
                 "Opening a file costs about as much as reading a good piece of it, so millions of small ones spend the time on opening. Writing less often helps too, at the price of [[freshness]]. It is the same idea as [[compaction]] in an LSM tree.",
             },
             {
-              text: "More machines for the queries.",
+              text: "More machines, so that more files can be opened at the same time.",
               correct: false,
               explanation:
                 "It helps a little, at a cost for every query, and the number of files keeps growing.",
             },
             {
-              text: "One file for the whole month.",
+              text: "One file for the whole month, to which each new event is added.",
               correct: false,
               explanation:
                 "It would have to be rewritten for each new event, and a query for one day could not skip the rest.",
@@ -5695,18 +5695,18 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
           prompt: "How long until it has caught up?",
           options: [
             {
-              text: "3 hours: 10.8 million events are waiting, and only 1,000 a second are left over for them.",
+              text: "3 hours: only 1,000 events a second are left over for those that wait.",
               correct: true,
               explanation:
                 "New events keep arriving meanwhile, so only the spare capacity shrinks the backlog: 3,000 × 3,600 / 1,000 = 10,800 seconds. At 9,000 a second it would take 30 minutes. A pipeline sized for the average never recovers from anything, so plan for the time to catch up.",
             },
             {
-              text: "45 minutes: 10.8 million events at 4,000 a second.",
+              text: "45 minutes: it works through 10.8 million events at 4,000 a second.",
               correct: false,
               explanation: "That forgets the 3,000 new events that arrive each second while it works.",
             },
             {
-              text: "An hour, as long as it was down.",
+              text: "An hour: it takes as long to catch up as the time that it was down.",
               correct: false,
               explanation: "Only if it had exactly twice the capacity it needs.",
             },
@@ -5750,18 +5750,18 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
           prompt: "What keeps the pipeline from breaking?",
           options: [
             {
-              text: "An agreed description of each event, checked before a new app version is released: fields may be added, and are not renamed or removed.",
+              text: "An agreed description of each event, in which fields are added but never renamed.",
               correct: true,
               explanation:
-                "This is a [[backwardCompatible|backward compatible]] change, as with any API: send both names, move the readers over, and drop the old name when no app sends it any more. Events that do not match the description go to a [[deadLetterQueue|separate place]], where they can be repaired instead of being lost.",
+                "The description is checked before a new version of the app is released. This is a [[backwardCompatible|backward compatible]] change, as with any API: send both names, move the readers over, and drop the old name when no app sends it any more. Events that do not match the description go to a [[deadLetterQueue|separate place]], where they can be repaired instead of being lost.",
             },
             {
-              text: "Changing the loader on the day the app is released.",
+              text: "A change to the loader, made on the same day on which the new app is released.",
               correct: false,
               explanation: "Old versions of the app keep sending the old name for weeks.",
             },
             {
-              text: "Storing events as plain text, so that any field fits.",
+              text: "Events stored as plain text, so that a field with any name can be loaded.",
               correct: false,
               explanation:
                 "Nothing would fail, and that is the trouble: the reports would quietly count views without an article.",
@@ -5787,19 +5787,19 @@ The diagram puts a version with a bug on 20 servers. Compare the three ways for 
           prompt: "What makes this affordable?",
           options: [
             {
-              text: "Store events under a random id, keep the link between that id and the person in one small table, and delete the link.",
+              text: "Store events under a random id, and delete the one row that links it to the person.",
               correct: true,
               explanation:
                 "The events remain and count towards the totals, but no longer point to anyone, provided that no other field gives the person away. Raw events should also expire after a while: data that is gone needs no deleting.",
             },
             {
-              text: "Rewrite all 700 days for each request.",
+              text: "Rewrite the files of all 700 days for each request, without that person's events.",
               correct: false,
               explanation:
                 "It works, and some teams do it once a month for all requests together. For each one alone, it reads and writes everything for a handful of rows.",
             },
             {
-              text: "Nothing needs to be done, since analysts only look at totals.",
+              text: "Leave the events as they are, since the analysts only ever look at the totals.",
               correct: false,
               explanation: "The personal data is still stored, which is what the request is about.",
             },
@@ -5841,13 +5841,13 @@ A trained model can turn any text or picture into a list of numbers, an [[embedd
                 "A part number has no meaning to be near to, and the model may find KX-2241-B just as good. Words are exact, meanings are forgiving. Most search systems ask both and merge the two lists, putting items that rank high in either near the top.",
             },
             {
-              text: "The one by meaning, since it understands more.",
+              text: "The one by meaning, since it also understands what the number stands for.",
               correct: false,
               explanation:
                 "It finds things that are alike. For a part number, something alike is something wrong.",
             },
             {
-              text: "Neither: part numbers need a separate page.",
+              text: "Neither of them: a shop needs a separate page for finding part numbers.",
               correct: false,
               explanation:
                 "People type everything into the one search box they see. The system behind it can do both.",
@@ -5875,12 +5875,12 @@ A trained model can turn any text or picture into a list of numbers, an [[embedd
                 "20 million × 768 × 4 bytes is 61 GB, and 20 × 100 ms is 2 s. At 100 searches a second that is 200 cores. For 100,000 products the same thing takes 10 ms, so small collections need nothing cleverer.",
             },
             {
-              text: "About 61 MB, and 2 ms.",
+              text: "About 61 MB of memory, and 2 ms of a core for every search.",
               correct: false,
               explanation: "Off by a thousand: 20 million items of 3 KB each are 61 GB.",
             },
             {
-              text: "It cannot be done, since there are 768 dimensions.",
+              text: "It cannot be done, since nothing can compare 768 dimensions.",
               correct: false,
               explanation:
                 "Each comparison is a short sum over 768 numbers. It can be done, only many times over.",
@@ -5904,13 +5904,13 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
                 "The nearest middle does not promise the nearest items. A few more groups find nearly all of them, for a fraction of the comparisons. This is called approximate search, and the share of the true closest items it finds is its **recall**. Other indexes link each item to its neighbors and walk from one to the next, with the same trade.",
             },
             {
-              text: "The groups are out of date.",
+              text: "They were added after the groups were made, and are not in any group yet.",
               correct: false,
               explanation:
                 "Each item is in the group with the nearest middle. The misses come from the borders.",
             },
             {
-              text: "The query is not in any group.",
+              text: "They are in no group that the search can find, as the query has none itself.",
               correct: false,
               explanation:
                 "It does not need to be. The search picks the groups whose middles are nearest to it.",
@@ -5933,19 +5933,19 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
           prompt: "Is it a problem that one in twenty of the best matches is missing?",
           options: [
             {
-              text: "Usually not, because the numbers only approximate meaning. Measure it, and choose how many groups by what people click.",
+              text: "Usually not. Measure it, and choose the number of groups by what people click.",
               correct: true,
               explanation:
                 "The eleventh closest footstool is often as good as the tenth. But recall falls silently as data grows or changes, so compare a sample of searches with the exact answer now and then. Where nothing may be missed, such as looking for duplicate payments, use an exact search.",
             },
             {
-              text: "Yes, a search must always return the right results.",
+              text: "Yes. A search always has to return the right results, whatever the time it takes.",
               correct: false,
               explanation:
                 "There is no exactly right order of footstools. The hundredfold saving is worth more to the shopper, as an answer in 20 ms.",
             },
             {
-              text: "No, and so there is no need to measure it.",
+              text: "No. Nobody notices what is missing, and so there is no need to measure it.",
               correct: false,
               explanation:
                 "Nothing fails when recall drops from 95% to 60%. The results just get worse, and without measuring nobody knows why.",
@@ -5976,13 +5976,13 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
                 "Of 100 candidates, half a product fits on average. The filter has to be part of the search: skip items that do not fit while walking the index. With a filter that leaves only a few thousand, forget the index and compare them all.",
             },
             {
-              text: "The 100 closest products that fit.",
+              text: "The 100 closest products among all of those that do fit.",
               correct: false,
               explanation:
                 "That is what they want. But the 100 were picked before anyone looked at the filter.",
             },
             {
-              text: "Products that do not fit.",
+              text: "The 100 closest products, whether they fit or not.",
               correct: false,
               explanation: "Those are dropped at the end. The trouble is how little is left.",
             },
@@ -6007,18 +6007,18 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
             "The embeddings are split over 8 machines at random. How many must one search ask, and what follows?",
           options: [
             {
-              text: "All 8, each for its own best ten, and the search is as slow as the slowest of them.",
+              text: "All 8, each for its own best ten, and the slowest of them sets the time.",
               correct: true,
               explanation:
                 "The closest items can be on any machine. The answers are merged, as in any search over [[sharding|shards]]. More machines make each one's part smaller but do not reduce how many are asked, so copies of all 8 are what brings more searches a second.",
             },
             {
-              text: "One, chosen by a hash of the search.",
+              text: "One, chosen by a hash of the search, so the machines share the searches.",
               correct: false,
               explanation: "That finds the best ten of an eighth of the products, not of all.",
             },
             {
-              text: "One, since each machine has all groups.",
+              text: "One, since each machine has all of the groups and can answer on its own.",
               correct: false,
               explanation:
                 "Each has a part of every group. Leaving machines out leaves items out, whatever group they are in.",
@@ -6041,19 +6041,19 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
           prompt: "How does the shop move to the new model without breaking its search?",
           options: [
             {
-              text: "Compute all embeddings again into a second index, compare the two on real searches, then switch.",
+              text: "Compute all embeddings again into a second index, compare the two, then switch.",
               correct: true,
               explanation:
                 "It is a [[backfill]]: 200 million products at 2,000 a second take about 28 hours. New and changed products go into both indexes meanwhile. The old index stays for a while, so that switching back takes seconds. Store which model made an embedding, and keep the original texts.",
             },
             {
-              text: "Use the new model for searches and new products, and let the old ones be replaced over time.",
+              text: "Use it for searches and new products, and replace the old embeddings over time.",
               correct: false,
               explanation:
                 "New searches would be compared with old embeddings. The distances would mean nothing, and the results would look random.",
             },
             {
-              text: "Convert the old embeddings to the new model.",
+              text: "Convert the old embeddings into those of the new model, which needs no texts.",
               correct: false,
               explanation:
                 "An embedding does not contain the text it came from. The new model needs the original.",
@@ -6078,19 +6078,19 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
           prompt: "Some manuals are only for employees. Where must that be enforced?",
           options: [
             {
-              text: "In the search, so that the language model never sees a passage the person may not read.",
+              text: "In the search, so that the model never sees what the person may not read.",
               correct: true,
               explanation:
                 "Whatever the model is given can end up in its answer, however it is told not to. So a person's [[authorization|permissions]] are a filter on the search, and when a manual is deleted, its passages must leave the index too.",
             },
             {
-              text: "In the instructions to the model: do not reveal internal manuals.",
+              text: "In the instructions to the model, which tell it not to reveal those manuals.",
               correct: false,
               explanation:
                 "Instructions are often followed and can be talked around. Text that was never given cannot leak.",
             },
             {
-              text: "In the page that shows the answer.",
+              text: "In the page that shows the answer, which removes the sentences from them.",
               correct: false,
               explanation: "By then the content is woven into sentences, and no filter can find it reliably.",
             },
@@ -6122,19 +6122,19 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
           prompt: "The page has 100 ms. How can the model's scores be used at all?",
           options: [
             {
-              text: "In two stages: something cheap picks a few hundred candidates, and the model scores only those.",
+              text: "Something cheap picks a few hundred candidates, and the model scores only those.",
               correct: true,
               explanation:
                 "All 5 million would take 500 seconds per visitor; 500 candidates take 50 ms. The first stage only has to contain good products somewhere, and the second puts them in order. Search engines and news feeds work in the same two stages.",
             },
             {
-              text: "By scoring all products on more machines.",
+              text: "The model scores all of the products, spread over enough machines to be in time.",
               correct: false,
               explanation:
                 "One page would need 5,000 cores for a tenth of a second. A hundred visitors a second would need 50,000.",
             },
             {
-              text: "By scoring 500 products chosen at random.",
+              text: "The model scores 500 products picked at random, which is few enough to be in time.",
               correct: false,
               explanation:
                 "It would be fast enough, but the chance that a random 500 of 5 million contain what this visitor wants is tiny. The first stage has to be cheap, not blind.",
@@ -6161,19 +6161,19 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
             "Someone visits for the first time, and a product was added this morning. Which sources know them?",
           options: [
             {
-              text: "For the person, only best sellers; for the product, only closeness of its text and picture.",
+              text: "For the person, only best sellers; for the product, only its text and picture.",
               correct: true,
               explanation:
                 "This is the **cold start**. Whatever learns from behavior knows nothing about newcomers. So keep at least one source that needs no history, and use what the visitor does in the first minute: two product views say more than their country.",
             },
             {
-              text: "Products bought together, since it covers the whole shop.",
+              text: "For both of them, the products bought together, which cover the whole shop.",
               correct: false,
               explanation:
                 "Nobody has bought the new product with anything yet, and the new visitor has not looked at anything to start from.",
             },
             {
-              text: "None, so the page stays empty until there is enough data.",
+              text: "For both of them, none, so the page stays empty until there is enough data.",
               correct: false,
               explanation:
                 "An empty page earns nothing and gives no data either. Best sellers are a good start.",
@@ -6189,19 +6189,19 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
           prompt: "Why does the shop at 0% never find out that people like the tent most?",
           options: [
             {
-              text: "The tent had bad luck in its first 40 views and is never shown again, so nothing can correct that.",
+              text: "The tent had bad luck in its first 40 views, and is never shown again.",
               correct: true,
               explanation:
                 "The shop's data confirm what it already believes. Giving a small share of the views to other products costs a little every day and pays off once something better is found: 10% earns far more over 20 days than never trying, and more than trying half the time.",
             },
             {
-              text: "Twenty days are too short.",
+              text: "Twenty days are too short. After some more weeks, its number would rise.",
               correct: false,
               explanation:
                 "It would be the same after a thousand days. The tent's number never changes, because it is never shown.",
             },
             {
-              text: "The backpack really is the better product.",
+              text: "The backpack is really the better product, and people click it more often.",
               correct: false,
               explanation:
                 "6% of people click the backpack when they see it, and 9% would click the tent. The shop just cannot see the last column.",
@@ -6231,13 +6231,13 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
                 "So the parts are split: what changes slowly, such as products bought together, is computed ahead, and the final ranking happens when someone comes, with what they did a minute ago. A finished list from the night is still useful, for the mail in the morning and for when the ranking fails.",
             },
             {
-              text: "50 million lists are too much to store.",
+              text: "50 million lists of products are far too much for any machine to store.",
               correct: false,
               explanation:
                 "50 million × 20 product ids of 8 bytes are 8 GB. That fits in one machine's memory.",
             },
             {
-              text: "Reading a stored list is slower than ranking.",
+              text: "To read a stored list takes longer than to rank the products on the spot.",
               correct: false,
               explanation: "It is much faster. Speed is what speaks for computing ahead.",
             },
@@ -6260,19 +6260,19 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
           prompt: "What does this do?",
           options: [
             {
-              text: "The model does worse on the website than in every test, and nothing reports an error.",
+              text: "The model does worse on the website than in any test, and nothing reports an error.",
               correct: true,
               explanation:
                 "It learned what 14 views mean and is now told 5. This is called training-serving skew. Compute each input in one place for both uses, or store the inputs as the website saw them and train on those. The stored values also show what was known at that moment, so that the model does not learn from things that happened later.",
             },
             {
-              text: "The website fails when the numbers do not match.",
+              text: "The website reports an error, since the two numbers for a visitor do not match.",
               correct: false,
               explanation:
                 "Nobody compares them. Both are plausible numbers, and the model accepts any number.",
             },
             {
-              text: "Nothing, since one input among hundreds does not matter.",
+              text: "Nothing, since a single input among hundreds hardly changes any of the scores.",
               correct: false,
               explanation:
                 "It may matter a lot, as recent behavior often says the most. And where one input differs, others tend to as well.",
@@ -6296,19 +6296,19 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
           prompt: "What should visitors see?",
           options: [
             {
-              text: "The page on time, with last night's list or best sellers in place of the ranked products.",
+              text: "The page on time, with last night's list or best sellers instead.",
               correct: true,
               explanation:
                 "Give the ranking 100 ms, then use a [[fallback]] that is already in memory. That is [[gracefulDegradation|graceful degradation]]. Count how often it happens: a fallback that looks fine can hide a broken ranking for weeks.",
             },
             {
-              text: "The page after 2 seconds, with the best products.",
+              text: "The page after 2 seconds, with the products the model has ranked.",
               correct: false,
               explanation:
                 "Every visitor pays for something few came for, and the waiting requests can fill up the servers.",
             },
             {
-              text: "An error, so that the problem is noticed.",
+              text: "An error message, so that the team notices the problem at once.",
               correct: false,
               explanation:
                 "The team should notice it through a metric and an alert, not through visitors who cannot buy.",
@@ -6330,18 +6330,18 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
           prompt: "How could they know what the model contributed?",
           options: [
             {
-              text: "Give it to half of the visitors, chosen by a hash of their id, and compare the two halves over the same days.",
+              text: "Give it to half of the visitors, chosen by a hash of their id, and compare the halves.",
               correct: true,
               explanation:
                 "In such an A/B test the holiday reaches both halves alike, so what differs is the model. The hash keeps each person in the same half on every visit. Decide beforehand what to compare and for how long, and look at sales and returns, not only clicks: it is easy to win clicks with products people do not keep.",
             },
             {
-              text: "Compare with the same week last year.",
+              text: "Give it to all of the visitors, and compare the sales with the same week last year.",
               correct: false,
               explanation: "A year changes prices, products, visitors and the date of the holiday.",
             },
             {
-              text: "Trust the score on last month's data.",
+              text: "Give it last month's data, and compare its score there with that of the old model.",
               correct: false,
               explanation:
                 "That data comes from pages the old model filled. It shows how people reacted to what they were shown, and nothing about products the old model never chose.",
@@ -6419,13 +6419,13 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
                 "After a crash, the disks hold bytes that no row points to. Nobody sees them, the app tries again, and a job deletes such leftovers later. The single row also makes replacing an object safe: readers get the old one or the new one, never half of each.",
             },
             {
-              text: "The row, so that the name is taken.",
+              text: "The row, so that nobody else can take the name meanwhile.",
               correct: false,
               explanation:
                 "After a crash, the index would promise an object whose bytes do not exist, and readers would get errors for something that is listed.",
             },
             {
-              text: "Either, if both are written at the same moment.",
+              text: "Either of them, if both are written at the same moment.",
               correct: false,
               explanation:
                 "Two machines never write at exactly the same moment, and one of them can fail alone. The order decides what is left behind.",
@@ -6449,18 +6449,18 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
           prompt: "How can a small object be read with one movement?",
           options: [
             {
-              text: "Append objects to large files, and keep each one's file, position and length in the index.",
+              text: "Append objects to large files, and keep each one's file and position in the index.",
               correct: true,
               explanation:
                 "The server already has the large file open and goes straight to the position: 10 ms instead of 30. Writing is faster too, since everything goes to the end of one file.",
             },
             {
-              text: "Give every object a folder of its own.",
+              text: "Give every object a folder of its own, so that no folder has a long list of files.",
               correct: false,
               explanation: "That leaves the same three places to visit, with billions of folders on top.",
             },
             {
-              text: "Compress the objects.",
+              text: "Compress the objects before they are stored, so that there are fewer bytes to read.",
               correct: false,
               explanation:
                 "The bytes of a small object are read in no time. The time goes into finding them, whatever their size.",
@@ -6482,13 +6482,13 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
                 "Any 8 of its 12 pieces are enough, so any four machines may stop. 100 PB fill 150 PB instead of 300. The price is work: a read needs 8 machines, and restoring one lost piece means reading 8 others. So objects that are small or read all the time are often kept as copies.",
             },
             {
-              text: "Three whole copies, since each one is complete.",
+              text: "Three whole copies, since each of them is complete on its own.",
               correct: false,
               explanation:
                 "They survive any two failures. Stop machines 1, 2 and 3, and all copies are gone.",
             },
             {
-              text: "4 pieces + 2 computed, since it has 6 pieces.",
+              text: "4 pieces + 2 computed, since it has twice as many pieces as copies.",
               correct: false,
               explanation:
                 "It needs 4 of the 6, so it survives any two failures, as three copies do, in half the space. The third is one too many.",
@@ -6510,19 +6510,19 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
           prompt: "Writing everything to one new disk takes over two days. What shortens that most?",
           options: [
             {
-              text: "Spreading each disk's pieces over many others, so that a thousand disks restore a little each.",
+              text: "Spreading each disk's pieces over many others, which each restore a little.",
               correct: true,
               explanation:
                 "20 TB at 100 MB/s are 200,000 seconds, about 2.3 days. Shared by 1,000 disks, that is 200 seconds of writing each. Reading the other pieces adds more, with 8 + 4 about eight times as much, and it is still done within an hour. The faster the repair, the less likely that more disks fail in the meantime.",
             },
             {
-              text: "Keeping an empty spare disk in every machine.",
+              text: "Keeping an empty spare disk in every machine, ready to be written to.",
               correct: false,
               explanation:
                 "It saves the time to bring a new disk, and then writes for the same 2.3 days. The one disk is the bottleneck.",
             },
             {
-              text: "Waiting until several disks have failed and restoring them together.",
+              text: "Waiting until several disks have failed, and then restoring them together.",
               correct: false,
               explanation:
                 "Every hour with fewer spares is an hour in which another failure hurts more. Waiting makes losing data more likely.",
@@ -6544,19 +6544,19 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
           prompt: "Most objects are not read for years. What is missing?",
           options: [
             {
-              text: "A job that reads everything now and then, checks it, and replaces what is damaged.",
+              text: "A job that reads everything now and then, and replaces what is damaged.",
               correct: true,
               explanation:
                 "This is called scrubbing. Without it, damage gathers quietly, until a disk fails and the pieces needed to restore it turn out to be bad as well. Found early, a damaged piece is simply made again from the others.",
             },
             {
-              text: "Nothing: the checksum is compared when the object is read.",
+              text: "Nothing: the checksum is compared whenever someone reads the object.",
               correct: false,
               explanation:
                 "By then, several pieces of the same object may be damaged, and there may be too few good ones left.",
             },
             {
-              text: "A second checksum, in case the first one is damaged.",
+              text: "A second checksum for each piece, in case the first one is damaged.",
               correct: false,
               explanation:
                 "A damaged checksum also shows up as a mismatch, and the piece is made again. The problem is that nobody looks.",
@@ -6577,19 +6577,19 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
           prompt: "How should large uploads work?",
           options: [
             {
-              text: "In parts, such as 100 of 100 MB, sent one by one or side by side, with a last request that joins them.",
+              text: "In parts of 100 MB, for example, with a last request that joins them.",
               correct: true,
               explanation:
                 "This is a multipart upload. After a break, only the part that was on its way is sent again: 8 seconds instead of 760. The last request writes the row in the index, so nobody sees half a video. Parts of uploads that are never finished have to be deleted after a while, as they take up space.",
             },
             {
-              text: "With a longer timeout.",
+              text: "In one piece, with a timeout that is long enough for a slow connection.",
               correct: false,
               explanation:
                 "Nothing timed out; the connection broke. The whole upload still starts from zero.",
             },
             {
-              text: "Through the app's servers, which have better connections.",
+              text: "Through the app's servers, which have a much better connection.",
               correct: false,
               explanation:
                 "The weak link is between the laptop and the internet. The upload would still break there, and it would also occupy an app server.",
@@ -6622,13 +6622,13 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
                 "Sorted names make listing fast and keep neighbors together, the hot ones too. The service can split a busy range in two, but new names still go to its end. Starting the name with something that varies, such as the customer's id, spreads the writes. The bytes are no problem: they go to any disk.",
             },
             {
-              text: "The disks that hold December fill up.",
+              text: "The disks that hold the uploads of December fill up before all the others.",
               correct: false,
               explanation:
                 "The name decides the place in the index only. The bytes go wherever there is room, and the row says where.",
             },
             {
-              text: "Nothing, since every name is different.",
+              text: "Nothing, since every name is different and so they spread over the shards.",
               correct: false,
               explanation:
                 "Different names would be spread by a hash. Here the index is sorted, so names that begin alike sit together.",
@@ -6649,19 +6649,19 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
           prompt: "How is the space won back?",
           options: [
             {
-              text: "The row goes at once; once much of a packed file is unused, the rest is copied to a new one and the old file removed.",
+              text: "Once much of a packed file is unused, the rest is copied to a new file.",
               correct: true,
               explanation:
-                "Without its row the object is gone for everyone, although its bytes stay for a while. Rewriting 1 GB to win back 1 MB would be a waste, so the service waits until it pays off. An LSM tree cleans up its files in the same way. If customers ask for old versions to be kept, a delete only adds a marker, and both the marker and the old version can be removed later.",
+                "The object's row in the index is removed at once. Without its row the object is gone for everyone, although its bytes stay for a while. Rewriting 1 GB to win back 1 MB would be a waste, so the service waits until it pays off. An LSM tree cleans up its files in the same way. If customers ask for old versions to be kept, a delete only adds a marker, and both the marker and the old version can be removed later.",
             },
             {
-              text: "Everything behind it is moved forward by 1 MB.",
+              text: "Everything behind it in the packed file is moved forward by 1 MB.",
               correct: false,
               explanation:
                 "That rewrites hundreds of megabytes for every delete, and changes the position of thousands of objects in the index.",
             },
             {
-              text: "The next object of 1 MB is written into the gap.",
+              text: "The next object that is 1 MB or smaller is written into the gap.",
               correct: false,
               explanation:
                 "Few objects have exactly the right size, so ever smaller gaps would remain, and writing would no longer mean adding to the end.",
@@ -6685,19 +6685,19 @@ The diagram shows 200 items in 12 groups, with two numbers each instead of 768. 
             "Read once a year, cold storage costs $5,800 a year instead of $27,600. What if all of it is read every week?",
           options: [
             {
-              text: "Ordinary storage is cheaper: the weekly reads alone would cost $52,000 a year.",
+              text: "Ordinary storage is cheaper: the weekly reads alone cost $52,000 a year.",
               correct: true,
               explanation:
                 "100 TB × $10 × 52 weeks is $52,000, on top of $4,800 for keeping the data. How often data is read decides where it belongs. Rules by age do this without anyone thinking of it, such as moving logs to cold storage after 90 days and deleting them after seven years.",
             },
             {
-              text: "Cold storage stays cheaper, since it costs a sixth per terabyte.",
+              text: "Cold storage stays cheaper, since it costs only a sixth per terabyte.",
               correct: false,
               explanation:
                 "That is the price for keeping the data. At 52 reads a year, reading is most of the bill.",
             },
             {
-              text: "Both cost the same.",
+              text: "Both cost about the same, since the reads make up for the difference.",
               correct: false,
               explanation:
                 "Ordinary storage stays at $27,600. Cold storage comes to $4,800 for keeping and $52,000 for reading, about twice as much. They would be equal at about 23 reads a year.",

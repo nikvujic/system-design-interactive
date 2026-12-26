@@ -46,7 +46,7 @@ export const FAILURES: Lesson[] = [
           prompt: "A service is down for one hour this month. Which target did it still meet?",
           options: [
             {
-              text: "99%: about 7 hours were allowed, so one hour is well within it.",
+              text: "99%: about 7 hours a month are allowed.",
               correct: true,
               explanation:
                 "One hour is about 0.14% of a 30-day month, so the service was up about 99.86% of the time: above 99%, below 99.9%.",
@@ -74,19 +74,19 @@ Try it with one copy of each part. Then give the app server and the database a s
           prompt: "With one copy each, which change raises the path's availability most?",
           options: [
             {
-              text: "A second copy of one of the 99.9% parts, the app server or the database.",
+              text: "A second copy of one of the 99.9% parts, such as the database.",
               correct: true,
               explanation:
                 "Two copies at 99.9% are both down only 0.1% of 0.1% of the time, so that part goes from 99.9% to 99.9999% and stops being a weak link.",
             },
             {
-              text: "A second load balancer.",
+              text: "A second load balancer, since every one of the requests passes it.",
               correct: false,
               explanation:
                 "The load balancer is already the most available part at 99.99%. Doubling it helps least; the 99.9% parts set the limit.",
             },
             {
-              text: "Nothing: availability is fixed by the hardware.",
+              text: "None: the availability of a path is fixed by its hardware.",
               correct: false,
               explanation:
                 "Spare copies are exactly how designs get past the availability of a single machine.",
@@ -104,18 +104,18 @@ The arithmetic assumes copies fail independently. Copies in the same rack, the s
           prompt: "Two copies of a database sit on the same machine. Why is that not 99.99%?",
           options: [
             {
-              text: "When the machine fails, both copies fail with it, so they are not independent.",
+              text: "When the machine fails, both of the copies fail with it.",
               correct: true,
               explanation:
                 "The multiplication only holds when one copy failing says nothing about the other. Copies on shared hardware, power or network fail together.",
             },
             {
-              text: "Because a database cannot have two copies.",
+              text: "Because two copies of a database can never be independent.",
               correct: false,
               explanation: "Databases are commonly copied; the problem is where the copies run.",
             },
             {
-              text: "It is 99.99%; where copies run does not matter.",
+              text: "It is 99.99%: only the number of copies counts, not the place.",
               correct: false,
               explanation:
                 "It matters a great deal: shared failure causes are the main reason real availability falls short of the arithmetic.",
@@ -154,7 +154,7 @@ Good SLIs measure what users feel: successful, fast answers, counted where the r
                 "Servers can be calm while checkouts fail, or busy while every customer is served well. It is useful for capacity, not as a measure of service.",
             },
             {
-              text: "The number of servers running.",
+              text: "The number of checkout servers that are running.",
               correct: false,
               explanation:
                 "Servers running says nothing about whether checkouts work; a running server can still return errors.",
@@ -172,18 +172,18 @@ The budget turns reliability into a decision. While budget is left, the team shi
           prompt: "Why not set the SLO at 100%?",
           options: [
             {
-              text: "No budget would ever be left for change, and users cannot tell 100% from a little less, because their own networks fail more often.",
+              text: "No budget would be left for change, and users cannot tell 100% from a little less.",
               correct: true,
               explanation:
                 "Every release, migration and experiment risks some failure. A 100% target forbids all of them, and the extra effort buys nothing users notice.",
             },
             {
-              text: "Because it would be too easy to meet.",
+              text: "It would be too easy to meet, since a service that is well built hardly ever fails.",
               correct: false,
               explanation: "It is impossible to meet: hardware, networks and releases all fail sometimes.",
             },
             {
-              text: "SLOs must be below 99%.",
+              text: "An SLO must be below 99%, since the providers underneath promise no more than that.",
               correct: false,
               explanation:
                 "Many services target 99.9% or 99.95%. The point is to choose a level users need, not the highest number.",
@@ -268,19 +268,19 @@ The budget turns reliability into a decision. While budget is left, the team shi
           prompt: "Why not check every 100 ms and take a server out after a single failed check?",
           options: [
             {
-              text: "One slow or lost check would then take a healthy server out, and its load would land on the others.",
+              text: "One slow or lost check would take a healthy server out and load the others more.",
               correct: true,
               explanation:
                 "A busy server sometimes answers a check late, and a network sometimes drops one. Needing a few failures in a row tells a crash from bad luck. Frequent checks from many load balancers to many servers also add up to real traffic.",
             },
             {
-              text: "Health checks cannot run more often than once a second.",
+              text: "Health checks cannot run more often than once a second on most load balancers.",
               correct: false,
               explanation:
                 "They can; the interval is a setting. The question is what a faster, stricter check costs.",
             },
             {
-              text: "It would find crashes more slowly.",
+              text: "It would find crashes more slowly, since each of the checks would take up time.",
               correct: false,
               explanation:
                 "It would find them sooner. The cost is in false alarms: healthy servers taken out for one late answer.",
@@ -296,19 +296,19 @@ The budget turns reliability into a decision. While budget is left, the team shi
             "What would a crash do at 2,000 requests a second, with the same two servers and health checks?",
           options: [
             {
-              text: "The server left would need about 120% of what it can do, so many requests would fail until api-1 returns; a third server fixes it.",
+              text: "The server left would need about 120% of what it can do. A third server fixes it.",
               correct: true,
               explanation:
                 "Each server finishes about 1,650 requests a second. Two at 60% become one at 120%. Three servers at 40% each become two at 60%, which leaves room. The spare costs money every month, for the night it is needed.",
             },
             {
-              text: "Nothing: health checks take care of crashes.",
+              text: "Nothing: health checks take the crashed server out, and users notice none of it.",
               correct: false,
               explanation:
                 "They stop sending to the crashed server. Its share then lands on the other one, which has to have room for it.",
             },
             {
-              text: "The same as without health checks: half of the requests fail.",
+              text: "The same as without health checks: half of the requests fail until api-1 returns.",
               correct: false,
               explanation:
                 "Fewer fail than that, since the remaining server finishes about 1,650 of the 2,000 a second. But it is overloaded, its queue fills and the latency climbs.",
@@ -376,18 +376,18 @@ The budget turns reliability into a decision. While budget is left, the team shi
           prompt: "Why stop at half, when the other servers are failing too?",
           options: [
             {
-              text: "When every server fails, the fault is usually further down, such as a database that is down. Taking them all out would not fix that, and would leave nothing to serve once it is back.",
+              text: "The fault is then usually further down, and nothing would be left to serve once it is fixed.",
               correct: true,
               explanation:
                 "Outlier detection assumes one bad server among good ones. If they all fail together, the servers are not the problem. Real load balancers have the same kind of limit, often a percentage of the hosts.",
             },
             {
-              text: "So the load balancer can save money on the servers it keeps.",
+              text: "Every server that is taken out of rotation still costs money, and half of them is a lot.",
               correct: false,
               explanation: "Servers taken out of rotation still run and still cost the same.",
             },
             {
-              text: "Because half of the servers is enough to carry all the traffic.",
+              text: "Half of the servers are enough to carry all of the traffic, so the others can be spared.",
               correct: false,
               explanation:
                 "Not always: that depends on how much room the servers have. The limit is about faults further down, not capacity.",
@@ -438,19 +438,19 @@ The budget turns reliability into a decision. While budget is left, the team shi
           prompt: "Why do most systems spread over zones first, and over regions only when they must?",
           options: [
             {
-              text: "Zones are a millisecond or two apart, so servers in every zone can share one database, and it can be copied synchronously to another zone at little cost. Regions are far apart, and everything across them is slower.",
+              text: "Zones are a millisecond or two apart, so servers in all of them can share one database.",
               correct: true,
               explanation:
                 "Across zones, a synchronous copy adds a couple of milliseconds to each write; across an ocean it adds about 90. That is why the usual setup is a database copied synchronously within a region, across zones, and asynchronously to other regions.",
             },
             {
-              text: "Regions are more likely to fail than zones.",
+              text: "Regions are more likely to fail than zones, so spreading over them brings less safety.",
               correct: false,
               explanation:
                 "A whole region failing is rarer than one data center failing. Regions cost more because of distance, not because they fail more.",
             },
             {
-              text: "A zone outage cannot affect a database.",
+              text: "A zone outage cannot affect a database, so only the servers have to be spread out.",
               correct: false,
               explanation:
                 "It can take down any machine in that zone, the database included. That is why databases also keep a copy in another zone.",
@@ -480,18 +480,18 @@ Start with the simplest policy: retry after 100 ms.`,
           prompt: "With a retry every 100 ms, what happens to the 1,000 requests?",
           options: [
             {
-              text: "All of them give up before the service is back, after sending 8 times as many attempts.",
+              text: "All of them give up before the service is back, after 8 attempts each.",
               correct: true,
               explanation:
                 "Eight attempts 100 ms apart are used up within a second, while the outage lasts two. The retries achieved nothing except 8,000 attempts against a service that was down.",
             },
             {
-              text: "They all get through once the service is back.",
+              text: "They all get through as soon as the service is back, a little later.",
               correct: false,
               explanation: "By the time it is back, every client has used its 8 attempts.",
             },
             {
-              text: "Half get through, because the service recovers halfway.",
+              text: "Half of them get through, since the service recovers halfway.",
               correct: false,
               explanation: "No attempt lands after the outage: they are all within its first second.",
             },
@@ -506,19 +506,19 @@ Start with the simplest policy: retry after 100 ms.`,
           prompt: "With backoff, clients outlast the outage, but most still fail. Why?",
           options: [
             {
-              text: "They failed at the same moment and wait the same times, so they return together, far above what the service can take.",
+              text: "They failed at the same moment and wait the same times, so they return together.",
               correct: true,
               explanation:
                 "All 1,000 come back in the same 100 ms, over 8 times the capacity. Most fail again, back off again, and return together again: a [[thunderingHerd|thundering herd]].",
             },
             {
-              text: "The waits are too long, so clients give up.",
+              text: "The waits grow too long, so most of the clients give up before the service is back.",
               correct: false,
               explanation:
                 "Look at the chart: the attempts arrive in tall spikes after the outage, not too late. They fail because they all arrive at once.",
             },
             {
-              text: "The service is still down.",
+              text: "The service is still down when they return, since the retries keep it from recovering.",
               correct: false,
               explanation:
                 "It is back after 2 seconds. The spikes after that are the clients arriving together.",
@@ -534,18 +534,18 @@ Start with the simplest policy: retry after 100 ms.`,
           prompt: "What does jitter change?",
           options: [
             {
-              text: "Retries spread over time, so after the outage they arrive at a rate the service can serve, and nearly all get through.",
+              text: "Retries spread over time, so they arrive at a rate that the service can serve.",
               correct: true,
               explanation:
                 "The same clients and the same outage, but the random waits turn spikes into a trickle under the capacity line. Almost every request succeeds.",
             },
             {
-              text: "Clients retry fewer times.",
+              text: "Clients retry fewer times, so the service has less to do once it is back up.",
               correct: false,
               explanation: "The number of allowed attempts is the same; only when they happen changes.",
             },
             {
-              text: "The outage ends sooner.",
+              text: "The outage ends sooner, since fewer requests reach the service while it is down.",
               correct: false,
               explanation:
                 "The service is down for the same 2 seconds; jitter only changes how clients come back.",
@@ -562,19 +562,19 @@ Start with the simplest policy: retry after 100 ms.`,
             "With the budget, no request gets through this 2-second outage. Why would a team want it anyway?",
           options: [
             {
-              text: "It caps the extra load at 1.2 times the requests, so retries can never multiply a struggling service's load; short glitches still get retried.",
+              text: "It caps the extra load at 1.2 times the requests, so retries can never multiply it.",
               correct: true,
               explanation:
                 "During a long, total outage no retry policy helps. The budget keeps retries from turning an overload into a collapse, and clients get a fast error instead of waiting through attempts that cannot succeed.",
             },
             {
-              text: "It makes more requests succeed.",
+              text: "It makes more requests succeed in the end, though it cannot show it in this outage.",
               correct: false,
               explanation:
                 "Here it makes fewer succeed. Its value is limiting the harm retries can do, not rescuing more requests.",
             },
             {
-              text: "It removes the need for backoff.",
+              text: "It removes the need for backoff, since there are too few retries left to spread out.",
               correct: false,
               explanation:
                 "They work together: backoff and jitter spread the retries out, and the budget caps how many there are.",
@@ -599,19 +599,19 @@ Start with the simplest policy: retry after 100 ms.`,
             'A client times out on "charge $20" and retries. What can go wrong, and how is it prevented?',
           options: [
             {
-              text: "The customer can be charged twice; the client sends an idempotency key, and the server remembers keys it has already processed and returns the first result.",
+              text: "A double charge. The client sends an idempotency key, and the server remembers it.",
               correct: true,
               explanation:
                 "A timeout does not mean the charge failed. With a unique key per payment, the server recognizes the retry and does not charge again.",
             },
             {
-              text: "Nothing: the first attempt failed, so retrying is harmless.",
+              text: "Nothing. A timeout means that the first attempt failed, so the retry is harmless.",
               correct: false,
               explanation:
                 "A timeout only says the answer did not arrive. The charge may well have gone through.",
             },
             {
-              text: "The retry might be slow, so it should not use backoff.",
+              text: "A slow answer. The client should retry at once, without any backoff in between.",
               correct: false,
               explanation:
                 "Backoff is still right; the danger is doing the charge twice, which only an idempotency key prevents.",
@@ -643,19 +643,19 @@ Start with the simplest policy: retry after 100 ms.`,
           prompt: "Traffic stays above what the server can answer. What actually reduces the failures?",
           options: [
             {
-              text: "More capacity, or turning some work away on purpose with a retry budget or rate limits, so the rest succeeds.",
+              text: "More capacity, or turning some work away on purpose, so that the rest succeeds.",
               correct: true,
               explanation:
                 "Only capacity raises the number of requests answered. A [[retryBudget|retry budget]] at least stops retries from multiplying the load on a server that is already full.",
             },
             {
-              text: "Exponential backoff with jitter.",
+              text: "Exponential backoff with jitter, so that the retries spread out and get through.",
               correct: false,
               explanation:
                 "Backoff spreads retries out in time, which helps after a brief failure. With overload that never ends, the retries still arrive while the server is full.",
             },
             {
-              text: "More retries, so each request has more chances.",
+              text: "More retries, so that each request has more chances to find the server free.",
               correct: false,
               explanation: "Each extra retry is another try the full server must turn away.",
             },
@@ -684,19 +684,19 @@ The diagram limits one client that normally sends 10 requests a second, with a b
             "With a bucket of 10 tokens refilled at 10 a second, what happens to the burst of 40 at 3 seconds?",
           options: [
             {
-              text: "About 10 pass at once, the tokens in the full bucket, and the rest are rejected.",
+              text: "About 10 pass at once, and the others are rejected.",
               correct: true,
               explanation:
                 "The steady traffic uses tokens exactly as fast as they refill, so the bucket is full when the burst arrives. Its 10 tokens let 10 requests through; the others find it empty.",
             },
             {
-              text: "All 40 pass, because the average stays near 10 a second.",
+              text: "All 40 pass, since the average stays near 10 a second.",
               correct: false,
               explanation:
                 "The bucket only knows its tokens: at most 10 can be spent at once, whatever the average is.",
             },
             {
-              text: "None pass, because the burst is over the limit.",
+              text: "None pass, since the burst as a whole is over the limit.",
               correct: false,
               explanation: "Requests are allowed one by one while tokens last, so the first 10 get through.",
             },
@@ -718,13 +718,13 @@ The diagram limits one client that normally sends 10 requests a second, with a b
                 "The bucket lets each sync burst through at once, and by the next minute it has refilled. A client that tried to keep sending 30 a second would be held to about 1.",
             },
             {
-              text: "A bucket of 1 token, refilled at 30 a second.",
+              text: "A bucket of 1 token, refilled at about 30 a second.",
               correct: false,
               explanation:
                 "Each burst would be cut to one request at a time, while a client sending a steady 30 a second, far more than this app needs, would get through.",
             },
             {
-              text: "No limit, since the average is low.",
+              text: "No limit at all, since the app's average is so low.",
               correct: false,
               explanation:
                 "The limit is there for clients that misbehave, such as a bug that loops; well-behaved ones never notice a well-chosen limit.",
@@ -766,19 +766,19 @@ The diagram limits one client that normally sends 10 requests a second, with a b
             "An API runs on 10 servers, and each keeps its own bucket allowing a user 100 requests a minute. The load balancer spreads each user's requests over all of them. What limit does a user actually get?",
           options: [
             {
-              text: "Up to about 1,000 a minute, since each of the 10 servers allows 100; a shared count, such as in a fast cache, gives one real limit.",
+              text: "Up to about 1,000 a minute, since each server allows 100 on its own count.",
               correct: true,
               explanation:
                 "Each server only sees a tenth of the user's requests. Keeping the counts in one shared store, or routing each user to the same server, makes the limit apply once. Many systems accept a small error from local counts in exchange for speed.",
             },
             {
-              text: "Exactly 100 a minute, as configured.",
+              text: "Exactly 100 a minute, since that is the limit set on every one of the servers.",
               correct: false,
               explanation:
                 "Each server counts only the requests it sees, so the user's requests are counted ten times over, a tenth at a time.",
             },
             {
-              text: "10 a minute, because the limit is divided between the servers.",
+              text: "About 10 a minute, since the limit of 100 is divided between the 10 servers.",
               correct: false,
               explanation: "Nothing divides the limit; each server applies its own full 100.",
             },
@@ -817,19 +817,19 @@ The diagram limits one client that normally sends 10 requests a second, with a b
             "A checkout service calls a fraud-check service that starts hanging, with no timeout set. What happens to checkout?",
           options: [
             {
-              text: "Its requests pile up waiting, it runs out of threads or connections, and it stops answering too, even for work unrelated to fraud checks.",
+              text: "Its waiting requests use up its threads, and it stops answering anything at all.",
               correct: true,
               explanation:
                 "Every waiting request holds resources. Once they are all taken, checkout fails as well, and services calling checkout start failing next: a [[cascadingFailure|cascading failure]].",
             },
             {
-              text: "Checkout slows down a little but keeps working.",
+              text: "Checkout slows down a little while it waits, but it keeps working for everyone.",
               correct: false,
               explanation:
                 "Without a timeout, waiting requests never give up, so they accumulate until nothing is left to serve new ones.",
             },
             {
-              text: "The fraud-check service recovers because nobody else can call it.",
+              text: "The fraud check soon recovers, since the waiting requests send it no new calls.",
               correct: false,
               explanation:
                 "Nothing about checkout's waiting helps the fraud service; it only drags checkout down with it.",
@@ -900,18 +900,18 @@ On the diagram, a service is called 10 times a second and hangs for 10 seconds. 
           prompt: "What does an open circuit breaker achieve?",
           options: [
             {
-              text: "The caller answers quickly instead of waiting on a dependency known to be failing, and the dependency gets breathing room to recover.",
+              text: "The caller answers quickly instead of waiting, and the dependency can recover.",
               correct: true,
               explanation:
                 "Fast failures keep the caller's resources free, and not sending traffic to a struggling service avoids keeping it overloaded, much as retry budgets do.",
             },
             {
-              text: "It repairs the dependency.",
+              text: "It repairs the dependency, by restarting it after a number of failed calls.",
               correct: false,
               explanation: "It only stops sending it requests; recovery happens in the dependency itself.",
             },
             {
-              text: "It retries each failed call until it succeeds.",
+              text: "It repeats each of the failed calls in the background until it succeeds.",
               correct: false,
               explanation: "That is the opposite: an open breaker sends fewer calls, not more.",
             },
@@ -931,12 +931,12 @@ On the diagram, a service is called 10 times a second and hangs for 10 seconds. 
                 "Buying the product is what matters; recommendations are extra. [[gracefulDegradation|Graceful degradation]] keeps the main function working while a part is missing.",
             },
             {
-              text: "Show an error page until recommendations are back.",
+              text: "Show an error page, so that nobody buys without seeing them.",
               correct: false,
               explanation: "That turns a broken extra into a broken store.",
             },
             {
-              text: "Wait until the recommendations service answers.",
+              text: "Wait until the recommendations service answers, then show the page.",
               correct: false,
               explanation:
                 "That is the hanging call again: the whole page waits on its least important part.",
@@ -951,18 +951,18 @@ On the diagram, a service is called 10 times a second and hangs for 10 seconds. 
           prompt: "Why give calls to each dependency their own limited pool of connections or threads?",
           options: [
             {
-              text: "A slow dependency can then only use up its own pool, while calls to every other dependency keep working.",
+              text: "A slow dependency can only use up its own pool, and the others keep working.",
               correct: true,
               explanation:
                 "With one shared pool, a single slow dependency can hold every connection. Separate pools are called bulkheads, after the ship compartments.",
             },
             {
-              text: "It makes each call faster.",
+              text: "Each call gets faster, since it does not share its connection with others.",
               correct: false,
               explanation: "Calls are no faster; the point is that one dependency's trouble stays contained.",
             },
             {
-              text: "It removes the need for timeouts.",
+              text: "Timeouts are no longer needed, since a pool can never hold too many calls.",
               correct: false,
               explanation:
                 "Timeouts are still needed so the calls inside each pool give up; bulkheads limit how much a slow dependency can take.",
@@ -1026,18 +1026,18 @@ Servers are updated with a [[rollingDeploy|rolling deploy]], a few at a time, so
             "The rename and the deploy happen one right after the other. Why do users still see errors?",
           options: [
             {
-              text: "Until every server runs v4, the servers still on v1 ask for a column that no longer exists.",
+              text: "Until every server runs v4, the old ones ask for a column that is gone.",
               correct: true,
               explanation:
                 "The rename takes effect for every server at once, but the deploy reaches them one by one. Deploying v4 first would fail the other way: v4 would ask for display_name before it exists.",
             },
             {
-              text: "The rename deletes the data in the column.",
+              text: "The rename deletes the data in the column, so the new one is still empty.",
               correct: false,
               explanation: "A rename keeps the data. The problem is the code that still uses the old name.",
             },
             {
-              text: "Databases cannot rename columns while they serve queries.",
+              text: "Databases cannot rename a column while they are answering queries.",
               correct: false,
               explanation:
                 "Most can, often in an instant. The schema change itself is fine; the running code is not ready for it.",
@@ -1067,18 +1067,18 @@ Pick the second plan and step through it. Nothing fails at any step.`,
           prompt: "Why does v2 write both columns before the backfill, instead of backfilling first?",
           options: [
             {
-              text: "Servers still on v1 keep saving changes only to name, so rows changed after the backfill would lack them in display_name.",
+              text: "Servers on v1 keep saving only to name, so rows changed after the backfill would lack it.",
               correct: true,
               explanation:
                 "Pick the last plan to see it: the backfill copies every row once, but v1 keeps writing name only, so those changes never reach display_name, and v3 later shows old names.",
             },
             {
-              text: "The backfill is faster with two columns.",
+              text: "The backfill is faster once two columns are written, since half of its work is then done.",
               correct: false,
               explanation: "The speed is the same. The order matters for correctness, not speed.",
             },
             {
-              text: "It does not matter; either order works.",
+              text: "Either order works: in the end, both columns are written and every old row is filled in.",
               correct: false,
               explanation:
                 "Try the last plan in the diagram: backfilling before both columns are written leaves a gap.",
@@ -1094,19 +1094,19 @@ Pick the second plan and step through it. Nothing fails at any step.`,
           prompt: "How is a backfill of 500 million rows usually run?",
           options: [
             {
-              text: "In small batches, such as 1,000 rows at a time, with a pause between batches so normal traffic keeps its share of the database.",
+              text: "In small batches, such as 1,000 rows, with a pause between them for normal traffic.",
               correct: true,
               explanation:
                 "Each batch is a short transaction, so locks are brief and replicas keep up. It takes longer, but the database stays healthy, and the job can stop and resume where it left off.",
             },
             {
-              text: "In one statement, at night when traffic is low.",
+              text: "In one statement, at night when traffic is low, so that it is all done by morning.",
               correct: false,
               explanation:
                 "It can still run for hours, holding locks and causing replication lag, and if it fails halfway it may roll back for hours too.",
             },
             {
-              text: "By copying the whole table to a new one, then switching.",
+              text: "By copying the whole table to a new one, and switching over once it is complete.",
               correct: false,
               explanation:
                 "Some tools do this, but they copy in batches and capture changes made meanwhile; a plain copy would miss writes that happen during it.",
@@ -1122,18 +1122,18 @@ Pick the second plan and step through it. Nothing fails at any step.`,
           prompt: "When is it safe to drop the old column?",
           options: [
             {
-              text: "Once v4 runs everywhere, nobody uses name, and the team is sure it will not need to roll back to a version that reads it.",
+              text: "Once v4 runs everywhere, and no rollback to a version that reads it will be needed.",
               correct: true,
               explanation:
                 "After v4 stops writing name, rolling back to v2 or v3 would read stale names, and after the drop it would fail outright. Teams often wait days before contracting.",
             },
             {
-              text: "Right after the backfill.",
+              text: "Right after the backfill, since every row then has its value in the new column.",
               correct: false,
               explanation: "v1 and v2 still read name then; dropping it breaks them, as in the first plan.",
             },
             {
-              text: "Never: old columns should be kept.",
+              text: "Never: old columns should be kept, since something may still depend on them.",
               correct: false,
               explanation:
                 "Unused columns cost storage and confuse readers of the schema. Dropping them is the last step, once nothing needs them.",
@@ -1163,18 +1163,18 @@ The diagram plays those ten seconds. With no protection, see what happens to che
           prompt: "Payments never had a problem. Why do checkouts fail?",
           options: [
             {
-              text: "Product pages waiting on recommendations hold every thread, so checkouts find none free.",
+              text: "Product pages that wait for recommendations hold every thread.",
               correct: true,
               explanation:
                 "Each product page keeps its thread while it waits. At 20 a second, the 10 threads are gone half a second into the hang, and every request, checkout or not, is turned away: a [[cascadingFailure|cascading failure]].",
             },
             {
-              text: "Checkouts also call recommendations.",
+              text: "Checkouts also call recommendations, and so they wait as well.",
               correct: false,
               explanation: "They do not; they only call payments. They fail because they share the threads.",
             },
             {
-              text: "The payments service slowed down too.",
+              text: "The payments service slowed down too, as the shop got busier.",
               correct: false,
               explanation: "Payments answers in 50 ms throughout. The server never gets to call it.",
             },
@@ -1197,12 +1197,12 @@ Turn on the bulkhead in the diagram. In real systems the share is often a separa
                 "The bulkhead does not make recommendations work; it stops their failure from spreading. Those pages would have failed anyway, only more slowly and taking checkouts with them.",
             },
             {
-              text: "Checkouts get slower.",
+              text: "Checkouts get slower, since they now have fewer threads for themselves.",
               correct: false,
               explanation: "They keep their threads and take the same 50 ms as before.",
             },
             {
-              text: "Nothing at all.",
+              text: "Nothing at all: each kind of page now has the threads that it needs.",
               correct: false,
               explanation:
                 "Look at the product pages in the table: during the hang, those beyond the three slots fail. A smaller share also limits recommendations on a normal day, so it must be sized for normal traffic.",
@@ -1218,19 +1218,19 @@ Turn on the bulkhead in the diagram. In real systems the share is often a separa
           prompt: "The timeout alone works here. When would it not be enough?",
           options: [
             {
-              text: "With much more traffic: at 100 product pages a second, 200 ms waits hold about 20 threads, more than the server has.",
+              text: "With much more traffic: at 100 product pages a second, the waits fill 20 threads.",
               correct: true,
               explanation:
                 "Threads held = arrivals per second × wait. A timeout caps the wait, so the number held still grows with traffic; a bulkhead caps the number directly. Systems use both.",
             },
             {
-              text: "When the timeout is shorter than a normal answer.",
+              text: "When it is shorter than a normal answer, so that healthy calls are given up too.",
               correct: false,
               explanation:
                 "That would be a badly chosen timeout, failing healthy calls; it does not explain when a good one falls short.",
             },
             {
-              text: "Never: a timeout always prevents this.",
+              text: "Never: with a timeout, no call can hold a thread for long, whatever the traffic is.",
               correct: false,
               explanation: "It only shortens each wait. Enough waits at once still use up every thread.",
             },
@@ -1245,19 +1245,19 @@ Turn on the bulkhead in the diagram. In real systems the share is often a separa
           prompt: "Which of these can a shop safely replace with a fallback when its service fails?",
           options: [
             {
-              text: "Recommendations and review counts: show the page without them, or with yesterday's numbers.",
+              text: "Recommendations and review counts: show the page without them.",
               correct: true,
               explanation:
                 "They are extras, and a missing or slightly stale one does little harm. Plan fallbacks for these before an outage, and test them.",
             },
             {
-              text: "Charging the card: assume it worked and ship the order.",
+              text: "Charging the card: assume that it worked, and ship the order.",
               correct: false,
               explanation:
                 "Pretending a payment succeeded ships goods that were never paid for. Core steps should fail clearly, or be queued and confirmed later.",
             },
             {
-              text: "Checking stock: always say the item is in stock.",
+              text: "Checking stock: say that every item in the shop is in stock.",
               correct: false,
               explanation:
                 "Selling items that are not there causes cancellations and angry customers. Some shops accept that risk briefly, but it is a business decision, not a safe default.",
@@ -1315,18 +1315,18 @@ Each backend is slow only 1% of the time: its [[p99]]. Drag the slider in the di
           prompt: "Hedging cuts slow pages from 63% to about 1%. What does it cost?",
           options: [
             {
-              text: "About 5% more calls to the backends: one copy for each call still waiting at the 95th percentile.",
+              text: "About 5% more calls to the backends, one for each that is late.",
               correct: true,
               explanation:
                 "Because copies go out only for the slowest 5% of calls, the extra load is small. Sending two copies of every call from the start would trim the tail a little more, but double the load.",
             },
             {
-              text: "Every call is sent twice, doubling the load.",
+              text: "Twice the load, since every call is now sent to two backends.",
               correct: false,
               explanation: "Only calls that are already late get a copy, about 5% of them.",
             },
             {
-              text: "Nothing.",
+              text: "Nothing: the copy that comes back second is simply thrown away.",
               correct: false,
               explanation:
                 "The copies are real work for the backends. If backends are slow because they are overloaded, hedging adds to the load, so it is usually capped.",
@@ -1343,19 +1343,19 @@ Each backend is slow only 1% of the time: its [[p99]]. Drag the slider in the di
             "The search page's p99 jumped to 2 seconds. Which signal shows which backend made a slow page slow?",
           options: [
             {
-              text: "A trace of a slow page: it shows every backend call in that request and how long each took.",
+              text: "A trace of a slow page, which shows each backend call and how long it took.",
               correct: true,
               explanation:
                 "Metrics show that the p99 went up, and for which service, but averaged over many requests. A trace of one slow request points at the exact call that held it up.",
             },
             {
-              text: "The average latency metric.",
+              text: "The average latency of every backend, next to that of the page itself.",
               correct: false,
               explanation:
                 "An average hides the tail: a few very slow requests barely move it. That is why services track percentiles.",
             },
             {
-              text: "The servers' CPU usage.",
+              text: "The CPU usage of the servers, since a busy one answers more slowly.",
               correct: false,
               explanation:
                 "It may hint at a busy machine, but it does not tie a slow request to the call that made it slow.",
@@ -1377,13 +1377,13 @@ Each backend is slow only 1% of the time: its [[p99]]. Drag the slider in the di
                 "Users are affected, and for long enough that it is not a blip. The on-call engineer then uses dashboards and traces to find the cause.",
             },
             {
-              text: "One server's CPU is above 90%.",
+              text: "One server's CPU has been above 90% for the last 10 minutes.",
               correct: false,
               explanation:
                 "That may be fine: a busy server that still answers quickly needs no one at night. It is a cause to look at, not a symptom.",
             },
             {
-              text: "A single request took 5 seconds.",
+              text: "A single checkout request took 5 seconds instead of 200 ms.",
               correct: false,
               explanation:
                 "One slow request among millions is noise. Alerts look at rates and percentiles over a window.",
@@ -1409,19 +1409,19 @@ Each backend is slow only 1% of the time: its [[p99]]. Drag the slider in the di
           prompt: "What would make the slowest requests here faster?",
           options: [
             {
-              text: "More database cores, or a cache in front of it: the slow ones waited for a free database core.",
+              text: "More database cores, or a cache in front: they waited for a free core.",
               correct: true,
               explanation:
                 "At about 90% busy, a free core is often a wait away, and the unlucky requests wait longest. Less load on the database shortens exactly that wait.",
             },
             {
-              text: "More servers: the requests are slow because of the server.",
+              text: "More servers, since each of the requests spends its time on a server.",
               correct: false,
               explanation:
                 "The server's own work is a few milliseconds. The waiting happens in the database, which more servers would only call more.",
             },
             {
-              text: "Moving the servers closer to the users.",
+              text: "Moving the servers closer to the users, since the trip takes 40 ms.",
               correct: false,
               explanation:
                 "That takes the same 40 ms off every request, fast and slow alike. It helps, but the gap between typical and slowest stays.",
@@ -1460,13 +1460,13 @@ Each backend is slow only 1% of the time: its [[p99]]. Drag the slider in the di
                 "This is a structured log. With fields, one search gives everything about order 4711, and another one counts how many emails were refused today, by reason.",
             },
             {
-              text: 'A longer sentence: "Could not send the email because something went wrong".',
+              text: 'A longer sentence: "Could not send the email to the customer because something went wrong".',
               correct: false,
               explanation:
                 "It has more words and still does not say which order or why. No search can find it for this customer.",
             },
             {
-              text: "A line for every function that was called.",
+              text: "A line for every function that was called, so that nothing about any order can be missing.",
               correct: false,
               explanation: "Then there are 20 billion lines, and none of them names the order either.",
             },
@@ -1490,18 +1490,18 @@ Each backend is slow only 1% of the time: its [[p99]]. Drag the slider in the di
           prompt: "How can all lines about one request be found?",
           options: [
             {
-              text: "The gateway gives each request an id, every service passes it on and writes it into its lines, and it also travels with the job in the queue.",
+              text: "The gateway gives each request an id, which every service passes on and writes down.",
               correct: true,
               explanation:
                 "One search for the id shows the whole way in order. [[distributedTrace|Traces]] are built on the same idea. Give the id to the customer in an error message, and support can start from it.",
             },
             {
-              text: "By the time, since the lines are close together.",
+              text: "By the time: lines about one request are written within the same second or two.",
               correct: false,
               explanation: "A thousand orders share that second, and the machines' clocks differ a little.",
             },
             {
-              text: "Each service makes an id of its own.",
+              text: "Each of the services makes an id of its own and writes it into all of its lines.",
               correct: false,
               explanation: "Then there are four ids, and nothing says that they belong together.",
             },
@@ -1520,19 +1520,19 @@ Each backend is slow only 1% of the time: its [[p99]]. Drag the slider in the di
           prompt: "How much is that a day, and what is a good way to have less?",
           options: [
             {
-              text: "About 4.3 TB. Keep every request that failed or was slow, and one in a hundred of the others.",
+              text: "About 4.3 TB. Keep every request that failed or was slow, and 1% of the others.",
               correct: true,
               explanation:
                 "5,000 × 20 × 500 bytes are 50 MB a second, times 86,400. Normal requests are all alike, and a sample shows what they look like. Choose by the request's id, so that a request is kept as a whole or not at all, and count everything in metrics, which stay small.",
             },
             {
-              text: "About 4.3 TB. Keep only errors.",
+              text: "About 4.3 TB. Keep only the errors, since nobody reads about what went well.",
               correct: false,
               explanation:
                 "Then there is nothing to compare with: what does a request that works look like? Slow ones that succeed would be missing as well.",
             },
             {
-              text: "About 50 GB, so there is no need.",
+              text: "About 50 GB. That is little enough to keep every line of it for a month.",
               correct: false,
               explanation: "That is what comes in in about 17 minutes. A day has 86,400 seconds.",
             },
@@ -1553,19 +1553,19 @@ Each backend is slow only 1% of the time: its [[p99]]. Drag the slider in the di
           prompt: "What has happened?",
           options: [
             {
-              text: "Passwords now lie readable in the logs, in backups, and with everyone who may search them.",
+              text: "Passwords now lie readable in the logs, for everyone who may search them.",
               correct: true,
               explanation:
                 "Logs are read by more people and guarded less than the user database. List the fields that may be logged, and leave out all others: passwords, tokens, card numbers. If it happens, removing the line is not enough: delete the logs, and have the passwords changed.",
             },
             {
-              text: "Nothing, since the logs are only used inside the company.",
+              text: "Nothing, since the logs are only ever used by people inside the company.",
               correct: false,
               explanation:
                 "Leaks often begin inside, or with one stolen account. A whole month of passwords is a reward for either.",
             },
             {
-              text: "The logs get larger.",
+              text: "The logs get larger, so they cost more and searches in them get slower.",
               correct: false,
               explanation: "They do, and that is the smallest of the problems.",
             },
@@ -1620,19 +1620,19 @@ Each backend is slow only 1% of the time: its [[p99]]. Drag the slider in the di
           prompt: "What does the flag change, compared with going back to an old version?",
           options: [
             {
-              text: "The new checkout is off within seconds, without a release, and everything else in the version stays.",
+              text: "The new checkout is off within seconds, and the rest of the version stays.",
               correct: true,
               explanation:
                 "Putting code on the servers and letting customers use it become two separate steps. The price is that both ways exist in the code and need testing. So remove a flag once its feature is on for everyone: old flags pile up, and some day someone turns the wrong one.",
             },
             {
-              text: "Nothing, both take the same time.",
+              text: "Nothing: both take the same time, since each has to reach every server.",
               correct: false,
               explanation:
                 "Going back replaces the app on every server, and takes the other changes of that release away with it.",
             },
             {
-              text: "The failed payments go through after all.",
+              text: "The payments that failed go through after all, on the old checkout.",
               correct: false,
               explanation: "What failed has failed. The switch stops more from failing.",
             },
@@ -1661,12 +1661,12 @@ Each backend is slow only 1% of the time: its [[p99]]. Drag the slider in the di
                 "Find out why no alert came. Perhaps it watched the processors, which were calm, and not the customers' errors. Splitting an outage into noticing, understanding and repairing shows where work pays off.",
             },
             {
-              text: "A quicker repair.",
+              text: "A quicker repair, since that is the part that ended the outage.",
               correct: false,
               explanation: "The repair took 5 minutes. Halving it saves two and a half.",
             },
             {
-              text: "Better tools for finding the cause.",
+              text: "Better tools for finding the cause, so that no time is lost on it.",
               correct: false,
               explanation: "That took 10 minutes. It is worth improving, after the 40.",
             },
@@ -1693,13 +1693,13 @@ Each backend is slow only 1% of the time: its [[p99]]. Drag the slider in the di
                 "The next tired person will make the same mistake, unless the system makes it hard. That is why such a report does not look for someone to blame: people who fear blame leave things out, and then nobody learns how it really happened.",
             },
             {
-              text: "The engineer will be more careful.",
+              text: "The engineer checks the window twice and will be more careful before any deletion.",
               correct: false,
               explanation:
                 "They already meant to be. It also protects from one person only, for a few weeks.",
             },
             {
-              text: "Everyone reads the instructions again.",
+              text: "Everyone reads the instructions for deleting data again and confirms having done so.",
               correct: false,
               explanation:
                 "Instructions are forgotten by the next year. A limit in the system is still there.",
@@ -1729,18 +1729,18 @@ Start with nightly backups copied to another region.`,
           prompt: "With nightly backups only, what does losing the region cost?",
           options: [
             {
-              text: "Up to a day of writes, and hours to restore the backup before anyone is served again.",
+              text: "Up to a day of writes, and hours to restore the backup.",
               correct: true,
               explanation:
                 "On average the last backup is half a day old: at 200 writes a second, millions of writes. And restoring a large database takes hours. Backups protect against losing everything, not against a long outage.",
             },
             {
-              text: "A few seconds of writes and a minute of downtime.",
+              text: "A few seconds of writes, and about a minute of downtime.",
               correct: false,
               explanation: "That needs a standby that is kept up to date continuously, not a nightly copy.",
             },
             {
-              text: "Nothing, since the backup is in another region.",
+              text: "Nothing, since the backup is safe in the other region.",
               correct: false,
               explanation:
                 "Everything written since the backup is gone, and the service is down while it is restored.",
@@ -1758,19 +1758,19 @@ Pick the asynchronous standby, then try both lags.`,
           prompt: "With a 2-second lag, how many confirmed writes are lost when the main region fails?",
           options: [
             {
-              text: "About 400: the 2 seconds of writes at 200 a second that had not reached the standby.",
+              text: "About 400: the writes of 2 seconds, at 200 a second.",
               correct: true,
               explanation:
                 "Users were told those writes were saved, and they are gone. Synchronous replication avoids this by waiting for the standby before confirming, which adds a cross-region round trip to every write.",
             },
             {
-              text: "None: replication copies every write.",
+              text: "None: replication copies every one of the writes.",
               correct: false,
               explanation:
                 "It copies every write eventually. The ones still on their way when the region fails never arrive.",
             },
             {
-              text: "All writes since the standby was set up.",
+              text: "All of the writes since the standby was set up.",
               correct: false,
               explanation: "The standby has everything except the last few seconds.",
             },
@@ -1785,18 +1785,18 @@ Pick the asynchronous standby, then try both lags.`,
           prompt: "Why not set the DNS TTL to one second, so users move at once?",
           options: [
             {
-              text: "Every user's resolver would ask DNS again almost every second, adding load and a lookup delay, and some resolvers ignore very short TTLs anyway.",
+              text: "Resolvers would ask again all the time, and some ignore very short TTLs anyway.",
               correct: true,
               explanation:
                 "Short TTLs of 30 to 60 seconds are a common compromise. Some setups avoid DNS changes entirely with a global load balancer or anycast addresses that move traffic within seconds.",
             },
             {
-              text: "DNS does not allow TTLs under five minutes.",
+              text: "DNS does not allow a TTL under five minutes, to protect its own servers from load.",
               correct: false,
               explanation: "It allows them; the cost is more lookups, and not every resolver honors them.",
             },
             {
-              text: "It would make no difference to the downtime.",
+              text: "It would not change the downtime, which depends only on how soon it is noticed.",
               correct: false,
               explanation:
                 "The TTL is part of the downtime: users keep reaching the dead region until their cached answer expires.",
@@ -1812,18 +1812,18 @@ Pick the asynchronous standby, then try both lags.`,
           prompt: "Active-active fails over fastest. What new problem does it bring?",
           options: [
             {
-              text: "Two users can change the same record in different regions at once, and the regions must resolve the conflict.",
+              text: "Two users can change the same record in different regions at the same moment.",
               correct: true,
               explanation:
                 "With writes in both places and asynchronous replication, conflicting changes are possible. Systems avoid them by giving each record a home region, or resolve them with rules such as last write wins or [[versionVector|version vectors]].",
             },
             {
-              text: "It cannot use replication.",
+              text: "It cannot use replication, since each region already takes writes of its own.",
               correct: false,
               explanation: "It replicates in both directions; that is where conflicts come from.",
             },
             {
-              text: "It loses more data than a standby.",
+              text: "It loses more data than a standby does, since both regions have new writes.",
               correct: false,
               explanation:
                 "It loses about as much: the writes made in the failed region that had not been copied yet.",
@@ -1876,18 +1876,18 @@ Pick the asynchronous standby, then try both lags.`,
           prompt: "Why do services not set the TTL to zero?",
           options: [
             {
-              text: "Every request would need a lookup first, adding latency and load, and many resolvers keep answers for a minimum time anyway.",
+              text: "Every request would need a lookup first, and many resolvers keep answers anyway.",
               correct: true,
               explanation:
                 "A lookup can take tens of milliseconds. Some providers and devices also ignore very short TTLs. A short TTL is a trade between failing over quickly and looking up often.",
             },
             {
-              text: "A TTL of zero is not allowed.",
+              text: "A TTL of zero is not allowed, since the answer would be too old when it arrives.",
               correct: false,
               explanation: "It is allowed; the cost is in lookups, and in resolvers that do not respect it.",
             },
             {
-              text: "It would make the health checks slower.",
+              text: "It would make the health checks slower, since they would have to ask DNS as well.",
               correct: false,
               explanation:
                 "The checks run on their own schedule. The TTL only decides how long users keep an answer.",
@@ -1940,19 +1940,19 @@ Pick the asynchronous standby, then try both lags.`,
           prompt: "What does serving every user from their nearest region ask of the data?",
           options: [
             {
-              text: "Each region needs the data its users read and write: copied between the regions, or each user's records kept in a home region.",
+              text: "Each region needs the data of its users: copied between regions, or kept in a home region.",
               correct: true,
               explanation:
                 "Servers in Europe are no faster for Europeans if every query crosses the ocean to a database in North America. So the data is replicated both ways, with conflicts to resolve, or split so that each user's records live in the region they use.",
             },
             {
-              text: "Nothing: only the servers have to move.",
+              text: "Nothing: only the servers have to be near the users, and the database can stay where it is.",
               correct: false,
               explanation:
                 "The servers would then query a database on another continent, and every request would pay that trip, often several times.",
             },
             {
-              text: "Every write must wait for both regions, or the routing does not work.",
+              text: "Every write has to wait for both of the regions, or else the routing does not work at all.",
               correct: false,
               explanation:
                 "That is one choice, synchronous replication, and it adds the ocean trip to every write. Many systems replicate asynchronously and accept a short lag.",
@@ -2002,19 +2002,19 @@ Pick the asynchronous standby, then try both lags.`,
           prompt: "How do services keep European users' writes from crossing the ocean?",
           options: [
             {
-              text: "Keep each user's records in their home region, so a European's writes go to a database in Europe.",
+              text: "They keep each user's records in a home region, here a database in Europe.",
               correct: true,
               explanation:
                 "Splitting data by user's region keeps most reads and writes local. What crosses is the rare request that touches another region's users, or a copy kept elsewhere for failover.",
             },
             {
-              text: "Make the database faster.",
+              text: "They make the database faster, so that the time of the trip is won back.",
               correct: false,
               explanation:
                 "The query already takes a millisecond or two. The 90 ms is the distance, which no database speed removes.",
             },
             {
-              text: "Add more European servers.",
+              text: "They add more European servers, so that fewer writes wait for a free one.",
               correct: false,
               explanation:
                 "More servers each make the same trip. They help when servers are busy, not when requests are slow from traveling.",
@@ -2063,19 +2063,19 @@ Pick the asynchronous standby, then try both lags.`,
             "A service stores payments and the likes on its posts. How should each be copied to the other region?",
           options: [
             {
-              text: "Payments synchronously, since losing one that a customer was told went through is costly; likes asynchronously, since losing a few seconds of them is not.",
+              text: "Payments synchronously, since a lost one is costly; likes asynchronously.",
               correct: true,
               explanation:
                 "The extra round trip is worth paying where a lost write is expensive and writes are few. Many systems split their data this way, or copy synchronously to a nearby second site and asynchronously to a far region.",
             },
             {
-              text: "Both synchronously: data should never be lost.",
+              text: "Both synchronously, since data that a user has saved should never be lost.",
               correct: false,
               explanation:
                 "Every like would then wait for the ocean too. For data whose loss hardly matters, that slows every user to protect little.",
             },
             {
-              text: "Both asynchronously: the lag is only tens of milliseconds.",
+              text: "Both asynchronously, since the lag is only some tens of milliseconds.",
               correct: false,
               explanation:
                 "The lag is small, but in a disaster those tens of milliseconds of payments are gone after their customers were told they succeeded.",
@@ -2124,19 +2124,19 @@ Pick the asynchronous standby, then try both lags.`,
           prompt: "Why not take over the moment db-na stops answering?",
           options: [
             {
-              text: "db-na may only look down: a short network problem between the regions would hand the data to Europe while db-na still takes writes, and the two databases would disagree.",
+              text: "db-na may only look down, and while it still takes writes, the two would disagree.",
               correct: true,
               explanation:
                 "Two databases that both believe they are the main one is called [[splitBrain|split brain]], and their writes conflict. Waiting, and checking from more than one place, makes a false alarm less likely. The cost is a longer RTO, and with asynchronous copying every takeover also loses the writes still on their way.",
             },
             {
-              text: "The copy needs time to copy the data first.",
+              text: "The copy needs that time to fetch the last changes, or they would be lost for good.",
               correct: false,
               explanation:
                 "It already has everything except the last changes on their way, which never arrive. Waiting does not bring them back.",
             },
             {
-              text: "Taking over makes reads in Europe slower.",
+              text: "Taking over makes reads in Europe slower, so it should be avoided for short outages.",
               correct: false,
               explanation:
                 "European reads were answered by db-eu all along. It is the American queries that get slower, and only because db-na is gone.",
@@ -2188,19 +2188,19 @@ Pick the asynchronous standby, then try both lags.`,
           prompt: "How should they start sending users to it?",
           options: [
             {
-              text: "Give it a small weight first, such as 1 against 99, watch its errors and latency, and raise the weight in steps.",
+              text: "Give it a small weight first, such as 1 against 99, and raise it in steps.",
               correct: true,
               explanation:
-                "A problem in the new region then reaches about 1% of users, and setting its weight back to 0 undoes it within one TTL. Sending a small share to something new before everyone is a [[canaryRelease|canary release]].",
+                "Watch its errors and latency at every step. A problem in the new region then reaches about 1% of users, and setting its weight back to 0 undoes it within one TTL. Sending a small share to something new before everyone is a [[canaryRelease|canary release]].",
             },
             {
-              text: "Give it half the weight at once; the health checks will catch any problem.",
+              text: "Give it half the weight at once, and let the health checks catch any problem.",
               correct: false,
               explanation:
                 "Health checks only see whether servers answer. A region that answers slowly or with wrong results passes them, and half the users would see it.",
             },
             {
-              text: "Give it a weight of 0 until it is ready, then switch the old region to 0.",
+              text: "Give it a weight of 0 until it is ready, and then switch the old region to 0.",
               correct: false,
               explanation:
                 "A weight of 0 keeps it as a standby, which is useful, but switching everyone at once moves every user onto a region no real traffic has tested.",
@@ -2259,19 +2259,19 @@ Here the testers ask for product pages at 1,000 requests a second.`,
           prompt: "The system gets into trouble and answers now take 1 second. What does the test do?",
           options: [
             {
-              text: "It drops to 100 requests a second, so it eases off just when the system struggles, and the results look better than a real sale would.",
+              text: "It drops to 100 requests a second, so it eases off just when the system struggles.",
               correct: true,
               explanation:
-                "Each of the 100 users now sends one request a second. Real visitors do not wait for each other: new ones keep arriving at the same rate however slow the site is. To test for that, use a tool that sends at a set rate whatever the answers do, as the traffic in this simulator does.",
+                "Each of the 100 users now sends one request a second. Real visitors do not wait for each other: new ones keep arriving at the same rate however slow the site is. To test for that, use a tool that sends at a set rate whatever the answers do, as the traffic in this simulator does. The results then look better than a real sale would.",
             },
             {
-              text: "It keeps sending 2,000 a second, and the requests pile up.",
+              text: "It keeps on sending 2,000 a second, and the requests that are not answered pile up.",
               correct: false,
               explanation:
                 "That is what real visitors would do. These testers cannot: each has only one request open at a time, so there are never more than 100 open.",
             },
             {
-              text: "It sends more, since users retry when a page is slow.",
+              text: "It sends more than before, since users try again when a page takes too long.",
               correct: false,
               explanation:
                 "Real users often do, which makes things worse. These testers only send the next request after an answer.",
@@ -2287,19 +2287,19 @@ Here the testers ask for product pages at 1,000 requests a second.`,
             "A new version passes a 10-minute test at peak traffic. In production every server runs out of memory after about two days. Which test would have found it?",
           options: [
             {
-              text: "A long run at a normal rate, watching whether memory keeps climbing.",
+              text: "A long run at a normal rate, watching the memory.",
               correct: true,
               explanation:
                 "Something is kept that should be let go, a little with every request. Ten minutes are too short to notice; over many hours the line on the memory chart climbs and never comes down. Full disks, growing logs and connections that are never closed show up the same way.",
             },
             {
-              text: "A test at twice the peak for 10 minutes.",
+              text: "A run at twice the peak rate, for 10 minutes.",
               correct: false,
               explanation:
                 "This shows what happens beyond the limit. The leak would grow twice as fast, but in 10 minutes that is still a tiny part of two days' worth.",
             },
             {
-              text: "A sudden jump from no traffic to the peak.",
+              text: "A sudden jump from no traffic at all to the peak.",
               correct: false,
               explanation:
                 "This finds slow starts: empty caches, new servers that take minutes to arrive. A leak needs time, not a jump.",
@@ -2315,19 +2315,19 @@ Here the testers ask for product pages at 1,000 requests a second.`,
             "The copy has 1 server and a database with 1% of the data. It handles 500 requests a second. The real system has 10 servers. What does this say about it?",
           options: [
             {
-              text: "Little about the total. It shows whether a new version is slower than the last one; the real limit needs a test at real size, such as on the real system at a quiet hour, raised slowly and stopped at the first trouble.",
+              text: "Little about the total, though it shows whether a new version is slower than the last.",
               correct: true,
               explanation:
-                "Ten servers may share one database, and a query that is quick on 1% of the data can be slow on all of it. When testing the real system, mark the test traffic, so that it sends no emails, charges no cards and stays out of the sales reports.",
+                "The real limit needs a test at full size, such as on the real system at a quiet hour, raised slowly and stopped at the first trouble. Ten servers may share one database, and a query that is quick on 1% of the data can be slow on all of it. When testing the real system, mark the test traffic, so that it sends no emails, charges no cards and stays out of the sales reports.",
             },
             {
-              text: "The real system can take 5,000 requests a second.",
+              text: "The real system can take about 5,000 requests a second, since it has ten times the servers.",
               correct: false,
               explanation:
                 "Only if everything grew tenfold, and the shared parts, such as the database, did not. The first two steps showed that the part that runs out first can change with the traffic alone.",
             },
             {
-              text: "Nothing at all; tests on a copy are a waste of time.",
+              text: "Nothing at all: a test on a copy says nothing about the real system, whatever is compared.",
               correct: false,
               explanation:
                 "Run for every new version, the same test on the same copy finds the change that made things slower, before customers do.",
@@ -2381,10 +2381,10 @@ How long to wait is worth working out. With 400 pages a second, a wait of 0.3 se
           prompt: "A team wants to run its first drill on the live system. Which plan is best?",
           options: [
             {
-              text: "Write down what should happen, tell those on duty, break one server for a small share of users in working hours, and agree beforehand when to stop and how.",
+              text: "Write down what should happen, tell those on duty, and break one server for a few users in working hours.",
               correct: true,
               explanation:
-                "A written expectation turns the drill into a test with a result. A small share of users and a quick way back limit the harm if the expectation is wrong. Once small drills pass, larger ones follow, such as a whole zone, and they are repeated, because the system keeps changing.",
+                "Agree beforehand when to stop, and how. A written expectation turns the drill into a test with a result. A small share of users and a quick way back limit the harm if the expectation is wrong. Once small drills pass, larger ones follow, such as a whole zone, and they are repeated, because the system keeps changing.",
             },
             {
               text: "Switch off a random database at night without telling anyone, since real failures give no warning either.",

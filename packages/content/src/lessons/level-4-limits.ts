@@ -160,19 +160,19 @@ Going from 1,000 to 10,000 items adds over 25 points of hit rate; going from 10,
           prompt: "Why delete the cached item rather than update it?",
           options: [
             {
-              text: "Two writes at once can update the database and the cache in different orders, leaving the old value in the cache; deleting cannot leave a wrong value behind.",
+              text: "Two writes at once can reach the cache in the wrong order and leave the old value there.",
               correct: true,
               explanation:
                 "If write A reaches the database before B, but B updates the cache before A, the cache keeps A's older value indefinitely. A deleted item is simply missing, and the next read loads whatever the database holds.",
             },
             {
-              text: "Caches cannot change an item once it is stored.",
+              text: "Caches cannot change an item once it is stored, so it has to be removed and added again.",
               correct: false,
               explanation:
                 "Caches can overwrite items freely; the reason is the ordering of concurrent writes.",
             },
             {
-              text: "Deleting is faster than writing.",
+              text: "Deleting is faster than writing, so the request that saves the change finishes sooner.",
               correct: false,
               explanation:
                 "The two cost about the same. Deleting is chosen because it stays correct when writes overlap.",
@@ -196,19 +196,19 @@ Going from 1,000 to 10,000 items adds over 25 points of hit rate; going from 10,
             "A team deletes a product's cached price on every update and also gives it a 5-minute TTL. Why both?",
           options: [
             {
-              text: "If a delete is ever missed, for example when a server crashes between updating the database and deleting the item, the stale price lasts at most five minutes.",
+              text: "If a delete is ever missed, such as in a crash, the old price lasts five minutes at most.",
               correct: true,
               explanation:
                 "Deleting keeps the cache fresh in the normal case; the TTL bounds how long any mistake can last. It also clears out items nobody reads any more.",
             },
             {
-              text: "The TTL is what keeps the price up to date; the delete is extra.",
+              text: "The TTL is what keeps the price up to date; the delete only frees memory a little earlier.",
               correct: false,
               explanation:
                 "With only the TTL, every update would be invisible for up to five minutes. The delete makes updates visible at once.",
             },
             {
-              text: "Caches require a TTL on every item.",
+              text: "Caches require a TTL on every item, so the team had to pick some number of minutes.",
               correct: false,
               explanation: "Most caches allow items without one; the TTL is a deliberate safety net.",
             },
@@ -233,19 +233,19 @@ Going from 1,000 to 10,000 items adds over 25 points of hit rate; going from 10,
             "A very popular cached item expires, and thousands of requests miss at the same moment. What should be done?",
           options: [
             {
-              text: "Let one request reload the item while the others wait for it or keep using the old copy, or refresh popular items shortly before they expire.",
+              text: "Let one request reload the item, while the others wait for it or use the old copy.",
               correct: true,
               explanation:
                 "Otherwise every one of those requests queries the database for the same item at once, a [[thunderingHerd|thundering herd]] often called a cache stampede, which can overload it.",
             },
             {
-              text: "Nothing: the database answers each miss once.",
+              text: "Nothing: the database answers each miss once, and after that the item is cached again.",
               correct: false,
               explanation:
                 "Each of the thousands of missing requests asks the database separately, all at the same moment.",
             },
             {
-              text: "Remove the TTL from all items.",
+              text: "Remove the TTL from all items, so that nothing popular can ever expire at a bad moment.",
               correct: false,
               explanation:
                 "That gives up the safety net for every item to protect a few popular ones; coalescing the reloads protects them without that cost.",
@@ -281,12 +281,12 @@ The diagram plays twelve reads through a cache with room for three items. Start 
                 "Age says nothing about use. LRU counts each read as a fresh start, so A stays, and only the items nobody came back for are dropped.",
             },
             {
-              text: "It drops two items at a time.",
+              text: "It drops two items at a time, so there is always an empty place that nobody uses.",
               correct: false,
               explanation: "Both rules drop exactly one item for each new one. They differ in which.",
             },
             {
-              text: "It has less room.",
+              text: "It has to note when each item came in, which leaves less room for the items themselves.",
               correct: false,
               explanation: "Every rule gets the same three places.",
             },
@@ -307,13 +307,13 @@ The diagram plays twelve reads through a cache with room for three items. Start 
                 "Each of the job's items is read once and never again, and together they push out everything useful. Counting reads instead, **least frequently used** or LFU, keeps A and B. Simpler still: let such a job read past the cache.",
             },
             {
-              text: "The job reads A and B too often.",
+              text: "The job reads A and B as well, which uses up the turns they had left in the cache.",
               correct: false,
               explanation:
                 "It reads each product once at most. The trouble is all the others: while it runs, they look fresher than A and B.",
             },
             {
-              text: "LRU cannot hold items that are read more than once.",
+              text: "LRU cannot hold items that are read more than once, since it counts each read as new.",
               correct: false,
               explanation: "It holds them well as long as they are read again soon.",
             },
@@ -334,13 +334,13 @@ The diagram plays twelve reads through a cache with room for three items. Start 
                 "A count remembers for too long, and the newest item always has the lowest one. Real caches that count let old counts fade, or keep a small part of the cache for newcomers, where they can prove themselves.",
             },
             {
-              text: "C and D are read too rarely to be kept.",
+              text: "C and D are read too rarely to be worth keeping, so the cache is right to drop them.",
               correct: false,
               explanation:
                 "They are the only items still being read. Their counts never get to grow, because each is dropped before its next read.",
             },
             {
-              text: "Counting takes too much memory.",
+              text: "Counting takes memory of its own, so there is room for fewer items than before.",
               correct: false,
               explanation:
                 "A small counter for each item is cheap. The rule fails here because of what it remembers.",
@@ -362,19 +362,19 @@ The diagram plays twelve reads through a cache with room for three items. Start 
           prompt: "The cache is full. Is the report worth its place?",
           options: [
             {
-              text: "No: 100,000 products fit in the same space and bring 100,000 hits an hour instead of ten.",
+              text: "No: 100,000 products fit in the same space and bring far more hits an hour.",
               correct: true,
               explanation:
                 "What counts is hits for each megabyte, not for each item. Many caches refuse items above a size for this reason. Large files that are worth keeping belong on a disk or in a CDN.",
             },
             {
-              text: "Yes, since it is read ten times as often as a product.",
+              text: "Yes: it is read ten times as often as a product, so it brings ten times the hits.",
               correct: false,
               explanation:
                 "Per item, it is. But it takes the room of 100,000 products, and each of those is read too.",
             },
             {
-              text: "Yes, since it would take long to build again.",
+              text: "Yes: it takes long to build again, and saving slow work is what a cache is for.",
               correct: false,
               explanation:
                 "That is a good reason to store the finished report somewhere, such as in object storage. Memory is the most expensive place for it.",
@@ -402,13 +402,13 @@ The diagram plays twelve reads through a cache with room for three items. Start 
                 "The cache is far too small for what goes through it. More memory helps, or keeping items out that are read only once. Watch both numbers: how many items expire, and how many are pushed out.",
             },
             {
-              text: "Items stay twice as long, so the hit rate goes up.",
+              text: "Items stay twice as long, so more reads find them and the hit rate goes up.",
               correct: false,
               explanation:
                 "They would, if they left because they expired. They leave after 40 seconds because something else needs the room.",
             },
             {
-              text: "The cache runs out of memory.",
+              text: "The cache runs out of memory, since it has to hold twice as many items at once.",
               correct: false,
               explanation: "It is full already and stays full. The memory in use does not change.",
             },
@@ -435,13 +435,13 @@ The diagram plays twelve reads through a cache with room for three items. Start 
                 "A page can be made again; a session that is gone cannot. The two need different promises, so they need different places. A store that must not lose anything should refuse new items when it is full, and warn long before that.",
             },
             {
-              text: "Drop pages at random instead.",
+              text: "Drop pages at random instead, so that a long read is no longer held against a session.",
               correct: false,
               explanation:
                 "Then sessions would be dropped at random as well. The rule does not know which of the two it is looking at.",
             },
             {
-              text: "Give the sessions a longer time to live.",
+              text: "Give the sessions a longer time to live, so that they last through a long article.",
               correct: false,
               explanation:
                 "They do not expire, they are pushed out. The time to live does not protect an item from that.",
@@ -566,13 +566,13 @@ In the diagram, choose "Only the CDN keeps it", publish a version, and clear the
                 "Readers ask an edge nearby, which costs little, and the origin sees almost none of them. When the article is corrected, one purge makes the new text visible to everyone.",
             },
             {
-              text: "Browsers keep it for a day, and a correction purges the CDN.",
+              text: "Browsers keep it for a day, and a correction purges the copy that the CDN has.",
               correct: false,
               explanation:
                 "The purge does not reach browsers. Whoever has read the article keeps the uncorrected text for the rest of the day.",
             },
             {
-              text: "Nobody keeps it, since it can change at any time.",
+              text: "Nobody keeps it, since it can change at any time and readers must not see an error.",
               correct: false,
               explanation:
                 "Then every reader goes all the way to the origin, for a text that is the same for all and changes a few times a day.",
@@ -604,13 +604,13 @@ In the diagram, choose "Only the CDN keeps it", publish a version, and clear the
                 "The CDN looks at the address, not at who asks. Mark such answers private, so that only the person's own browser may keep them, or no-store, so that nobody does, which suits bank statements and the like. Many CDNs keep nothing with a login cookie, but that is a setting to check, not a law.",
             },
             {
-              text: "The page is slow, since it is different for each person.",
+              text: "The page gets slow, since the CDN has to keep a separate copy for each person.",
               correct: false,
               explanation:
                 "It is fast, and that is the trouble: the copy is handed out without asking whose it is.",
             },
             {
-              text: "Nothing, because the connection is encrypted.",
+              text: "Nothing, because the connection is encrypted and the CDN cannot read what it passes on.",
               correct: false,
               explanation:
                 "Encryption protects the page on its way. The CDN is one end of that connection and sees everything it passes on.",
@@ -644,12 +644,12 @@ In the diagram, choose "Only the CDN keeps it", publish a version, and clear the
                 "The page is the same, but the cache cannot know that. Tell the CDN to leave such codes out of the key. The opposite mistake is worse: leaving out something that does matter, such as the language, shows people the wrong page.",
             },
             {
-              text: "Nothing changes, since the page is the same.",
+              text: "Nothing changes, since the page behind all the links is the same, and the CDN has it.",
               correct: false,
               explanation: "The cache compares addresses, not pages. Two different addresses are two copies.",
             },
             {
-              text: "The CDN refuses addresses with a question mark.",
+              text: "The CDN refuses addresses with a question mark, so visitors of the campaign see an error.",
               correct: false,
               explanation:
                 "Some do not keep them unless told to, but they pass them on. Either way the origin does the work.",
@@ -679,13 +679,13 @@ In the diagram, choose "Only the CDN keeps it", publish a version, and clear the
                 "Without it, everyone who comes in that half second waits, or all of them go to the origin at once: a [[cacheStampede|cache stampede]]. The price is a page that is a moment older than promised, which a front page can bear and an account balance cannot.",
             },
             {
-              text: "The origin builds the page less often.",
+              text: "The origin builds the page less often, since an old copy counts as fresh for longer.",
               correct: false,
               explanation:
                 "It is still fetched about once a minute. What changes is that nobody has to wait for it.",
             },
             {
-              text: "Visitors never see an old page.",
+              text: "Visitors never see an old page, since the CDN checks for a new one before it answers.",
               correct: false,
               explanation:
                 "It is the other way round: it allows a slightly old page on purpose, for a limited time.",
@@ -847,19 +847,19 @@ The cap has to fit the traffic, though. Too low, and the database turns work awa
           prompt: "What would servers cost for the same steady 2,000 requests a second?",
           options: [
             {
-              text: "Less: about 17 servers of 4 cores, some $2,000 a month, run the same work at a comfortable load.",
+              text: "Less: about 17 servers of 4 cores do the same work for some $2,000 a month.",
               correct: true,
               explanation:
                 "2,000 requests a second at about 24 ms each keep about 48 cores busy. At 70% busy that is 17 servers of 4 cores at $120. At high, steady traffic, paying per request costs more than machines kept busy.",
             },
             {
-              text: "More: servers always cost more than functions.",
+              text: "More: servers cost more than functions, since they are paid for around the clock.",
               correct: false,
               explanation:
                 "Only when they sit idle. A function's price per second of work is higher than a busy server's.",
             },
             {
-              text: "The same, since the work is the same.",
+              text: "The same: the work is the same, and providers price it alike whoever runs it.",
               correct: false,
               explanation:
                 "The work is the same, but it is priced differently: per machine-month or per request and second.",
@@ -930,18 +930,18 @@ The cap has to fit the traffic, though. Too low, and the database turns work awa
           prompt: "Why do functions often overwhelm a database that a few servers used without trouble?",
           options: [
             {
-              text: "At a rise, hundreds of new instances each open a connection, far more than a few servers sharing small connection pools ever did.",
+              text: "At a rise, hundreds of new instances each open a connection of their own.",
               correct: true,
               explanation:
                 "A database accepts only so many connections, and setting each one up costs it work too. Common fixes are a connection proxy shared by the instances, or a concurrency limit low enough for the database.",
             },
             {
-              text: "Functions send larger queries than servers.",
+              text: "Functions send larger queries than servers, since they keep nothing in memory.",
               correct: false,
               explanation: "The queries are the same; the number of connections is what changes.",
             },
             {
-              text: "Functions cannot use databases.",
+              text: "Functions run closer to the database, so their queries reach it all at once.",
               correct: false,
               explanation: "They can, and often do. The connections are what need care.",
             },
