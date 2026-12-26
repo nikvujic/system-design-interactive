@@ -214,7 +214,8 @@ with only the users and a database, so it cannot run until the learner builds th
 locked nodes) must also be part of the solution: Check solution reports any that requests never reach, such as a
 database left unconnected, and any server or worker that takes requests without leading to one when all of those in
 the reference solutions do, since it would answer without doing its work. The same goes for a server or worker the
-problem sets that leads to some database in every reference solution and to none in the design.
+problem sets that leads to some database in every reference solution and to none in the design. A database the learner
+adds must also be reached by users who write, or it would stay empty and still answer.
 
 How the checks are set up:
 

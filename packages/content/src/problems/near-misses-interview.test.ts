@@ -1,5 +1,5 @@
 import { checkDesign } from "@sdi/engine";
-import { type Design, type Problem, problemPhase } from "@sdi/schema";
+import { type Design, type Problem, problemPhase, unreachedNodes } from "@sdi/schema";
 import { describe, expect, it } from "vitest";
 import { PROBLEMS } from "./index";
 
@@ -53,7 +53,7 @@ describe("found-47-lost-at-two", () => {
   it("needs a copy that takes over soon in the second phase", () => {
     const second = problemPhase(problem, 1);
     for (const takeOverAfterSeconds of [0, 30])
-      expect(missed(second, changed(solutionOf(second), { copy: { takeOverAfterSeconds } }))).toEqual([
+      expect(missed(second, changed(solutionOf(second), { standby: { takeOverAfterSeconds } }))).toEqual([
         "errorRate",
       ]);
   });
@@ -134,6 +134,15 @@ describe("found-53-feeds-ready-to-read", () => {
   it("is not passed by more copies or cores for gathering feeds", () => {
     for (const db of [{ readReplicas: 2 }, { cores: 24 }])
       expect(missed(problem, changed(problem.startingDesign, { db }))).toContain("monthlyCost");
+  });
+
+  it("does not accept feeds that nobody writes to", () => {
+    const solution = solutionOf(problem);
+    const edges = solution.edges.filter(({ from, to }) => !(from === "feed-builder" && to === "feeds"));
+    for (const elsewhere of [[], [{ from: "feed-builder", to: "db" }]])
+      expect(unreachedNodes(problem, { ...solution, edges: [...edges, ...elsewhere] })).toEqual([
+        "feeds: is read, but nothing is ever written to it; connect what fills it",
+      ]);
   });
 
   it("is not passed by too few workers for the busy moment", () => {

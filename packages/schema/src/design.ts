@@ -18,7 +18,7 @@ import { ServerNodeSchema } from "./nodes/server";
 import { ServerGroupNodeSchema } from "./nodes/server-group";
 import { StreamNodeSchema } from "./nodes/stream";
 import { WorkerNodeSchema } from "./nodes/worker";
-import { TargetSchema } from "./targets";
+import { OwnTargetSchema } from "./targets";
 
 /** Version of the saved design format. Bumped when the format changes, with a migration. */
 export const DESIGN_SCHEMA_VERSION = 2;
@@ -222,7 +222,7 @@ export const DraftDesignSchema = z
     /** Drawn arrows to and from planned components; the simulation ignores them. */
     links: z.array(LinkSchema).default([]),
     /** Targets the design's author set for it, which the Sandbox can check it against, as a problem does. */
-    targets: z.array(TargetSchema).optional(),
+    targets: z.array(OwnTargetSchema).optional(),
   })
   .superRefine((design, ctx) => {
     checkAnnotationIds(design, ctx);
@@ -269,7 +269,7 @@ export const DesignSchema = z
     /** Drawn arrows to and from planned components; the simulation ignores them. */
     links: z.array(LinkSchema).default([]),
     /** Targets the design's author set for it, which the Sandbox can check it against, as a problem does. */
-    targets: z.array(TargetSchema).optional(),
+    targets: z.array(OwnTargetSchema).optional(),
   })
   .superRefine((design, ctx) => {
     checkAnnotationIds(design, ctx);

@@ -62,7 +62,7 @@ export const CARS_ON_THE_MAP = ProblemSchema.parse({
   difficulty: 5,
   concepts: ["write-scaling", "nosql", "choosing-a-database", "cost"],
   lessons: ["lesson-32-ride-sharing", "lesson-75-nosql", "lesson-94-choosing-a-database"],
-  unlockedComponents: ["nosql_database", "database", "cache", "queue", "worker"],
+  unlockedComponents: ["nosql_database", "database", "cache"],
   story: `"Design Uber" usually turns into one question: where do the positions go?
 
 Your ride app has 8,000 cars on the road, and each reports where it is every four seconds. That makes 2,000 writes a second, day and night. They go into the same database as the trips, where one write takes about 6 ms. Riders cannot book, because the database is full of positions.

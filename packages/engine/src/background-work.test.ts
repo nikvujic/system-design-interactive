@@ -358,6 +358,25 @@ describe("a limit on how long the jobs of some users wait", () => {
     expect(waits(true, 8)[1]!.value).toBeGreaterThan(1500);
   });
 
+  it("blames the schedule of the worker that keeps their jobs waiting, not a longer line elsewhere", () => {
+    const codes = codesAndCampaign(false);
+    const nodes = codes.nodes.map((node) =>
+      node.id === "codes-sender" ? { ...node, runEverySeconds: 5, startupSeconds: 0 } : node,
+    ) as Design["nodes"];
+    const [scenario] = checkDesign(
+      { ...codes, nodes },
+      {
+        scenarios: [burst],
+        seeds: [1],
+        targets: [
+          { metric: "jobWaitMs", max: 60_000 },
+          { metric: "jobWaitMs", max: 1000, clients: "logins" },
+        ],
+      },
+    ).scenarios;
+    expect(scenario!.bottleneck).toMatchObject({ nodeId: "codes-sender", kind: "starts_rarely" });
+  });
+
   it("has nothing to measure without a job of theirs", () => {
     const [target] = checkDesign(codesAndCampaign(false), {
       scenarios: [{ ...burst, durationSeconds: 4 }],

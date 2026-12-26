@@ -33,7 +33,7 @@ const restoredShop = (
       { id: "orders", type: "queue" as const, maxDepth: 100_000 },
       { id: "replayer", type: "worker" as const, cores: replayerCores, serviceTime: lognormal(1, 4) },
       ...(cacheItems ? [cache(cacheItems)] : []),
-      ...(copied ? [{ ...db, id: "copy", takeOverAfterSeconds }] : []),
+      ...(copied ? [{ ...db, id: "standby", takeOverAfterSeconds }] : []),
     ],
     [
       edge("customers", "shop"),
@@ -43,7 +43,7 @@ const restoredShop = (
       edge("orders", "replayer"),
       edge("replayer", "db"),
       ...(cacheItems ? [edge("shop", "cache")] : []),
-      ...(copied ? [edge("db", "copy")] : []),
+      ...(copied ? [edge("db", "standby")] : []),
     ],
   );
 };

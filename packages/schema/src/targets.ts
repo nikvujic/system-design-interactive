@@ -38,5 +38,8 @@ export const TargetSchema = z
     path: ["clients"],
   });
 
+/** A target people set for a design of their own, in the Sandbox: always for all users together. */
+export const OwnTargetSchema = z.object({ metric: TargetSchema.shape.metric, max: TargetSchema.shape.max });
+
 export type Target = z.infer<typeof TargetSchema>;
 export type TargetMetric = Target["metric"];

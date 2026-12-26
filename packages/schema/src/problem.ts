@@ -365,7 +365,8 @@ export function ruleViolations(problem: Problem, design: Design): string[] {
  * does not lead to it while every one in the reference solutions does. Such a server would answer
  * without doing its work, which looks fast and never fails. The same goes for a server or worker the
  * problem sets that leads to a database in every reference solution, whichever database that is, and to
- * none here. Check solution reports these. The editor does not prevent them, since a design is
+ * none here. A database the design adds must also be reached by users who write, if there are any, or it would
+ * stay empty and still answer. Check solution reports these. The editor does not prevent them, since a design is
  * incomplete while it is being built.
  */
 export function unreachedNodes(problem: Problem, design: Design): string[] {
@@ -406,10 +407,24 @@ export function unreachedNodes(problem: Problem, design: Design): string[] {
       problem.referenceSolutions.every((solution) => usesDatabase(solution, node.id)) &&
       !usesDatabase(design, node.id),
   );
-  return [
+  const cut = [
     ...missed,
     ...withoutData.map(
       (node) => `${node.id}: answers without using a database; connect it, so it does the same work`,
     ),
   ];
+  // Something cut off can also be why a store gets no writes, so that is named first and alone.
+  if (cut.length > 0) return cut;
+  // A store the design adds starts empty. When some users write, what is read from it has to come from them.
+  const writers = design.nodes.filter((n) => n.type === "clients" && n.writeShare > 0).map((n) => n.id);
+  const written = reachedFrom(design, writers);
+  const empty = design.nodes.filter(
+    (node) =>
+      (node.type === "database" || node.type === "nosql_database") &&
+      !problem.startingDesign.nodes.some(({ id }) => id === node.id) &&
+      writers.length > 0 &&
+      reached.has(node.id) &&
+      !written.has(node.id),
+  );
+  return empty.map((node) => `${node.id}: is read, but nothing is ever written to it; connect what fills it`);
 }

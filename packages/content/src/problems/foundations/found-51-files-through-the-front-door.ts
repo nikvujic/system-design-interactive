@@ -47,7 +47,7 @@ export const FILES_THROUGH_THE_FRONT_DOOR = ProblemSchema.parse({
   unlockedComponents: ["server", "load_balancer", "cdn", "object_storage"],
   story: `"Design Dropbox" begins with a simple question: which way does a file take?
 
-In your app, people upload 150 pieces of files a second. Each goes to one of four upload servers, which receives it, checks it and passes it on to the object storage. That keeps a processor core busy for about 100 ms. On Monday mornings the servers are full, and one upload in ten fails.
+In your app, people upload 150 pieces of files a second. Each goes to one of four upload servers, which receives it, checks it and passes it on to the object storage. That keeps a processor core busy for about 100 ms. On Monday mornings the servers are full, and four in ten uploads fail.
 
 Keep errors under 0.1% and the p99 under 300 ms, for at most $500 a month. The check also plays a busier morning with 10% more uploads.
 

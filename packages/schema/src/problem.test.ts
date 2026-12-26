@@ -182,6 +182,42 @@ describe("unreachedNodes", () => {
   });
 });
 
+describe("unreachedNodes for a store the design adds", () => {
+  // Readers -> feed -> feeds, and writers -> post -> db: nothing leads from the writers to the store that is read.
+  const api = problem.startingDesign.nodes.find((node) => node.id === "api")!;
+  const users = problem.startingDesign.nodes.find((node) => node.id === "users")!;
+  const db = problem.startingDesign.nodes.find((node) => node.id === "db")!;
+  const feeds = { ...db, id: "feeds" };
+  const withStore = (edges: [string, string][], readersWrite = 0) =>
+    ({
+      ...problem.startingDesign,
+      nodes: [
+        users,
+        { ...users, id: "readers", writeShare: readersWrite },
+        api,
+        { ...api, id: "feed" },
+        db,
+        feeds,
+      ],
+      edges: [["users", "api"], ["api", "db"], ["readers", "feed"], ["feed", "feeds"], ...edges].map(
+        ([from, to]) => ({ from, to }),
+      ),
+    }) as Design;
+
+  const open: Problem = { ...problem, locks: [{ node: "users" }] };
+
+  it("names one that is only read, since it would stay empty", () => {
+    expect(unreachedNodes(open, withStore([]))).toEqual([
+      "feeds: is read, but nothing is ever written to it; connect what fills it",
+    ]);
+  });
+
+  it("accepts one that writes reach, from its readers or as a copy of another database", () => {
+    for (const design of [withStore([], 0.1), withStore([["db", "feeds"]])])
+      expect(unreachedNodes(open, design)).toEqual([]);
+  });
+});
+
 describe("ruleViolations", () => {
   it("keeps the order of a DNS's regions, which is its order of preference", () => {
     const server = (id: string) => ({

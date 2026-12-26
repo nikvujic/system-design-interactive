@@ -142,10 +142,12 @@ function wrongWait(design: Design, run: RunResult, targets: readonly TargetResul
  */
 function lateRuns(design: Design, run: RunResult, targets: readonly TargetResult[]): Bottleneck | undefined {
   const missed = targets.filter((target) => !target.met);
-  const late = missed.find((target) => target.metric === "jobWaitMs" && target.clients === undefined);
+  const late = missed.find((target) => target.metric === "jobWaitMs");
   if (late?.value === undefined) return undefined;
   if (missed.some(({ metric }) => !["jobWaitMs", "monthlyCost"].includes(metric))) return undefined;
-  const waited = (node: RunResult["nodes"][number]) => node.longestJobWaitMs ?? 0;
+  const { clients } = late;
+  const waited = (node: RunResult["nodes"][number]) =>
+    (clients === undefined ? node.longestJobWaitMs : node.longestJobWaitMsOf?.[clients]) ?? 0;
   const { id } = run.nodes.reduce((a, b) => (waited(b) > waited(a) ? b : a));
   const source = design.nodes.find((node) => node.id === id)!;
   const workers = workersOf(design, source);

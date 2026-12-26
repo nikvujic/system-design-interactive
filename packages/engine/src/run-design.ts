@@ -110,6 +110,8 @@ export interface NodeResult {
   jobsWaitingAtEnd?: number;
   oldestJobAgeMs?: number;
   longestJobWaitMs?: number;
+  /** For queues and streams: the same for the jobs of each clients node alone, by its id. */
+  longestJobWaitMsOf?: Record<string, number>;
   /** Queues and streams only: how much longer any waited than their workers' schedules plan for. */
   overdueMs?: number;
   /**
@@ -368,6 +370,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
           jobsWaitingAtEnd: queue.depth,
           oldestJobAgeMs: queue.oldestAge / MICROS_PER_MS,
           longestJobWaitMs: queue.longestWait / MICROS_PER_MS,
+          longestJobWaitMsOf: longestWaitsMs([queue]),
           overdueMs: queue.overdue.longest / MICROS_PER_MS,
         };
       }
@@ -381,6 +384,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
           jobsWaitingAtEnd: stream.depth,
           oldestJobAgeMs: stream.oldestAge / MICROS_PER_MS,
           longestJobWaitMs: stream.longestWait / MICROS_PER_MS,
+          longestJobWaitMsOf: longestWaitsMs([stream]),
           overdueMs: stream.overdue.longest / MICROS_PER_MS,
         };
       }
