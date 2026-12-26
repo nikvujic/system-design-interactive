@@ -61,13 +61,18 @@ Defaults are estimates for a small web service. These are the ones a published f
 | Round trip within a continent | 20 ms | 17 ms, West and North Europe; about 70 ms, East and West US ([Azure][azure]) | Neighboring regions, not coast to coast |
 | Server price per core a month | $30 | About $37 per vCPU, m7i.xlarge at $0.20 an hour ([DoiT][ec2]) | Close, slightly low |
 | Database price per core a month | $60 | About $62 per vCPU, db.m7g.xlarge at $246 a month ([Bytebase][rds]) | Close |
-| Data sent to users, first 10 TB a month | $0.09 per GB | $0.09 per GB ([Upstash][s3-price]) | Same |
-| API gateway, per million requests | $1 | $1 for the first 300 million a month, HTTP APIs ([AWS][gateway]) | Same |
-| Queue, per million requests | $0.40 | $0.40 for a standard queue in US East ([Hevo][sqs]) | Same |
+| Data sent to users, per GB | $0.09, falling to $0.05 above 150 TB a month | The same four steps ([AWS price list][transfer-list]) | Same |
+| Data sent by a CDN, per GB | $0.085, falling to $0.04 above 150 TB a month | The same four steps in the United States, then $0.03 and less above 500 TB ([AWS price list][cdn-list]) | Same up to 500 TB |
+| CDN, per million requests | $1 | $1 over HTTPS, $0.75 over HTTP ([AWS price list][cdn-list]) | Same |
+| API gateway, per million requests | $1 | $1 for the first 300 million a month, HTTP APIs; $3.50 for REST APIs ([AWS price list][gateway-list]) | Same as the cheaper kind |
+| Queue, per million requests | $0.40 | $0.40 for a standard queue ([AWS price list][queue-list]) | Same |
+| Object storage, per million reads | $0.40 | $0.40 ([AWS price list][storage-list]) | Same |
 | Database reads per core | About 1,600 a second | About 7,000 queries a second per vCPU in a Sysbench read/write test on db.m6g.xlarge ([AWS][sysbench]) | Benchmark queries fetch single rows by key; the default stands for heavier queries, so it is cautious |
 | Cache lookups | 100,000 a second | About 70,000 to 110,000 a second without pipelining ([Redis][redis], [older Redis page][redis-old]) | Close |
 | Object storage, time to first byte | 30 ms, slowest 1% 100 ms | "Roughly 100–200 milliseconds" ([AWS][s3]) | Optimistic; raise it for a cautious design |
 | Cold start of a function | 500 ms | Under 100 ms to over 1 second ([AWS][lambda]) | Within the range |
+
+Prices from the AWS price list are for US East (N. Virginia), read in December 2026.
 
 Defaults without a row, such as service times, are examples rather than facts: they depend on the code being run. A
 number measured on the system being designed is always better than a default.
@@ -102,9 +107,11 @@ The last two mean that a design which only just passes here should be given more
 [azure]: https://learn.microsoft.com/en-us/azure/networking/azure-network-latency
 [ec2]: https://www.doit.com/compute/spot/us-east-1/m7i.xlarge
 [rds]: https://www.bytebase.com/dbcost/rds/instance/db.m7g.xlarge/
-[s3-price]: https://upstash.com/blog/aws-s3-pricing-explained-2026
-[gateway]: https://aws.amazon.com/api-gateway/pricing/
-[sqs]: https://hevodata.com/learn/comprehensive-guide-on-aws-sqs-pricing/
+[transfer-list]: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/us-east-1/index.json
+[cdn-list]: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudFront/current/index.json
+[gateway-list]: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonApiGateway/current/us-east-1/index.json
+[queue-list]: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSQueueService/current/us-east-1/index.json
+[storage-list]: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.json
 [sysbench]: https://aws.amazon.com/blogs/database/boosting-amazon-rds-with-aws-graviton5-benchmarks/
 [redis]: https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/benchmarks/
 [redis-old]: https://github.com/antirez/redis/blob/2.2.7/doc/Benchmarks.html

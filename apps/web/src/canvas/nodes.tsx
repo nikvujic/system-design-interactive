@@ -419,7 +419,7 @@ function DatabaseNode({ data, id }: Props) {
     <Card
       node={node}
       place={data.place}
-      detail={`${data.copyOf ? `${m?.tookOver ? "took over from" : "copy of"} ${data.copyOf}${node.replication === "synchronous" ? ", synchronous" : ""} · ` : ""}${cores(node.cores)}${sharded ? ` × ${node.shards} shards` : ""}${replicas > 0 ? ` · ${replicas} replica${replicas === 1 ? "" : "s"}` : ""}`}
+      detail={`${data.copyOf ? `copy of ${data.copyOf}${node.replication === "synchronous" ? ", synchronous" : ""} · ` : ""}${cores(node.cores)}${sharded ? ` × ${node.shards} shards` : ""}${replicas > 0 ? ` · ${replicas} replica${replicas === 1 ? "" : "s"}` : ""}`}
       heat={
         down
           ? "saturated"

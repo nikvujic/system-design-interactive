@@ -81,7 +81,7 @@ export const PRODUCTS: Record<Exclude<Node["type"], "clients">, Products> = {
     inPractice: "A cluster of search machines, managed or your own.",
     aws: "OpenSearch Service",
     googleCloud: "Elastic Cloud, run there by Elastic",
-    azure: "Azure AI Search",
+    azure: "Foundry IQ, until 2026 Azure AI Search",
     other: "Elasticsearch, OpenSearch",
   },
   queue: {
