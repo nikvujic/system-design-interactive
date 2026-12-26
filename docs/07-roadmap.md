@@ -50,7 +50,7 @@ in under 2 seconds of wall time.
 - The problem format, Check solution with visible and hidden scenarios over three seeds, and a report that names the
   bottleneck.
 - Forty-six Foundations problems, each with hints and a step-by-step guide.
-- One hundred lessons with tasks the app detects on the canvas, thirty-one of them case studies.
+- One hundred and one lessons with tasks the app detects on the canvas, thirty-one of them case studies.
 - A glossary whose definitions appear wherever a term is used.
 - Components the content needed: queues, workers, CDNs, object storage, API gateways, external services, sharding, client
   retries, cache expiry and a network round trip.
@@ -109,6 +109,7 @@ this phase.
 | Workers that run on a schedule, paid for while they run | [0028](adr/0028-workers-on-a-schedule.md) | Problem 43 |
 | Rows locked by the writes that change them | [0029](adr/0029-row-locks.md) | Problem 44 |
 | An estimate of what traffic adds to the bill | [0030](adr/0030-charges-for-traffic-beside-the-price-of-the-machines.md) | The lesson on costs |
+| A limit on how long the jobs of some users wait | [0031](adr/0031-a-job-wait-limit-for-some-users.md) | Problem 48 |
 
 ---
 

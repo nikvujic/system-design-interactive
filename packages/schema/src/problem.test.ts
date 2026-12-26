@@ -104,6 +104,25 @@ describe("ProblemSchema", () => {
   });
 });
 
+describe("ProblemSchema targets for some users alone", () => {
+  const withTarget = (target: object) => ProblemSchema.safeParse({ ...problem, targets: [target] });
+
+  it("accepts a job wait for a clients node of the starting design", () => {
+    expect(withTarget({ metric: "jobWaitMs", max: 1000, clients: "users" }).success).toBe(true);
+  });
+
+  it("refuses one for a node that is missing or not a clients node", () => {
+    for (const clients of ["nobody", "api"])
+      expect(withTarget({ metric: "jobWaitMs", max: 1000, clients }).error?.issues[0]?.message).toBe(
+        `"${clients}" is not a clients node of the starting design`,
+      );
+  });
+
+  it("refuses any other metric, which is measured for all users together", () => {
+    expect(withTarget({ metric: "errorRate", max: 0.01, clients: "users" }).success).toBe(false);
+  });
+});
+
 describe("ProblemSchema starting designs", () => {
   it("accepts an incomplete starting design, for a problem built from scratch", () => {
     const fromScratch = {

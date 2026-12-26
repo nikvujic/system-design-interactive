@@ -15,7 +15,7 @@ import { HelpfulLessons } from "./HelpfulLessons";
 import { OwnProblems } from "./OwnProblems";
 import { useOwnProblems } from "./own-problems";
 import { ProblemRow } from "./ProblemRow";
-import { checkDescription, formatLimit, TARGET_LABEL } from "./targets";
+import { checkDescription, formatLimit, targetLabel } from "./targets";
 import { useWorkspaceStore } from "./workspace-store";
 
 /** The groups of the problem list, by difficulty out of 10. */
@@ -228,8 +228,8 @@ function Brief({
       <div className="section">
         <span className="caption">Targets · measured at the clients, after the warm-up</span>
         {problem.targets.map((target) => (
-          <div key={target.metric} className="cost-row">
-            <span>{TARGET_LABEL[target.metric]}</span>
+          <div key={targetLabel(target)} className="cost-row">
+            <span>{targetLabel(target)}</span>
             <b>{formatLimit(target)}</b>
           </div>
         ))}

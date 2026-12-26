@@ -1,4 +1,4 @@
-import type { Consumer } from "./message-queue";
+import { type Consumer, keepLongest } from "./message-queue";
 import { Fifo, type SimRequest } from "./server";
 import type { Simulation } from "./simulation";
 import type { Micros } from "./time";
@@ -21,6 +21,8 @@ export class EventStream {
   private publishedCount = 0;
   private longestWaitSoFar: Micros = 0;
   private longestOverdue: Micros = 0;
+  /** The longest wait so far for the events of each clients node alone. */
+  private readonly longestWaitsSoFar = new Map<string, Micros>();
 
   constructor(
     private readonly sim: Simulation,
@@ -65,6 +67,14 @@ export class EventStream {
     return Math.max(this.longestWaitSoFar, this.oldestAge);
   }
 
+  /** The longest wait as in `longestWait`, for the events of each clients node alone. Looks at every unread event. */
+  longestWaits(): Map<string, Micros> {
+    const longest = new Map(this.longestWaitsSoFar);
+    for (const log of this.logs)
+      for (const { event, since } of log) keepLongest(longest, event.clients, this.sim.now - since);
+    return longest;
+  }
+
   /**
    * How much longer the oldest unread event has waited than the schedule of its partition's worker plans for, and
    * the longest that was since the last reset.
@@ -101,6 +111,7 @@ export class EventStream {
   resetLongestWait(): void {
     this.longestWaitSoFar = 0;
     this.longestOverdue = 0;
+    this.longestWaitsSoFar.clear();
   }
 
   publish(event: SimRequest): void {
@@ -156,6 +167,7 @@ export class EventStream {
     this.partitionOf.set(next.event, partition);
     const waited = this.sim.now - next.since;
     this.longestWaitSoFar = Math.max(this.longestWaitSoFar, waited);
+    keepLongest(this.longestWaitsSoFar, next.event.clients, waited);
     this.longestOverdue = Math.max(this.longestOverdue, waited - (consumer.schedule?.plannedWait ?? 0));
     consumer.send(next.event);
   }

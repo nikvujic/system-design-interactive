@@ -12,23 +12,31 @@ import { z } from "zod";
  * searches, in milliseconds. Late dropped is the share of a stream's events left out of the counts of their
  * windows for coming too late, from 0 to 1, and the result delay the longest from a window's end until its
  * count was out, in milliseconds; both need workers that count in windows.
+ *
+ * With `clients`, a limit on the job wait counts only the jobs that the requests of that clients node caused.
  */
-export const TargetSchema = z.object({
-  metric: z.enum([
-    "latencyP99Ms",
-    "errorRate",
-    "monthlyCost",
-    "jobWaitMs",
-    "jobErrorRate",
-    "staleReadShare",
-    "wentWithoutShare",
-    "lostWrites",
-    "searchLagMs",
-    "lateDroppedShare",
-    "resultDelayMs",
-  ]),
-  max: z.number().positive(),
-});
+export const TargetSchema = z
+  .object({
+    metric: z.enum([
+      "latencyP99Ms",
+      "errorRate",
+      "monthlyCost",
+      "jobWaitMs",
+      "jobErrorRate",
+      "staleReadShare",
+      "wentWithoutShare",
+      "lostWrites",
+      "searchLagMs",
+      "lateDroppedShare",
+      "resultDelayMs",
+    ]),
+    max: z.number().positive(),
+    clients: z.string().min(1).optional(),
+  })
+  .refine((target) => target.clients === undefined || target.metric === "jobWaitMs", {
+    message: "Only the job wait can be measured for some users alone",
+    path: ["clients"],
+  });
 
 export type Target = z.infer<typeof TargetSchema>;
 export type TargetMetric = Target["metric"];

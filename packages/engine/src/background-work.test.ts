@@ -276,3 +276,95 @@ describe("failed jobs in a live run", () => {
     expect(metrics.jobErrorRate).toBeUndefined();
   });
 });
+
+/**
+ * People signing in and a campaign, each through a server of its own. The campaign sends 1,000 jobs within a second,
+ * and a worker does 100 a second. With `shared`, both use one queue; otherwise each has its own, with such a worker.
+ */
+function codesAndCampaign(shared: boolean): Design {
+  const queueOf = { logins: shared ? "bulk" : "codes", campaign: "bulk" };
+  const queues = [...new Set(Object.values(queueOf))];
+  return design({
+    schemaVersion: 2,
+    nodes: [
+      { id: "logins", type: "clients", requestsPerSecond: 10, writeShare: 1 },
+      { id: "campaign", type: "clients", requestsPerSecond: 1000, writeShare: 1 },
+      ...["logins", "campaign"].map((id) => ({
+        id: `${id}-api`,
+        type: "server",
+        cores: 4,
+        queueCapacity: 100,
+        serviceTime: { kind: "constant", ms: 1 },
+      })),
+      ...queues.map((id) => ({ id, type: "queue", maxDepth: 1_000_000 })),
+      ...queues.map((id) => ({
+        id: `${id}-sender`,
+        type: "worker",
+        cores: 1,
+        serviceTime: { kind: "constant", ms: 10 },
+      })),
+    ],
+    edges: [
+      ...(["logins", "campaign"] as const).flatMap((id) => [
+        { from: id, to: `${id}-api` },
+        { from: `${id}-api`, to: queueOf[id] },
+      ]),
+      ...queues.map((id) => ({ from: id, to: `${id}-sender` })),
+    ],
+  });
+}
+
+describe("a limit on how long the jobs of some users wait", () => {
+  const burst = {
+    name: "A campaign",
+    durationSeconds: 30,
+    warmupSeconds: 0,
+    events: [
+      { clients: "campaign", atSeconds: 0, requestsPerSecond: 0, rampSeconds: 0 },
+      { clients: "campaign", atSeconds: 5, requestsPerSecond: 1000, rampSeconds: 0 },
+      { clients: "campaign", atSeconds: 6, requestsPerSecond: 0, rampSeconds: 0 },
+    ],
+    outages: [],
+    zoneOutages: [],
+  };
+  const waits = (shared: boolean, durationSeconds = 30) =>
+    checkDesign(codesAndCampaign(shared), {
+      scenarios: [{ ...burst, durationSeconds }],
+      seeds: [1],
+      targets: [
+        { metric: "jobWaitMs", max: 60_000 },
+        { metric: "jobWaitMs", max: 1000, clients: "logins" },
+        { metric: "jobWaitMs", max: 60_000, clients: "campaign" },
+      ],
+    }).scenarios[0]!.targets;
+
+  it("counts only their jobs, so a campaign in a queue of its own does not count for them", () => {
+    // About 1,000 jobs arrive within a second and 100 a second are done: the last wait about 9 s.
+    const [all, logins, campaign] = waits(false);
+    expect(logins!.met).toBe(true);
+    expect(logins!.value).toBeLessThan(200);
+    expect(all!.value).toBeGreaterThan(8000);
+    expect(campaign!.value).toBe(all!.value);
+  });
+
+  it("is missed when their jobs wait behind the campaign in the same queue", () => {
+    const logins = waits(true)[1]!;
+    expect(logins.met).toBe(false);
+    expect(logins.value).toBeGreaterThan(8000);
+  });
+
+  it("counts their jobs that still wait when the run ends", () => {
+    // Two seconds after the campaign began, sign-ins from the first of them on still wait.
+    expect(waits(true, 8)[1]!.value).toBeGreaterThan(1500);
+  });
+
+  it("has nothing to measure without a job of theirs", () => {
+    const [target] = checkDesign(codesAndCampaign(false), {
+      scenarios: [{ ...burst, durationSeconds: 4 }],
+      seeds: [1],
+      targets: [{ metric: "jobWaitMs", max: 1000, clients: "campaign" }],
+    }).scenarios[0]!.targets;
+    expect(target!.value).toBeUndefined();
+    expect(target!.met).toBe(false);
+  });
+});

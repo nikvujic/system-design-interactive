@@ -362,6 +362,7 @@ export function buildDesign(
     const publish = (request: SimRequest, reply: (outcome: Outcome) => void) => {
       const job: SimRequest = { id: --lastJobId, createdAt: sim.now, write: true };
       if (request.item !== undefined) job.item = request.item;
+      if (request.clients !== undefined) job.clients = request.clients;
       if (streams.size > 0) job.happenedAt = request.happenedAt ?? request.createdAt;
       ask(queueEdge, job, (outcome) => {
         // The job's own route holds the connection to the queue; a refused job fails the request
@@ -1443,6 +1444,7 @@ export function buildDesign(
                 // A fresh try of the same request: same item, same send time for measuring latency.
                 const again: SimRequest = { id: request.id, createdAt: request.createdAt };
                 if (request.item !== undefined) again.item = request.item;
+                if (request.clients !== undefined) again.clients = request.clients;
                 if (request.happenedAt !== undefined) again.happenedAt = request.happenedAt;
                 if (request.write) again.write = true;
                 if (request.search) again.search = true;
@@ -1491,6 +1493,7 @@ export function buildDesign(
           node.requestsPerSecond,
           (request) => {
             if (pickItem) request.item = pickItem(items);
+            if (queues.size > 0 || streams.size > 0) request.clients = node.id;
             if (current.writeShare > 0 && hasDatabase) {
               writes ??= createStream(seed, `${node.id}#writes`);
               if (writes.next() < current.writeShare) request.write = true;

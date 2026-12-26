@@ -1,7 +1,7 @@
 import type { Problem, Target, TargetMetric } from "@sdi/schema";
 
-/** What each target measures, as shown next to its value. */
-export const TARGET_LABEL: Record<TargetMetric, string> = {
+/** What each kind of target measures. */
+const TARGET_LABEL: Record<TargetMetric, string> = {
   latencyP99Ms: "Latency p99",
   errorRate: "Error rate",
   monthlyCost: "Cost",
@@ -14,6 +14,12 @@ export const TARGET_LABEL: Record<TargetMetric, string> = {
   lateDroppedShare: "Late events dropped",
   resultDelayMs: "Longest result delay",
 };
+
+/** What a target measures, as shown next to its value: "Longest job wait", or with `clients` "Longest job wait (logins)". */
+export function targetLabel(target: Target): string {
+  const label = TARGET_LABEL[target.metric];
+  return target.clients === undefined ? label : `${label} (${target.clients})`;
+}
 
 /** A value of a target's metric with its unit: `18.4 ms`, `0.05%`, `$260/mo`, `2.5 s`. */
 export function formatTargetValue(metric: TargetMetric, value: number): string {

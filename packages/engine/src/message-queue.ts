@@ -51,6 +51,8 @@ export class MessageQueue {
   private readonly unfinished = new Set<SimRequest>();
   /** The longest from taking a job in to a worker starting it, for any try, since the last reset. */
   private longestWaitSoFar: Micros = 0;
+  /** The same for the jobs of each clients node alone. */
+  private readonly longestWaitsSoFar = new Map<string, Micros>();
 
   constructor(
     private readonly sim: Simulation,
@@ -88,9 +90,18 @@ export class MessageQueue {
     return Math.max(this.longestWaitSoFar, this.oldestAge);
   }
 
+  /** The longest wait as in `longestWait`, for the jobs of each clients node alone. Looks at every waiting job. */
+  longestWaits(): Map<string, Micros> {
+    const longest = new Map(this.longestWaitsSoFar);
+    for (const { job } of this.waiting) keepLongest(longest, job.clients, this.sim.now - job.createdAt);
+    for (const job of this.unfinished) keepLongest(longest, job.clients, this.sim.now - job.createdAt);
+    return longest;
+  }
+
   /** Starts measuring the longest wait afresh, such as at the end of a warm-up. */
   resetLongestWait(): void {
     this.longestWaitSoFar = 0;
+    this.longestWaitsSoFar.clear();
   }
 
   get stats(): QueueStats {
@@ -163,7 +174,9 @@ export class MessageQueue {
   }
 
   private start(consumer: Consumer, job: SimRequest): void {
-    this.longestWaitSoFar = Math.max(this.longestWaitSoFar, this.sim.now - job.createdAt);
+    const waited = this.sim.now - job.createdAt;
+    this.longestWaitSoFar = Math.max(this.longestWaitSoFar, waited);
+    keepLongest(this.longestWaitsSoFar, job.clients, waited);
     this.unfinished.delete(job);
     consumer.send(job);
   }
@@ -183,6 +196,11 @@ export class MessageQueue {
     }
     return undefined;
   }
+}
+
+/** Keeps the longest wait of each clients node's jobs. */
+export function keepLongest(longest: Map<string, Micros>, clients: string | undefined, waited: Micros): void {
+  if (clients !== undefined && waited >= (longest.get(clients) ?? 0)) longest.set(clients, waited);
 }
 
 /** Whether a new job can go straight to this worker. One on a schedule leaves new jobs for its next run. */

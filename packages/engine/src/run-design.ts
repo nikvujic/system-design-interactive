@@ -7,9 +7,11 @@ import {
   zoneOutageServers,
 } from "@sdi/schema";
 import { buildDesign, edgeHitRate } from "./build-design";
+import type { EventStream } from "./event-stream";
 import type { EventWindows } from "./event-windows";
 import type { ExternalService } from "./external-service";
 import { Histogram } from "./histogram";
+import { keepLongest, type MessageQueue } from "./message-queue";
 import { latencyOf, type ServerStats, type SimRequest } from "./server";
 import { Simulation } from "./simulation";
 import { MICROS_PER_MS, MICROS_PER_SECOND, type Micros, seconds } from "./time";
@@ -157,6 +159,8 @@ export interface RunResult {
    * 0 without queues.
    */
   longestJobWaitMs: number;
+  /** The same for the jobs that each clients node's requests caused, by its id; without the ones that caused none. */
+  longestJobWaitMsOf: Record<string, number>;
   /**
    * With workers: jobs created after the warm-up that a worker finished, and those that failed because
    * a node the worker called (such as an overloaded database) refused the work. Clients never see
@@ -538,6 +542,7 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
       0,
       ...[...queues.values(), ...streams.values()].map((source) => source.longestWait / MICROS_PER_MS),
     ),
+    longestJobWaitMsOf: longestWaitsMs([...queues.values(), ...streams.values()]),
     jobs,
     jobErrorRate: share(jobs.failed, jobs.completed + jobs.failed) ?? 0,
     staleReadShare: share(staleReads, reads) ?? 0,
@@ -548,6 +553,14 @@ export function runDesign(design: Design, options: RunOptions): RunResult {
     ...windowResults([...windows.values()]),
     eventsProcessed: sim.eventsProcessed,
   };
+}
+
+/** The longest wait of each clients node's jobs, by its id, over all of these queues and streams. */
+function longestWaitsMs(sources: readonly (MessageQueue | EventStream)[]): Record<string, number> {
+  const longest = new Map<string, Micros>();
+  for (const source of sources)
+    for (const [clients, waited] of source.longestWaits()) keepLongest(longest, clients, waited);
+  return Object.fromEntries([...longest].map(([clients, waited]) => [clients, waited / MICROS_PER_MS]));
 }
 
 /** The share of late events these workers dropped, and the longest a window's count took, together. */

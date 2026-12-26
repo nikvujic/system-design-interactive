@@ -1,4 +1,4 @@
-import type { Design, Node, Scenario, Target, TargetMetric, WorkerNode } from "@sdi/schema";
+import type { Design, Node, Scenario, Target, WorkerNode } from "@sdi/schema";
 import { type Bottleneck, findBottleneck } from "./bottleneck";
 import { runCost } from "./cost";
 import { type RunResult, runScenario } from "./run-design";
@@ -37,7 +37,7 @@ function tookJobs(run: RunResult): boolean {
 }
 
 /** A run's value for a target, or `undefined` when there was nothing to measure, such as no request that finished. */
-function measure(metric: TargetMetric, run: RunResult, design: Design): number | undefined {
+function measure({ metric, clients }: Target, run: RunResult, design: Design): number | undefined {
   switch (metric) {
     case "latencyP99Ms":
       return run.latency?.p99Ms;
@@ -49,6 +49,7 @@ function measure(metric: TargetMetric, run: RunResult, design: Design): number |
         ? undefined
         : runCost(design, run);
     case "jobWaitMs":
+      if (clients !== undefined) return run.longestJobWaitMsOf[clients];
       return tookJobs(run) ? run.longestJobWaitMs : undefined;
     case "jobErrorRate":
       return tookJobs(run) ? run.jobErrorRate : undefined;
@@ -80,7 +81,7 @@ export function checkDesign(design: Design, spec: CheckSpec): CheckResult {
   const scenarios = spec.scenarios.map((scenario): ScenarioCheck => {
     const runs = spec.seeds.map((seed) => runScenario(design, scenario, seed));
     const targets = spec.targets.map((target): TargetResult => {
-      const values = runs.map((run) => measure(target.metric, run, design));
+      const values = runs.map((run) => measure(target, run, design));
       const value = values.some((v) => v === undefined) ? undefined : Math.max(...(values as number[]));
       return { ...target, value, met: value !== undefined && value < target.max };
     });
@@ -141,7 +142,7 @@ function wrongWait(design: Design, run: RunResult, targets: readonly TargetResul
  */
 function lateRuns(design: Design, run: RunResult, targets: readonly TargetResult[]): Bottleneck | undefined {
   const missed = targets.filter((target) => !target.met);
-  const late = missed.find((target) => target.metric === "jobWaitMs");
+  const late = missed.find((target) => target.metric === "jobWaitMs" && target.clients === undefined);
   if (late?.value === undefined) return undefined;
   if (missed.some(({ metric }) => !["jobWaitMs", "monthlyCost"].includes(metric))) return undefined;
   const waited = (node: RunResult["nodes"][number]) => node.longestJobWaitMs ?? 0;

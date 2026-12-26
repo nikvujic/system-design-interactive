@@ -13,6 +13,8 @@ export interface SimRequest {
    * late. An event published to a stream has it from the request that published it.
    */
   happenedAt?: Micros;
+  /** The clients node it came from, or the one whose request caused this job. Set only in designs with jobs. */
+  clients?: string;
   /** The data item it asks for, from 0 (the most popular). Set only in designs with a cache. */
   item?: number;
   /** Whether it changes data rather than reading it. */
@@ -127,6 +129,11 @@ export class Fifo<T> {
   /** The first item, without removing it. */
   peek(): T | undefined {
     return this.head < this.items.length ? this.items[this.head] : undefined;
+  }
+
+  /** Every item, from the first to the last, without removing any. */
+  *[Symbol.iterator](): Iterator<T> {
+    for (let i = this.head; i < this.items.length; i++) yield this.items[i]!;
   }
 
   shift(): T | undefined {

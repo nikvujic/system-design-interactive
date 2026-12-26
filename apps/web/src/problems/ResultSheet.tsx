@@ -5,7 +5,7 @@ import { Icon } from "../ui/Icon";
 import { RichText } from "../ui/RichText";
 import { HelpfulLessons } from "./HelpfulLessons";
 import { type CheckOutcome, describeBottleneck, resultHeadline } from "./result";
-import { formatLimit, formatTargetValue, TARGET_LABEL } from "./targets";
+import { formatLimit, formatTargetValue, targetLabel } from "./targets";
 
 /** What to show for a target without a value, where "no requests" is not the reason. */
 const NOTHING_MEASURED: Partial<Record<TargetMetric, string>> = {
@@ -177,14 +177,14 @@ function ScenarioRow({ scenario, seeds }: { scenario: ScenarioCheck; seeds: numb
       </div>
       <div className="result-targets">
         {scenario.targets.map((target) => (
-          <div key={target.metric} className={target.met ? "result-target" : "result-target missed"}>
+          <div key={targetLabel(target)} className={target.met ? "result-target" : "result-target missed"}>
             <span className="mono">
               {target.value === undefined
                 ? (NOTHING_MEASURED[target.metric] ?? "no requests")
                 : formatTargetValue(target.metric, target.value)}
             </span>
             <span className="caption">
-              {TARGET_LABEL[target.metric]} {formatLimit(target)}
+              {targetLabel(target)} {formatLimit(target)}
             </span>
           </div>
         ))}

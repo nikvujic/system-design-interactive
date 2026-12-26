@@ -133,7 +133,7 @@ export function MetricTiles({
   const metrics = latest && latest.windowSeconds > 0 ? latest : undefined;
   /** The tile view of a problem's target for a metric, if the problem has one. */
   const targetFor = (metric: TargetMetric, value: number | undefined) => {
-    const target = targets.find((t) => t.metric === metric);
+    const target = targets.find((t) => t.metric === metric && t.clients === undefined);
     return (
       target && { limit: formatLimit(target), met: value === undefined ? undefined : value < target.max }
     );
@@ -172,7 +172,7 @@ export function MetricTiles({
             : undefined,
         )}
       />
-      {targets.some((target) => target.metric === "jobWaitMs") ? (
+      {targets.some((target) => target.metric === "jobWaitMs" && target.clients === undefined) ? (
         <Tile
           metric="jobAge"
           value={

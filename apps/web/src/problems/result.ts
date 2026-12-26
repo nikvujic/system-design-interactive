@@ -1,7 +1,7 @@
 import { type Bottleneck, type CheckResult, checkDesign } from "@sdi/engine";
 import { type Design, type Problem, parseDesign, ruleViolations, unreachedNodes } from "@sdi/schema";
 import { describeProblems } from "../design/simulation-design";
-import { TARGET_LABEL } from "./targets";
+import { targetLabel } from "./targets";
 
 /**
  * What Check solution found, as the result sheet shows it: the design broke the problem's rules, could
@@ -18,9 +18,7 @@ export type CheckOutcome =
 export function resultHeadline(result: CheckResult): string {
   if (result.passed) return "Every target met in every scenario";
   const failed = result.scenarios.filter((scenario) => !scenario.passed);
-  const missed = [
-    ...new Set(failed.flatMap((s) => s.targets.filter((t) => !t.met).map((t) => TARGET_LABEL[t.metric]))),
-  ];
+  const missed = [...new Set(failed.flatMap((s) => s.targets.filter((t) => !t.met).map(targetLabel)))];
   const what =
     missed.length === 1 ? `${missed[0]} misses its target` : `${missed.join(" and ")} miss their targets`;
   const where =

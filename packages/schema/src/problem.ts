@@ -12,7 +12,7 @@ import {
 import { StepSchema } from "./lesson";
 import { migrateDesign } from "./migrations";
 import { ScenarioSchema } from "./scenario";
-import { TargetSchema } from "./targets";
+import { type Target, TargetSchema } from "./targets";
 
 /** Every node type, taken from the node schema so a new component is accepted here too. */
 const NodeType = z.enum(
@@ -103,6 +103,18 @@ export const ProblemSchema = z
         }
       }
     });
+    const checkTargets = (targets: readonly Target[], path: (string | number)[]) =>
+      targets.forEach(({ clients }, i) => {
+        if (clients === undefined) return;
+        if (problem.startingDesign.nodes.some((n) => n.id === clients && n.type === "clients")) return;
+        ctx.addIssue({
+          code: "custom",
+          path: [...path, i, "clients"],
+          message: `"${clients}" is not a clients node of the starting design`,
+        });
+      });
+    checkTargets(problem.targets, ["targets"]);
+    for (const [i, phase] of problem.phases.entries()) checkTargets(phase.targets, ["phases", i, "targets"]);
     problem.locks.forEach((lock, i) => {
       const node = problem.startingDesign.nodes.find((n) => n.id === lock.node);
       if (!node) {
