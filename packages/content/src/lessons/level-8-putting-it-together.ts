@@ -2325,12 +2325,11 @@ In an interview, name the parts first and split only where there is a reason: a 
         title: "Cloud or machines of your own",
         body: `A video company sends the same huge amount of data every day and keeps 2,000 servers busy around the clock. It pays a cloud provider for each hour and each gigabyte.`,
         design: drawing(`
-  service c 0,0 Cloud: by the hour
-  service o 0,1 Own: bought for years
-  service n 1.3,0 Changes, new ideas
-  service s 1.3,1 The same every day
-  c > n : pays off for
-  o > s : pays off for
+  service v 0,0.7 2,000 busy servers
+  service c 1.4,0 Cloud: by the hour
+  service o 1.4,1.4 Own: bought for years
+  v > c : today
+  v > o : or?
 `),
         question: {
           prompt: "When do machines of one's own pay off?",
@@ -2362,15 +2361,14 @@ In an interview, name the parts first and split only where there is a reason: a 
 
 In the Sandbox, select any component to see what it is called at three providers, and what to run on machines of your own. In an interview, say the kind first and the product second: "a [[messageQueue|message queue]], such as SQS". The kind shows that you know why it is there.`,
         design: drawing(`
-  user u 0,0.7 Customers
-  cdn c 0.8,0.7 CloudFront
-  service l 1.6,0.7 Load Balancing (ALB)
-  service e 2.4,0 ECS: containers
-  files s 1.6,1.6 S3: photos
-  data r 2.4,1.6 RDS: orders
-  u > c
+  cdn c 0,0 CloudFront
+  service l 0.83,0 Load Balancing (ALB)
+  service e 1.66,0 ECS: containers
+  data r 2.49,0 RDS: orders
+  files s 0.83,1.1 S3: photos
   c > l
   l > e
+  e > r
   c > s
 `),
       },

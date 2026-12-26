@@ -227,18 +227,6 @@
   color: var(--text-muted);
 }
 
-.later-box {
-  padding: 8px 10px;
-  border: 1px dashed var(--line);
-  border-radius: var(--radius-md);
-}
-
-.later-icons {
-  display: flex;
-  gap: 6px;
-  color: var(--text-faint);
-}
-
 /* ---------- canvas overlays ---------- */
 /* Notes over the top-left of the canvas, stacked so they never cover one another. */
 .canvas-overlays {
@@ -294,22 +282,6 @@
 .canvas-banner ul {
   margin: 4px 0 0;
   padding-left: 16px;
-}
-
-.canvas-hint {
-  position: absolute;
-  right: var(--space-3);
-  bottom: var(--space-3);
-  z-index: 5;
-  display: flex;
-  gap: var(--space-3);
-  padding: 4px 10px;
-  border-radius: var(--radius-md);
-  background: var(--bg-panel);
-  border: 1px solid var(--line);
-  font-size: 11px;
-  line-height: 16px;
-  color: var(--text-muted);
 }
 
 /* ---------- run dock ---------- */

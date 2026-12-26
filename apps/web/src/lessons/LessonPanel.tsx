@@ -303,7 +303,7 @@ export function StepGuide({
           </button>
         )}
         <h2 className="brief-title">{step.title}</h2>
-        {drawing ? (
+        {step.widget && widgetOnCanvas && drawingShown ? null : drawing ? (
           <p className="hint lesson-phase">
             <Icon name="fit" small />{" "}
             {drawingShown ? (

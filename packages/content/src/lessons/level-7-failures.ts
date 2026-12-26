@@ -864,10 +864,10 @@ The diagram limits one client that normally sends 10 requests a second, with a b
 So there are four common ways: the token bucket, which allows bursts; the leaky bucket, which evens them out; the fixed window, which is the simplest; and the sliding window, which is the fairest over time.`,
         design: drawing(`
   user a 0,0.7 50 at once
-  data q 1.2,0.7 Queue for 100
+  service q 1.2,0.7 Limiter
   service p 2.4,0.7 Partner: 10 a second
   a > q
-  q > p : one every 100 ms
+  q > p : how fast?
 `),
         question: {
           prompt: "An app calls a partner that refuses more than 10 calls in any second. Which way fits?",

@@ -142,14 +142,6 @@ select {
   cursor: default;
 }
 
-.kbd {
-  font: 500 11px / 16px var(--font-mono);
-  padding: 0 4px;
-  border: 1px solid var(--line-control);
-  border-radius: 3px;
-  color: var(--text-muted);
-}
-
 /* Inputs and selects: numbers in the mono font, so digits line up. */
 .input,
 .select {
