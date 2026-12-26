@@ -130,7 +130,7 @@ const compact = (count: number) =>
       : `${Math.round(count / 1000)}k`;
 
 /** The most characters that fit on a card's line of figures, both sides together. */
-const FIGURES_FIT = 25;
+const FIGURES_FIT = 24;
 
 /** Writes the thousands in a text compactly: "2,553/s served" becomes "2.6k/s served". */
 const shortened = (text: string) =>

@@ -157,7 +157,7 @@ export function MetricTiles({
         unit="ms"
         note={
           latency
-            ? `p50 ${number(latency.p50Ms, latency.p50Ms < 100 ? 1 : 0)} ms · slowest 1% above p99`
+            ? `p50 ${number(latency.p50Ms, latency.p50Ms < 100 ? 1 : 0)} ms · slowest 1% over p99`
             : "no requests yet"
         }
         spark={columns.p99Ms}

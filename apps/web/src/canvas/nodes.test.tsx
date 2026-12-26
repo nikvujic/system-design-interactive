@@ -41,9 +41,9 @@ describe("component cards", () => {
 
   it("shortens two large numbers that would not fit on one line, and leaves smaller ones exact", () => {
     const server = startingNode("server", "web");
-    card(server, { completedPerSecond: 2553, rejectedPerSecond: 12_345 });
+    card(server, { completedPerSecond: 2553, rejectedPerSecond: 1439 });
     expect(screen.getByText("2.6k/s served")).toBeDefined();
-    expect(screen.getByText("12k/s rej")).toBeDefined();
+    expect(screen.getByText("1.4k/s rej")).toBeDefined();
     cleanup();
     card(server, { completedPerSecond: 2553, rejectedPerSecond: 40 });
     expect(screen.getByText("2,553/s served")).toBeDefined();
