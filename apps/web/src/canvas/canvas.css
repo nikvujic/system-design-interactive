@@ -72,14 +72,10 @@
   text-overflow: ellipsis;
 }
 
-/* Two lines at most: users far away who retry and give up need both. */
+/* Wraps, since every setting it names matters. What changes during a run is shown elsewhere, so a card keeps its size. */
 .node-kind {
   font: 500 11px / 14px var(--font-sans);
   color: var(--text-muted);
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
 .node-state {

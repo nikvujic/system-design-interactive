@@ -124,11 +124,19 @@ describe("component cards", () => {
     );
     expect(screen.getByText("1.5k")).toBeDefined();
     expect(screen.getByText("1.5k unread")).toBeDefined();
-    expect(screen.getByText(/^4(\.0)? s behind$/)).toBeDefined();
+    // Both figures are marked, since more than a second behind is trouble.
+    expect(screen.getByText("1.5k unread").className).toBe("bad");
+    expect(screen.getByText(/^4(\.0)? s behind$/).className).toBe("bad");
+  });
+
+  it("shows how much slower a component is in its label, not among its settings", () => {
+    card(startingNode("server", "api-1"), { utilization: 0.2, slowerBy: 3 });
+    expect(screen.getByText("Slowed ×3")).toBeDefined();
+    expect(screen.queryByText(/cores.*slowed/i)).toBeNull();
   });
 
   it("shows a crashed server as crashed", () => {
     card(startingNode("server", "api-1"), { down: true, lostPerSecond: 20 });
-    expect(screen.getByText(/crashed/)).toBeDefined();
+    expect(screen.getByText("Crashed")).toBeDefined();
   });
 });

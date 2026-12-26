@@ -41,8 +41,8 @@ export function lag(ms: number): string {
 const duration = (seconds: number) =>
   seconds % 3600 === 0 ? `${seconds / 3600} h` : seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`;
 
-/** " · slowed ×10" for a component that is slowed now, otherwise nothing. */
-const slowedBy = (m: LiveNodeMetrics | undefined) => (m?.slowerBy ? ` · slowed ×${m.slowerBy}` : "");
+/** The state label of a component that is slowed now: "Slowed ×10". */
+const slowed = (m: LiveNodeMetrics | undefined) => (m?.slowerBy ? `Slowed ×${m.slowerBy}` : undefined);
 
 /** A slowed component shows its state label even when its load alone would not. */
 const atLeastBusy = (load: Heat): Heat => (load === "saturated" ? "saturated" : "busy");
@@ -121,11 +121,21 @@ function Bar({ value, label, className = "" }: { value: number; label: string; c
   );
 }
 
-/** Two figures on one line, left and right. */
-function Figures({ left, right, rightBad = false }: { left: string; right?: string; rightBad?: boolean }) {
+/** Two figures on one line, left and right, either of them marked as bad. */
+function Figures({
+  left,
+  right,
+  leftBad = false,
+  rightBad = false,
+}: {
+  left: string;
+  right?: string;
+  leftBad?: boolean;
+  rightBad?: boolean;
+}) {
   return (
     <div className="node-figures">
-      <span>{left}</span>
+      <span className={leftBad ? "bad" : undefined}>{left}</span>
       {right && <span className={rightBad ? "bad" : undefined}>{right}</span>}
     </div>
   );
@@ -232,7 +242,7 @@ function ServerNode({ data, id }: Props) {
       <Card
         node={node}
         place={data.place}
-        detail={`${cores(node.cores)}${zone} · crashed`}
+        detail={`${cores(node.cores)}${zone}`}
         heat="saturated"
         trouble="Crashed"
         inputs
@@ -246,9 +256,9 @@ function ServerNode({ data, id }: Props) {
     <Card
       node={node}
       place={data.place}
-      detail={`${cores(node.cores)}${zone}${slowedBy(m)}`}
+      detail={`${cores(node.cores)}${zone}`}
       heat={m?.slowerBy ? atLeastBusy(heat(m.utilization, full)) : heat(m?.utilization, full)}
-      trouble={m?.slowerBy ? "Slowed" : undefined}
+      trouble={slowed(m)}
       inputs
       outputs
     >
@@ -409,7 +419,7 @@ function DatabaseNode({ data, id }: Props) {
     <Card
       node={node}
       place={data.place}
-      detail={`${data.copyOf ? `${m?.tookOver ? "took over from" : "copy of"} ${data.copyOf}${node.replication === "synchronous" ? ", synchronous" : ""} · ` : ""}${cores(node.cores)}${sharded ? ` × ${node.shards} shards` : ""}${replicas > 0 ? ` · ${replicas} replica${replicas === 1 ? "" : "s"}` : ""}${down ? " · down" : slowedBy(m)}`}
+      detail={`${data.copyOf ? `${m?.tookOver ? "took over from" : "copy of"} ${data.copyOf}${node.replication === "synchronous" ? ", synchronous" : ""} · ` : ""}${cores(node.cores)}${sharded ? ` × ${node.shards} shards` : ""}${replicas > 0 ? ` · ${replicas} replica${replicas === 1 ? "" : "s"}` : ""}`}
       heat={
         down
           ? "saturated"
@@ -417,7 +427,7 @@ function DatabaseNode({ data, id }: Props) {
             ? atLeastBusy(heat(busiest, connections >= node.maxConnections))
             : heat(busiest, connections >= node.maxConnections)
       }
-      trouble={down ? "Down" : m?.slowerBy ? "Slowed" : undefined}
+      trouble={down ? "Down" : slowed(m)}
       inputs
       outputs
     >
@@ -628,6 +638,7 @@ function StreamNode({ data, id }: Props) {
   const unread = m?.queueLength ?? 0;
   // The wait for the next run of readers on a schedule is planned, so only more than that is falling behind.
   const behindMs = m?.overdueMs ?? m?.oldestJobAgeMs ?? 0;
+  const fallingBehind = unread > 0 && behindMs > 1000;
   return (
     <Card
       node={node}
@@ -645,9 +656,12 @@ function StreamNode({ data, id }: Props) {
       <Figures
         left={`${perSecond(m?.completedPerSecond)} in`}
         right={`${compact(unread)} unread`}
-        rightBad={unread > 0 && behindMs > 1000}
+        rightBad={fallingBehind}
       />
-      <Figures left={unread === 0 ? "caught up" : `${lag(m?.oldestJobAgeMs ?? 0)} behind`} />
+      <Figures
+        left={unread === 0 ? "caught up" : `${lag(m?.oldestJobAgeMs ?? 0)} behind`}
+        leftBad={fallingBehind}
+      />
     </Card>
   );
 }
@@ -803,7 +817,7 @@ function ExternalServiceNode({ data, id }: Props) {
     <Card
       node={node}
       place={data.place}
-      detail={`${down ? "down" : "not yours"}${limit > 0 ? ` · limit ${limit.toLocaleString("en-US")}/s` : ""}${slowedBy(m)}`}
+      detail={`${down ? "down" : "not yours"}${limit > 0 ? ` · limit ${limit.toLocaleString("en-US")}/s` : ""}`}
       // A few failing calls are normal for a service over the internet; from a tenth on it is in trouble.
       heat={
         !m
@@ -814,7 +828,7 @@ function ExternalServiceNode({ data, id }: Props) {
               ? "busy"
               : "ok"
       }
-      trouble={open ? "Breaker open" : down ? "Down" : m?.slowerBy ? "Slowed" : "Failing"}
+      trouble={open ? "Breaker open" : down ? "Down" : (slowed(m) ?? "Failing")}
       inputs
       outputs="links"
     >

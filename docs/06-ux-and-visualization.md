@@ -102,7 +102,7 @@ tile for the share of jobs whose work failed in the latest window, such as write
 | Traffic | A connection with traffic is a thin animated dashed line; an idle one is a plain line. Dashes stop while paused. A label shows its requests per second; where several connections share an end, their labels move toward the other end so they do not stack ([ADR 0002](adr/0002-traffic-shown-on-connections.md)) |
 | Failures | The connection's label adds the share of its traffic that failed: rejected there or further along, or answered after the client gave up |
 | Load | A bar with a percentage on the card. From 70% the card says "Busy" in amber, and from 90%, or with a full queue, "Saturated" in red |
-| Trouble that is not load | A label in the same place, such as "Down", "Slowed" or "Breaker open" |
+| Trouble that is not load | A label in the same place, such as "Down", "Slowed ×3" or "Breaker open" |
 | Queues | The jobs or requests waiting, and how long the oldest has waited |
 | Following one request | The Requests tab under the canvas (§6.4) |
 
