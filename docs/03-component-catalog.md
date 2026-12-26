@@ -335,7 +335,7 @@ front.
 
 Clients or a CDN connect to object storage; it sends nothing on. Each request takes the
 time to first byte (starting at a median of 30 ms with a p99 of 100 ms, an initial estimate), and any number run
-at once, so it never queues or refuses. Request rate limits and data transfer pricing are not modeled.
+at once, so it never queues or refuses. Request rate limits are not modeled; data transfer is priced beside the cost (§3.9).
 
 ### Search Index
 Finds items by their words, fed by a database whose changes it works in afterwards.

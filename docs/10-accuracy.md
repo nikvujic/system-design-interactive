@@ -61,6 +61,9 @@ Defaults are estimates for a small web service. These are the ones a published f
 | Round trip within a continent | 20 ms | 17 ms, West and North Europe; about 70 ms, East and West US ([Azure][azure]) | Neighboring regions, not coast to coast |
 | Server price per core a month | $30 | About $37 per vCPU, m7i.xlarge at $0.20 an hour ([DoiT][ec2]) | Close, slightly low |
 | Database price per core a month | $60 | About $62 per vCPU, db.m7g.xlarge at $246 a month ([Bytebase][rds]) | Close |
+| Data sent to users, first 10 TB a month | $0.09 per GB | $0.09 per GB ([Upstash][s3-price]) | Same |
+| API gateway, per million requests | $1 | $1 for the first 300 million a month, HTTP APIs ([AWS][gateway]) | Same |
+| Queue, per million requests | $0.40 | $0.40 for a standard queue in US East ([Hevo][sqs]) | Same |
 | Database reads per core | About 1,600 a second | About 7,000 queries a second per vCPU in a Sysbench read/write test on db.m6g.xlarge ([AWS][sysbench]) | Benchmark queries fetch single rows by key; the default stands for heavier queries, so it is cautious |
 | Cache lookups | 100,000 a second | About 70,000 to 110,000 a second without pipelining ([Redis][redis], [older Redis page][redis-old]) | Close |
 | Object storage, time to first byte | 30 ms, slowest 1% 100 ms | "Roughly 100–200 milliseconds" ([AWS][s3]) | Optimistic; raise it for a cautious design |
@@ -83,10 +86,13 @@ number measured on the system being designed is always better than a default.
 
 - **Memory, disks and network capacity.** Only processors, queues, connections and rate limits run out. A database does
   not slow down when its data outgrows memory, and large files do not fill a link.
-- **Contention between requests.** Locks, deadlocks and conflicting transactions are taught in lessons, not simulated.
+- **Most contention between transactions.** Writes to the same row can wait for each other's lock
+  ([ADR 0029](adr/0029-row-locks.md)). Deadlocks and isolation levels are taught in lessons,
+  not simulated.
 - **Slow changes.** Memory leaks, disks filling up and data growing over months are not modeled.
-- **Per-use prices.** Data transfer and per-request charges are left out for most components, and they can dominate a
-  real bill, above all for a CDN or object storage.
+- **Per-use prices in the cost of a design.** Charges for data and requests can dominate a real bill, above all for a CDN
+  or object storage. The app estimates them beside the cost, for an assumed size of answers
+  ([ADR 0030](adr/0030-charges-for-traffic-beside-the-price-of-the-machines.md)), and cost targets do not count them.
 - **Correlated trouble.** Service times are independent of each other. In reality one garbage collection pause or noisy
   neighbor slows many requests at once, so real tails are often worse than these.
 - **Steady randomness.** Arrivals are independent of each other; real traffic is burstier.
@@ -96,6 +102,9 @@ The last two mean that a design which only just passes here should be given more
 [azure]: https://learn.microsoft.com/en-us/azure/networking/azure-network-latency
 [ec2]: https://www.doit.com/compute/spot/us-east-1/m7i.xlarge
 [rds]: https://www.bytebase.com/dbcost/rds/instance/db.m7g.xlarge/
+[s3-price]: https://upstash.com/blog/aws-s3-pricing-explained-2026
+[gateway]: https://aws.amazon.com/api-gateway/pricing/
+[sqs]: https://hevodata.com/learn/comprehensive-guide-on-aws-sqs-pricing/
 [sysbench]: https://aws.amazon.com/blogs/database/boosting-amazon-rds-with-aws-graviton5-benchmarks/
 [redis]: https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/benchmarks/
 [redis-old]: https://github.com/antirez/redis/blob/2.2.7/doc/Benchmarks.html
