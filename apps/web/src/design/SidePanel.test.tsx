@@ -161,13 +161,13 @@ describe("SidePanel cost of traffic", () => {
     annotations: [],
     links: [],
   } as unknown as Design;
-  const show = (metrics: Partial<LiveMetrics> | undefined, selected?: Node) => {
+  const show = (metrics: Partial<LiveMetrics> | undefined, selected?: Node, shown: Design = design) => {
     const store = new LiveStore();
     store.set(metrics as LiveMetrics | undefined, true);
     render(
       <LiveStoreContext value={store}>
         <SidePanel
-          design={design}
+          design={shown}
           selected={selected}
           collapsed={false}
           onCollapse={() => {}}
@@ -189,6 +189,17 @@ describe("SidePanel cost of traffic", () => {
     expect(screen.getByText("about $4,500/month")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Average answer"), { target: { value: "2" } });
     expect(screen.getByText("about $470/month")).toBeTruthy();
+  });
+
+  it("prices a function by what the run uses, in the total as well", () => {
+    const fn = { ...startingNode("function", "fn"), maxConcurrency: 100, alwaysWarm: 0 } as Node;
+    const metrics = {
+      nodes: [{ id: "fn", type: "function", completedPerSecond: 100, utilization: 0.01, instancesBusy: 1 }],
+      edges: [],
+    } as unknown as LiveMetrics;
+    show(metrics, undefined, { ...design, nodes: [users, fn], edges: [{ from: "users", to: "fn" }] });
+    // 262.8 million requests a month at $0.20 a million, and one instance busy all month for $43.80.
+    expect(screen.getAllByText("$96.36/month")).toHaveLength(2);
   });
 
   it("asks for a run while there is no traffic", () => {

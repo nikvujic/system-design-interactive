@@ -30,8 +30,8 @@ export class LiveStore {
     return this.metrics?.edges[index];
   }
 
-  edges(): readonly LiveEdgeMetrics[] | undefined {
-    return this.metrics?.edges;
+  latest(): LiveMetrics | undefined {
+    return this.metrics;
   }
 
   isPlaying(): boolean {
@@ -73,10 +73,10 @@ export function useEdgeMetrics(index: number): LiveEdgeMetrics | undefined {
   return useSyncExternalStore(store.subscribe, () => store.edge(index));
 }
 
-/** The latest traffic on every connection, or `undefined` before a run starts. */
-export function useAllEdgeMetrics(): readonly LiveEdgeMetrics[] | undefined {
+/** The latest metrics of the whole design, or `undefined` before a run starts; re-renders on every update. */
+export function useLiveMetrics(): LiveMetrics | undefined {
   const store = useStore();
-  return useSyncExternalStore(store.subscribe, () => store.edges());
+  return useSyncExternalStore(store.subscribe, () => store.latest());
 }
 
 export function usePlaying(): boolean {

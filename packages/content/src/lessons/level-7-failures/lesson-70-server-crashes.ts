@@ -222,9 +222,10 @@ export const SERVER_CRASHES = LessonSchema.parse({
               "Outlier detection assumes one bad server among good ones. If they all fail together, the servers are not the problem. Real load balancers have the same kind of limit, often a percentage of the hosts.",
           },
           {
-            text: "Every server that is taken out of rotation still costs money, and half of them is a lot.",
+            text: "Taking out more than half would save too little money to be worth the extra failed requests.",
             correct: false,
-            explanation: "Servers taken out of rotation still run and still cost the same.",
+            explanation:
+              "It would save nothing at all: a server out of rotation still runs and still costs the same.",
           },
           {
             text: "Half of the servers are enough to carry all of the traffic, so the others can be spared.",

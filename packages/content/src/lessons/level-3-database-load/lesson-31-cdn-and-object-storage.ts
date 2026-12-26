@@ -55,7 +55,7 @@ export const CDN_AND_OBJECT_STORAGE = LessonSchema.parse({
             text: "Databases can store only text and numbers, so a photo would have to be converted first.",
             correct: false,
             explanation:
-              "Most can; it just makes them slower and more expensive at what they are actually for.",
+              "Most of them store files as they are. Doing so makes them slower and more expensive at the work they are meant for.",
           },
           {
             text: "Object storage is faster for every kind of read, since it does nothing except fetch files.",

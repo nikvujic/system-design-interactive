@@ -1,6 +1,6 @@
 import { type TrafficCharge, trafficCharges } from "@sdi/engine";
 import type { Design } from "@sdi/schema";
-import { useAllEdgeMetrics } from "../canvas/live-store";
+import { useLiveMetrics } from "../canvas/live-store";
 
 export const DEFAULT_ANSWER_KB = 20;
 
@@ -36,8 +36,8 @@ export function TrafficEstimate({
   answerKb: number;
   onAnswerKb: (kb: number) => void;
 }) {
-  const edges = useAllEdgeMetrics();
-  const charges = trafficCharges(design, edges ?? [], answerKb);
+  const metrics = useLiveMetrics();
+  const charges = trafficCharges(design, metrics?.edges ?? [], answerKb);
   const total = charges.reduce((sum, charge) => sum + charge.monthly, 0);
   return (
     <div className="section">

@@ -451,7 +451,8 @@ price at its starting settings. The command-line runner prints the total. Proble
 
 Apart from functions, server groups and workers on a schedule, this cost does not depend on traffic. It is meant for
 comparing designs ("a cache adds $27, three replicas add $360"), not for predicting a bill, and it is the number that
-targets limit. The interface says "machines only" wherever totals appear.
+targets limit. While a simulation runs, the metric tile and the overview price those three at what they use at that
+moment; Check solution counts them on average.
 
 **What traffic adds** is estimated separately ([ADR 0030](adr/0030-charges-for-traffic-beside-the-price-of-the-machines.md)).
 While a simulation runs, the overview shows what a month of the measured traffic would cost on top, for an average size of

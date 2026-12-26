@@ -1,6 +1,8 @@
-import { designCost, formatMonthly } from "@sdi/engine";
+import { formatMonthly, nodeCost } from "@sdi/engine";
 import { type Design, type Node, nodePlaces, type Target } from "@sdi/schema";
 import { type ReactNode, useState } from "react";
+import { useLiveMetrics } from "../canvas/live-store";
+import { liveCost } from "../charts/MetricTiles";
 import { useOpenProblem } from "../problems/workspace-store";
 import { Icon } from "../ui/Icon";
 import type { SideTab } from "../ui/layout-store";
@@ -161,6 +163,33 @@ export function SidePanel({
   );
 }
 
+/** What each component costs, counting what is paid by use at the moment, as the cost tile does. */
+function MonthlyCost({ design }: { design: Design }) {
+  const metrics = useLiveMetrics();
+  const billed = design.nodes
+    .map((node) => ({ ...nodeCost(node), monthly: liveCost({ ...design, nodes: [node] }, metrics) }))
+    .filter((node) => node.monthly > 0);
+  return (
+    <div className="section">
+      <span className="caption">Monthly cost</span>
+      {billed.map((node) => (
+        <div key={node.id} className="cost-row" title={node.explanation}>
+          <span>{node.id}</span>
+          <b>{formatMonthly(node.monthly)}</b>
+        </div>
+      ))}
+      <div className="cost-row" style={{ borderTop: "1px solid var(--line)", marginTop: 4, paddingTop: 6 }}>
+        <span>Total</span>
+        <b>{formatMonthly(liveCost(design, metrics))}</b>
+      </div>
+      <p className="hint" style={{ marginTop: 6 }}>
+        The price of running the components, at representative rates. A cost target is checked against this,
+        as an average over the check.
+      </p>
+    </div>
+  );
+}
+
 /** With nothing selected: what the design costs, part by part, and how to work with the canvas. */
 function Overview({
   design,
@@ -179,8 +208,6 @@ function Overview({
     onMakeProblem?: () => void;
   };
 }) {
-  const cost = designCost(design);
-  const billed = cost.nodes.filter((node) => node.monthly > 0);
   return (
     <section aria-label="Design overview">
       <div className="insp-head">
@@ -194,22 +221,7 @@ function Overview({
           {design.edges.length === 1 ? "1 connection" : `${design.edges.length} connections`}
         </span>
       </div>
-      <div className="section">
-        <span className="caption">Monthly cost</span>
-        {billed.map((node) => (
-          <div key={node.id} className="cost-row" title={node.explanation}>
-            <span>{node.id}</span>
-            <b>{formatMonthly(node.monthly)}</b>
-          </div>
-        ))}
-        <div className="cost-row" style={{ borderTop: "1px solid var(--line)", marginTop: 4, paddingTop: 6 }}>
-          <span>Total</span>
-          <b>{formatMonthly(cost.monthly)}</b>
-        </div>
-        <p className="hint" style={{ marginTop: 6 }}>
-          Machines only, at representative prices. Targets are checked against this number.
-        </p>
-      </div>
+      <MonthlyCost design={design} />
       <TrafficEstimate design={design} answerKb={answerKb} onAnswerKb={onAnswerKb} />
       {ownTargets && <OwnTargets targets={design.targets ?? []} {...ownTargets} />}
       {ownTargets?.onMakeProblem && (

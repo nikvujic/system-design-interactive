@@ -60,7 +60,7 @@ Start with 10 requests a second and go up.`,
             text: "Photos of half the size, in a newer format or fitted to the screen.",
             correct: true,
             explanation:
-              "Half the bytes cost a little over half: about $17,000 for the data instead of $30,000. The pages also load faster. A CDN saves around a sixth here, mostly because its price per gigabyte is lower. Large customers of either negotiate, and some CDNs charge a flat price.",
+              "Half the bytes cost a little over half: about $17,000 for the data instead of $30,000. The pages also load faster. A CDN saves around a sixth here, mostly because nine tenths of the photos no longer pass the load balancer, which also charges by the gigabyte. Large customers of either negotiate, and some CDNs charge a flat price.",
           },
           {
             text: "A CDN in front, since it then answers nine out of ten requests.",

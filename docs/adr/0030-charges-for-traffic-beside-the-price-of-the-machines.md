@@ -25,4 +25,5 @@ cost of the machines, so adding assumed charges to that number would change what
 - The overview of a running design answers "what would this traffic cost?" for any design, also within a problem.
 - Peaks and nights are not taken into account: a run at the evening peak shows what a month of evenings would cost.
 - Stored data, backups, logs, and data between zones and regions are not priced. The lesson on costs covers them.
-- Serverless functions already have their price per request in the cost of the design, so they are not listed again.
+- Serverless functions already have their price per request in the cost of the design, so they are not listed again. The
+  overview shows that cost at what the running simulation uses, as the cost tile does.
