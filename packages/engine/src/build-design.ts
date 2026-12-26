@@ -1446,7 +1446,7 @@ export function buildDesign(
                 if (request.happenedAt !== undefined) again.happenedAt = request.happenedAt;
                 if (request.write) again.write = true;
                 if (request.search) again.search = true;
-                // Earlier tries travelled too, and the user waited for them.
+                // Earlier tries traveled too, and the user waited for them.
                 if (request.travel !== undefined) again.travel = request.travel;
                 if (trace) again.trace = trace;
                 send(again, tries + 1);

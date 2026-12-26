@@ -35,7 +35,7 @@ architecture decision records in `docs/adr/`.
   [Component catalog](03-component-catalog.md). None is presented as measured; [Accuracy](10-accuracy.md) compares
   them with published figures and the engine with a real service.
 - **Server resource model:** cores, a bounded queue, and connection or in-progress limits where a component needs
-  them. Memory is not modelled.
+  them. Memory is not modeled.
 
 ### Implementation
 

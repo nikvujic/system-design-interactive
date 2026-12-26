@@ -57,7 +57,7 @@ export interface SimRequest {
   particleId?: number;
   /** Set when the request is traced (see `TraceSampler`): the nodes it visits report to it. */
   trace?: TraceRecorder;
-  /** Live runs only: indexes of the connections the request travelled, in order. */
+  /** Live runs only: indexes of the connections the request traveled, in order. */
   route?: number[];
   /** Set while a server waits for another node to answer: how that node hands back its outcome. */
   reply?: (outcome: Outcome) => void;

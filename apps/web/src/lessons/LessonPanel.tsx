@@ -224,6 +224,9 @@ export function StageDiagram({ title, widget }: { title: string; widget: Widget 
   );
 }
 
+/** More dots than this do not fit between the buttons; the step number beside them says the same. */
+const MOST_DOTS = 12;
+
 export function StepGuide({
   current,
   onLoad,
@@ -265,13 +268,14 @@ export function StepGuide({
           Back
         </button>
         <span className="lesson-progress">
-          {walkthrough.steps.map((s, i) => (
-            <span
-              key={s.title}
-              aria-hidden="true"
-              className={i === index ? "lesson-dot current" : i < index ? "lesson-dot past" : "lesson-dot"}
-            />
-          ))}
+          {walkthrough.steps.length <= MOST_DOTS &&
+            walkthrough.steps.map((s, i) => (
+              <span
+                key={s.title}
+                aria-hidden="true"
+                className={i === index ? "lesson-dot current" : i < index ? "lesson-dot past" : "lesson-dot"}
+              />
+            ))}
           <span className="caption">
             Step {index + 1} of {walkthrough.steps.length}
           </span>

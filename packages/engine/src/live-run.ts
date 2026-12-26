@@ -158,10 +158,10 @@ export interface LiveNodeMetrics {
 export interface LiveEdgeMetrics {
   from: string;
   to: string;
-  /** Requests that travelled the connection, per second. */
+  /** Requests that traveled the connection, per second. */
   requestsPerSecond: number;
   /**
-   * Requests per second that travelled the connection and were then rejected, here or further
+   * Requests per second that traveled the connection and were then rejected, here or further
    * along. Divided by `requestsPerSecond`, it gives the share of the connection's traffic that fails.
    */
   rejectedPerSecond: number;
@@ -248,7 +248,7 @@ interface Bucket {
   latencies: Histogram;
   /** Server, database and cache totals when the bucket started, by node id. */
   servers: Map<string, ServerReading>;
-  /** Per connection (index in `design.edges`): requests that travelled it, and of those, rejections. */
+  /** Per connection (index in `design.edges`): requests that traveled it, and of those, rejections. */
   edgeRequests: number[];
   edgeRejected: number[];
   /** Failed tries sent again, by clients node id. */
@@ -326,7 +326,7 @@ export class LiveRun {
         },
         onRetry: (request, clients) => {
           const bucket = this.currentBucket();
-          // The try failed on every connection it travelled, as a final rejection would have.
+          // The try failed on every connection it traveled, as a final rejection would have.
           for (const edgeIndex of request.route ?? []) bucket.edgeRejected[edgeIndex]!++;
           bucket.retries.set(clients, (bucket.retries.get(clients) ?? 0) + 1);
         },

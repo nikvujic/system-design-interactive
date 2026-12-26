@@ -5,7 +5,7 @@
 ## Context
 
 The planned visualization drew request "particles" (dots) on a single canvas over the React Flow editor:
-each sampled request travelled its path and came back colored by outcome. Two variants were built and
+each sampled request traveled its path and came back colored by outcome. Two variants were built and
 tried in the sandbox:
 
 1. **Request tracking:** sampled requests from the engine animated hop by hop, out and back, colored by

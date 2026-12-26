@@ -1958,7 +1958,7 @@ The database cannot change. Accept every order (error rate under 0.1%, p99 under
       "Workers write at the pace the database can take. How many writes can it have in progress at once?",
     ],
     referenceSolutions: [flashSale(200, [8]), flashSale(200, [4, 4]), flashSale(200, [12])],
-    debrief: `During the sale, orders arrived faster than the database could write them, so it ran out of connections and refused the rest. A [[messageQueue|message queue]] lets the servers accept each order at once and leave the write for later, so the spike becomes a [[backlog]] that workers work through at the database's pace. This is often called load levelling: the database sees a steady stream instead of the spike.
+    debrief: `During the sale, orders arrived faster than the database could write them, so it ran out of connections and refused the rest. A [[messageQueue|message queue]] lets the servers accept each order at once and leave the write for later, so the spike becomes a [[backlog]] that workers work through at the database's pace. This is often called load leveling: the database sees a steady stream instead of the spike.
 
 The database decides how fast the backlog drains. Beyond about 6 worker cores, more workers do not save orders any sooner, because the database is already writing as fast as it can. Past 12 cores the workers start losing orders: each core holds a database connection while it writes, and the 13th connection is refused. The customer was already told the order went through, so a failed save is worse than an error at checkout. Real queues redeliver failed jobs, which turns lost orders into retries, but sizing workers to what the database accepts keeps them from failing in the first place.`,
     guide: [
@@ -2923,7 +2923,7 @@ Keep errors under 0.1% and the p99 under 25 ms, for at most $2,000 a month. The 
     lessons: ["lesson-10-background-work", "lesson-64-code-judge"],
     unlockedComponents: ["worker"],
     phaseTitle: "Practice",
-    story: `You run a site where people solve programming problems. The api server puts each submission on a queue and answers at once; a judge, a worker with 16 cores, runs the program against its tests, which keeps one core busy for about 2 seconds. People practising send 20 submissions a second, and their verdicts take longer and longer to appear.
+    story: `You run a site where people solve programming problems. The api server puts each submission on a queue and answers at once; a judge, a worker with 16 cores, runs the program against its tests, which keeps one core busy for about 2 seconds. People practicing send 20 submissions a second, and their verdicts take longer and longer to appear.
 
 This problem has three phases, and each one builds on the design that passed the one before. For practice: no submission waits more than 1 second for a judge, and the site costs at most $2,200 a month. The server and the queue stay as they are. The check also runs with 10% more traffic.`,
     startingDesign: contest(20, 1),
@@ -3804,7 +3804,7 @@ The servers themselves stay as they are. Select **web** to change how the group 
     ],
     debrief: `Two settings were wrong, for different reasons.
 
-The target was too high. At 90% busy, a server has almost no room left, so the climb filled every server long before the new ones had started. A group needs room for what arrives during a start-up: here traffic climbs by about 0.8 requests a second every second, so 30 seconds of start-up bring about 24 more each second, nearly a whole server's worth. At 60% each server can take half as much again. The target is [[autoscaling]]'s safety margin, and it is paid for all day.
+The target was too high. At 90% busy, a server has almost no room left, so the climb filled every server long before the new ones had started. A group needs room for what arrives during a start-up: here traffic climbs by about 0.8 requests a second every second, so 30 seconds of start-up bring about 24 more each second, nearly a whole server's worth. At 60% each server can take two thirds as much again. The target is [[autoscaling]]'s safety margin, and it is paid for all day.
 
 The most servers was too low. 330 requests a second need about 39 busy cores, which is 10 servers at nearly 100% or 15 at 65%. A cap protects the bill against a mistake, so it should sit above the busiest real day, not at it.
 
@@ -3836,7 +3836,7 @@ The group then costs less than enough fixed servers for the peak, because at nig
               { kind: "setting", type: "server_group", field: "maxServers", atLeast: 13 },
             ],
           },
-          feedback: `At 60%, each server can take half as much again while the next ones start. Press **Check solution** to play the mornings.`,
+          feedback: `At 60%, each server can take two thirds as much again while the next ones start. Press **Check solution** to play the mornings.`,
           example: officeApp({ targetUtilization: 0.6, maxServers: 15 }),
         },
       },

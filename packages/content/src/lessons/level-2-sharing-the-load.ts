@@ -188,7 +188,7 @@ For that you need a [[loadBalancer|load balancer]]: users send every request to 
       },
       {
         title: "Room to rise",
-        body: `A group running at 90% has little room: a rise fills it before new servers can start. At 60%, each server can take half as much again while the next ones start.`,
+        body: `A group running at 90% has little room: a rise fills it before new servers can start. At 60%, each server can take two thirds as much again while the next ones start.`,
         question: {
           prompt: "What does a lower target, such as 40%, cost and buy?",
           options: [

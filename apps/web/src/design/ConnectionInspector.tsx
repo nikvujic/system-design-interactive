@@ -102,7 +102,7 @@ export function ConnectionInspector({
           <p className="hint">Press play to see the traffic on this connection.</p>
         )}
         <p className="hint" style={{ marginTop: 8 }}>
-          Turned away counts requests that travelled this connection and were rejected here or by a component
+          Turned away counts requests that traveled this connection and were rejected here or by a component
           further along.
         </p>
       </div>

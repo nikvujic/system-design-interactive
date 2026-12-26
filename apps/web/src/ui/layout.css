@@ -1048,7 +1048,7 @@ button.problem-number:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
 }
 
 .lesson-progress .caption {
@@ -1058,7 +1058,7 @@ button.problem-number:hover {
 
 .lesson-dot {
   flex: 0 1 14px;
-  min-width: 4px;
+  min-width: 2px;
   height: 4px;
   border-radius: 2px;
   background: var(--line);
@@ -2076,9 +2076,11 @@ button.problem-number:hover {
   display: none;
 }
 
-/* What an earlier step drew would only show around the diagram's edges. */
-.canvas-area.scene-behind:has(.canvas-stage:not([hidden])) .react-flow__viewport {
-  visibility: hidden;
+/* What an earlier step drew would only show around the diagram's edges. React Flow sets each node visible inline. */
+.canvas-area.scene-behind:has(.canvas-stage:not([hidden])) .react-flow__viewport,
+.canvas-area.scene-behind:has(.canvas-stage:not([hidden])) .react-flow__node {
+  /* biome-ignore lint/complexity/noImportantStyles: the only way past an inline style */
+  visibility: hidden !important;
 }
 
 .canvas-stage .widget {
@@ -2256,7 +2258,8 @@ button.problem-number:hover {
   accent-color: var(--learn);
 }
 
-.widget .figure-table th[scope="row"] {
+.widget .figure-table th[scope="row"],
+.widget .figure-table th:first-child {
   text-align: left;
 }
 

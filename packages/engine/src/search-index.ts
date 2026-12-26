@@ -87,7 +87,7 @@ export class SearchIndex {
     });
   }
 
-  /** Works in a change to `item` that the database saves now, once it has travelled here. */
+  /** Works in a change to `item` that the database saves now, once it has traveled here. */
   change(item: number, travel: Micros): void {
     const id = this.nextChange++;
     const savedAt = this.sim.now;

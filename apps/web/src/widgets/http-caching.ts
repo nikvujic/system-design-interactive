@@ -22,7 +22,7 @@ export interface Visit {
   /** The version shown, and whether a newer one was published. */
   version: number;
   old: boolean;
-  /** Whether the file itself travelled to the browser, rather than nothing or "not changed". */
+  /** Whether the file itself traveled to the browser, rather than nothing or "not changed". */
   sent: boolean;
 }
 

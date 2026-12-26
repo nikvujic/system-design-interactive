@@ -150,7 +150,7 @@ export class ExternalService {
       const tooSlow = at > deadline;
       this.sim.schedule(Math.min(at, deadline) - this.sim.now, () => finish(!fails && !tooSlow));
     };
-    // The caller's wait started before the call travelled here and goes on while the answer travels back.
+    // The caller's wait started before the call traveled here and goes on while the answer travels back.
     // A timeout shorter than the trip itself ends the call on arrival; the caller still waits for the trip.
     const deadline =
       timeoutMs > 0

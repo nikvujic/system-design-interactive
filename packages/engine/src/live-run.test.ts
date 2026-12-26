@@ -141,7 +141,7 @@ describe("LiveRun", () => {
     expect(edges.every((e) => e.rejectedPerSecond === 0)).toBe(true);
   });
 
-  it("counts rejections on every connection the rejected requests travelled", () => {
+  it("counts rejections on every connection the rejected requests traveled", () => {
     const run = new LiveRun(twoServers, { seed: 1 });
     run.setRequestsPerSecond("users", 6000);
     run.advance(seconds(10));

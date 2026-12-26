@@ -26,7 +26,7 @@ wait for that travel.
   while a newer version has been saved at the source. The copy's lag counts from the save, so it includes the
   travel.
 - **A setting on the copy chooses asynchronous or synchronous copying.** With synchronous copying, the source
-  answers a write only after the copy has applied it and its confirmation has travelled back, so every write pays
+  answers a write only after the copy has applied it and its confirmation has traveled back, so every write pays
   the round trip, including writes from the source's own region. A copy's reads can still be stale in the moments
   between the source saving a write and the copy applying it; what synchronous copying guarantees is that no
   confirmed write exists only at the source.
