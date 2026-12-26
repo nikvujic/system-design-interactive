@@ -563,7 +563,7 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
         design: drawing(`
   data a 0,0 Orders: 5.6 TB
   data b 0,0.7 All else: 2.4 TB
-  note 1,0.1 Three quarters of the orders are older than three years. They are opened a few times a day.
+  note 1,0.1 Three quarters of the orders are older than five months. They are opened a few times a day.
 `),
         question: {
           prompt: "What should this team try before it adds shards?",
@@ -572,7 +572,7 @@ In the diagram, the marks on the ring are the servers and the longer marks are w
               text: "Move the old orders to cheaper storage, where they can still be looked up.",
               correct: true,
               explanation:
-                "4.2 of 8 TB leave the shards, which buys years at the present growth. Other simple steps are larger machines, dropping indexes nobody uses, and moving one large table to a database of its own. Shards stay the answer when the writes, not the old data, are too much.",
+                "4.2 of 8 TB leave the shards. At 400 GB a month in all, that buys more than ten months, and it can be repeated. Other simple steps are larger machines, dropping indexes nobody uses, and moving one large table to a database of its own. Shards stay the answer when the writes, not the old data, are too much.",
             },
             {
               text: "Delete the old orders.",

@@ -2258,8 +2258,8 @@ button.problem-number:hover {
   accent-color: var(--learn);
 }
 
-.widget .figure-table th[scope="row"],
-.widget .figure-table th:first-child {
+.widget .figure-table th:first-child,
+.widget .figure-table td:first-child {
   text-align: left;
 }
 

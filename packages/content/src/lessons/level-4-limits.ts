@@ -310,7 +310,7 @@ The diagram plays twelve reads through a cache with room for three items. Start 
               text: "The job reads A and B too often.",
               correct: false,
               explanation:
-                "It does not read them at all. That is the trouble: while it runs, others look fresher.",
+                "It reads each product once at most. The trouble is all the others: while it runs, they look fresher than A and B.",
             },
             {
               text: "LRU cannot hold items that are read more than once.",
