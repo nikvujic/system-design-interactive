@@ -7,6 +7,8 @@ simulation** to see whether the design meets its targets: latency, error rate, a
 > Status: working and usable. It runs entirely in the browser, with no accounts and no backend, and is a learning tool,
 > not a commercial product. The [Roadmap](docs/07-roadmap.md) lists what has been built.
 
+![The Sandbox: users, a load balancer, three servers, a cache and a database, with a simulation running](docs/images/sandbox.webp)
+
 ## What it does
 
 - **Sandbox:** build a design from clients, DNS, load balancers, API gateways, CDNs, servers, server groups that
@@ -28,6 +30,8 @@ simulation** to see whether the design meets its targets: latency, error rate, a
   used.
 
 Designs are saved in the browser and can be exported and imported as JSON.
+
+![A problem: the brief and targets on the left, and a design with an overloaded database](docs/images/problem.webp)
 
 ## Getting started
 
